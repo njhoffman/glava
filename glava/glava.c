@@ -18,6 +18,7 @@
 #include "render.h"
 #include "xwin.h"
 #include "cli_info.h"
+#include "bench.h"
 
 #ifdef GLAD_DEBUG
 #define GLAVA_RELEASE_TYPE_PREFIX "debug, "
@@ -251,6 +252,7 @@ void glava_reload(glava_handle* ref) {
 /* Main entry */
 __attribute__((visibility("default")))
 void glava_entry(int argc, char** argv, glava_handle* ret) {
+    const double bench_t_entry = bench_now(); /* for GLAVA_BENCH first_frame_ms */
 
     /* Evaluate these macros only once, since they allocate */
     const char
@@ -506,6 +508,8 @@ instantiate: {}
     if (verbose) printf("Using audio source: %s\n", audio.source);
     
     pthread_create(&thread, NULL, impl->entry, (void*) &audio);
+    struct bench bench;
+    bench_init(&bench, bench_t_entry);
     while (__atomic_load_n(&rd->alive, __ATOMIC_SEQ_CST)) {
 
         rd_time(rd); /* update timer for this frame */
@@ -533,6 +537,10 @@ instantiate: {}
             };
             nanosleep(&tv, NULL);
         }
+        if (bench_frame(&bench, ret, modified)) {
+            bench_report(&bench, stderr);
+            __atomic_store_n(&rd->alive, false, __ATOMIC_SEQ_CST);
+        }
         #ifdef GLAVA_DEBUG
         if (ret && rd_get_test_mode(rd))
             break;
@@ -548,6 +556,10 @@ instantiate: {}
         }
     }
     #endif
+
+    if (bench.on && !bench.done)
+        bench_report(&bench, stderr); /* interrupted: report what was measured */
+    bench_free(&bench);
 
     audio.terminate = 1;
     if ((return_status = pthread_join(thread, NULL))) {
