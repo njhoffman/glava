@@ -1,0 +1,62 @@
+# fish completion for glava (printed by `glava --completion=fish`)
+#
+# Modules, requests, backends, GLSL types and entry files come from
+# `glava --list=KIND`, so they follow the installed and user shaders.
+
+function __glava_list
+    set -l cmd (commandline -opc)[1]
+    test -n "$cmd"; or set cmd glava
+    $cmd --list=$argv[1] 2>/dev/null
+end
+
+# --request takes 'NAME VALUE...': names first, then the request's values
+function __glava_request
+    set -l tok (commandline -ct | string replace -r '^--request=' '' | string trim -c '\'"')
+    if string match -q '* *' -- $tok
+        set -l name (string split -m1 ' ' -- $tok)[1]
+        switch $name
+            case mod
+                for m in (__glava_list modules | cut -f1)
+                    echo "$name $m"
+                end
+            case setsource
+                echo "$name auto"
+                if command -q pactl
+                    for s in (pactl list short sources 2>/dev/null | cut -f2)
+                        echo "$name $s"
+                    end
+                end
+            case '*'
+                for line in (__glava_list requests)
+                    set -l f (string split \t -- $line)
+                    if test "$f[1]" = "$name"; and test -n "$f[3]"
+                        for v in (string split ' ' -- $f[3])
+                            printf '%s %s\t%s\n' $name $v $f[2]
+                        end
+                    end
+                end
+        end
+    else
+        for line in (__glava_list requests)
+            set -l f (string split \t -- $line)
+            printf '%s \t%s - %s\n' $f[1] $f[2] $f[4]
+        end
+    end
+end
+
+complete -c glava -f
+complete -c glava -s h -l help        -d 'show help and exit'
+complete -c glava -s V -l version     -d 'show the version and exit'
+complete -c glava -s v -l verbose     -d 'print details while running'
+complete -c glava -s d -l desktop     -d 'run as a desktop window'
+complete -c glava -s r -l request     -x -a '(__glava_request)' -d 'evaluate a request after rc.glsl'
+complete -c glava -s m -l force-mod   -x -a '(__glava_list modules)' -d 'load this module'
+complete -c glava -s e -l entry       -r -F -a '(__glava_list entries)' -d 'entry file instead of rc.glsl'
+complete -c glava -s b -l backend     -x -a '(__glava_list backends)' -d 'window backend'
+complete -c glava -s a -l audio       -x -a '(__glava_list audio)' -d 'audio input backend'
+complete -c glava -s p -l pipe        -d 'read @BIND values from stdin (--pipe=BIND[:TYPE])'
+complete -c glava -s i -l stdin       -x -a '(__glava_list types)' -d 'read one value from stdin (deprecated)'
+complete -c glava -s C -l copy-config -d 'copy the installed config to the user directory'
+complete -c glava -l color            -x -a 'auto always never' -d 'color help output'
+complete -c glava -l list             -x -a 'modules requests backends audio types entries options' -d 'list names for completion'
+complete -c glava -l completion       -x -a 'zsh bash fish' -d 'print a completion script'

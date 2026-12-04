@@ -17,6 +17,7 @@
 #include "pulse_input.h"
 #include "render.h"
 #include "xwin.h"
+#include "cli_info.h"
 
 #ifdef GLAD_DEBUG
 #define GLAVA_RELEASE_TYPE_PREFIX "debug, "
@@ -168,50 +169,8 @@ static void copy_cfg(const char* path, const char* dest, bool verbose) {
 
 #define GLAVA_VERSION_STRING "GLava (glava) " GLAVA_VERSION " (" GLAVA_RELEASE_TYPE ")"
 
-static const char* help_str =
-    "Usage: %s [OPTIONS]...\n"
-    "Opens a window with an OpenGL context to draw an audio visualizer.\n"
-    "\n"
-    "Available arguments:\n"
-    "-h, --help               show this help and exit\n"
-    "-v, --verbose            enables printing of detailed information about execution\n"
-    "-d, --desktop            enables running glava as a desktop window by detecting the\n"
-    "                           desktop environment and setting the appropriate properties\n"
-    "                           automatically. Can override properties in \"rc.glsl\".\n"
-    "-r, --request=REQUEST    evaluates the specified request after loading \"rc.glsl\".\n"
-    "-m, --force-mod=NAME     forces the specified module to load instead, ignoring any\n"
-    "                           `#request mod` instances in the entry point.\n"
-    "-e, --entry=FILE         specifies the name of the file to look for when loading shaders,\n"
-    "                           by default this is \"rc.glsl\".\n"
-    "-C, --copy-config        creates copies and symbolic links in the user configuration\n"
-    "                           directory for glava, copying any files in the root directory\n"
-    "                           of the installed shader directory, and linking any modules.\n"
-    "-b, --backend            specifies a window creation backend to use. By default, the most\n"
-    "                           appropriate backend will be used for the underlying windowing\n"
-    "                           system.\n"
-    "-a, --audio=BACKEND      specifies an audio input backend to use.\n"
-    "-p, --pipe[=BIND[:TYPE]] binds value(s) to be read from stdin. The input my be read using\n"
-    "                           `@name` or `@name:default` syntax within shader sources.\n"
-    "                           A stream of inputs (each overriding the previous) must be\n"
-    "                           assigned with the `name = value` syntax and separated by\n"
-    "                           newline (\'\\n\') characters.\n"
-    "-V, --version            print application version and exit\n"
-    "\n"
-    "The REQUEST argument is evaluated identically to the \'#request\' preprocessor directive\n"
-    "in GLSL files.\n"
-    "\n"
-    "The FILE argument may be any file path. All specified file paths are relative to the\n"
-    "active configuration root (usually ~/.config/glava if present).\n"
-    "\n"
-    "The BACKEND argument may be any of the following strings (for this particular build):\n"
-    "%s"
-    "\n"
-    "The BIND argument must a valid GLSL identifier."
-    "\n"
-    "The TYPE argument must be a valid GLSL type. If `--pipe` is used without a \n"
-    "type argument, the default type is `vec4` (type used for RGBA colors).\n"
-    "\n"
-    GLAVA_VERSION_STRING "\n";
+/* long-only options */
+enum { OPT_COLOR = 256, OPT_LIST, OPT_COMPLETION };
 
 static const char* opt_str = "dhvVe:Cm:b:r:a:i::p::";
 static struct option p_opts[] = {
@@ -227,6 +186,9 @@ static struct option p_opts[] = {
     {"pipe",        optional_argument, 0, 'p'},
     {"stdin",       optional_argument, 0, 'i'},
     {"version",     no_argument,       0, 'V'},
+    {"color",       required_argument, 0, OPT_COLOR},
+    {"list",        required_argument, 0, OPT_LIST},
+    {"completion",  required_argument, 0, OPT_COMPLETION},
     #ifdef GLAVA_DEBUG
     {"run-tests",   no_argument,       0, 'T'},
     #endif
@@ -306,7 +268,9 @@ void glava_entry(int argc, char** argv, glava_handle* ret) {
     struct rd_bind* binds       = malloc(1);
     size_t          binds_sz    = 0;
     
-    bool verbose = false, copy_mode = false, desktop = false, test = false;
+    bool verbose = false, copy_mode = false, desktop = false, test = false, show_help = false;
+    enum cli_color color_mode = CLI_COLOR_AUTO;
+    const char* list_kind = NULL, * completion_shell = NULL;
     
     int c, idx;
     while ((c = getopt_long(argc, argv, opt_str, p_opts, &idx)) != -1) {
@@ -324,17 +288,16 @@ void glava_entry(int argc, char** argv, glava_handle* ret) {
                 puts(GLAVA_VERSION_STRING);
                 glava_return();
                 break;
-            default:
-            case 'h': {
-                char buf[2048];
-                size_t bsz = 0;
-                for (size_t t = 0; t < audio_impls_idx; ++t)
-                    bsz += snprintf(buf + bsz, sizeof(buf) - bsz, "\t\"%s\"%s\n", audio_impls[t]->name,
-                                    !strcmp(audio_impls[t]->name, audio_impl_name) ? " (default)" : "");
-                printf(help_str, argc > 0 ? argv[0] : "glava", buf);
-                glava_return();
+            case OPT_COLOR:
+                if (!cli_parse_color(optarg, &color_mode)) {
+                    fprintf(stderr, "Error: invalid --color value \"%s\" (auto, always or never)\n", optarg);
+                    glava_abort();
+                }
                 break;
-            }
+            case OPT_LIST:       list_kind       = optarg; break;
+            case OPT_COMPLETION: completion_shell = optarg; break;
+            default:
+            case 'h': show_help = true; break;
             case 'p': {
                 if (stdin_type != STDIN_TYPE_NONE) goto conflict_error;
                 char* parsed_name = NULL;
@@ -440,6 +403,31 @@ void glava_entry(int argc, char** argv, glava_handle* ret) {
             }
                 #endif
         }
+    }
+
+    /* Informational options run after parsing, so --color applies wherever it appears */
+    const struct cli_paths cli_paths = { .user = user_path, .system = install_path };
+    if (show_help) {
+        cli_print_help(stdout, cli_use_color(color_mode, stdout), audio_impl_name, &cli_paths);
+        glava_return();
+    }
+    if (list_kind) {
+        if (!cli_list(stdout, list_kind, audio_impl_name, &cli_paths)) {
+            fprintf(stderr, "Error: unknown --list kind \"%s\" (", list_kind);
+            for (size_t t = 0; cli_list_kinds[t]; ++t)
+                fprintf(stderr, "%s%s", t ? ", " : "", cli_list_kinds[t]);
+            fprintf(stderr, ")\n");
+            glava_abort();
+        }
+        glava_return();
+    }
+    if (completion_shell) {
+        if (!cli_completion(stdout, completion_shell)) {
+            fprintf(stderr, "Error: unknown --completion shell \"%s\" (zsh, bash or fish)\n",
+                    completion_shell);
+            glava_abort();
+        }
+        glava_return();
     }
 
     if (copy_mode) {

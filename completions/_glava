@@ -1,0 +1,109 @@
+#compdef glava
+# zsh completion for glava (printed by `glava --completion=zsh`)
+#
+# Modules, requests, backends, GLSL types and entry files come from
+# `glava --list=KIND`, so they follow the installed and user shaders.
+
+# Run the glava being completed (it may be a build-tree binary)
+_glava_list() {
+  local cmd=${words[1]:-glava}
+  _call_program glava-list "${(q)cmd}" --list=$1 2>/dev/null
+}
+
+# name<TAB>info lines -> name:info for _describe
+_glava_described() {
+  local tag=$1 descr=$2 kind=$3
+  local -a items
+  local name info
+  _glava_list $kind | while IFS=$'\t' read -r name info; do
+    [[ -n $name ]] && items+=("${name//:/\\:}:${info}")
+  done
+  _describe -t $tag $descr items
+}
+
+_glava_modules()  { _glava_described modules 'module' modules }
+_glava_backends() { _glava_described backends 'window backend' backends }
+_glava_audio()    { _glava_described audio 'audio backend' audio }
+_glava_entries()  { _glava_described entries 'entry file' entries; _path_files -g '*.glsl(-.)'; _path_files -/ }
+
+_glava_sources() {
+  local -a sources=(auto)
+  if (( $+commands[pactl] )); then
+    sources+=(${(f)"$(pactl list short sources 2>/dev/null | cut -f2)"})
+  fi
+  _describe -t sources 'audio source' sources
+  _files
+}
+
+# --request takes one string, 'NAME ARGS...': complete the name, then its
+# first argument from the request's fixed values (or modules, sources).
+_glava_request() {
+  local -a lines names
+  local line name args choices desc
+  lines=(${(f)"$(_glava_list requests)"})
+  if [[ $PREFIX != *' '* ]]; then
+    for line in $lines; do
+      IFS=$'\t' read -r name args choices desc <<< "$line"
+      names+=("$name:$args - $desc")
+    done
+    _describe -t requests 'request' names -S ' ' -q
+    return
+  fi
+  local req=${PREFIX%% *}
+  compset -P '* '
+  case $req in
+    mod)       _glava_modules; return ;;
+    setsource) _glava_sources; return ;;
+  esac
+  for line in $lines; do
+    IFS=$'\t' read -r name args choices desc <<< "$line"
+    if [[ $name == $req ]]; then
+      if [[ -n $choices ]]; then
+        local -a vals=(${=choices})
+        _describe -t values "$args" vals
+      else
+        _message -e values "$args"
+      fi
+      return
+    fi
+  done
+  _message 'unknown request'
+}
+
+_glava_pipe() {
+  if compset -P '*:'; then
+    local -a types=(${(f)"$(_glava_list types)"})
+    _describe -t types 'GLSL type' types
+  else
+    _message -e binds 'BIND (identifier), optionally :TYPE'
+  fi
+}
+
+_glava() {
+  local -a types
+  _arguments -s -S \
+    '(- *)'{-h,--help}'[show help and exit]' \
+    '(- *)'{-V,--version}'[show the version and exit]' \
+    '(-v --verbose)'{-v,--verbose}'[print details while running]' \
+    '(-d --desktop)'{-d,--desktop}'[run as a desktop window]' \
+    '*'{-r+,--request=}'[evaluate a request after rc.glsl]:request:_glava_request' \
+    '(-m --force-mod)'{-m+,--force-mod=}'[load this module]:module:_glava_modules' \
+    '(-e --entry)'{-e+,--entry=}'[entry file instead of rc.glsl]:entry file:_glava_entries' \
+    '(-b --backend)'{-b+,--backend=}'[window backend]:backend:_glava_backends' \
+    '(-a --audio)'{-a+,--audio=}'[audio input backend]:audio backend:_glava_audio' \
+    '(-i --stdin)*'{-p-,--pipe=-}'[read @BIND values from stdin]::bind:_glava_pipe' \
+    '(-p --pipe -i --stdin)'{-i-,--stdin=-}'[read one value from stdin (deprecated)]::type:->stdin_type' \
+    '(- *)'{-C,--copy-config}'[copy the installed config to the user directory]' \
+    '--color=[color help output]:when:(auto always never)' \
+    '(- *)--list=[list names for completion]:kind:(modules requests backends audio types entries options)' \
+    '(- *)--completion=[print a completion script]:shell:(zsh bash fish)' \
+    && return 0
+  case $state in
+    stdin_type)
+      types=(${(f)"$(_glava_list types)"})
+      _describe -t types 'GLSL type' types
+      ;;
+  esac
+}
+
+_glava "$@"

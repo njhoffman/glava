@@ -84,14 +84,22 @@ glfft = static_library(
   c_args: ['-std=c++11'],
   dependencies: [ cc.find_library('dl') ])
 
+# Shell completion scripts, embedded for `glava --completion=SHELL` and installed
+completion_files = files('completions/_glava', 'completions/glava.bash', 'completions/glava.fish')
+completions_h = custom_target(
+  'completions.h',
+  output:  'completions.h',
+  input:   ['tools/embed_completions.py'] + completion_files,
+  command: [find_program('python3'), '@INPUT0@', '@OUTPUT@', '@INPUT1@', '@INPUT2@', '@INPUT3@'])
+
 libglava = shared_library(
   'glava',
   sources: run_command('find', 'glava', '-type', 'f', '-name', '*.c', '-print')
-           .stdout().strip().split('\n'),
+           .stdout().strip().split('\n') + [completions_h],
   dependencies: glava_dependencies,
   install:      true)
 
-executable(
+glava_exe = executable(
   'glava',
   sources:   'glava-cli/cli.c',
   link_with: libglava,
@@ -209,5 +217,15 @@ if build_obs
 endif
 
 install_subdir('shaders/glava', install_dir: shader_dir)
+
+if not get_option('standalone')
+  datadir = get_option('datadir')
+  install_data('completions/_glava',      install_dir: datadir / 'zsh' / 'site-functions')
+  install_data('completions/glava.bash',  install_dir: datadir / 'bash-completion' / 'completions',
+               rename: 'glava')
+  install_data('completions/glava.fish',  install_dir: datadir / 'fish' / 'vendor_completions.d')
+  install_man('docs/glava.1')
+endif
 install_subdir('resources', install_dir: resource_dir)
 install_headers('glava/glava.h')
+

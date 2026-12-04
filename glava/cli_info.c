@@ -1,0 +1,430 @@
+#include <stdlib.h>
+#include <stdio.h>
+#include <stdbool.h>
+#include <string.h>
+#include <dirent.h>
+#include <unistd.h>
+#include <sys/stat.h>
+
+#include "cli_info.h"
+#include "fifo.h"
+#include "render.h"
+#include "completions.h"
+
+/* Requests accepted by `#request` and `--request`. Keep in sync with the
+   `handlers[]` table in render.c (tests/cli.bats checks the names match).
+   `args` names the arguments; `choices` lists fixed values for the first
+   argument (space separated), used by the completion scripts. */
+struct cli_request {
+    const char* name;
+    const char* args;
+    const char* choices;
+    const char* desc;
+};
+
+#define BOOL_CHOICES "true false"
+
+static const struct cli_request cli_requests[] = {
+    { "mod",                "MODULE",           NULL,           "module (shader set) to load" },
+    { "setopacity",         "MODE",             "native xroot none",
+      "window opacity: compositor transparency, root pixmap copy, or none" },
+    { "setmirror",          "BOOL",             BOOL_CHOICES,   "average and mirror the left and right channels" },
+    { "setfullscreencheck", "BOOL",             BOOL_CHOICES,   "pause rendering while a fullscreen window is focused" },
+    { "setbg",              "RRGGBBAA",         NULL,           "window background color (hex)" },
+    { "setbgf",             "R G B A",          NULL,           "window background color (floats 0-1)" },
+    { "settesteval",        "RRGGBBAA",         NULL,           "expected pixel color in test mode" },
+    { "nativeonly",         "BOOL",             BOOL_CHOICES,   "skip the following requests unless opacity is native" },
+    { "setfloating",        "BOOL",             BOOL_CHOICES,   "window hint: floating" },
+    { "setdecorated",       "BOOL",             BOOL_CHOICES,   "window hint: decorations" },
+    { "setfocused",         "BOOL",             BOOL_CHOICES,   "window hint: focused on start" },
+    { "setmaximized",       "BOOL",             BOOL_CHOICES,   "window hint: maximized" },
+    { "setversion",         "MAJOR MINOR",      NULL,           "OpenGL context version" },
+    { "setshaderversion",   "VERSION",          NULL,           "GLSL version for shaders (e.g. 330)" },
+    { "setgeometry",        "X Y WIDTH HEIGHT", NULL,           "window position and size" },
+    { "setxwintype",        "TYPE",             "desktop dock toolbar menu utility splash dialog normal !",
+      "EWMH window type (X11); ! leaves the window unmanaged" },
+    { "addxwinstate",       "STATE",            "modal sticky maximized_vert maximized_horz shaded skip_taskbar "
+                                                "skip_pager hidden fullscreen above below demands_attention "
+                                                "focused pinned",
+      "add an EWMH window state (X11), repeatable" },
+    { "setsource",          "SOURCE",           "auto",         "audio source: PulseAudio source or FIFO path" },
+    { "setclickthrough",    "BOOL",             BOOL_CHOICES,   "let clicks pass through the window (X11 XShape)" },
+    { "setforcegeometry",   "BOOL",             BOOL_CHOICES,   "keep re-applying the geometry (deprecated)" },
+    { "setforceraised",     "BOOL",             BOOL_CHOICES,   "keep raising the window (deprecated)" },
+    { "setswap",            "INTERVAL",         "0 1",          "buffer swap interval: 0 disables vsync" },
+    { "setframerate",       "FPS",              "0",            "frame limiter; 0 or lower disables it" },
+    { "setprintframes",     "BOOL",             BOOL_CHOICES,   "print FPS and UPS every second" },
+    { "settitle",           "TITLE",            NULL,           "window title" },
+    { "setbufsize",         "SAMPLES",          NULL,           "audio buffer size used for processing" },
+    { "setbufscale",        "SCALE",            NULL,           "scale down the audio buffer first (deprecated)" },
+    { "setsamplerate",      "HZ",               "22050 44100 48000", "PulseAudio sample rate" },
+    { "setsamplesize",      "SAMPLES",          "512 1024 2048", "PulseAudio read size; sets the update rate" },
+    { "setaccelfft",        "BOOL",             BOOL_CHOICES,   "run the FFT and post-processing on the GPU" },
+    { "setavgframes",       "FRAMES",           NULL,           "frames to average over" },
+    { "setavgwindow",       "BOOL",             BOOL_CHOICES,   "apply a window function when averaging" },
+    { "setgravitystep",     "STEP",             NULL,           "gravity falloff per second" },
+    { "setsmoothpass",      "BOOL",             BOOL_CHOICES,   "enable the smoothing pass" },
+    { "setsmoothfactor",    "FACTOR",           NULL,           "smoothing factor" },
+    { "setsmooth",          "FACTOR",           NULL,           "smoothing amount" },
+    { "setsmoothratio",     "RATIO",            NULL,           "smoothing ratio" },
+    { "setinterpolate",     "BOOL",             BOOL_CHOICES,   "interpolate audio frames (smoother at low UPS)" },
+    { "setfftscale",        "SCALE",            NULL,           "FFT output scale" },
+    { "setfftcutoff",       "CUTOFF",           NULL,           "FFT frequency cutoff" },
+    { "timecycle",          "SECONDS",          NULL,           "period of the time uniform" },
+    { "transform",          "UNIFORM NAME",     NULL,           "apply a transform to an audio uniform (shaders)" },
+    { "uniform",            "SOURCE NAME",      NULL,           "bind a built-in value to a uniform (shaders)" },
+};
+
+#define ARRAY_LEN(a) (sizeof(a) / sizeof((a)[0]))
+
+const char* const cli_list_kinds[] = {
+    "modules", "requests", "backends", "audio", "types", "entries", "options", NULL
+};
+
+/* Options, in help order. `arg` is the metavariable; `opt_arg` marks an
+   optional argument, which getopt only accepts attached (`--pipe=fg`). */
+struct cli_option {
+    char        short_name;
+    const char* long_name;
+    const char* arg;
+    bool        opt_arg;
+    const char* desc;
+};
+
+static const struct cli_option cli_options[] = {
+    { 'h',  "help",        NULL,           false, "show this help message and exit" },
+    { 'V',  "version",     NULL,           false, "show the version and exit" },
+    { 'v',  "verbose",     NULL,           false, "print backend, shader and audio details" },
+    { 'd',  "desktop",     NULL,           false, "run as a desktop window for the detected WM" },
+    { 'r',  "request",     "REQUEST",      false, "evaluate REQUEST after rc.glsl (repeatable)" },
+    { 'm',  "force-mod",   "MODULE",       false, "load MODULE instead of #request mod" },
+    { 'e',  "entry",       "FILE",         false, "entry file to load instead of rc.glsl" },
+    { 'b',  "backend",     "BACKEND",      false, "window backend (see backends)" },
+    { 'a',  "audio",       "AUDIO",        false, "audio input backend (see backends)" },
+    { 'p',  "pipe",        "BIND[:TYPE]",  true,  "read @BIND from stdin as 'BIND = value'" },
+    { 'i',  "stdin",       "TYPE",         true,  "deprecated, use --pipe" },
+    { 'C',  "copy-config", NULL,           false, "copy the installed config to edit it" },
+    { '\0', "color",       "WHEN",         false, "auto, always or never (default auto)" },
+    { '\0', "list",        "KIND",         false, "list modules, requests, ... (see glava(1))" },
+    { '\0', "completion",  "SHELL",        false, "print the zsh, bash or fish completion" },
+};
+
+/* Colors match the other njhoffman CLIs (argparse-style help) */
+struct palette {
+    const char* heading;
+    const char* prog;
+    const char* short_opt;
+    const char* long_opt;
+    const char* metavar;
+    const char* value;
+    const char* dim;
+    const char* reset;
+};
+
+static const struct palette palette_color = {
+    .heading   = "\033[1;34m",
+    .prog      = "\033[1;35m",
+    .short_opt = "\033[1;32m",
+    .long_opt  = "\033[1;36m",
+    .metavar   = "\033[32m",
+    .value     = "\033[33m",
+    .dim       = "\033[2m",
+    .reset     = "\033[0m",
+};
+
+static const struct palette palette_plain = {
+    "", "", "", "", "", "", "", ""
+};
+
+bool cli_parse_color(const char* arg, enum cli_color* out) {
+    if      (!strcmp(arg, "auto"))   *out = CLI_COLOR_AUTO;
+    else if (!strcmp(arg, "always")) *out = CLI_COLOR_ALWAYS;
+    else if (!strcmp(arg, "never"))  *out = CLI_COLOR_NEVER;
+    else return false;
+    return true;
+}
+
+bool cli_use_color(enum cli_color mode, FILE* stream) {
+    switch (mode) {
+        case CLI_COLOR_ALWAYS: return true;
+        case CLI_COLOR_NEVER:  return false;
+        default: break;
+    }
+    const char* force = getenv("FORCE_COLOR");
+    if (force && *force) return true;
+    const char* no = getenv("NO_COLOR");
+    if (no && *no) return false;
+    return isatty(fileno(stream));
+}
+
+/* Window backends compiled into this build, in preference order */
+static size_t window_backends(const char** names, const char** def) {
+    size_t n = 0;
+    *def = NULL;
+    #ifdef GLAVA_GLX
+    names[n++] = "glx";
+    if (getenv("DISPLAY")) *def = "glx";
+    #endif
+    #ifdef GLAVA_GLFW
+    names[n++] = "glfw";
+    if (!*def) *def = "glfw";
+    #endif
+    return n;
+}
+
+/* Modules: directories in the shader paths holding at least `1.frag`.
+   The user directory shadows the system one, as at load time. */
+#define MAX_MODULES 128
+
+struct module_entry {
+    char name[256];
+    const char* origin;
+};
+
+static int module_cmp(const void* a, const void* b) {
+    return strcmp(((const struct module_entry*) a)->name, ((const struct module_entry*) b)->name);
+}
+
+static size_t find_modules(const struct cli_paths* paths, struct module_entry* out) {
+    const char* dirs[]    = { paths->user, paths->system };
+    const char* origins[] = { "user", "system" };
+    size_t n = 0;
+    for (size_t d = 0; d < 2; ++d) {
+        if (!dirs[d]) continue;
+        DIR* dir = opendir(dirs[d]);
+        if (!dir) continue;
+        struct dirent* e;
+        while ((e = readdir(dir)) != NULL && n < MAX_MODULES) {
+            if (e->d_name[0] == '.' || strlen(e->d_name) >= sizeof(out->name))
+                continue;
+            size_t sz = strlen(dirs[d]) + strlen(e->d_name) + 9;
+            char frag[sz];
+            snprintf(frag, sz, "%s/%s/1.frag", dirs[d], e->d_name);
+            struct stat st;
+            if (stat(frag, &st) || !S_ISREG(st.st_mode))
+                continue;
+            bool dup = false;
+            for (size_t t = 0; t < n; ++t)
+                if (!strcmp(out[t].name, e->d_name)) { dup = true; break; }
+            if (dup) continue;
+            strcpy(out[n].name, e->d_name);
+            out[n].origin = origins[d];
+            ++n;
+        }
+        closedir(dir);
+    }
+    qsort(out, n, sizeof(*out), module_cmp);
+    return n;
+}
+
+/* True when `path` contains a `#request mod` line: entry files select a
+   module, included parameter files (smooth_parameters.glsl) do not. */
+static bool selects_module(const char* path) {
+    FILE* in = fopen(path, "r");
+    if (!in) return false;
+    char line[512];
+    bool found = false;
+    while (!found && fgets(line, sizeof(line), in)) {
+        const char* p = line;
+        while (*p == ' ' || *p == '\t') ++p;
+        if (strncmp(p, "#request", 8)) continue;
+        p += 8;
+        while (*p == ' ' || *p == '\t') ++p;
+        found = !strncmp(p, "mod", 3) && (p[3] == ' ' || p[3] == '\t');
+    }
+    fclose(in);
+    return found;
+}
+
+/* Entry files: *.glsl at the top of the shader paths that select a module,
+   except module configs (NAME.glsl next to a NAME/ module) and env_*.glsl. */
+static void list_entries(FILE* f, const struct cli_paths* paths) {
+    const char* dirs[] = { paths->user, paths->system };
+    char seen[64][256];
+    size_t n = 0;
+    for (size_t d = 0; d < 2; ++d) {
+        if (!dirs[d]) continue;
+        DIR* dir = opendir(dirs[d]);
+        if (!dir) continue;
+        struct dirent* e;
+        while ((e = readdir(dir)) != NULL && n < 64) {
+            size_t len = strlen(e->d_name);
+            if (len < 6 || len >= 256 || strcmp(e->d_name + len - 5, ".glsl")
+                || !strncmp(e->d_name, "env_", 4))
+                continue;
+            size_t sz = strlen(dirs[d]) + len + 2;
+            char mod[sz];
+            snprintf(mod, sz, "%s/%.*s", dirs[d], (int) (len - 5), e->d_name);
+            struct stat st;
+            if (!stat(mod, &st) && S_ISDIR(st.st_mode))
+                continue;
+            snprintf(mod, sz, "%s/%s", dirs[d], e->d_name);
+            if (!selects_module(mod))
+                continue;
+            bool dup = false;
+            for (size_t t = 0; t < n; ++t)
+                if (!strcmp(seen[t], e->d_name)) { dup = true; break; }
+            if (dup) continue;
+            strcpy(seen[n++], e->d_name);
+            fprintf(f, "%s\t%s\n", e->d_name, d == 0 ? "user" : "system");
+        }
+        closedir(dir);
+    }
+}
+
+bool cli_list(FILE* f, const char* kind, const char* audio_default,
+              const struct cli_paths* paths) {
+    if (!strcmp(kind, "modules")) {
+        struct module_entry mods[MAX_MODULES];
+        size_t n = find_modules(paths, mods);
+        for (size_t t = 0; t < n; ++t)
+            fprintf(f, "%s\t%s\n", mods[t].name, mods[t].origin);
+    } else if (!strcmp(kind, "requests")) {
+        for (size_t t = 0; t < ARRAY_LEN(cli_requests); ++t) {
+            const struct cli_request* r = &cli_requests[t];
+            fprintf(f, "%s\t%s\t%s\t%s\n", r->name, r->args, r->choices ? r->choices : "", r->desc);
+        }
+    } else if (!strcmp(kind, "backends")) {
+        const char* names[2], * def;
+        size_t n = window_backends(names, &def);
+        for (size_t t = 0; t < n; ++t)
+            fprintf(f, "%s\t%s\n", names[t], def && !strcmp(def, names[t]) ? "default" : "");
+    } else if (!strcmp(kind, "audio")) {
+        for (size_t t = 0; t < audio_impls_idx; ++t)
+            fprintf(f, "%s\t%s\n", audio_impls[t]->name,
+                    !strcmp(audio_impls[t]->name, audio_default) ? "default" : "");
+    } else if (!strcmp(kind, "types")) {
+        for (size_t t = 0; bind_types[t].n != NULL; ++t)
+            if (bind_types[t].i != STDIN_TYPE_NONE)
+                fprintf(f, "%s\n", bind_types[t].n);
+    } else if (!strcmp(kind, "entries")) {
+        list_entries(f, paths);
+    } else if (!strcmp(kind, "options")) {
+        for (size_t t = 0; t < ARRAY_LEN(cli_options); ++t) {
+            const struct cli_option* o = &cli_options[t];
+            char s[3] = { '-', o->short_name, '\0' };
+            fprintf(f, "--%s\t%s\t%s\t%s\n", o->long_name, o->short_name ? s : "",
+                    o->arg ? (o->opt_arg ? "optional" : "required") : "none", o->desc);
+        }
+    } else
+        return false;
+    return true;
+}
+
+bool cli_completion(FILE* f, const char* shell) {
+    const char* script = NULL;
+    if      (!strcmp(shell, "zsh"))  script = completion_zsh;
+    else if (!strcmp(shell, "bash")) script = completion_bash;
+    else if (!strcmp(shell, "fish")) script = completion_fish;
+    if (!script) return false;
+    fputs(script, f);
+    return true;
+}
+
+/* Join `names` with ", " into `buf`, marking `def` */
+static void join_names(char* buf, size_t sz, const char** names, size_t n, const char* def,
+                       const struct palette* c) {
+    size_t at = 0;
+    buf[0] = '\0';
+    for (size_t t = 0; t < n && at < sz; ++t) {
+        at += snprintf(buf + at, sz - at, "%s%s%s%s%s", t ? ", " : "", c->value, names[t], c->reset,
+                       def && !strcmp(def, names[t]) ? " (default)" : "");
+    }
+}
+
+void cli_print_help(FILE* f, bool color, const char* audio_default,
+                    const struct cli_paths* paths) {
+    const struct palette* c = color ? &palette_color : &palette_plain;
+
+    fprintf(f, "%susage: %s%sglava%s", c->heading, c->reset, c->prog, c->reset);
+    for (size_t t = 0; t < ARRAY_LEN(cli_options); ++t) {
+        const struct cli_option* o = &cli_options[t];
+        if (!o->short_name || o->short_name == 'i') continue;
+        if (o->arg && o->opt_arg)
+            fprintf(f, " [%s-%c%s[%s%s%s]]", c->short_opt, o->short_name, c->reset,
+                    c->metavar, o->arg, c->reset);
+        else if (o->arg)
+            fprintf(f, " [%s-%c%s %s%s%s]", c->short_opt, o->short_name, c->reset,
+                    c->metavar, o->arg, c->reset);
+        else
+            fprintf(f, " [%s-%c%s]", c->short_opt, o->short_name, c->reset);
+        /* wrap the usage line after -e, aligned under the first option */
+        if (o->short_name == 'e')
+            fprintf(f, "\n            ");
+    }
+    fprintf(f, "\n\n"
+            "Audio spectrum visualizer for X11: draws PulseAudio or MPD FIFO input with\n"
+            "OpenGL shader modules, as a window or on the desktop.\n\n");
+
+    fprintf(f, "%soptions:%s\n", c->heading, c->reset);
+    const int col = 30;
+    for (size_t t = 0; t < ARRAY_LEN(cli_options); ++t) {
+        const struct cli_option* o = &cli_options[t];
+        int w = 2;
+        fputs("  ", f);
+        if (o->short_name) {
+            fprintf(f, "%s-%c%s, ", c->short_opt, o->short_name, c->reset);
+        } else
+            fputs("    ", f);
+        w += 4;
+        fprintf(f, "%s--%s%s", c->long_opt, o->long_name, c->reset);
+        w += 2 + (int) strlen(o->long_name);
+        if (o->arg) {
+            const char* sep = "=";
+            if (o->opt_arg)
+                fprintf(f, "[%s%s%s%s%s]", sep, c->metavar, o->arg, c->reset, "");
+            else
+                fprintf(f, "%s%s%s%s", sep, c->metavar, o->arg, c->reset);
+            w += (int) strlen(o->arg) + 1 + (o->opt_arg ? 2 : 0);
+        }
+        if (w >= col - 1) {
+            fprintf(f, "\n%*s", col, "");
+        } else
+            fprintf(f, "%*s", col - w, "");
+        fprintf(f, "%s\n", o->desc);
+    }
+
+    const char* names[4], * def;
+    char buf[512];
+    fprintf(f, "\n%sbackends:%s\n", c->heading, c->reset);
+    size_t n = window_backends(names, &def);
+    join_names(buf, sizeof(buf), names, n, def, c);
+    fprintf(f, "  %swindow%s   %s\n", c->short_opt, c->reset, buf);
+    n = 0;
+    for (size_t t = 0; t < audio_impls_idx && n < 4; ++t)
+        names[n++] = audio_impls[t]->name;
+    join_names(buf, sizeof(buf), names, n, audio_default, c);
+    fprintf(f, "  %saudio%s    %s\n", c->short_opt, c->reset, buf);
+
+    struct module_entry mods[MAX_MODULES];
+    size_t mn = find_modules(paths, mods);
+    if (mn > 0) {
+        fprintf(f, "  %smodules%s  ", c->short_opt, c->reset);
+        int w = 11;
+        for (size_t t = 0; t < mn; ++t) {
+            int len = (int) strlen(mods[t].name) + (t + 1 < mn ? 2 : 0);
+            if (w + len > 80) { fprintf(f, "\n           "); w = 11; }
+            fprintf(f, "%s%s%s%s", c->value, mods[t].name, c->reset, t + 1 < mn ? ", " : "");
+            w += len;
+        }
+        fputc('\n', f);
+    }
+
+    fprintf(f, "\n%sexamples:%s\n", c->heading, c->reset);
+    static const char* const examples[][2] = {
+        { "glava -d",                              "run on the desktop" },
+        { "glava -m radial",                       "use the radial module" },
+        { "glava -r 'setgeometry 0 0 1920 1080'",  "override a request" },
+        { "glava -a fifo -r 'setsource /tmp/mpd.fifo'", "MPD's FIFO output" },
+        { "echo 'fg = #ff0000' | glava --pipe=fg", "set @fg from stdin" },
+        { "glava --list=requests",                 "all requests and their values" },
+        { "glava -C",                              "copy the config to edit it" },
+    };
+    for (size_t t = 0; t < ARRAY_LEN(examples); ++t)
+        fprintf(f, "  %-44s %s%s%s\n", examples[t][0], c->dim, examples[t][1], c->reset);
+
+    fprintf(f, "\nconfig: %s/rc.glsl (glava -C creates it), defaults in %s;\n"
+            "send SIGUSR1 to reload; see glava(1).\n",
+            paths->user ? paths->user : "~/.config/glava",
+            paths->system ? paths->system : "/etc/xdg/glava");
+}
