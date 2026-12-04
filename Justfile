@@ -2,6 +2,8 @@
 #   build-dev/    standalone debug build for running from the checkout and for tests
 #   build-bench/  standalone release build that the benchmark measures
 #   build/        release build that `just install` installs into ~/.local
+set positional-arguments := true
+
 dev := "build-dev"
 bench := "build-bench"
 rel := "build"
@@ -22,17 +24,17 @@ test *ARGS: build
     #!/usr/bin/env sh
     export GLAVA="$(pwd -P)/{{ dev }}/glava" SRCDIR="$(pwd -P)"
     if command -v test-progress >/dev/null 2>&1; then
-        exec test-progress run -- bats {{ ARGS }} tests/
+        exec test-progress run -- bats "$@" tests/
     fi
-    exec bats {{ ARGS }} tests/
+    exec bats "$@" tests/
 
 # benchmark every module (opens a window per run; keep it visible) and append to bench/results/
 bench *ARGS: bench-build
-    python3 bench/glava_bench.py run --glava {{ bench }}/glava {{ ARGS }}
+    python3 bench/glava_bench.py run --glava {{ bench }}/glava "$@"
 
 # benchmark and store the result as this machine's baseline
 bench-baseline *ARGS: bench-build
-    python3 bench/glava_bench.py run --glava {{ bench }}/glava --baseline {{ ARGS }}
+    python3 bench/glava_bench.py run --glava {{ bench }}/glava --baseline "$@"
 
 # newest benchmark result vs this machine's baseline (exit 1 on a regression)
 bench-compare:
@@ -40,7 +42,7 @@ bench-compare:
 
 # one metric over the recorded benchmark runs: `just bench-history bars --metric frame_ms.p99`
 bench-history *ARGS:
-    python3 bench/glava_bench.py history {{ ARGS }}
+    python3 bench/glava_bench.py history "$@"
 
 # configure and compile build-bench (standalone, release)
 bench-build:
@@ -57,7 +59,7 @@ lint:
 
 # run glava from the checkout (standalone builds find shaders through ../shaders/glava)
 run *ARGS: build
-    cd glava && ../{{ dev }}/glava {{ ARGS }}
+    cd glava && ../{{ dev }}/glava "$@"
 
 # GLava's render test (debug builds; fails on NVIDIA, see TODO.md)
 render-test: build
