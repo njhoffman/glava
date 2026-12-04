@@ -33,7 +33,10 @@ BENCH_DIR = os.path.join(ROOT, 'bench')
 SCHEMA = 1
 
 SAMPLE_RATE = 44100
-CHUNK = 1024  # stereo frames per write
+# Stereo frames per write: one glava FIFO read (setsamplesize 1024 = 256 stereo
+# frames). Larger bursts make the FIFO backend's adaptive poll timeout fire
+# between bursts and push silent updates, which makes UPS and frame times noisy.
+CHUNK = 256
 
 # Tolerances for `compare`: (metric, direction, percent). Direction +1 means
 # higher is better. Tail latencies and startup are noisier, so they get more room.
@@ -81,7 +84,7 @@ class SignalWriter(threading.Thread):
         super().__init__(daemon=True)
         self.path = path
         self.stop = threading.Event()
-        self.chunks = [signal_chunk(i) for i in range(64)]  # ~1.5 s loop, precomputed
+        self.chunks = [signal_chunk(i) for i in range(256)]  # ~1.5 s loop, precomputed
 
     def run(self):
         try:

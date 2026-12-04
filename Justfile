@@ -47,6 +47,8 @@ bench-history *ARGS:
 # configure and compile build-bench (standalone, release)
 bench-build:
     @test -f {{ bench }}/build.ninja || meson setup {{ bench }} -Dstandalone=true -Ddisable_obs=true --buildtype=release
+    @# the version string comes from git describe at configure time
+    @meson setup --reconfigure {{ bench }} >/dev/null
     ninja -C {{ bench }}
 
 # shellcheck the bash scripts, check the zsh script parses, and lint the man page
