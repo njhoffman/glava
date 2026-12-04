@@ -31,11 +31,15 @@ just bench-baseline      # measure and make the result this machine's baseline
 | `cpu_pct` | process CPU time (all threads) / wall time while measuring; 100 = one core | lower |
 | `ups` | audio updates per second; bounded by the signal rate and `setsamplesize`, so it should stay constant | n/a |
 | `first_frame_ms` | `glava_entry` start to the first rendered frame: shader compile, window and context creation | lower |
-| `spread_pct` | (max - min) / median fps across runs; over 10% means the result is noisy | lower |
+| `spread_pct` | (max - min) / median fps across runs; `compare` reports modules over 15% as noisy | lower |
 | `skipped` | frames not rendered because the window was hidden; any skip makes the run unreliable | 0 |
 
 `compare` flags a metric as a regression when it is worse than the baseline by more than its
-tolerance: fps and p50 10%, p95 20%, p99 25%, CPU 15%, first frame 20% (`TOLERANCES` in the script).
+tolerance: fps 12%, p50 10%, p95 20%, p99 35%, CPU 15%, first frame 35% (`TOLERANCES` in the
+script). They come from two full runs of the same commit, which differed by up to: fps 7.8%,
+p50 3.5%, p95 9.2%, p99 30%, CPU 1.9%, first frame 24%. A change smaller than that cannot be
+told apart from noise with 5 runs; use `--runs 10` (or more) to look for smaller effects, and
+confirm a flagged regression by running again before acting on it.
 
 ## Machines
 

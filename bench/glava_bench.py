@@ -39,15 +39,18 @@ SAMPLE_RATE = 44100
 CHUNK = 256
 
 # Tolerances for `compare`: (metric, direction, percent). Direction +1 means
-# higher is better. Tail latencies and startup are noisier, so they get more room.
+# higher is better. Set from two baselines of the same commit (GTX 960, 5 runs
+# each): fps moved up to 7.8%, p50 3.5%, p95 9.2%, p99 30%, cpu 1.9%, first
+# frame 24%, so tail latency and startup get the most room.
 TOLERANCES = [
-    ('fps',            +1, 10.0),
+    ('fps',            +1, 12.0),
     ('frame_ms.p50',   -1, 10.0),
     ('frame_ms.p95',   -1, 20.0),
-    ('frame_ms.p99',   -1, 25.0),
+    ('frame_ms.p99',   -1, 35.0),
     ('cpu_pct',        -1, 15.0),
-    ('first_frame_ms', -1, 20.0),
+    ('first_frame_ms', -1, 35.0),
 ]
+NOISY_SPREAD = 15.0  # fps spread across runs (percent) above which a module is reported as noisy
 
 
 # signal
@@ -379,9 +382,9 @@ def cmd_compare(args):
         name = module if module != last else ''
         print(f'{name:<8} {metric:<15} {b:10.3f} -> {c:10.3f}  {delta:+7.1f}%  {paint(code, status)}')
         last = module
-    noisy = [m for m, v in current['modules'].items() if v.get('spread_pct', 0) > 10]
+    noisy = [m for m, v in current['modules'].items() if v.get('spread_pct', 0) > NOISY_SPREAD]
     if noisy:
-        print('noisy runs (fps spread > 10%): {}; rerun with more --runs'.format(', '.join(noisy)))
+        print(f"noisy runs (fps spread > {NOISY_SPREAD:g}%): {', '.join(noisy)}; rerun with more --runs")
     print(f"{regressions} regression{'' if regressions == 1 else 's'}")
     return 1 if args.check and regressions else 0
 
