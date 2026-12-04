@@ -1,50 +1,133 @@
 # TODO
 
 Open work for the njhoffman/glava fork of jarcode-foss/glava (upstream master `6fc0e32`, last upstream commit 2021-06-17).
+`upstream #N` refers to https://github.com/jarcode-foss/glava/issues/N (issues and PRs share the numbering).
+Upstream scanned 2026-12-04: 216 issues (92 open), 45 PRs (7 open), 70 forks (7 with commits ahead).
 Reviewed: 2026-12-04
 
-## 1. glava
+## 1. Build
 
-- [ ] **Fresh build fails on current GCC.** (p1) [bug] glfft uses stdio/errno without including them
-    `glfft/glfft_gl_interface.hpp` calls `vfprintf`, `fprintf`, `stdout`, `stderr` and `errno` but only includes
-    `time.h`, `stdarg.h`, `stdlib.h`, `string.h`, `error.h`; older libstdc++ pulled them in transitively, GCC 13+ does not.
-    `meson setup b -Ddisable_obs=true && ninja -C b` stops with "'stdout' was not declared in this scope".
-    Fix: add `#include <stdio.h>` and `#include <errno.h>` to the `extern "C"` block.
+- [ ] **Fresh build fails on current GCC: glfft headers.** (p1) [bug] glfft uses stdio/errno/std::logic_error without including them
+    `glfft/glfft_gl_interface.hpp` uses `vfprintf`, `fprintf`, `stdout`, `stderr`, `errno` but includes only
+    `time.h`, `stdarg.h`, `stdlib.h`, `string.h`, `error.h`; `glfft/glfft_wisdom.cpp`/`glfft_common.hpp` need `<stdexcept>`.
+    Fails with "'stdout' was not declared in this scope" (upstream #162, #179, #181, #213, #228, #232, #251).
+    Fix: add `<stdio.h>`, `<errno.h>` in the `extern "C"` block and `<stdexcept>` in `glfft_common.hpp`
+    (same as upstream PRs #263, #185, #171 and fork Teenarp2003/glava-wayland `23ae022`).
+- [ ] **Link fails on GCC 10+: glava_abort defined in a header.** (p1) [bug] `glava/glava.h` defines, not declares, two globals
+    `void (*glava_abort)(void)` and `void (*glava_return)(void)` lack `extern`, so every includer defines them and
+    `-fno-common` (GCC 10 default) gives "multiple definition of glava_abort" (upstream #255, #184, #193, #223).
+    Fix: add `extern` in `glava.h`, keep the definitions in `glava.c` (upstream PRs #260, #263, #185).
+    Do not use the `static` variant from PR #171: it gives each file its own pointer and drops the exported
+    (`visibility("default")`) hook that embedders like the OBS plugin are meant to override.
 - [ ] **Default meson setup fails without libobs.** (p2) [bug] `disable_obs` defaults to false
-    `meson_options.txt` enables the OBS plugin by default, so a plain `meson setup build` errors with
-    "C shared or static library 'obs' not found" on any machine without OBS headers. Make it a `feature` option
-    (`auto`) or default `disable_obs` to true, matching how `disable_config` already defaults to true.
-- [ ] **-std=c++11 passed as a C argument.** (p3) [chore] `meson.build:84` and `:98` put it in `c_args`
-    Produces "command-line option '-std=c++11' is valid for C++/ObjC++ but not for C" for every C file.
-    Move it to `cpp_args` (or `default_options: ['cpp_std=c++11']`).
-- [ ] **Meson deprecations.** (p3) [chore] `run_command` without `check:`, `meson.source_root()`
-    Meson 1.10 warns on both. Add `check: true` (or `false` where failure is expected, e.g. `git describe`
-    outside a clone), replace `meson.source_root()` with `meson.project_source_root()`, and set `meson_version`.
-    The `run_command('find', ...)` source globbing (`meson.build:82`, `:89`) also defeats reconfigure-on-new-file;
-    list sources explicitly.
-- [ ] **Unchecked read() in FIFO input.** (p3) [bug] `glava/fifo.c:81` ignores the return value
-    The drain read in the `default:` branch discards errors and EOF (a closed MPD FIFO would spin).
-    Check for `-1`/`0` and handle EINTR/EOF; this is also the only `-Wunused-result` warning in the build.
+    A plain `meson setup build` errors with "C shared or static library 'obs' not found" (upstream #205).
+    Make it a `feature` option defaulting to `auto`, or default `disable_obs` to true.
+- [ ] **Modernize meson.build.** (p2) [refactor] port upstream PR #202 (QuLogic, also merged in the GitLab fork)
+    Uses `dependency('libpulse')`/`glfw3` (pkg-config, fixes FreeBSD and non-standard prefixes: upstream #170, #252),
+    positive option names (`obs`, `glx`, `glfw`, `config-tool`), `cpp_std=c++11` instead of `-std=c++11` in `c_args`
+    (silences "valid for C++/ObjC++ but not for C" on every C file), `include_directories` instead of `meson.source_root()`,
+    and `gnu_symbol_visibility: 'hidden'`. Renaming options breaks existing build scripts; keep the old names as
+    deprecated aliases or note it in the CHANGELOG. Also add `check:` to `run_command`, set `meson_version`, and replace
+    the `run_command('find', ...)` source globs (`meson.build:82`, `:89`) with explicit lists.
 - [ ] **Version string for fork builds.** (p2) [chore] version comes from `git describe --tags`
-    `meson.build:4` yields `v1.6.3-90-g6fc0e32` and an empty string in a tarball. Decide the fork's version
-    scheme (see CHANGELOG.md) and give meson a fallback when `git describe` fails.
+    Decided: continue upstream numbering, first fix release is `v1.7.0`. `meson.build:4` returns an empty string
+    outside a git clone (tarballs, AUR `makepkg` with shallow clones); fall back to a literal version.
 - [ ] **No CI.** (p2) [test] nothing builds the project on push
-    Add a GitHub Actions workflow that builds with `-Ddisable_obs=true` on gcc and clang, and runs
-    `glava --run-tests` under Xvfb with Mesa llvmpipe if the test mode works with software GL.
+    GitHub Actions: build with `-Ddisable_obs=true` on gcc and clang (current Ubuntu and Arch containers, since
+    every reported breakage is a newer-toolchain one), then `glava --run-tests` under Xvfb with Mesa llvmpipe if it works.
+- [ ] **Static analysis findings.** (p2) [bug] upstream #149 (scan-build)
+    Leaks of `buf` and `bind_header` around `glava/render.c:325-329`; `realloc` at `render.c:1254` sized with the wrong type.
+    Re-run `scan-build` and `-fsanitize=address,undefined` once the build is fixed; line numbers have moved.
+- [ ] **Unchecked read() in FIFO input.** (p3) [bug] `glava/fifo.c:81` ignores the return value
+    The drain read discards errors and EOF (a closed MPD FIFO would spin). Handle `-1`/EINTR and `0`.
 - [ ] **Replace legacy Makefile.** (p3) [refactor] the compatibility `Makefile` wipes `build/` on any state change
-    It also uses bash `[[` under make's default `/bin/sh`. Either drop it or reduce it to thin meson/ninja targets.
-- [ ] **CPU FFT path still in render.c.** (p3) [refactor] `glava/render.c:2176` marked for replacement by GLSL FFT
-    GLFFT is already vendored; check whether the CPU path is still needed as a fallback for GL < 4.3 before removing.
+    It uses bash `[[` under make's default `/bin/sh`. Drop it or reduce it to thin meson/ninja targets.
+- [ ] **Uninstall target.** (p3) [chore] no way to uninstall (upstream #239, PR #246 added a script)
+    Document `ninja -C build uninstall` (meson provides it) instead of a custom script.
+
+## 2. Runtime bugs
+
+- [ ] **Use after free in rd_new / glsl_ext.** (p1) [bug] upstream #150, causes upstream #147 (`-m <module>` segfaults)
+    `struct glsl_ext` in `rd_new` (`glava/render.c`) is reused after `ext_free` (`glava/glsl_ext.c`) frees its buffers;
+    valgrind reports it. Fix the ownership, or at least NULL the freed pointers in `ext_free`.
+    Workaround upstream suggested: `--request="mod bars"` instead of `-m bars`.
+- [ ] **time uniform cannot be bound.** (p2) [bug] upstream #139
+    `glava/render.c:657` declares `{ .name = "time", ..., .src_type = SRC_SCREEN }`; it should be `SRC_TIME`, which the
+    switch at `render.c:2329` already handles. One-line fix; enables animated shaders.
+- [ ] **Crash without GL_NV_texture_barrier.** (p2) [bug] upstream PR #143
+    `glava/render.c:2217` calls `glTextureBarrierNV()` unconditionally; NULL on drivers without the extension.
+    Guard it (PR #143), and prefer `glTextureBarrier` (GL 4.5 core) when available.
+- [ ] **Swap interval ignored on Mesa/AMDGPU.** (p2) [bug] upstream #144
+    `glava/glx_wcb.c:504-537` only tries `glXSwapIntervalEXT`; add `glXSwapIntervalMESA` (and `SGI`) fallbacks so
+    `setswap`/vsync works on Mesa.
+- [ ] **Segfault when no usable GLX visual.** (p2) [bug] upstream #173, #141, #174 (GLXBadFBConfig)
+    Immediate segfault over remote X, in VMs, and on some drivers instead of an error message. Check FBConfig and
+    context creation results in `glava/glx_wcb.c` and exit with a clear message.
+- [ ] **Custom modules fail with "#version must appear on the first line".** (p2) [bug] upstream #261
+    Built-in modules compile; user modules in `~/.config/glava/<mod>/` fail. Likely the `glsl_ext.c` preprocessor
+    emits something before the user's own `#version` (GLava injects its own header at `render.c:316`). Reproduce and
+    either strip a user `#version` or document that modules must not declare one.
+- [ ] **setmirror has no effect in bars.** (p3) [bug] upstream #207
+    `#request setmirror true` still renders both channels in `bars`. Check `shaders/glava/bars*` for the mirror path.
+- [ ] **Gradient colors via --pipe.** (p3) [bug] upstream #227
+    `--pipe=fg --pipe=bg` with a gradient fails; reproduce and document the supported way, or fix the binding.
+- [ ] **Edge padding with bars.** (p3) [bug] upstream #215, #200, #168
+    Full-width geometry leaves a gap at the left/right screen edges; bar count/width rounding in the bars shader.
+- [ ] **Alpha tied to color brightness.** (p3) [bug] upstream #198
+    Likely premultiplied-alpha handling in the final blend; check against `setopacity "native"`.
+- [ ] **Desktop mode invisible on some WMs.** (p3) [bug] upstream #258, #199, #201, #238, #157, #4
+    `--desktop` window not visible or not transparent (KWin, Openbox xroot, Deepin). Collect per-WM fixes into `env_*.glsl`.
+- [ ] **Pulse capture side effects.** (p3) [bug] upstream #158, #63, #262
+    Reports of altered mic sample rate, UPS near zero on Bluetooth A2DP, and audio crackle when the GPU is loaded.
+    Upstream planned `PA_STREAM_ADJUST_LATENCY` with server-confirmed buffer attrs in `glava/pulse_input.c` (#63).
+- [ ] **Idle CPU usage.** (p3) [perf] upstream #189, #180
+    ~10-30% CPU with no audio or when covered. Sleep when the input is silent (closed upstream PRs #48/#49 tried this)
+    and lower the default sample rate.
+
+## 3. Features
+
+- [ ] **Wayland backend.** (p2) [feature] upstream #250, #257, #244
+    Fork Teenarp2003/glava-wayland (10 commits, 2026-06) adds `glava/wayland_wcb.c` with wlr-layer-shell
+    (background layer, input passthrough), plus `docs/WAYLAND.md` and a pywal contrib. Review it as the base rather than
+    starting over; it also carries the two GCC build fixes above. Click-through on Wayland (#257) comes with layer-shell.
+- [ ] **Native PipeWire input.** (p2) [feature] only PulseAudio and MPD FIFO inputs exist
+    Works today through pipewire-pulse; native capture would follow the default sink on change (upstream #21) and may
+    avoid the latency issues in #262.
+- [ ] **Select audio device on the command line.** (p2) [feature] upstream #210, #211, #21
+    Expose the `setsource` request as a CLI flag, and optionally follow default-sink changes (#21 has a script).
+- [ ] **JACK input.** (p3) [feature] upstream branch `jack_support_revision` (2018), fork deonspengler/glava
+    Both stalled; revisit only after a PipeWire input, which covers JACK clients too.
+- [ ] **Pick the monitor.** (p3) [feature] upstream #243; geometry percentages, upstream #146
+    Allow `setgeometry` relative to a named output (XRandR) and in percent.
+- [ ] **--define on the command line.** (p3) [feature] upstream #254
+    Like `--request`, but for `#define` overrides (colors etc.) without copying shader files.
+- [ ] **Shaders use STDIN color when piped.** (p3) [feature] upstream branch `shaders-accept-stdin-if-available` (4 commits)
+    `bars`, `circle`, `radial`, `wave` use piped color input when present. Small, self-contained; rebase onto master.
+- [ ] **Hide when silent.** (p3) [feature] upstream #177; pairs with idle CPU work above
+- [ ] **Respect XDG_CONFIG_DIRS.** (p3) [feature] upstream #140
+    System shaders path is fixed at build time (`SHADER_INSTALL_PATH`, `glava/glava.c:58`); search `$XDG_CONFIG_DIRS`
+    entries for `glava/` before the compiled-in default.
+- [ ] **Shader ideas from upstream.** (p3) [feature] mirrored/split bars (#191, #178), axis rotation (#217),
+    VU meter (#208), volume bloom (#204), auto color cycling (#169), alternate radial (#58)
 - [ ] **glava-config enable handling.** (p3) [feature] `glava-config/window.lua:684` leaves the enable toggle unhandled
-- [ ] **PipeWire input.** (p2) [feature] only PulseAudio and MPD FIFO inputs exist (`glava/pulse_input.c`, `glava/fifo.c`)
-    Works today through pipewire-pulse; a native PipeWire input would drop the libpulse dependency on modern desktops.
-- [ ] **Wayland support.** (p3) [feature] backends are X11-only (GLX, GLFW over X)
-    Runs under XWayland as a normal window, but desktop/background mode needs wlr-layer-shell on wlroots compositors.
+- [ ] **CPU FFT path still in render.c.** (p3) [refactor] `glava/render.c:2176` marked for replacement by GLSL FFT
+    Keep it if it is the fallback for GL < 4.3; otherwise remove.
 
-## 2. Docs
+## 4. Docs
 
-- [ ] **README points to upstream and dead image host.** (p3) [docs] `README.md` links jarcode-foss issues and wiki,
-    and the WM compatibility table uses `placehold.it` status images (16 of them), which no longer resolve.
-    Replace with plain text or Unicode markers; add a short fork note at the top.
+- [ ] **README points to upstream and a dead image host.** (p3) [docs] `README.md` links jarcode-foss issues and wiki
+    The WM compatibility table uses 16 `placehold.it` images that no longer resolve. Replace with text markers, add a
+    fork note, list qtile (#241), dwm (#212) and Hyprland results, and the NVIDIA hybrid-graphics workaround
+    `nvidia-settings -a "FSAAAppControlled=0"` (#165).
 - [ ] **Document build dependencies per distro.** (p3) [docs] README lists no package names
-    Needed: meson, ninja, libpulse, libX11, libXext, libXrender (GLX backend), a GL implementation; optional libglfw, libobs, and lua + lgi + luafilesystem for glava-config.
+    meson, ninja, libpulse, libX11, libXext, libXrender (GLX backend), a GL implementation; optional libglfw, libobs,
+    and lua + lgi + luafilesystem for glava-config. Fix the Debian package name (upstream PR #259: `liblua5.3-0`).
+- [ ] **Man page.** (p3) [docs] upstream #103; generate from `glava --help` plus the request list in `rc.glsl`.
+- [ ] **Bundle the upstream wiki.** (p3) [docs] configuration docs live only in the upstream GitHub wiki
+    Copy the relevant pages into `docs/` so the fork does not depend on upstream staying online.
+
+## 5. Other forks (reference)
+
+- [ ] **Compare with the GitLab maintenance fork.** (p3) [chore] gitlab.com/wild-turtles-publicly-release/glava/glava
+    Inactive since 2021-12-10; merged upstream PRs #143, #185, #202 (without original authorship, see upstream #218).
+    Cherry-pick from the original PR branches instead, so authors are kept.
