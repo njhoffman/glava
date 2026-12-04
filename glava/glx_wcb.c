@@ -151,6 +151,8 @@ typedef XID GLXPbuffer;
 
 typedef GLXContext (*glXCreateContextAttribsARBProc)(Display*, GLXFBConfig, GLXContext, Bool, const int*);
 typedef void       (*glXSwapIntervalEXTProc)        (Display*, GLXDrawable, int);
+typedef int        (*glXSwapIntervalMESAProc)       (unsigned int);
+typedef int        (*glXSwapIntervalSGIProc)        (int);
 
 GLXFBConfig*    (*glXChooseFBConfig)       (Display* dpy, int screen, const int* attribList, int* nitems);
 XVisualInfo*    (*glXGetVisualFromFBConfig)(Display* dpy, GLXFBConfig config);
@@ -162,6 +164,7 @@ void            (*glXSwapBuffers)          (Display* dpy, GLXDrawable drawable);
 void            (*glXDestroyContext)       (Display* dpy, GLXContext ctx);
 Bool            (*glXQueryVersion)         (Display* dpy, int* major, int* minor);
 GLXPixmap       (*glXCreateGLXPixmap)      (Display* dpy, XVisualInfo* vis, Pixmap pixmap);
+const char*     (*glXQueryExtensionsString)(Display* dpy, int screen);
 
 extern struct gl_wcb wcb_glx;
 
@@ -254,6 +257,7 @@ static void init(void) {
     resolve(glXDestroyContext);
     resolve(glXQueryVersion);
     resolve(glXCreateGLXPixmap);
+    resolve(glXQueryExtensionsString);
 
     intern(_MOTIF_WM_HINTS,    false);
     intern(WM_DELETE_WINDOW,   true);
@@ -353,6 +357,39 @@ static void process_events(struct glxwin* w) {
             default: break;
         }
     }
+}
+
+/* glXGetProcAddress returns non-NULL for any name on some drivers, so pick the
+   swap control extension from the GLX extension string. Mesa drivers (AMDGPU,
+   Intel) often expose only GLX_MESA_swap_control. GLX_SGI_swap_control cannot
+   disable vsync (interval 0 is an error), so it is only used for swap > 0. */
+static bool has_glx_ext(const char* exts, const char* name) {
+    size_t len = strlen(name);
+    for (const char* at = exts; exts && (at = strstr(at, name)); at += len) {
+        if ((at == exts || at[-1] == ' ') && (at[len] == ' ' || at[len] == '\0'))
+            return true;
+    }
+    return false;
+}
+
+static void set_swap_interval(GLXDrawable drawable) {
+    const char* exts = glXQueryExtensionsString(display, DefaultScreen(display));
+    if (has_glx_ext(exts, "GLX_EXT_swap_control")) {
+        glXSwapIntervalEXTProc f = (glXSwapIntervalEXTProc)
+            glXGetProcAddressARB((const GLubyte*) "glXSwapIntervalEXT");
+        if (f) { f(display, drawable, swap); return; }
+    }
+    if (has_glx_ext(exts, "GLX_MESA_swap_control")) {
+        glXSwapIntervalMESAProc f = (glXSwapIntervalMESAProc)
+            glXGetProcAddressARB((const GLubyte*) "glXSwapIntervalMESA");
+        if (f) { f((unsigned int) swap); return; }
+    }
+    if (swap > 0 && has_glx_ext(exts, "GLX_SGI_swap_control")) {
+        glXSwapIntervalSGIProc f = (glXSwapIntervalSGIProc)
+            glXGetProcAddressARB((const GLubyte*) "glXSwapIntervalSGI");
+        if (f) { f(swap); return; }
+    }
+    fprintf(stderr, "WARNING: no GLX swap control extension, ignoring setswap %d\n", swap);
 }
 
 static void* create_and_bind(const char* name, const char* class,
@@ -501,11 +538,8 @@ static void* create_and_bind(const char* name, const char* class,
     apply_clickthrough(w);
     
     glXCreateContextAttribsARBProc glXCreateContextAttribsARB = NULL;
-    glXSwapIntervalEXTProc glXSwapIntervalEXT = NULL;
     glXCreateContextAttribsARB = (glXCreateContextAttribsARBProc)
         glXGetProcAddressARB((const GLubyte*) "glXCreateContextAttribsARB");
-    glXSwapIntervalEXT = (glXSwapIntervalEXTProc)
-        glXGetProcAddressARB((const GLubyte*) "glXSwapIntervalEXT");
     
     if (!glXCreateContextAttribsARB) {
         fprintf(stderr, "glXGetProcAddressARB(\"glXCreateContextAttribsARB\"): failed\n");
@@ -534,7 +568,7 @@ static void* create_and_bind(const char* name, const char* class,
     
     GLXDrawable drawable = glXGetCurrentDrawable();
     
-    if (glXSwapIntervalEXT) glXSwapIntervalEXT(display, drawable, swap);
+    set_swap_interval(drawable);
 
     if (!transparent)
         XSelectInput(display, DefaultRootWindow(display), PropertyChangeMask);
