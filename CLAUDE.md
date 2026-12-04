@@ -36,19 +36,23 @@ ninja -C build
 ./build/glava -h                              # standalone builds only find shaders in-tree
 ```
 
-A fresh build currently fails on GCC 13+ (missing includes in `glfft/glfft_gl_interface.hpp`, see TODO.md); the existing `build/` predates that.
+Builds cleanly with GCC 15 since v1.7.0. The only remaining warnings are `-std=c++11` passed to C files, an unchecked `read()` in `fifo.c`, and an executable-stack link warning (all in TODO.md).
 
 The top-level `Makefile` is a legacy wrapper that wipes and reconfigures `build/` on every state change; prefer meson directly.
 `build/` is git-ignored; use a separate directory (e.g. `build-debug` with `--buildtype=debug`, which defines `GLAVA_DEBUG`) for experiments.
 
 ## Testing
 
-There is no unit test suite. The only automated check is GLava's render test:
+There is no unit test suite. The only automated check is GLava's render test, compiled in only for debug builds:
 
 ```sh
-meson setup build -Dstandalone=true -Ddisable_obs=true && ninja -C build
-./build/glava --run-tests        # renders shaders/glava/test with test_rc.glsl and checks pixel output
+meson setup build-debug -Dstandalone=true -Ddisable_obs=true --buildtype=debug && ninja -C build-debug
+cd glava && ../build-debug/glava --run-tests   # standalone looks for shaders at ../shaders/glava relative to the cwd
 ```
+
+It renders `shaders/glava/test` with `test_rc.glsl` to an offscreen GLX pixmap and checks pixel output. It currently fails
+on NVIDIA (BadMatch in X_GLXCreateGLXPixmap, see TODO.md), so on this machine verify by running the visualizer instead:
+`cd glava && timeout 6 ../build/glava -v` should print periodic `FPS:`/`UPS:` lines and exit 124.
 
 It needs a running X server and a working OpenGL context (GLFFT compute shaders need GL 4.3), so it cannot run headless without Xvfb plus a software GL (Mesa llvmpipe).
 A compile with zero new warnings is the baseline check for C changes.

@@ -7,13 +7,13 @@ Reviewed: 2026-12-04
 
 ## 1. Build
 
-- [ ] **Fresh build fails on current GCC: glfft headers.** (p1) [bug] glfft uses stdio/errno/std::logic_error without including them
+- [x] **Fresh build fails on current GCC: glfft headers.** (p1) [bug] glfft uses stdio/errno/std::logic_error without including them
     `glfft/glfft_gl_interface.hpp` uses `vfprintf`, `fprintf`, `stdout`, `stderr`, `errno` but includes only
-    `time.h`, `stdarg.h`, `stdlib.h`, `string.h`, `error.h`; `glfft/glfft_wisdom.cpp`/`glfft_common.hpp` need `<stdexcept>`.
+    `time.h`, `stdarg.h`, `stdlib.h`, `string.h`, `error.h`; `glfft/glfft_wisdom.cpp`/`glfft_common.hpp` need `<stdexcept>`, and GCC 15 also `<cstdint>`.
     Fails with "'stdout' was not declared in this scope" (upstream #162, #179, #181, #213, #228, #232, #251).
     Fix: add `<stdio.h>`, `<errno.h>` in the `extern "C"` block and `<stdexcept>` in `glfft_common.hpp`
     (same as upstream PRs #263, #185, #171 and fork Teenarp2003/glava-wayland `23ae022`).
-- [ ] **Link fails on GCC 10+: glava_abort defined in a header.** (p1) [bug] `glava/glava.h` defines, not declares, two globals
+- [x] **Link fails on GCC 10+: glava_abort defined in a header.** (p1) [bug] `glava/glava.h` defines, not declares, two globals
     `void (*glava_abort)(void)` and `void (*glava_return)(void)` lack `extern`, so every includer defines them and
     `-fno-common` (GCC 10 default) gives "multiple definition of glava_abort" (upstream #255, #184, #193, #223).
     Fix: add `extern` in `glava.h`, keep the definitions in `glava.c` (upstream PRs #260, #263, #185).
@@ -35,6 +35,14 @@ Reviewed: 2026-12-04
 - [ ] **No CI.** (p2) [test] nothing builds the project on push
     GitHub Actions: build with `-Ddisable_obs=true` on gcc and clang (current Ubuntu and Arch containers, since
     every reported breakage is a newer-toolchain one), then `glava --run-tests` under Xvfb with Mesa llvmpipe if it works.
+- [ ] **Render test fails on NVIDIA.** (p2) [bug] `glava --run-tests` aborts with X error BadMatch in `X_GLXCreateGLXPixmap`
+    Test mode (debug builds only, `-Dstandalone=true`, run from a directory whose `../shaders/glava` exists) renders to
+    an offscreen GLX pixmap; the NVIDIA 580 driver (GTX 960) rejects the pixmap/FBConfig pairing. Normal windowed mode
+    works on the same machine. Pick an FBConfig with `GLX_PIXMAP_BIT`, or render to an FBO in a hidden window instead.
+    Blocks using the test as a regression check locally.
+- [ ] **Executable stack in libglava.so.** (p3) [chore] linker warns "glava_render.c.o: requires executable stack"
+    GCC nested functions in `glava/render.c` that take addresses need stack trampolines, so the library is marked
+    exec-stack (some hardened kernels/SELinux policies refuse to load it). Replace those nested functions with static ones.
 - [ ] **Static analysis findings.** (p2) [bug] upstream #149 (scan-build)
     Leaks of `buf` and `bind_header` around `glava/render.c:325-329`; `realloc` at `render.c:1254` sized with the wrong type.
     Re-run `scan-build` and `-fsanitize=address,undefined` once the build is fixed; line numbers have moved.
