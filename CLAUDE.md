@@ -1,0 +1,67 @@
+# CLAUDE.md
+
+GLava: an OpenGL audio spectrum visualizer for X11 (C, with a C++ FFT library and Lua config tool).
+This checkout is a personal fork.
+
+## Remotes
+
+- `origin`: `git@github.com:njhoffman/glava.git` (the fork; `master` tracks `origin/master`)
+- `upstream`: `git@github.com:jarcode-foss/glava` (the original project; its `vX.Y.Z` tags are upstream's, never push them to `origin`)
+- `glad/` is a git submodule (https://github.com/Dav1dde/glad), used only by `glad_generate.sh` when building with `-Dglad=true`.
+
+Sync with upstream: `git fetch upstream && git merge upstream/master`.
+
+## Layout
+
+- `glava/`: the core library (`libglava.so`)
+  - `glava.c`: argument parsing, entry point, test mode (`--run-tests`)
+  - `render.c`: renderer, shader pipeline, audio-to-texture upload, FFT (the largest file)
+  - `glsl_ext.c`: GLSL preprocessor extensions (`#request`, `#include`, `#define` handling for shader config)
+  - `glx_wcb.c`, `glfw_wcb.c`, `xwin.c`: window creation backends (GLX default, GLFW legacy) and X11 helpers
+  - `pulse_input.c`, `fifo.c`: audio input (PulseAudio, MPD FIFO)
+  - `glad.c`/`glad.h`/`khrplatform.h`: generated GL loader (do not hand-edit; regenerate via `glad_generate.sh`)
+- `glava-cli/cli.c`: the `glava` executable, a thin wrapper around `libglava`
+- `glfft/`: vendored GLFFT (C++ compute-shader FFT), built as a static lib
+- `glava-config/`: GTK configuration tool in Lua (off by default, `-Ddisable_config=false`)
+- `glava-obs/`: OBS Studio source plugin (needs `libobs`; disable with `-Ddisable_obs=true`)
+- `shaders/glava/`: GLSL modules (`bars`, `circle`, `graph`, `radial`, `wave`), `rc.glsl` (main config), `env_*.glsl` (per-WM defaults), `test/` and `test_rc.glsl` (test mode)
+
+## Build
+
+Meson + Ninja. `version` comes from `git describe --tags`, so the build needs the git history and tags.
+
+```sh
+meson setup build -Ddisable_obs=true          # add -Dstandalone=true to run from the build dir without installing
+ninja -C build
+./build/glava -h                              # standalone builds only find shaders in-tree
+```
+
+A fresh build currently fails on GCC 13+ (missing includes in `glfft/glfft_gl_interface.hpp`, see TODO.md); the existing `build/` predates that.
+
+The top-level `Makefile` is a legacy wrapper that wipes and reconfigures `build/` on every state change; prefer meson directly.
+`build/` is git-ignored; use a separate directory (e.g. `build-debug` with `--buildtype=debug`, which defines `GLAVA_DEBUG`) for experiments.
+
+## Testing
+
+There is no unit test suite. The only automated check is GLava's render test:
+
+```sh
+meson setup build -Dstandalone=true -Ddisable_obs=true && ninja -C build
+./build/glava --run-tests        # renders shaders/glava/test with test_rc.glsl and checks pixel output
+```
+
+It needs a running X server and a working OpenGL context (GLFFT compute shaders need GL 4.3), so it cannot run headless without Xvfb plus a software GL (Mesa llvmpipe).
+A compile with zero new warnings is the baseline check for C changes.
+
+## Conventions
+
+- C style is Linux kernel style with the changes in `CONTRIBUTING.md`: 4-space indentation (no tabs), opening brace always on the same line, `case` labels indented, preprocessor directives indented with the code, aligned repetitive lines.
+- Backend-specific code is guarded by `GLAVA_GLX`, `GLAVA_GLFW`, `GLAVA_UNIX`, `GLAVA_STANDALONE` defines set in `meson.build`.
+- Shader option names in `shaders/glava/*.glsl` are user-facing config: renaming one breaks existing user configs in `~/.config/glava`.
+- Lua (`glava-config/`) follows the compact-table style in `CONTRIBUTING.md`.
+- Keep changes upstreamable where practical (one concern per commit).
+
+## Project files
+
+- `TODO.md`: open work for this fork (todo-status format).
+- `CHANGELOG.md`: fork changes since upstream `v1.6.3-90-g6fc0e32`.
