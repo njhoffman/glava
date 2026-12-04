@@ -27,6 +27,8 @@
 #include <cstdlib>
 #include <string>
 #include <cstring>
+#include <stdexcept>
+#include <cstdint>
 #include <memory>
 #include <unordered_map>
 
