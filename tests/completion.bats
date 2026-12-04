@@ -1,0 +1,143 @@
+#!/usr/bin/env bats
+# glava --completion and the zsh, bash and fish completion scripts
+
+load helpers
+
+setup()    { glava_setup; }
+teardown() { glava_teardown; }
+
+COMPDIR=${SRCDIR:-$(cd "$BATS_TEST_DIRNAME/.." && pwd)}/completions
+
+# Matches zsh offers for a command line, via a zpty (no history written)
+zsh_complete() {
+    timeout 30 zsh -f "$SRCDIR/tests/zsh_complete.zsh" "$COMPDIR" "$1"
+}
+
+bash_complete() {
+    timeout 30 bash --norc --noprofile "$SRCDIR/tests/bash_complete.bash" "$COMPDIR/glava.bash" "$@"
+}
+
+@test "--completion prints the scripts in completions/ unchanged" {
+    run bash -c "'$GLAVA' --completion=zsh | cmp - '$COMPDIR/_glava'"
+    [ "$status" -eq 0 ]
+    run bash -c "'$GLAVA' --completion=bash | cmp - '$COMPDIR/glava.bash'"
+    [ "$status" -eq 0 ]
+    run bash -c "'$GLAVA' --completion=fish | cmp - '$COMPDIR/glava.fish'"
+    [ "$status" -eq 0 ]
+}
+
+@test "--completion rejects unknown shells" {
+    run "$GLAVA" --completion=tcsh
+    [ "$status" -eq 1 ]
+    [[ $output == *'unknown --completion shell "tcsh"'* ]]
+}
+
+@test "completion scripts parse" {
+    run zsh -n "$COMPDIR/_glava"
+    [ "$status" -eq 0 ]
+    run bash -n "$COMPDIR/glava.bash"
+    [ "$status" -eq 0 ]
+    if command -v fish >/dev/null; then
+        run fish --no-execute "$COMPDIR/glava.fish"
+        [ "$status" -eq 0 ]
+    fi
+}
+
+# zsh
+
+@test "zsh: -m completes modules, including user modules" {
+    make_user_module mymod
+    run zsh_complete "glava -m "
+    assert_line_in_output mymod
+    [ "$STANDALONE" = 1 ] && assert_line_in_output radial
+    true
+}
+
+@test "zsh: --list= completes the kinds" {
+    run zsh_complete "glava --list="
+    for k in modules requests backends audio types entries options; do
+        assert_line_in_output "$k"
+    done
+}
+
+@test "zsh: -r completes request names" {
+    run zsh_complete "glava -r setop"
+    [[ $output == *setopacity* ]]
+}
+
+@test "zsh: -r completes a request's values" {
+    run zsh_complete "glava -r 'setopacity "
+    assert_line_in_output native
+    assert_line_in_output xroot
+    assert_line_in_output none
+}
+
+@test "zsh: -r 'mod ' completes modules" {
+    make_user_module mymod
+    run zsh_complete "glava -r 'mod my"
+    assert_line_in_output mymod
+}
+
+@test "zsh: --pipe completes GLSL types after BIND:" {
+    run zsh_complete "glava --pipe=fg:"
+    assert_line_in_output vec4
+    assert_line_in_output float
+}
+
+@test "zsh: --color completes its values" {
+    run zsh_complete "glava --color="
+    assert_line_in_output auto
+    assert_line_in_output never
+}
+
+# bash
+
+@test "bash: -m completes modules, including user modules" {
+    make_user_module mymod
+    run bash_complete glava -m ''
+    assert_line_in_output mymod
+}
+
+@test "bash: -r completes request names with a trailing space" {
+    run bash_complete glava -r setop
+    assert_line_in_output "setopacity "
+}
+
+@test "bash: -r completes a quoted request's values" {
+    run bash_complete glava -r "'setopacity n"
+    assert_line_in_output "'setopacity native"
+    assert_line_in_output "'setopacity none"
+}
+
+@test "bash: -r 'mod ' completes modules" {
+    make_user_module mymod
+    run bash_complete glava -r "'mod my"
+    assert_line_in_output "'mod mymod"
+}
+
+@test "bash: --pipe completes GLSL types after BIND:" {
+    run bash_complete glava --pipe fg:v
+    assert_line_in_output fg:vec4
+}
+
+@test "bash: long options with a required argument get '='" {
+    run bash_complete glava --col
+    assert_line_in_output --color=
+}
+
+@test "bash: -a and -b complete this build's backends" {
+    run bash_complete glava -a ''
+    assert_line_in_output pulseaudio
+    assert_line_in_output fifo
+}
+
+# fish
+
+@test "fish: -m and --list complete" {
+    command -v fish >/dev/null || skip "fish not installed"
+    make_user_module mymod
+    run fish --no-config -c "source '$COMPDIR/glava.fish'; complete -C 'glava -m '"
+    [[ $output == *mymod* ]]
+    run fish --no-config -c "source '$COMPDIR/glava.fish'; complete -C 'glava --list='"
+    [[ $output == *requests* ]]
+}

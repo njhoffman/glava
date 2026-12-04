@@ -1,0 +1,56 @@
+# Shared setup for the bats suites.
+# shellcheck shell=bash disable=SC2034,SC2154  # STANDALONE/USERDIR/output are shared with bats
+#
+# GLAVA must name the built glava binary (meson test sets it); SRCDIR the
+# source root. Each test gets a sandbox:
+#   $SANDBOX/run           working directory
+#   $SANDBOX/shaders/glava system shaders for standalone builds (../shaders/glava)
+#   $SANDBOX/run/userconf  user shaders for standalone builds
+#   $SANDBOX/config/glava  user shaders for installed builds ($XDG_CONFIG_HOME)
+#   $SANDBOX/bin/glava     symlink, so completion scripts can run `glava`
+
+: "${SRCDIR:=$(cd "$BATS_TEST_DIRNAME/.." && pwd)}"
+
+glava_setup() {
+    [[ -n ${GLAVA:-} && -x $GLAVA ]] || {
+        echo "GLAVA must point to the built glava binary" >&2
+        return 1
+    }
+    SANDBOX=$(mktemp -d "${BATS_TEST_TMPDIR:-${TMPDIR:-/tmp}}/glava.XXXXXX")
+    mkdir -p "$SANDBOX/run" "$SANDBOX/shaders" "$SANDBOX/bin" "$SANDBOX/config/glava"
+    ln -s "$SRCDIR/shaders/glava" "$SANDBOX/shaders/glava"
+    ln -s "$GLAVA" "$SANDBOX/bin/glava"
+    export XDG_CONFIG_HOME=$SANDBOX/config
+    export PATH=$SANDBOX/bin:$PATH
+    export HISTFILE='' SHELL_HISTORY=off
+    unset NO_COLOR FORCE_COLOR
+    cd "$SANDBOX/run" || return 1
+    if "$GLAVA" --version | grep -q standalone; then
+        STANDALONE=1
+        USERDIR=$SANDBOX/run/userconf
+    else
+        STANDALONE=0
+        USERDIR=$SANDBOX/config/glava
+    fi
+    mkdir -p "$USERDIR"
+}
+
+glava_teardown() {
+    cd / && rm -rf "$SANDBOX"
+}
+
+# Create a user module named $1 (a directory with 1.frag)
+make_user_module() {
+    mkdir -p "$USERDIR/$1"
+    printf 'out vec4 fragment;\nvoid main() { fragment = vec4(1.0); }\n' > "$USERDIR/$1/1.frag"
+}
+
+# Fail with $2 (or the output) unless $1 matches the whole output somewhere
+assert_line_in_output() {
+    grep -qxF -- "$1" <<< "$output" || {
+        echo "expected line: $1"
+        echo "output:"
+        echo "$output"
+        return 1
+    }
+}

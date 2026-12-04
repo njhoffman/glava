@@ -1,0 +1,74 @@
+# Two build directories:
+#   build-dev/  standalone debug build for running from the checkout and for tests
+#   build/      release build that `just install` installs into ~/.local
+dev := "build-dev"
+rel := "build"
+
+default:
+    @just --list
+
+# configure build-dev (standalone, debug: adds --run-tests) if it is not configured yet
+setup:
+    @test -f {{ dev }}/build.ninja || meson setup {{ dev }} -Dstandalone=true -Ddisable_obs=true --buildtype=debug
+
+# compile build-dev
+build: setup
+    ninja -C {{ dev }}
+
+# run the bats suites (CLI, completions, man page) through test-progress when it is installed, else bats alone
+test *ARGS: build
+    #!/usr/bin/env sh
+    export GLAVA="$(pwd -P)/{{ dev }}/glava" SRCDIR="$(pwd -P)"
+    if command -v test-progress >/dev/null 2>&1; then
+        exec test-progress run -- bats {{ ARGS }} tests/
+    fi
+    exec bats {{ ARGS }} tests/
+
+# shellcheck the bash scripts, check the zsh script parses, and lint the man page
+lint:
+    shellcheck -x -s bash completions/glava.bash tests/bash_complete.bash tests/helpers.bash
+    zsh -n completions/_glava
+    zsh -n tests/zsh_complete.zsh
+    groff -man -ww -z docs/glava.1
+
+# run glava from the checkout (standalone builds find shaders through ../shaders/glava)
+run *ARGS: build
+    cd glava && ../{{ dev }}/glava {{ ARGS }}
+
+# GLava's render test (debug builds; fails on NVIDIA, see TODO.md)
+render-test: build
+    cd glava && ../{{ dev }}/glava --run-tests
+
+# render the man page
+man:
+    man -l docs/glava.1
+
+# print glava's help as the user sees it
+help: build
+    cd glava && ../{{ dev }}/glava --help
+
+# build and install into ~/.local (binary, library, shaders in ~/.local/etc/xdg, man page, completions)
+install:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    if [[ ! -f {{ rel }}/build.ninja ]]; then
+        meson setup {{ rel }} --prefix "$HOME/.local" -Ddisable_obs=true \
+            -Dshader_install_dir="$HOME/.local/etc/xdg" -Dresource_install_dir="$HOME/.local/share/glava"
+    fi
+    ninja -C {{ rel }}
+    meson install -C {{ rel }} --skip-subprojects
+
+# write the completion scripts from the dev build into the user's completion directories
+completions: build
+    #!/usr/bin/env bash
+    set -euo pipefail
+    data="${XDG_DATA_HOME:-$HOME/.local/share}"
+    write() { mkdir -p "${2%/*}"; {{ dev }}/glava --completion="$1" > "$2"; echo "$2"; }
+    write zsh "$data/zsh/site-functions/_glava"
+    write bash "$data/bash-completion/completions/glava"
+    fish="${XDG_CONFIG_HOME:-$HOME/.config}/fish"
+    if [[ -d "$fish" ]]; then write fish "$fish/completions/glava.fish"; fi
+
+# remove the dev build (build/ is left alone: it holds the ~/.local install configuration)
+clean:
+    rm -rf {{ dev }}

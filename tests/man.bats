@@ -1,0 +1,55 @@
+#!/usr/bin/env bats
+# docs/glava.1: lint, and coverage of the options and requests
+
+load helpers
+
+setup()    { glava_setup; }
+teardown() { glava_teardown; }
+
+MAN=${SRCDIR:-$(cd "$BATS_TEST_DIRNAME/.." && pwd)}/docs/glava.1
+
+# The page rendered to plain text, hyphens as typed
+man_text() {
+    groff -man -Tutf8 -P -cbou "$MAN" 2>/dev/null | sed 's/\xe2\x80\x90/-/g; s/\xe2\x88\x92/-/g'
+}
+
+@test "man page renders without groff warnings" {
+    command -v groff >/dev/null || skip "groff not installed"
+    run groff -man -ww -z "$MAN"
+    [ "$status" -eq 0 ]
+    [ -z "$output" ]
+}
+
+@test "man page documents every long option" {
+    command -v groff >/dev/null || skip "groff not installed"
+    local text
+    text=$(man_text)
+    for o in $("$GLAVA" --list=options | cut -f1); do
+        [[ $text == *"$o"* ]] || { echo "$o missing from glava.1"; return 1; }
+    done
+}
+
+@test "man page documents every request" {
+    command -v groff >/dev/null || skip "groff not installed"
+    local text
+    text=$(man_text)
+    for r in $("$GLAVA" --list=requests | cut -f1); do
+        grep -qw -- "$r" <<< "$text" || { echo "$r missing from glava.1"; return 1; }
+    done
+}
+
+@test "man page documents every --list kind" {
+    command -v groff >/dev/null || skip "groff not installed"
+    local text
+    text=$(man_text)
+    for k in modules requests backends audio types entries options; do
+        grep -qw -- "$k" <<< "$text" || { echo "$k missing"; return 1; }
+    done
+}
+
+@test "man page version matches the newest CHANGELOG release" {
+    local version
+    version=$(grep -m1 -oE '^## \[[0-9]+\.[0-9]+\.[0-9]+\]' "$SRCDIR/CHANGELOG.md" | tr -d '#[] ')
+    [ -n "$version" ] || skip "no release in CHANGELOG.md"
+    head -1 "$MAN" | grep -qF "\"glava $version\"" || { head -1 "$MAN"; echo "expected glava $version"; return 1; }
+}

@@ -1,0 +1,193 @@
+#!/usr/bin/env bats
+# glava --help, --color, --list and their error handling
+
+load helpers
+
+setup()    { glava_setup; }
+teardown() { glava_teardown; }
+
+ESC=$'\033'
+
+@test "--help exits 0 and shows every section" {
+    run "$GLAVA" --help
+    [ "$status" -eq 0 ]
+    [[ $output == usage:\ glava* ]]
+    for section in options: backends: examples: config:; do
+        [[ $output == *"$section"* ]] || { echo "missing $section"; return 1; }
+    done
+}
+
+@test "-h is the same as --help" {
+    run "$GLAVA" -h
+    [ "$status" -eq 0 ]
+    local short=$output
+    run "$GLAVA" --help
+    [ "$output" = "$short" ]
+}
+
+@test "help is not colored when stdout is not a terminal" {
+    run "$GLAVA" --help
+    [[ $output != *"$ESC"* ]]
+}
+
+@test "--color=always colors help, with notifyd's palette" {
+    run "$GLAVA" --help --color=always
+    [ "$status" -eq 0 ]
+    [[ $output == *"${ESC}[1;34musage: ${ESC}[0m${ESC}[1;35mglava${ESC}[0m"* ]]   # heading, prog
+    [[ $output == *"${ESC}[1;32m-h${ESC}[0m, ${ESC}[1;36m--help${ESC}[0m"* ]]      # short, long
+    [[ $output == *"${ESC}[32mREQUEST${ESC}[0m"* ]]                                # metavar
+}
+
+@test "--color may come after --help" {
+    run "$GLAVA" -h --color=always
+    [[ $output == *"$ESC"* ]]
+}
+
+@test "FORCE_COLOR colors and NO_COLOR does not; --color wins over both" {
+    FORCE_COLOR=1 run "$GLAVA" --help
+    [[ $output == *"$ESC"* ]]
+    FORCE_COLOR=1 run "$GLAVA" --help --color=never
+    [[ $output != *"$ESC"* ]]
+    NO_COLOR=1 run "$GLAVA" --help --color=always
+    [[ $output == *"$ESC"* ]]
+}
+
+@test "NO_COLOR keeps a terminal uncolored" {
+    command -v script >/dev/null || skip "script(1) not installed"
+    run script -qec "NO_COLOR=1 $GLAVA --help" /dev/null
+    [[ $output != *"$ESC"* ]]
+    run script -qec "$GLAVA --help" /dev/null
+    [[ $output == *"$ESC"* ]]
+}
+
+@test "--color rejects unknown values" {
+    run "$GLAVA" --color=sometimes --help
+    [ "$status" -eq 1 ]
+    [[ $output == *'invalid --color value "sometimes"'* ]]
+}
+
+@test "plain help fits in 80 columns" {
+    run "$GLAVA" --help --color=never
+    local long
+    long=$(awk 'length > 80' <<< "$output")
+    [ -z "$long" ] || { echo "$long"; return 1; }
+}
+
+@test "help documents every long option glava accepts" {
+    local opts
+    opts=$(sed -n '/static struct option p_opts/,/^};/p' "$SRCDIR/glava/glava.c" \
+           | grep -oE '\{"[a-z-]+"' | tr -d '{"' | grep -v run-tests)
+    run "$GLAVA" --help --color=never
+    for o in $opts; do
+        [[ $output == *"--$o"* ]] || { echo "--$o missing from help"; return 1; }
+    done
+}
+
+@test "help lists this build's backends with their defaults" {
+    run "$GLAVA" --help --color=never
+    [[ $output == *"audio    pulseaudio (default), fifo"* ]]
+}
+
+@test "--list=options matches the getopt table" {
+    local opts
+    opts=$(sed -n '/static struct option p_opts/,/^};/p' "$SRCDIR/glava/glava.c" \
+           | grep -oE '\{"[a-z-]+"' | tr -d '{"' | grep -v run-tests | sort)
+    run bash -c "'$GLAVA' --list=options | cut -f1 | sed 's/^--//' | sort"
+    [ "$output" = "$opts" ]
+}
+
+@test "--list=requests matches the request handlers in render.c" {
+    local handlers
+    handlers=$( { sed -n '/struct request_handler handlers\[\] = {/,/^    };/p' "$SRCDIR/glava/render.c" \
+                    | grep -oE '\.name = "[a-z]+"' | cut -d'"' -f2
+                  sed -n '/struct request_handler handlers\[\] = {/,/^    };/p' "$SRCDIR/glava/render.c" \
+                    | grep -oE 'WINDOW_HINT\([a-z]+\)' | sed -E 's/WINDOW_HINT\((.*)\)/set\1/'
+                } | sort)
+    [ -n "$handlers" ]
+    run bash -c "'$GLAVA' --list=requests | cut -f1 | sort"
+    [ "$output" = "$handlers" ]
+}
+
+@test "--list=requests has four tab-separated fields per line" {
+    run "$GLAVA" --list=requests
+    [ "$status" -eq 0 ]
+    local bad
+    bad=$(awk -F'\t' 'NF != 4' <<< "$output")
+    [ -z "$bad" ] || { echo "$bad"; return 1; }
+}
+
+@test "--list=modules finds the installed modules" {
+    [ "$STANDALONE" = 1 ] || skip "system modules are only in a known place in standalone builds"
+    run "$GLAVA" --list=modules
+    [ "$status" -eq 0 ]
+    for m in bars circle graph radial wave; do
+        assert_line_in_output "$m	system"
+    done
+}
+
+@test "--list=modules includes user modules, which shadow system ones" {
+    make_user_module mymod
+    make_user_module bars
+    run "$GLAVA" --list=modules
+    assert_line_in_output "mymod	user"
+    if [ "$STANDALONE" = 1 ]; then
+        assert_line_in_output "bars	user"
+        [[ $output != *"bars	system"* ]]
+    fi
+}
+
+@test "--list=modules ignores directories without 1.frag" {
+    mkdir -p "$USERDIR/notamodule"
+    touch "$USERDIR/notamodule/2.frag"
+    run "$GLAVA" --list=modules
+    [[ $output != *notamodule* ]]
+}
+
+@test "--list=modules is sorted and unique" {
+    make_user_module zzz
+    make_user_module aaa
+    run bash -c "'$GLAVA' --list=modules | cut -f1"
+    [ "$output" = "$(sort -u <<< "$output")" ]
+}
+
+@test "--list=entries lists only files that select a module" {
+    [ "$STANDALONE" = 1 ] || skip "system entries are only in a known place in standalone builds"
+    printf '#request mod bars\n' > "$USERDIR/mine.glsl"
+    printf '#define X 1\n' > "$USERDIR/params.glsl"
+    run "$GLAVA" --list=entries
+    assert_line_in_output "rc.glsl	system"
+    assert_line_in_output "mine.glsl	user"
+    [[ $output != *params.glsl* ]]
+    [[ $output != *smooth_parameters* ]]
+    [[ $output != *env_* ]]
+    [[ $output != *bars.glsl* ]]
+}
+
+@test "--list=backends and --list=audio mark one default each" {
+    run bash -c "'$GLAVA' --list=audio | grep -c 'default\$'"
+    [ "$output" = 1 ]
+    DISPLAY=:0 run bash -c "'$GLAVA' --list=backends | grep -c 'default\$'"
+    [ "$output" = 1 ]
+}
+
+@test "--list=types gives the GLSL types --pipe accepts" {
+    run "$GLAVA" --list=types
+    [ "$output" = "$(printf 'int\nfloat\nbool\nvec2\nvec3\nvec4')" ]
+}
+
+@test "--list rejects unknown kinds and names the valid ones" {
+    run "$GLAVA" --list=shaders
+    [ "$status" -eq 1 ]
+    [[ $output == *'unknown --list kind "shaders" (modules, requests, backends, audio, types, entries, options)'* ]]
+}
+
+@test "unknown options fail" {
+    run "$GLAVA" --no-such-option
+    [ "$status" -eq 1 ]
+}
+
+@test "--version prints the version" {
+    run "$GLAVA" --version
+    [ "$status" -eq 0 ]
+    [[ $output == "GLava (glava) v"* ]]
+}
