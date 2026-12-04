@@ -1,0 +1,57 @@
+{
+  "commit": "ccccccc",
+  "date": "2026-12-04T00:00:00Z",
+  "label": "",
+  "machine": {
+    "cpu": "Test CPU",
+    "gl_version": "4.6",
+    "gpu": "Test GPU",
+    "kernel": "6",
+    "key": "test-gpu_test-cpu"
+  },
+  "modules": {
+    "bars": {
+      "complete": true,
+      "cpu_pct": 60.0,
+      "first_frame_ms": 600.0,
+      "fps": 400.0,
+      "frame_ms": {
+        "max": 60.0,
+        "mean": 2.0,
+        "p50": 1.3,
+        "p95": 5.0,
+        "p99": 30.0
+      },
+      "runs": 5,
+      "skipped": 0,
+      "spread_pct": 3.0,
+      "ups": 60.0
+    },
+    "wave": {
+      "complete": true,
+      "cpu_pct": 50.0,
+      "first_frame_ms": 650.0,
+      "fps": 600.0,
+      "frame_ms": {
+        "max": 60.0,
+        "mean": 1.6,
+        "p50": 0.5,
+        "p95": 4.0,
+        "p99": 30.0
+      },
+      "runs": 5,
+      "skipped": 0,
+      "spread_pct": 4.0,
+      "ups": 60.0
+    }
+  },
+  "schema": 1,
+  "settings": {
+    "audio": "fifo",
+    "frames": 2000,
+    "runs": 5,
+    "size": "800x600",
+    "warmup": 200
+  },
+  "version": "1.8.0"
+}

@@ -21,7 +21,7 @@ def main():
              '#ifndef GLAVA_COMPLETIONS_H', '#define GLAVA_COMPLETIONS_H', '']
     for name, path in (('zsh', zsh), ('bash', bash), ('fish', fish)):
         with open(path, encoding='utf-8') as f:
-            parts.append('static const char completion_%s[] =\n%s;\n' % (name, c_string(f.read())))
+            parts.append(f'static const char completion_{name}[] =\n{c_string(f.read())};\n')
     parts.append('#endif')
     with open(output, 'w', encoding='utf-8') as f:
         f.write('\n'.join(parts) + '\n')

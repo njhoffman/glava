@@ -1,7 +1,9 @@
-# Two build directories:
-#   build-dev/  standalone debug build for running from the checkout and for tests
-#   build/      release build that `just install` installs into ~/.local
+# Three build directories:
+#   build-dev/    standalone debug build for running from the checkout and for tests
+#   build-bench/  standalone release build that the benchmark measures
+#   build/        release build that `just install` installs into ~/.local
 dev := "build-dev"
+bench := "build-bench"
 rel := "build"
 
 default:
@@ -24,12 +26,34 @@ test *ARGS: build
     fi
     exec bats {{ ARGS }} tests/
 
+# benchmark every module (opens a window per run; keep it visible) and append to bench/results/
+bench *ARGS: bench-build
+    python3 bench/glava_bench.py run --glava {{ bench }}/glava {{ ARGS }}
+
+# benchmark and store the result as this machine's baseline
+bench-baseline *ARGS: bench-build
+    python3 bench/glava_bench.py run --glava {{ bench }}/glava --baseline {{ ARGS }}
+
+# newest benchmark result vs this machine's baseline (exit 1 on a regression)
+bench-compare:
+    python3 bench/glava_bench.py compare --check
+
+# one metric over the recorded benchmark runs: `just bench-history bars --metric frame_ms.p99`
+bench-history *ARGS:
+    python3 bench/glava_bench.py history {{ ARGS }}
+
+# configure and compile build-bench (standalone, release)
+bench-build:
+    @test -f {{ bench }}/build.ninja || meson setup {{ bench }} -Dstandalone=true -Ddisable_obs=true --buildtype=release
+    ninja -C {{ bench }}
+
 # shellcheck the bash scripts, check the zsh script parses, and lint the man page
 lint:
     shellcheck -x -s bash completions/glava.bash tests/bash_complete.bash tests/helpers.bash
     zsh -n completions/_glava
     zsh -n tests/zsh_complete.zsh
     groff -man -ww -z docs/glava.1
+    ruff check --line-length 120 bench/glava_bench.py tools/embed_completions.py
 
 # run glava from the checkout (standalone builds find shaders through ../shaders/glava)
 run *ARGS: build
@@ -69,6 +93,6 @@ completions: build
     fish="${XDG_CONFIG_HOME:-$HOME/.config}/fish"
     if [[ -d "$fish" ]]; then write fish "$fish/completions/glava.fish"; fi
 
-# remove the dev build (build/ is left alone: it holds the ~/.local install configuration)
+# remove the dev and bench builds (build/ is left alone: it holds the ~/.local install configuration)
 clean:
-    rm -rf {{ dev }}
+    rm -rf {{ dev }} {{ bench }}
