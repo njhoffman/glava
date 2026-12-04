@@ -2213,8 +2213,21 @@ bool rd_update(struct glava_renderer* r, float* lb, float* rb, size_t bsz, bool 
                         /* We are using this barrier extension so we can apply
                            transformations in-place using a single texture buffer.
                            Without this, we would need to double-buffer our textures
-                           and perform pointless copies. */
-                        glTextureBarrierNV();
+                           and perform pointless copies. Use the core (4.5) entry point
+                           when available; without either, skip the barrier rather than
+                           calling a NULL pointer (in-place results may then be stale). */
+                        if (GLAD_GL_VERSION_4_5)
+                            glTextureBarrier();
+                        else if (GLAD_GL_NV_texture_barrier)
+                            glTextureBarrierNV();
+                        else {
+                            static bool warned = false;
+                            if (!warned) {
+                                fprintf(stderr, "WARNING: no texture barrier support (GL 4.5 or "
+                                        "GL_NV_texture_barrier), transforms may show artifacts\n");
+                                warned = true;
+                            }
+                        }
                         
                         /* Apply gravity */
                         glUseProgram(gl->gr_prog);
