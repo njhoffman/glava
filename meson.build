@@ -180,7 +180,18 @@ if not get_option('disable_config')
   endif
 endif
 
+# The OBS plugin is built only when libobs is installed, so a plain `meson setup`
+# works without OBS. -Ddisable_obs=true skips it even when libobs is present.
+build_obs = false
 if not get_option('disable_obs')
+  obs_lib = cc.find_library('obs', required: false)
+  build_obs = obs_lib.found() and cc.has_header('obs/obs-module.h')
+  if not build_obs
+    message('libobs not found, not building the OBS plugin (glava-obs)')
+  endif
+endif
+
+if build_obs
   shared_library(
     'glava-obs',
 	install:     true,
@@ -192,7 +203,7 @@ if not get_option('disable_obs')
 	  dependency('threads'),
 	  cc.find_library('GL'),
 	  cc.find_library('X11'),
-      cc.find_library('obs'),
+      obs_lib,
 	  cc.find_library('dl')
 	])
 endif

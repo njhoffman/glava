@@ -19,7 +19,7 @@ Reviewed: 2026-12-04
     Fix: add `extern` in `glava.h`, keep the definitions in `glava.c` (upstream PRs #260, #263, #185).
     Do not use the `static` variant from PR #171: it gives each file its own pointer and drops the exported
     (`visibility("default")`) hook that embedders like the OBS plugin are meant to override.
-- [ ] **Default meson setup fails without libobs.** (p2) [bug] `disable_obs` defaults to false
+- [x] **Default meson setup fails without libobs.** (p2) [bug] `disable_obs` defaults to false
     A plain `meson setup build` errors with "C shared or static library 'obs' not found" (upstream #205).
     Make it a `feature` option defaulting to `auto`, or default `disable_obs` to true.
 - [ ] **Modernize meson.build.** (p2) [refactor] port upstream PR #202 (QuLogic, also merged in the GitLab fork)
@@ -50,6 +50,9 @@ Reviewed: 2026-12-04
     The drain read discards errors and EOF (a closed MPD FIFO would spin). Handle `-1`/EINTR and `0`.
 - [ ] **Replace legacy Makefile.** (p3) [refactor] the compatibility `Makefile` wipes `build/` on any state change
     It uses bash `[[` under make's default `/bin/sh`. Drop it or reduce it to thin meson/ninja targets.
+- [ ] **Verify swap control on Mesa.** (p3) [test] the v1.7.1 `glXSwapIntervalMESA` fallback is untested
+    Only the `GLX_EXT_swap_control` path was exercised (NVIDIA). Check `setswap 0`/`1` on an AMD or Intel Mesa machine.
+- [ ] **Verify OBS plugin build with libobs installed.** (p3) [test] only the "libobs not found" path of the v1.7.1 meson change was built
 - [ ] **Uninstall target.** (p3) [chore] no way to uninstall (upstream #239, PR #246 added a script)
     Document `ninja -C build uninstall` (meson provides it) instead of a custom script.
 
@@ -59,13 +62,13 @@ Reviewed: 2026-12-04
     `struct glsl_ext` in `rd_new` (`glava/render.c`) is reused after `ext_free` (`glava/glsl_ext.c`) frees its buffers;
     valgrind reports it. Fix the ownership, or at least NULL the freed pointers in `ext_free`.
     Workaround upstream suggested: `--request="mod bars"` instead of `-m bars`.
-- [ ] **time uniform cannot be bound.** (p2) [bug] upstream #139
+- [x] **time uniform cannot be bound.** (p2) [bug] upstream #139
     `glava/render.c:657` declares `{ .name = "time", ..., .src_type = SRC_SCREEN }`; it should be `SRC_TIME`, which the
     switch at `render.c:2329` already handles. One-line fix; enables animated shaders.
-- [ ] **Crash without GL_NV_texture_barrier.** (p2) [bug] upstream PR #143
+- [x] **Crash without GL_NV_texture_barrier.** (p2) [bug] upstream PR #143
     `glava/render.c:2217` calls `glTextureBarrierNV()` unconditionally; NULL on drivers without the extension.
     Guard it (PR #143), and prefer `glTextureBarrier` (GL 4.5 core) when available.
-- [ ] **Swap interval ignored on Mesa/AMDGPU.** (p2) [bug] upstream #144
+- [x] **Swap interval ignored on Mesa/AMDGPU.** (p2) [bug] upstream #144
     `glava/glx_wcb.c:504-537` only tries `glXSwapIntervalEXT`; add `glXSwapIntervalMESA` (and `SGI`) fallbacks so
     `setswap`/vsync works on Mesa.
 - [ ] **Segfault when no usable GLX visual.** (p2) [bug] upstream #173, #141, #174 (GLXBadFBConfig)
