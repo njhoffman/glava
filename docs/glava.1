@@ -1,0 +1,443 @@
+.TH GLAVA 1 2026-12-04 "glava 1.8.0" "User Commands"
+.SH NAME
+glava \- OpenGL audio spectrum visualizer for X11
+.SH SYNOPSIS
+.B glava
+.RB [ \-v ]
+.RB [ \-d ]
+.RB [ \-r
+.IR request ]...
+.RB [ \-m
+.IR module ]
+.RB [ \-e
+.IR file ]
+.RB [ \-b
+.IR backend ]
+.RB [ \-a
+.IR audio ]
+.RB [ \-p [\c
+.IR bind [: type ]]]...
+.br
+.B glava
+.BR \-C " | " \-h " | " \-V
+.br
+.B glava
+.BI \-\-list= kind
+.br
+.B glava
+.BI \-\-completion= shell
+.SH DESCRIPTION
+.B glava
+draws an audio visualizer in an OpenGL window. Audio comes from PulseAudio
+(including PipeWire's PulseAudio server) or from a FIFO such as MPD's
+.B fifo
+output. Each visualizer is a
+.I module
+of GLSL fragment shaders; the configuration is itself GLSL, read through
+.B #request
+directives.
+.PP
+With
+.BR \-d ,
+.B glava
+becomes a desktop window: it detects the window manager and applies its
+.BI env_ name .glsl
+settings, so it sits under other windows and lets clicks through.
+.SH OPTIONS
+.TP
+.BR \-h ", " \-\-help
+Show the help and exit. Colored when standard output is a terminal; see
+.BR \-\-color .
+.TP
+.BR \-V ", " \-\-version
+Show the version and build type and exit.
+.TP
+.BR \-v ", " \-\-verbose
+Print the backend, the module's shader stages, the audio source and
+deprecation warnings while starting.
+.TP
+.BR \-d ", " \-\-desktop
+Run as a desktop window, with the settings for the detected window manager
+.RB ( env_ \fIwm\fP .glsl ,
+or
+.B env_default.glsl
+when none matches). Requests in
+.B rc.glsl
+and
+.B \-r
+still override them.
+.TP
+.BR \-r ", " \-\-request =\fIrequest\fP
+Evaluate
+.I request
+after the entry file, exactly like a
+.BI "#request " request
+line. Quote it, since it holds the request name and its arguments:
+.BR "\-r 'setgeometry 0 0 1920 1080'" .
+May be given more than once; later requests win. See
+.BR REQUESTS .
+.TP
+.BR \-m ", " \-\-force\-mod =\fImodule\fP
+Load
+.I module
+instead of the one named by
+.B #request mod
+in the entry file. Same as
+.BR "\-r 'mod \fImodule\fP'" .
+.TP
+.BR \-e ", " \-\-entry =\fIfile\fP
+Read
+.I file
+instead of
+.B rc.glsl
+as the entry point. Relative paths are looked up in the configuration
+directory (see
+.BR FILES ).
+.TP
+.BR \-b ", " \-\-backend =\fIbackend\fP
+Window backend:
+.B glx
+(the default when
+.B DISPLAY
+is set) or
+.B glfw
+(only in builds with
+.BR \-Denable_glfw=true ).
+.TP
+.BR \-a ", " \-\-audio =\fIaudio\fP
+Audio backend:
+.B pulseaudio
+(default) or
+.BR fifo .
+Select the source with
+.BR setsource .
+.TP
+.BR \-p ", " \-\-pipe [=\fIbind\fP[: \fItype\fP]]
+Read values for
+.BI @ bind
+from standard input. Shaders refer to it as
+.BI @ bind
+or
+.BI @ bind : default\fR.
+Input lines have the form
+.IB bind " = " value
+and each replaces the previous value.
+.I type
+is a GLSL type
+.RB ( glava\ \-\-list=types );
+the default is
+.B vec4
+(an RGBA color). Vectors are written as comma-separated floats
+.RB ( 1,0,0,1 );
+.B vec4
+also accepts
+.BR #rrggbb " or " #rrggbbaa .
+Without
+.IR bind ,
+the name is
+.BR _ .
+Repeatable. The argument must be attached:
+.BR \-\-pipe=fg ,
+.BR \-pfg .
+.TP
+.BR \-i ", " \-\-stdin [=\fItype\fP]
+Deprecated form of
+.BR \-\-pipe .
+Cannot be combined with it.
+.TP
+.BR \-C ", " \-\-copy\-config
+Copy the installed configuration into the user configuration directory:
+top-level files are copied, module directories are symlinked (so updates to
+the installed modules still apply), and
+.BI env_ *
+files are skipped. Existing files are overwritten.
+.TP
+.BI \-\-color= when
+Color the help output:
+.BR auto " (default), " always " or " never .
+.TP
+.BI \-\-list= kind
+Print one entry per line, fields separated by tabs, and exit. Used by the
+completion scripts.
+.RS
+.TP 10
+.B modules
+module name, and
+.B user
+or
+.B system
+for where it was found (the user directory wins)
+.TP
+.B requests
+name, arguments, fixed values, description
+.TP
+.B backends
+window backends; the second field is
+.B default
+for the one used without
+.B \-b
+.TP
+.B audio
+audio backends, marked the same way
+.TP
+.B types
+GLSL types accepted by
+.B \-\-pipe
+.TP
+.B entries
+entry files
+.RB ( *.glsl
+other than module configs and
+.BR env_* )
+.TP
+.B options
+long option, short option, argument
+.RB ( none ", " required ", " optional ),
+description
+.RE
+.TP
+.BI \-\-completion= shell
+Print the completion script for
+.BR zsh ", " bash " or " fish
+and exit. Package installs place them automatically; to install by hand:
+.RS
+.PP
+.nf
+glava \-\-completion=zsh  > ~/.local/share/zsh/site\-functions/_glava
+glava \-\-completion=bash > ~/.local/share/bash\-completion/completions/glava
+glava \-\-completion=fish > ~/.config/fish/completions/glava.fish
+.fi
+.RE
+.SH REQUESTS
+Requests configure
+.B glava
+from
+.BR rc.glsl ,
+module configs and
+.BR \-r .
+Arguments are separated by spaces; strings may be quoted.
+.B BOOL
+is
+.BR true " or " false .
+.SS Module and window
+.TP
+.BI "mod " module
+Module to load.
+.TP
+.BI "setgeometry " "x y width height"
+Window position and size.
+.TP
+.BI "settitle " title
+Window title.
+.TP
+.BI "setopacity " mode
+.B native
+(compositor transparency),
+.B xroot
+(copy of the root window's background, for setups without a compositor) or
+.BR none .
+.TP
+.BI "setbg " rrggbbaa
+Background color, hex. Not used with
+.BR "setopacity xroot" .
+.TP
+.BI "setbgf " "r g b a"
+Background color as floats from 0 to 1.
+.TP
+.BR setfloating ", " setdecorated ", " setfocused ", " setmaximized " \fIBOOL\fP"
+Window manager hints.
+.TP
+.BI "setxwintype " type
+EWMH window type:
+.BR desktop ", " dock ", " toolbar ", " menu ", " utility ", " splash ", " dialog ", " normal ;
+.B !
+leaves the window unmanaged
+.RB ( !+ " and " !\-
+stack it above or below other windows).
+.TP
+.BI "addxwinstate " state
+Add an EWMH state:
+.BR modal ", " sticky ", " maximized_vert ", " maximized_horz ", " shaded ", "
+.BR skip_taskbar ", " skip_pager ", " hidden ", " fullscreen ", " above ", "
+.BR below ", " demands_attention ", " focused ", " pinned .
+Repeatable.
+.TP
+.BI "setclickthrough " BOOL
+Let clicks pass through the window (XShape). On by default for desktop
+windows.
+.TP
+.BI "setfullscreencheck " BOOL
+Pause rendering while a fullscreen window is focused.
+.TP
+.BR setforcegeometry ", " setforceraised " \fIBOOL\fP"
+Deprecated: keep re-applying the geometry or raising the window.
+.TP
+.BI "nativeonly " BOOL
+Skip the requests that follow unless
+.B setopacity
+is
+.BR native .
+.SS Rendering
+.TP
+.BI "setswap " interval
+Buffer swap interval: 0 disables vsync, 1 or more waits for that many
+refreshes.
+.TP
+.BI "setframerate " fps
+Frame limiter; 0 or lower disables it.
+.TP
+.BI "setprintframes " BOOL
+Print frames (FPS) and audio updates (UPS) per second.
+.TP
+.BI "setversion " "major minor"
+OpenGL context version (default 3 3).
+.TP
+.BI "setshaderversion " version
+GLSL version for the shaders (default 330).
+.TP
+.BI "setinterpolate " BOOL
+Interpolate audio frames; smoother when updates are slower than frames.
+.TP
+.BI "settesteval " rrggbbaa
+Pixel color expected by the render test
+.RB ( \-\-run\-tests ,
+debug builds only).
+.TP
+.BI "timecycle " seconds
+Period after which the
+.B time
+uniform wraps.
+.SS Audio
+.TP
+.BI "setsource " source
+.B auto
+for the default output's monitor, or a PulseAudio source name or index.
+With
+.BR "\-a fifo" ,
+a FIFO path
+.RB ( auto
+means
+.BR /tmp/mpd.fifo ).
+.TP
+.BI "setsamplerate " hz
+PulseAudio sample rate (default 22050).
+.TP
+.BI "setsamplesize " samples
+Samples per read; sets the update rate (1024 at 22050 Hz gives about 86 UPS).
+.TP
+.BI "setbufsize " samples
+Audio buffer size used for processing; larger adds "gravity" and costs FFT time.
+.TP
+.BI "setbufscale " scale
+Deprecated: shrink the buffer before processing.
+.TP
+.BR setmirror " \fIBOOL\fP"
+Average and mirror the left and right channels.
+.SS Processing
+.TP
+.BI "setaccelfft " BOOL
+Run the FFT and post-processing on the GPU (needs OpenGL 4.3).
+.TP
+.BR setfftscale ", " setfftcutoff " \fIvalue\fP"
+FFT output scale and frequency cutoff.
+.TP
+.BR setavgframes " \fIframes\fP, " setavgwindow " \fIBOOL\fP"
+Frames to average, and whether to window the average.
+.TP
+.BI "setgravitystep " step
+Gravity falloff.
+.TP
+.BR setsmoothpass " \fIBOOL\fP, " setsmooth ", " setsmoothfactor ", " setsmoothratio " \fIvalue\fP"
+Smoothing pass and its parameters.
+.SS Shader requests
+Used inside module shaders:
+.TP
+.BI "uniform " "source name"
+Bind a built-in value to a uniform:
+.BR prev ", " audio_l ", " audio_r ", " audio_sz ", " screen ", " time .
+.TP
+.BI "transform " "uniform name"
+Apply a transform to an audio uniform:
+.BR window ", " fft ", " wrange ", " avg ", " gravity ", " smooth .
+.SH MODULES
+A module is a directory of fragment shaders,
+.BR 1.frag ", " 2.frag ", ...,"
+run in order, each receiving the previous result. Its settings live in
+.IB module .glsl
+next to it. Installed modules:
+.BR bars ", " circle ", " graph ", " radial ", " wave .
+.B glava \-\-list=modules
+shows what is available, including your own.
+.SH FILES
+.TP
+.I $XDG_CONFIG_HOME/glava/rc.glsl
+User entry file
+.RI ( ~/.config/glava
+when
+.B XDG_CONFIG_HOME
+is unset). Created by
+.BR \-C .
+Searched first, so user modules and configs shadow the installed ones.
+.TP
+.I /etc/xdg/glava/
+Installed shaders and default configuration (set at build time with
+.BR \-Dshader_install_dir ).
+.TP
+.IB /etc/xdg/glava/env_ wm .glsl
+Per window manager settings used by
+.BR \-d .
+.SH ENVIRONMENT
+.TP
+.B XDG_CONFIG_HOME
+Base of the user configuration directory.
+.TP
+.B DISPLAY
+X display; the
+.B glx
+backend is the default only when it is set.
+.TP
+.B NO_COLOR
+When set and non-empty, help is not colored (unless
+.BR \-\-color=always ).
+.TP
+.B FORCE_COLOR
+When set and non-empty, help is colored even when not on a terminal (unless
+.BR \-\-color=never ).
+.TP
+.B PULSE_LATENCY_MSEC
+PulseAudio latency; lowering it (e.g. 10) can raise the update rate with
+Bluetooth outputs.
+.SH SIGNALS
+.TP
+.B SIGUSR1
+Reload the configuration and shaders.
+.TP
+.BR SIGINT ", " SIGTERM
+Close the window and exit.
+.SH EXIT STATUS
+0 on success, 1 on errors (bad arguments, shader compile failures, missing
+modules or audio sources).
+.SH EXAMPLES
+.TP
+.B glava \-d
+Run on the desktop with the default module.
+.TP
+.B "glava \-m radial \-r 'setgeometry 0 0 1920 1080'"
+The radial module, full HD.
+.TP
+.B "glava \-a fifo \-r 'setsource /tmp/mpd.fifo'"
+Visualize MPD's FIFO output.
+.TP
+.B "echo 'fg = #ff0000ff' | glava \-\-pipe=fg"
+Feed
+.B @fg
+to the shaders; keep writing lines to change it.
+.TP
+.B "pkill \-USR1 \-x glava"
+Reload after editing the configuration.
+.SH BUGS
+https://github.com/njhoffman/glava/issues (fork) and
+https://github.com/jarcode-foss/glava/issues (upstream).
+.SH SEE ALSO
+.BR pactl (1),
+.BR mpd.conf (5)
