@@ -74,6 +74,15 @@ on NVIDIA (BadMatch in X_GLXCreateGLXPixmap, see TODO.md), so on this machine ve
 It needs a running X server and a working OpenGL context (GLFFT compute shaders need GL 4.3), so it cannot run headless without Xvfb plus a software GL (Mesa llvmpipe).
 A compile with zero new warnings is the baseline check for C changes.
 
+## Benchmarks
+
+`just bench` (release standalone build in `build-bench/`; opens a window per run, keep it visible),
+`just bench-compare` (exit 1 on regression vs `bench/baselines/<machine>.json`), `just bench-history`.
+Results are per machine (GPU + CPU key) in `bench/results/<machine>.jsonl`; commit new results with the change
+they measure. Run `just bench-compare` after changes to `render.c`, `glava.c`, shaders or audio input, and
+re-baseline (`just bench-baseline --label ...`) only on purpose (driver change, accepted trade-off).
+Details: `bench/README.md`.
+
 ## Conventions
 
 - C style is Linux kernel style with the changes in `CONTRIBUTING.md`: 4-space indentation (no tabs), opening brace always on the same line, `case` labels indented, preprocessor directives indented with the code, aligned repetitive lines.

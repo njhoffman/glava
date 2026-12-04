@@ -1,4 +1,4 @@
-.TH GLAVA 1 2026-12-04 "glava 1.8.0" "User Commands"
+.TH GLAVA 1 2026-12-04 "glava 1.9.0" "User Commands"
 .SH NAME
 glava \- OpenGL audio spectrum visualizer for X11
 .SH SYNOPSIS
@@ -403,6 +403,18 @@ When set and non-empty, help is not colored (unless
 .B FORCE_COLOR
 When set and non-empty, help is colored even when not on a terminal (unless
 .BR \-\-color=never ).
+.TP
+.BR GLAVA_BENCH_FRAMES ", " GLAVA_BENCH_WARMUP
+When
+.B GLAVA_BENCH_FRAMES
+is a positive number, skip
+.B GLAVA_BENCH_WARMUP
+frames (default 120), time the next
+.B GLAVA_BENCH_FRAMES
+frames, print one
+.B GLAVA_BENCH
+JSON line on standard error and exit. Used by the benchmark in the source tree
+.RB ( bench/README.md ).
 .TP
 .B PULSE_LATENCY_MSEC
 PulseAudio latency; lowering it (e.g. 10) can raise the update rate with

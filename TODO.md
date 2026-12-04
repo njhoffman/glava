@@ -43,6 +43,10 @@ Reviewed: 2026-12-04
 - [ ] **Executable stack in libglava.so.** (p3) [chore] linker warns "glava_render.c.o: requires executable stack"
     GCC nested functions in `glava/render.c` that take addresses need stack trampolines, so the library is marked
     exec-stack (some hardened kernels/SELinux policies refuse to load it). Replace those nested functions with static ones.
+- [ ] **Release type always says "stable".** (p3) [bug] `glava/glava.c:22` tests `GLAD_DEBUG` instead of `GLAVA_DEBUG`
+    Debug builds print "(stable, standalone)" in `--version`. Upstream typo; one-word fix.
+- [ ] **Sources found by find at configure time.** (p3) [chore] adding a `.c` file needs `meson setup --reconfigure`
+    Hit while adding `glava/bench.c` (undefined references until reconfigure). Part of the meson modernization item.
 - [ ] **Static analysis findings.** (p2) [bug] upstream #149 (scan-build)
     Leaks of `buf` and `bind_header` around `glava/render.c:325-329`; `realloc` at `render.c:1254` sized with the wrong type.
     Re-run `scan-build` and `-fsanitize=address,undefined` once the build is fixed; line numbers have moved.
@@ -91,6 +95,12 @@ Reviewed: 2026-12-04
 - [ ] **Pulse capture side effects.** (p3) [bug] upstream #158, #63, #262
     Reports of altered mic sample rate, UPS near zero on Bluetooth A2DP, and audio crackle when the GPU is loaded.
     Upstream planned `PA_STREAM_ADJUST_LATENCY` with server-confirmed buffer attrs in `glava/pulse_input.c` (#63).
+- [ ] **FIFO input pushes silent updates between bursts.** (p2) [bug] `glava/fifo.c` adaptive poll timeout
+    The timeout is the gap between the last two reads + 1 ms. A writer that sends bursts larger than one read
+    (MPD does; the benchmark's first version sent 1024 frames) is drained in back-to-back reads, the timeout
+    drops to ~1 ms, and each expiry between bursts shifts the buffer and appends zeros as a new update:
+    ~700 UPS instead of ~172, audio data diluted with silence, noisy frame times. Base the timeout on the
+    expected period (sample size / rate) or on a moving average, and do not zero-fill until well past it.
 - [ ] **Idle CPU usage.** (p3) [perf] upstream #189, #180
     ~10-30% CPU with no audio or when covered. Sleep when the input is silent (closed upstream PRs #48/#49 tried this)
     and lower the default sample rate.

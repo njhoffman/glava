@@ -6,6 +6,16 @@ Upstream releases up to `v1.6.3` (plus 90 later upstream commits, through `6fc0e
 
 ## [Unreleased]
 
+## [1.9.0] - 2026-12-04
+
+### Added
+- Performance benchmarking: `just bench` runs every module with vsync off on a deterministic FIFO signal and records frames per second, frame time percentiles, CPU usage and time to first frame per machine in `bench/results/`; `just bench-compare` checks the newest run against the machine's baseline in `bench/baselines/` and fails on a regression; `just bench-history` shows a metric over time. See `bench/README.md`.
+- `GLAVA_BENCH_FRAMES` and `GLAVA_BENCH_WARMUP` environment variables: time a fixed number of frames, print a `GLAVA_BENCH` JSON report and exit.
+- Baseline measurements for an NVIDIA GeForce GTX 960 (driver 580.196.07) with an AMD Ryzen 5 1600, plus a repeat run of the same commit used to set the comparison tolerances.
+
+### Fixed
+- `just` recipes split quoted arguments (`just run -r 'mod radial'`); they are now passed through unchanged.
+
 ## [1.8.0] - 2026-12-04
 
 ### Added
