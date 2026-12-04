@@ -133,7 +133,10 @@ Reviewed: 2026-12-04
 - [ ] **Document build dependencies per distro.** (p3) [docs] README lists no package names
     meson, ninja, libpulse, libX11, libXext, libXrender (GLX backend), a GL implementation; optional libglfw, libobs,
     and lua + lgi + luafilesystem for glava-config. Fix the Debian package name (upstream PR #259: `liblua5.3-0`).
-- [ ] **Man page.** (p3) [docs] upstream #103; generate from `glava --help` plus the request list in `rc.glsl`.
+- [x] **Man page.** (p3) [docs] upstream #103; `docs/glava.1`, checked against `--list=options`/`requests` by `tests/man.bats`.
+- [x] **Colored --help.** (p3) [feature] notifyd-style sections, `--color`, `NO_COLOR`; fixed the backend list mislabel.
+- [x] **Shell completions.** (p3) [feature] zsh/bash/fish via `glava --completion=SHELL`, dynamic through `glava --list=KIND`.
+- [ ] **fish completion untested.** (p3) [test] fish is not installed on the dev machine; `tests/completion.bats` skips it.
 - [ ] **Bundle the upstream wiki.** (p3) [docs] configuration docs live only in the upstream GitHub wiki
     Copy the relevant pages into `docs/` so the fork does not depend on upstream staying online.
 

@@ -6,6 +6,21 @@ Upstream releases up to `v1.6.3` (plus 90 later upstream commits, through `6fc0e
 
 ## [Unreleased]
 
+## [1.8.0] - 2026-12-04
+
+### Added
+- `glava(1)` man page covering every option, every request, modules, files, environment, signals and examples; installed by meson.
+- Shell completions for zsh, bash and fish, printed by `glava --completion=SHELL` and installed by meson. Modules, requests (and each request's values, e.g. `-r 'setopacity <Tab>'`), backends, `--pipe` types and entry files are completed from what is actually installed, including your own modules in `~/.config/glava`.
+- `glava --list=KIND` prints modules, requests, backends, audio backends, GLSL types, entry files or options, tab-separated, for scripts and completions.
+- `--color=auto|always|never` for the help output; `NO_COLOR` and `FORCE_COLOR` are honored.
+- A `Justfile` (`just build`, `test`, `lint`, `run`, `install`, `completions`, `man`) and bats test suites for the CLI, completions and man page, also run by `meson test`.
+
+### Changed
+- `--help` is rewritten: colored sections (usage, options, backends, examples, config), fits in 80 columns, lists this build's window and audio backends and the available modules, and documents `--stdin`, which was missing.
+
+### Fixed
+- `--help` labelled the list of audio backends as window backends ("The BACKEND argument may be any of...").
+
 ## [1.7.1] - 2026-12-04
 
 ### Fixed

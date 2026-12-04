@@ -41,9 +41,26 @@ Builds cleanly with GCC 15 since v1.7.0. The only remaining warnings are `-std=c
 The top-level `Makefile` is a legacy wrapper that wipes and reconfigures `build/` on every state change; prefer meson directly.
 `build/` is git-ignored; use a separate directory (e.g. `build-debug` with `--buildtype=debug`, which defines `GLAVA_DEBUG`) for experiments.
 
+## Justfile
+
+`just build` (standalone debug build in `build-dev/`), `just test`, `just lint`, `just run ARGS`, `just install`
+(release build in `build/`, installs to `~/.local`: binary, shaders in `~/.local/etc/xdg`, man page, completions).
+Do not reconfigure `build/` for experiments; it holds the `~/.local` install configuration.
+
+## CLI pieces
+
+- `glava/cli_info.c`: help text, `--list=KIND`, `--completion=SHELL`. Its `cli_requests[]` must match the
+  `handlers[]` table in `render.c`, and `cli_options[]` the getopt table in `glava.c` (tests fail otherwise).
+- `completions/`: the zsh/bash/fish scripts; `tools/embed_completions.py` compiles them into the binary.
+- `docs/glava.1`: man page; its `.TH` version must match the newest CHANGELOG release (tested).
+
 ## Testing
 
-There is no unit test suite. The only automated check is GLava's render test, compiled in only for debug builds:
+`just test` (or `meson test -C build-dev`) runs the bats suites in `tests/`: `cli.bats`, `completion.bats` (bash via
+`tests/bash_complete.bash`, zsh in a zpty via `tests/zsh_complete.zsh`, no history written), `man.bats`.
+Each test runs in a sandbox with its own shader paths, so they never touch `~/.config/glava`.
+
+The renderer itself has no automated test besides GLava's render test, compiled in only for debug builds:
 
 ```sh
 meson setup build-debug -Dstandalone=true -Ddisable_obs=true --buildtype=debug && ninja -C build-debug
