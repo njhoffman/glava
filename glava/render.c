@@ -654,7 +654,7 @@ static struct gl_bind_src bind_sources[] = {
     #define SRC_SCREEN 4
     { .name = "screen", .type = BIND_IVEC2, .src_type = SRC_SCREEN },
     #define SRC_TIME 5
-    { .name = "time", .type = BIND_FLOAT, .src_type = SRC_SCREEN }
+    { .name = "time", .type = BIND_FLOAT, .src_type = SRC_TIME }
 };
 
 #define window(t, sz) (0.53836 - (0.46164 * cos(TWOPI * (double) t  / (double) sz)))
