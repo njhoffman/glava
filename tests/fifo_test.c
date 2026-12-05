@@ -43,6 +43,12 @@ static void sleep_ms(int ms) {
     while (nanosleep(&ts, &ts) == -1 && errno == EINTR) {}
 }
 
+static double now_ms(void) {
+    struct timespec ts;
+    clock_gettime(CLOCK_MONOTONIC, &ts);
+    return (double) ts.tv_sec * 1000.0 + (double) ts.tv_nsec / 1e6;
+}
+
 static double cpu_seconds(void) {
     struct rusage ru;
     getrusage(RUSAGE_SELF, &ru);
@@ -160,21 +166,28 @@ int main(void) {
     ok(tail_is_chunk(3000, why, sizeof(why)), "an update split across writes is assembled", why);
 
     /* 2. Bursts with gaps shorter than the grace period never turn into silence.
-          Each burst is 8 updates (46 ms of audio) followed by a 20 ms pause, well inside the
-          50 ms grace period even when the writer is delayed on a loaded machine. */
-    int silent_ms = 0;
+          Each burst is 8 updates (46 ms of audio) followed by a 20 ms pause. Silence only
+          counts while the time since the burst's last write is measurably inside the 50 ms
+          grace period: on a loaded machine a 1 ms sleep can take far longer, and silence
+          after a real gap of 50 ms or more is the correct behaviour. */
+    int silent = 0, checked = 0;
     for (int burst = 0; burst < 10; ++burst) {
         for (int c = 0; c < 8; ++c) {
             make_chunk(chunk, 1000 + c * 300);
             write_all(w, chunk, sizeof(chunk));
         }
-        for (int t = 0; t < 20; ++t) {
-            if (tail_silent()) ++silent_ms;
+        double last_write = now_ms();
+        for (double gap = 0; gap < 20; gap = now_ms() - last_write) {
+            bool quiet = tail_silent();
+            if (now_ms() - last_write < 40) { /* 10 ms short of the grace period */
+                ++checked;
+                if (quiet) ++silent;
+            }
             sleep_ms(1);
         }
     }
-    snprintf(why, sizeof(why), "silence seen for %d ms between bursts", silent_ms);
-    ok(silent_ms == 0, "gaps between bursts are not filled with silence", why);
+    snprintf(why, sizeof(why), "silence seen in %d of %d checks inside the grace period", silent, checked);
+    ok(silent == 0 && checked > 0, "gaps between bursts are not filled with silence", why);
 
     /* 3. When the writer stays open but stops sending, silence follows */
     int t_silent = wait_silent(500);

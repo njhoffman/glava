@@ -224,10 +224,12 @@ Reviewed: 2026-12-04
 - [x] **Man page.** (p3) [docs] upstream #103; `docs/glava.1`, checked against `--list=options`/`requests` by `tests/man.bats`.
 - [x] **Colored --help.** (p3) [feature] notifyd-style sections, `--color`, `NO_COLOR`; fixed the backend list mislabel.
 - [x] **Shell completions.** (p3) [feature] zsh/bash/fish via `glava --completion=SHELL`, dynamic through `glava --list=KIND`.
-- [ ] **fifo_test flakes under heavy load.** (p3) [test] failed once in the Ubuntu clang container (2026-12-04) while
+- [x] **fifo_test flakes under heavy load.** (p3) [test] failed once in the Ubuntu clang container (2026-12-04) while
     three containers and an ASan build ran at once; 8/8 passes alone. "gaps between bursts are not filled with silence"
     needs each 20 ms pause to stay inside the 50 ms grace period (`tests/fifo_test.c:163`). Measure the writer's
     actual gaps and skip that assertion when the writer itself overran, instead of widening the window.
+    Done: silence counts only while the monotonic time since the burst's last write is under 40 ms. Under 24 busy
+    loops on 12 CPUs: old test 1/12 failed, new 0/12; a 5 ms grace mutation still fails it.
 - [ ] **fish completion untested.** (p3) [test] fish is not installed on the dev machine; `tests/completion.bats` skips it.
 - [ ] **Bundle the upstream wiki.** (p3) [docs] configuration docs live only in the upstream GitHub wiki
     Copy the relevant pages into `docs/` so the fork does not depend on upstream staying online.
