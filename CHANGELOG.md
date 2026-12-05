@@ -6,6 +6,8 @@ Upstream releases up to `v1.6.3` (plus 90 later upstream commits, through `6fc0e
 
 ## [Unreleased]
 
+## [1.16.3] - 2026-12-05
+
 ### Fixed
 - `-e` with a file that no shader directory has says so and lists the directories searched, instead of "No module was selected".
 - Desktop mode (`-d`) with a short `--config-dir`, or a config directory made without `--copy-config`, no longer aborts with "Failed to load default presets": the presets path was cut short, and `env_default.glsl` is now also looked for in the install path.
