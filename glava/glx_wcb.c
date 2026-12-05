@@ -392,6 +392,28 @@ static void set_swap_interval(GLXDrawable drawable) {
     fprintf(stderr, "WARNING: no GLX swap control extension, ignoring setswap %d\n", swap);
 }
 
+/* The config with the most samples whose visual has an alpha channel exactly when `want_alpha`;
+   -1 if none. Without RENDER the alpha channel is unknown, which is fine for an opaque window. */
+static int pick_config(GLXFBConfig* fbc, int fb_sz, bool want_alpha) {
+    int pick = -1, samp = -1;
+    for (int t = 0; t < fb_sz; ++t) {
+        XVisualInfo* xvi = glXGetVisualFromFBConfig(display, fbc[t]);
+        if (!xvi) continue;
+        XRenderPictFormat* fmt = XRenderFindVisualFormat(display, xvi->visual);
+        bool ok = fmt ? (want_alpha == (fmt->direct.alphaMask != 0)) : !want_alpha;
+        XFree(xvi);
+        if (!ok) continue;
+        int samp_buf, samples;
+        glXGetFBConfigAttrib(display, fbc[t], GLX_SAMPLE_BUFFERS, &samp_buf);
+        glXGetFBConfigAttrib(display, fbc[t], GLX_SAMPLES,        &samples );
+        if (pick < 0 || (samp_buf && samples > samp)) {
+            pick = t;
+            samp = samples;
+        }
+    }
+    return pick;
+}
+
 static void* create_and_bind(const char* name, const char* class,
                              const char* type, const char** states,
                              size_t states_sz,
@@ -418,7 +440,7 @@ static void* create_and_bind(const char* name, const char* class,
     XVisualInfo* vi;
     XSetWindowAttributes attr = {};
     GLXFBConfig* fbc;
-    int fb_sz, best = -1, samp = -1;
+    int fb_sz, best = -1;
     
     int glx_minor, glx_major;
     glXQueryVersion(display, &glx_minor, &glx_major);
@@ -461,34 +483,29 @@ static void* create_and_bind(const char* name, const char* class,
         glava_abort();
     }
     
-    for (int t = 0; t < fb_sz; ++t) {
-        XVisualInfo* xvi = glXGetVisualFromFBConfig(display, fbc[t]);
-        if (xvi) {
-            int samp_buf, samples;
-            glXGetFBConfigAttrib(display, fbc[t], GLX_SAMPLE_BUFFERS, &samp_buf);
-            glXGetFBConfigAttrib(display, fbc[t], GLX_SAMPLES,        &samples );
-            XRenderPictFormat* fmt = XRenderFindVisualFormat(display, xvi->visual);
-            
-            if (!fmt || (transparent ? fmt->direct.alphaMask == 0 : fmt->direct.alphaMask != 0))
-                continue;
-            
-            if (best < 0 || (samp_buf && samples > samp)) {
-                best = t;
-                samp = samples;
-            }
-            XFree(xvi);
-        }
+    best = pick_config(fbc, fb_sz, transparent);
+    if (best == -1 && transparent) {
+        fprintf(stderr, "WARNING: no GLX visual with an alpha channel on this display: native transparency "
+                "is unavailable, using an opaque window (is a compositor running?)\n");
+        transparent = false;
+        best = pick_config(fbc, fb_sz, false);
     }
-    
     if (best == -1) {
-        fprintf(stderr, "Could not find suitable format for FBConfig\n");
-        abort();
+        fprintf(stderr, "No usable GLX visual: none of the display's %d RGBA8 double-buffered frame buffer "
+                "configs has a usable visual.\nThis happens over some remote X connections and in VMs "
+                "without 3D acceleration.\n", fb_sz);
+        XFree(fbc);
+        glava_abort();
     }
 
     GLXFBConfig config = fbc[best];
     XFree(fbc);
     
     vi = glXGetVisualFromFBConfig(display, config);
+    if (!vi) {
+        fprintf(stderr, "glXGetVisualFromFBConfig(): failed for the chosen frame buffer config\n");
+        glava_abort();
+    }
     
     attr.colormap          = XCreateColormap(display, DefaultRootWindow(display), vi->visual, AllocNone);
     attr.event_mask        = ExposureMask        | KeyPressMask         | StructureNotifyMask;

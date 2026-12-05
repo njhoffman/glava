@@ -6,6 +6,15 @@ Upstream releases up to `v1.6.3` (plus 90 later upstream commits, through `6fc0e
 
 ## [Unreleased]
 
+### Fixed
+- glava hung forever at startup without an EWMH window manager (a bare X session, Xvfb); it now waits at most `GLAVA_WM_WAIT` seconds (default 5) and continues with a warning.
+- Without a window manager, setting the window icon failed with an X error (BadAtom) and glava exited.
+- No usable GLX visual aborted with a core dump; native transparency without an alpha-capable visual now falls back to an opaque window with a warning, and when nothing fits glava says so and exits (upstream #173, #141, #174).
+
+### Added
+- `GLAVA_WM_WAIT` environment variable.
+- `tests/render.bats` runs on its own Xvfb display (software GL) whenever `xvfb-run` is installed, so rendering is tested by every `just test` without opening windows; `GLAVA_TEST_RENDER=1` uses the real display.
+
 ## [1.9.4] - 2026-12-04
 
 ### Fixed

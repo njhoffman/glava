@@ -40,6 +40,7 @@ Reviewed: 2026-12-04
     an offscreen GLX pixmap; the NVIDIA 580 driver (GTX 960) rejects the pixmap/FBConfig pairing. Normal windowed mode
     works on the same machine. Pick an FBConfig with `GLX_PIXMAP_BIT`, or render to an FBO in a hidden window instead.
     Blocks using the test as a regression check locally.
+    Under Xvfb (llvmpipe) it fails differently: BadMatch in `X_ShmPutImage` (MIT-SHM).
 - [ ] **Executable stack in libglava.so.** (p3) [chore] linker warns "glava_render.c.o: requires executable stack"
     GCC nested functions in `glava/render.c` that take addresses need stack trampolines, so the library is marked
     exec-stack (some hardened kernels/SELinux policies refuse to load it). Replace those nested functions with static ones.
@@ -86,9 +87,13 @@ Reviewed: 2026-12-04
 - [x] **Swap interval ignored on Mesa/AMDGPU.** (p2) [bug] upstream #144
     `glava/glx_wcb.c:504-537` only tries `glXSwapIntervalEXT`; add `glXSwapIntervalMESA` (and `SGI`) fallbacks so
     `setswap`/vsync works on Mesa.
-- [ ] **Segfault when no usable GLX visual.** (p2) [bug] upstream #173, #141, #174 (GLXBadFBConfig)
+- [x] **Segfault when no usable GLX visual.** (p2) [bug] upstream #173, #141, #174 (GLXBadFBConfig)
     Immediate segfault over remote X, in VMs, and on some drivers instead of an error message. Check FBConfig and
     context creation results in `glava/glx_wcb.c` and exit with a clear message.
+    1.10.0: reproduced with Xvfb without RENDER (no visual reports alpha): it aborted with a core dump even for an opaque
+    window. Config selection (`pick_config`, `glava/glx_wcb.c`) now accepts an unknown alpha channel for opaque windows,
+    falls back from native transparency to an opaque window with a warning, and otherwise exits with a clear message.
+    The reported GLXBadFBConfig segfaults themselves were not reproduced (needs remote X or a VM).
 - [x] **Custom modules fail with "#version must appear on the first line".** (p2) [bug] upstream #261
     Built-in modules compile; user modules in `~/.config/glava/<mod>/` fail. Likely the `glsl_ext.c` preprocessor
     emits something before the user's own `#version` (GLava injects its own header at `render.c:316`). Reproduce and
@@ -255,8 +260,12 @@ wallpaper and the windows, colors changed live from a menu). Checked against thi
     windows (one per `--instance` block, or a config listing modules with their geometry) would capture and analyse
     the audio once and share a context. Large: GLava's state is global in places; measure the cost of four processes
     first (`bench/`).
-- [ ] **No window under Xvfb.** (p3) [test] backdrop's integration tests use a stand-in window for GLava
+- [x] **No window under Xvfb.** (p3) [test] backdrop's integration tests use a stand-in window for GLava
     GLava opens no window under Xvfb (no GLX visual it accepts with llvmpipe), so backdrop's stacking test runs a
     fake visualizer. Find what it asks for (the RGBA visual for native transparency, see 2. Segfault when no usable
     GLX visual) and accept a plain visual when transparency is unavailable, with a warning, so it runs headless in
     tests. Related to 1. Render test fails on NVIDIA.
+    Fixed in 1.10.0, for other reasons than guessed: glava waited forever for an EWMH window manager
+    (`xwin_wait_for_wm`, now bounded by `GLAVA_WM_WAIT`, default 5 s), then died on BadAtom setting `_NET_WM_ICON`
+    (looked up only-if-exists, which no WM had created). With llvmpipe it renders under Xvfb: run it with
+    `GLAVA_WM_WAIT=0`. `tests/render.bats` runs that way.

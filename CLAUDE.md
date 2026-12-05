@@ -70,8 +70,11 @@ processing without a window. Run it after changes to `glsl_ext.c` or the request
 `detect_stack_use_after_return=0`: the request handlers are GCC nested functions, called through stack trampolines.
 C unit tests (`tests/*_test.c`, built next to glava, run by `meson test` and `tests/units.bats`): `fifo_test` drives the
 FIFO audio backend against a real FIFO, `glsl_version_test` the shader `#version` scanner; neither needs a window.
-Windowed tests (`tests/render.bats`, the bench render test) run only with `GLAVA_TEST_RENDER=1`; run
-`GLAVA_TEST_RENDER=1 just test` after changes to shader loading or compilation.
+`tests/render.bats` renders on its own Xvfb display (llvmpipe, `GLAVA_WM_WAIT=0` since Xvfb has no window manager)
+whenever `xvfb-run` is installed, so `just test` covers window creation and shader compilation without opening windows;
+`GLAVA_TEST_RENDER=1` runs it on the real display (the GPU driver) instead, and enables the bench render test.
+Under Xvfb, `cd glava && GLAVA_WM_WAIT=0 xvfb-run -a ../build-dev/glava` reproduces display-related reports headless
+(`-s '-screen 0 640x480x24 -extension RENDER'` for a server without alpha visuals).
 
 The renderer itself has no automated test besides GLava's render test, compiled in only for debug builds:
 

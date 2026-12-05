@@ -1,44 +1,106 @@
 #!/usr/bin/env bats
-# Shader compilation and rendering. Opens a window, so it runs only with
-# GLAVA_TEST_RENDER=1 (and a standalone build, which finds shaders in-tree).
+# Window creation, shader compilation and rendering.
+#
+# Each glava run gets its own Xvfb display (software GL, llvmpipe), so nothing
+# opens on the desktop and these run in every `just test` where xvfb-run is
+# installed. GLAVA_TEST_RENDER=1 uses the real display instead (the GPU's
+# driver); the tests that need Xvfb's server options still use Xvfb.
+# Needs a standalone build, which finds shaders in-tree.
 
 load helpers
 
 setup() {
-    [ "${GLAVA_TEST_RENDER:-}" = 1 ] || skip "opens a window; set GLAVA_TEST_RENDER=1"
+    if [ "${GLAVA_TEST_RENDER:-}" = 1 ]; then
+        DISPLAY_MODE=real
+    elif command -v xvfb-run >/dev/null 2>&1; then
+        DISPLAY_MODE=xvfb
+    else
+        skip "needs xvfb-run, or GLAVA_TEST_RENDER=1 for the real display"
+    fi
     glava_setup
     [ "$STANDALONE" = 1 ] || skip "needs a standalone build"
 }
 teardown() { if [[ -n ${SANDBOX:-} ]]; then glava_teardown; fi; }
 
-# Render a few frames of module $1 from the user config; GLAVA_BENCH ends the run
-render_user_module() {
-    "$GLAVA" --copy-config >/dev/null
-    GLAVA_BENCH_FRAMES=10 GLAVA_BENCH_WARMUP=2 run timeout 60 "$GLAVA" -m "$1" \
-        -r 'setgeometry 0 0 200 150' -r 'setswap 0'
+# xvfb SERVER_ARGS CMD...: CMD on a fresh Xvfb display started with SERVER_ARGS
+xvfb() {
+    local args=$1
+    shift
+    xvfb-run -a -s "-screen 0 640x480x24 $args" "$@"
+}
+
+# on_display CMD...: CMD on the display this run uses. Xvfb has no window manager,
+# so glava is told not to wait for one.
+on_display() {
+    if [ "$DISPLAY_MODE" = real ]; then
+        "$@"
+    else
+        GLAVA_WM_WAIT=0 xvfb "" "$@"
+    fi
+}
+
+# Render 10 frames with the given glava arguments; GLAVA_BENCH ends the run
+render() {
+    GLAVA_BENCH_FRAMES=10 GLAVA_BENCH_WARMUP=2 run on_display timeout 60 "$GLAVA" \
+        -r 'setgeometry 0 0 200 150' -r 'setswap 0' "$@"
+}
+
+assert_rendered() {
     [[ $output != *"compilation failed"* ]] || { echo "$output"; return 1; }
-    [ "$status" -eq 0 ]
-    [[ $output == *'GLAVA_BENCH {"frames": 10'* ]]
+    [ "$status" -eq 0 ] || { echo "status $status: $output"; return 1; }
+    [[ $output == *'GLAVA_BENCH {"frames": 10'* ]] || { echo "$output"; return 1; }
+}
+
+@test "the default configuration renders" {
+    render
+    assert_rendered
 }
 
 @test "a user module that declares its own #version compiles (upstream #261)" {
+    "$GLAVA" --copy-config >/dev/null
     mkdir -p "$USERDIR/redmod"
     printf '#version 330 core\nout vec4 fragColor;\nvoid main() {\n    fragColor = vec4(1.0, 0.0, 0.0, 1.0);\n}\n' \
         > "$USERDIR/redmod/1.frag"
-    render_user_module redmod
+    render -m redmod
+    assert_rendered
 }
 
 @test "a user module without #version still compiles" {
+    "$GLAVA" --copy-config >/dev/null
     mkdir -p "$USERDIR/plainmod"
     printf 'out vec4 fragColor;\nvoid main() { fragColor = vec4(0.0, 1.0, 0.0, 1.0); }\n' > "$USERDIR/plainmod/1.frag"
-    render_user_module plainmod
+    render -m plainmod
+    assert_rendered
 }
 
 @test "an entry that never sets setxwintype opens a window (no NULL window type)" {
     "$GLAVA" --copy-config >/dev/null
     printf '#request mod bars\n' > "$USERDIR/minimal.glsl"
-    GLAVA_BENCH_FRAMES=10 GLAVA_BENCH_WARMUP=2 run timeout 60 "$GLAVA" -e minimal.glsl \
+    render -e minimal.glsl
+    assert_rendered
+}
+
+@test "without a window manager glava waits GLAVA_WM_WAIT seconds, then renders" {
+    command -v xvfb-run >/dev/null 2>&1 || skip "needs xvfb-run"
+    GLAVA_WM_WAIT=1 GLAVA_BENCH_FRAMES=10 GLAVA_BENCH_WARMUP=2 run xvfb "" timeout 60 "$GLAVA" \
         -r 'setgeometry 0 0 200 150' -r 'setswap 0'
-    [ "$status" -eq 0 ] || { echo "status $status: $output"; return 1; }
-    [[ $output == *'GLAVA_BENCH {"frames": 10'* ]]
+    assert_rendered
+    [[ $output == *"no EWMH window manager after 1s, continuing without one"* ]]
+}
+
+@test "native transparency without an alpha visual falls back to an opaque window" {
+    command -v xvfb-run >/dev/null 2>&1 || skip "needs xvfb-run"
+    # Without RENDER no visual reports an alpha channel
+    GLAVA_WM_WAIT=0 GLAVA_BENCH_FRAMES=10 GLAVA_BENCH_WARMUP=2 run xvfb "-extension RENDER" timeout 60 "$GLAVA" \
+        -r 'setgeometry 0 0 200 150' -r 'setswap 0' -r 'setopacity native'
+    assert_rendered
+    [[ $output == *"native transparency is unavailable, using an opaque window"* ]]
+}
+
+@test "an opaque window needs no RENDER extension" {
+    command -v xvfb-run >/dev/null 2>&1 || skip "needs xvfb-run"
+    GLAVA_WM_WAIT=0 GLAVA_BENCH_FRAMES=10 GLAVA_BENCH_WARMUP=2 run xvfb "-extension RENDER" timeout 60 "$GLAVA" \
+        -r 'setgeometry 0 0 200 150' -r 'setswap 0' -r 'setopacity none'
+    assert_rendered
+    [[ $output != *"transparency is unavailable"* ]]
 }
