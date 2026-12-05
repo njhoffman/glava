@@ -74,8 +74,10 @@ Reviewed: 2026-12-04
 - [ ] **Verify swap control on Mesa.** (p3) [test] the v1.7.1 `glXSwapIntervalMESA` fallback is untested
     Only the `GLX_EXT_swap_control` path was exercised (NVIDIA). Check `setswap 0`/`1` on an AMD or Intel Mesa machine.
 - [ ] **Verify OBS plugin build with libobs installed.** (p3) [test] only the "libobs not found" path of the v1.7.1 meson change was built
-- [ ] **Uninstall target.** (p3) [chore] no way to uninstall (upstream #239, PR #246 added a script)
+- [x] **Uninstall target.** (p3) [chore] no way to uninstall (upstream #239, PR #246 added a script)
     Document `ninja -C build uninstall` (meson provides it) instead of a custom script.
+    Done: README documents it, `just uninstall` runs it for the ~/.local install; checked against a scratch prefix
+    (54 files in 26 directories installed, none left).
 
 ## 2. Runtime bugs
 

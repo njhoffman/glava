@@ -134,6 +134,10 @@ release: rel-setup
     echo "$libdir/libglava.so -> $(readlink "$libdir/libglava.so")"
     "$prefix/bin/glava" --version
 
+# remove what `just install` or `just release` put in ~/.local (meson's install log in build/)
+uninstall:
+    ninja -C {{ rel }} uninstall
+
 # write the completion scripts from the dev build into the user's completion directories
 completions: build
     #!/usr/bin/env bash
