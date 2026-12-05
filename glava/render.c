@@ -2118,6 +2118,7 @@ static void pipe_poll(struct gl_data* gl) {
     static char*    stdin_name           = NULL;
     static size_t   stdin_name_len       = 0;
     static bool     stdin_long           = false;
+    static bool     stdin_background     = false; /* the line sets --pipe=background */
     static union pipe_parsed stdin_parsed;
 
     if (!pipe_eof && (gl->stdin_type != STDIN_TYPE_NONE || gl->binds[0].name != NULL)) {
@@ -2177,12 +2178,14 @@ static void pipe_poll(struct gl_data* gl) {
                     }
                     bool bound = false;
                     size_t u = 0;
+                    stdin_background = false;
                     for (struct rd_bind* bd = gl->binds; bd->name != NULL; ++bd) {
                         /* the whole name: "fg" must not select "fg2" */
                         if (strlen(bd->name) == stdin_name_len && !strncmp(bd->name, stdin_name, stdin_name_len)) {
-                            bound          = true;
-                            stdin_bind_off = u;
-                            stdin_select   = bd->type;
+                            bound            = true;
+                            stdin_bind_off   = u;
+                            stdin_select     = bd->type;
+                            stdin_background = !strcmp(bd->name, PIPE_BACKGROUND);
                             break;
                         }
                         ++u;
@@ -2206,7 +2209,15 @@ static void pipe_poll(struct gl_data* gl) {
                                     pipe_type_names[stdin_select], stdin_buf);
                     }
                 }
-                if (parsed) {
+                if (parsed && stdin_background && gl->stdin_type == STDIN_TYPE_NONE) {
+                    /* --pipe=background: the clear color, as setbg; no shader uniform */
+                    gl->clear_color.r = stdin_parsed.f[0];
+                    gl->clear_color.g = stdin_parsed.f[1];
+                    gl->clear_color.b = stdin_parsed.f[2];
+                    gl->clear_color.a = stdin_parsed.f[3];
+                    glClearColor(gl->clear_color.r, gl->clear_color.g, gl->clear_color.b, gl->clear_color.a);
+                    gl->idle_cleared = false; /* an idle-hidden window shows the new color */
+                } else if (parsed) {
                     /* keep the newest value per binding; the stages upload it below */
                     struct pipe_value* pv = &gl->pipe_values[gl->stdin_type != STDIN_TYPE_NONE
                                                              ? gl->pipe_values_sz - 1 : stdin_bind_off];

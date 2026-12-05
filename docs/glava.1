@@ -189,6 +189,14 @@ the name is
 Repeatable. The argument must be attached:
 .BR \-\-pipe=fg ,
 .BR \-pfg .
+.IP
+.B \-\-pipe=background
+is reserved: its values set the window's background color, as
+.B setbg
+does, instead of a shader value (no shader reads it), so a background can change without a
+restart. Its type is
+.BR vec4 ;
+another is an error. With native transparency, an alpha below 1 lets the desktop show through.
 .TP
 .BR \-i ", " \-\-stdin [=\fItype\fP]
 Deprecated form of

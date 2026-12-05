@@ -47,6 +47,8 @@ extern bool glad_instantiated;
 #define STDIN_TYPE_VEC4  6
 
 #define PIPE_DEFAULT "_"
+/* --pipe binding that sets the background (clear) color, as setbg, instead of a shader value */
+#define PIPE_BACKGROUND "background"
 
 struct rd_bind {
     const char* name;

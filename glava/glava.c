@@ -599,6 +599,11 @@ void glava_entry(int argc, char** argv, glava_handle* ret) {
                     fprintf(stderr, "Error: Unsupported `--pipe` GLSL type: \"%s\"\n", parsed_type);
                     glava_config_abort();
                 }
+                if (!strcmp(parsed_name, PIPE_BACKGROUND) && type != STDIN_TYPE_VEC4) {
+                    fprintf(stderr, "Error: `--pipe=" PIPE_BACKGROUND "` sets the background color, a vec4, not %s\n",
+                            parsed_type);
+                    glava_config_abort();
+                }
                 struct rd_bind bd = {
                     .name  = parsed_name,
                     .type  = type,

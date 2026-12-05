@@ -20,6 +20,9 @@ Upstream releases up to `v1.6.3` (plus 90 later upstream commits, through `6fc0e
 - The README matches the code: `meson setup`, OpenGL 3.3 as the requirement, and a user directory may hold only the files you change.
 - The comments in the stock configuration describe what the settings do: `setsource` takes a PulseAudio source (and a named one stays put), `setsamplerate` matters for the FIFO backend, and circle's and radial's smoothing work with every opacity.
 
+### Added
+- `--pipe=background` sets the window's background color from standard input, as `setbg` does, so it can change without a restart (`echo 'background = #10101880' | glava --pipe=background`).
+
 ## [1.16.6] - 2026-12-05
 
 ### Fixed

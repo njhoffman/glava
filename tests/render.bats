@@ -366,6 +366,21 @@ PY
     (( output > 200 )) || { echo "brightness $output; glava: $(cat "$SANDBOX/glava.log")"; return 1; }
 }
 
+@test "--pipe=background sets the background color, and only for vec4" {
+    [ "$DISPLAY_MODE" = xvfb ] || skip "measures pixels on its own Xvfb display"
+    pipe_module
+    # the last stage draws nothing, so the window shows the clear color
+    printf 'out vec4 fragColor;\nvoid main() { discard; }\n' > "$USERDIR/pipe2/2.frag"
+    PIPE_ARGS="--pipe=background --pipe=fg" run pipe_brightness $'background = #ffffff\n'
+    (( output > 200 )) || { echo "white: brightness $output; glava: $(cat "$SANDBOX/glava.log")"; return 1; }
+    command rm -f "$SANDBOX/stdin.fifo" "$SANDBOX/shot.png"
+    PIPE_ARGS="--pipe=background --pipe=fg" run pipe_brightness $'fg = #ffffff\n'
+    (( output < 50 )) || { echo "fg only: brightness $output"; return 1; }
+    run "$GLAVA" --pipe=background:float
+    [ "$status" -eq 2 ] && [[ $output == *"sets the background color, a vec4, not float"* ]] \
+        || { echo "$status: $output"; return 1; }
+}
+
 @test "--pipe ignores a line longer than its buffer, with a warning" {
     [ "$DISPLAY_MODE" = xvfb ] || skip "measures pixels on its own Xvfb display"
     pipe_module

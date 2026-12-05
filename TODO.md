@@ -502,10 +502,11 @@ Reviewed: 2026-12-05
     format (a header comment in each preset's rc.glsl vs a separate file), how the runner is shipped (a script in
     tools/, a `glava --list=presets`, a just recipe), test audio for a silent machine (a FIFO fed with a generated
     signal), and a check that every preset still compiles (`--check` in the test suite).
-- [ ] **Pipe the background color, not only the outline.** (p2) [feature] (added 2026-12-05) modules' `@bg` bindings, `setbg`
+- [x] **Pipe the background color, not only the outline.** (p2) [feature] (added 2026-12-05) (done 2026-12-05 04:01) modules' `@bg` bindings, `setbg`
     In bars, graph, radial and wave `@bg` drives the outline; tools piping a pywal-style fg/bg pair expect bg to be
     the background, and setbg cannot be piped. A BACKGROUND @bg: define or a pipe binding for setbg. Small-medium.
     (review 2026-12-05)
+    1.17.0: --pipe=background (reserved name, vec4 only) sets the clear color as setbg does; no uniform. Chosen 2026-12-05 by the user over renaming @bg, which would break configs. render.bats checks the pixels.
 - [ ] **glava --list=defines MODULE.** (p2) [feature] (added 2026-12-05) `cli_info.c`
     Each module setting with its default and comment, so completions can offer -D NAME= and drivers and the preset
     gallery can build UIs without parsing GLSL. Medium. (review 2026-12-05)
