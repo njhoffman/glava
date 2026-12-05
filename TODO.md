@@ -214,7 +214,7 @@ Reviewed: 2026-12-04
     The WM compatibility table uses 16 `placehold.it` images that no longer resolve. Replace with text markers, add a
     fork note, list qtile (#241), dwm (#212) and Hyprland results, and the NVIDIA hybrid-graphics workaround
     `nvidia-settings -a "FSAAAppControlled=0"` (#165).
-- [ ] **Document build dependencies per distro.** (p3) [docs] README lists no package names
+- [x] **Document build dependencies per distro.** (p3) [docs] README lists no package names
     meson, ninja, libpulse, libX11, libXext, libXrender (GLX backend), a GL implementation; optional libglfw, libobs,
     and lua + lgi + luafilesystem for glava-config. Fix the Debian package name (upstream PR #259: `liblua5.3-0`).
 - [x] **Man page.** (p3) [docs] upstream #103; `docs/glava.1`, checked against `--list=options`/`requests` by `tests/man.bats`.

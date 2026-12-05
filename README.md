@@ -21,31 +21,25 @@ Note that versions since `2.0` use Meson for the build system, although the `Mak
 
 **Requirements:**
 
-- X11 (Xext, Xcomposite, & Xrender)
-- PulseAudio
-- Linux or BSD
-- libBlocksRuntime if compiling with Clang
+- Linux or BSD, X11 (libX11, Xext, Xrender), OpenGL 3.3 (GPU FFT: 4.3), PulseAudio or PipeWire's pulse server
+- Meson, Ninja, pkg-config and a C/C++ compiler; Clang also needs libBlocksRuntime
+- Optional: GLFW 3.1+ (`-Dglfw=true`), OBS (`libobs`: the plugin is built when it is found, `-Dobs=disabled` skips it)
+- Configuration tool (`-Dconfig-tool=true`): Lua 5.3 (`-Dlua_version=...`), LGI, LuaFilesystem and GTK 3
 
-**Configuration tool requirements:**
+Packages for the default build (the lists CI installs, `tools/ci.sh deps`):
 
-- Lua (5.3 by default, change with `-Dlua_version=...`), and the following lua libraries:
-  - Lua GObject Introspection (LGI)
-  - LuaFilesystem (LFS)
-- GTK+ 3
-
-**Additional compile time requirements:**
-
-- Meson
-- OBS (`libobs`, optional: the plugin is built when it is installed; `-Dobs=disabled` skips it)
-
-**Optional requirements:**
-
-- GLFW 3.1+ (optional, enable with `-Dglfw=true`)
-
-**Ubuntu/Debian users:** the following command ensures you have all the needed packages and headers to compile GLava with the default feature set:
 ```bash
-sudo apt-get install libgl1-mesa-dev libpulse0 libpulse-dev libxext6 libxext-dev libxrender-dev libxcomposite-dev liblua5.3-dev liblua5.3 lua-lgi lua-filesystem libobs0 libobs-dev meson build-essential gcc 
+# Debian, Ubuntu
+sudo apt-get install build-essential meson ninja-build pkg-config \
+    libpulse-dev libx11-dev libxext-dev libxrender-dev libgl-dev
+# Arch
+sudo pacman -S --needed base-devel meson ninja pkgconf libpulse libx11 libxext libxrender mesa
 ```
+
+Optional packages (Debian names): `clang libblocksruntime-dev` for Clang, `libglfw3-dev`, `libobs-dev`, and
+`lua5.3 liblua5.3-dev liblua5.3-0 lua-lgi lua-filesystem` for the configuration tool. Tests (`just test`) also
+use `bats zsh groff xvfb xauth libgl1-mesa-dri imagemagick python3-pil`.
+
 Don't forget to run `sudo ldconfig` after installing.
 
 ## Installation
