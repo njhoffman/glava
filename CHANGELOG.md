@@ -7,6 +7,7 @@ Upstream releases up to `v1.6.3` (plus 90 later upstream commits, through `6fc0e
 ## [Unreleased]
 
 ### Fixed
+- The man page describes `-d` the way it works: the window manager presets run after `rc.glsl` and override its window type, click-through and decoration requests; only `-r` overrides them.
 - Frames keep coming when the wall clock steps back (NTP, resume, `date -s`) with `setframerate`: the frame limiter used the wall clock and could sleep for the size of the step.
 - `setavgframes` takes 1 to 16 (each frame is a texture sampler; more did not link), and `#expand` no longer overflows its buffer: a large value in smooth_parameters.glsl was a heap overflow.
 - `setopacity xroot` no longer ends glava with BadMatch when the window reaches past the screen's edge: the part over the screen is copied and the rest is black.

@@ -67,11 +67,18 @@ Run as a desktop window, with the settings for the detected window manager
 .RB ( env_ \fIwm\fP .glsl ,
 or
 .B env_default.glsl
-when none matches). Requests in
-.B rc.glsl
+when none matches). These presets run after
+.BR rc.glsl :
+their
+.BR setxwintype ,
+.B setclickthrough
 and
+.B setdecorated
+override the entry file's, and only the presets'
+.B addxwinstate
+requests count. Only
 .B \-r
-still override them.
+requests, which run last, override the presets.
 .TP
 .BR \-r ", " \-\-request =\fIrequest\fP
 Evaluate

@@ -563,9 +563,10 @@ Reviewed: 2026-12-05
     time-driven animation freezes meanwhile (see the time uniform item).
 
     1.16.3: the man page lists wallpaper changes and --pipe input, and says time-driven animation stands still.
-- [ ] **-d's man page has the presets' order backwards.** (p2) [docs] (added 2026-12-05) `docs/glava.1:64-73`, `render.c:1506`, `:1551`
+- [x] **-d's man page has the presets' order backwards.** (p2) [docs] (added 2026-12-05) (done 2026-12-05 02:32) `docs/glava.1:64-73`, `render.c:1506`, `:1551`
     rc.glsl runs first and env_<WM>.glsl after it, so the presets override rc.glsl (only -r wins), not the other way
     round. Fix the page, or load the presets first. (review 2026-12-05)
+    1.16.6: the page now says the presets run after rc.glsl and override its setxwintype/setclickthrough/setdecorated, only their addxwinstate counts, and -r wins. Load order unchanged.
 - [ ] **Shader config comments are stale.** (p3) [docs] (added 2026-12-05) `shaders/glava/*.glsl`, `rc.glsl:188-190`, `:260-263`
     circle.glsl/radial.glsl say C_SMOOTH and alias factors need xroot (they work in every mode); bars.glsl defines
     an unused C_LINE and BAR_OUTLINE_WIDTH (also radial) is not in PX(), so it ignores setreference; rc.glsl calls
