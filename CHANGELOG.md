@@ -16,6 +16,7 @@ Upstream releases up to `v1.6.3` (plus 90 later upstream commits, through `6fc0e
 - `setprintframes` reports appear each second when glava's output goes to a file or a pipe; they used to come all at once when glava exited.
 
 ### Changed
+- The README matches the code: `meson setup`, OpenGL 3.3 as the requirement, and a user directory may hold only the files you change.
 - The comments in the stock configuration describe what the settings do: `setsource` takes a PulseAudio source (and a named one stays put), `setsamplerate` matters for the FIFO backend, and circle's and radial's smoothing work with every opacity.
 
 ## [1.16.6] - 2026-12-05

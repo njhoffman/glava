@@ -1,6 +1,6 @@
 
 
-**GLava** is a general-purpose, highly configurable OpenGL audio spectrum visualizer for X11. Displayed to the left is the `radial` shader module, or for a more extensive demonstration [see this demo](https://streamable.com/dgpj8). 
+**GLava** is a general-purpose, highly configurable OpenGL audio spectrum visualizer for X11. For a demonstration, [see this demo](https://streamable.com/dgpj8). 
 This is a maintained fork of [jarcode-foss/glava](https://github.com/jarcode-foss/glava) (no commits since 2021): it builds with current compilers, fixes upstream bugs, and adds options for driving GLava from other programs (see `CHANGELOG.md`). Report issues [here](https://github.com/njhoffman/glava/issues); the upstream issues and wiki are still linked below for reference.
 
 **Compiling:**
@@ -8,7 +8,7 @@ This is a maintained fork of [jarcode-foss/glava](https://github.com/jarcode-fos
 ```bash
 $ git clone https://github.com/njhoffman/glava
 $ cd glava
-$ meson build --prefix /usr
+$ meson setup build --prefix /usr
 $ ninja -C build
 $ sudo ninja -C build install
 ```
@@ -21,7 +21,7 @@ GLava builds with Meson. The `Makefile` is a thin wrapper for older packaging sc
 
 **Requirements:**
 
-- Linux or BSD, X11 (libX11, Xext, Xrender), OpenGL 3.3 (GPU FFT: 4.3), PulseAudio or PipeWire's pulse server
+- Linux or BSD, X11 (libX11, Xext, Xrender), OpenGL 3.3, PulseAudio or PipeWire's pulse server
 - Meson, Ninja, pkg-config and a C/C++ compiler; Clang also needs libBlocksRuntime
 - Optional: GLFW 3.1+ (`-Dglfw=true`), OBS (`libobs`: the plugin is built when it is found, `-Dobs=disabled` skips it)
 - Configuration tool (`-Dconfig-tool=true`): Lua 5.3 (`-Dlua_version=...`), LGI, LuaFilesystem and GTK 3
@@ -53,7 +53,7 @@ Some distributions have a package for `glava`. If your distribution is not liste
 
 GLava will start by looking for an entry point in the user configuration folder (`~/.config/glava/rc.glsl`), and will fall back to an `rc.glsl` in the `glava/` folder of each `$XDG_CONFIG_DIRS` entry, then the shader installation folder (`/etc/xdg/glava`), which also provides any file a configuration folder leaves out. The entry point will specify a module to load and should set global configuration variables. Configuration for specific modules can be done in their respective `.glsl` files, which the module itself will include.
 
-You should start by running `glava --copy-config`. This will copy over default configuration files and create symlinks to modules in your user config folder. GLava will either load system configuration files or the user provided ones, so it's not advised to copy these files selectively.
+You should start by running `glava --copy-config`. This will copy over default configuration files and create symlinks to modules in your user config folder. A user configuration directory may also hold only the files you change, such as a lone `rc.glsl`: what it lacks (module settings, `util/`) comes from the system configuration (see `docs/configuration.md`).
 
 To embed GLava in your desktop (for EWMH compliant window managers), run it with the `--desktop` flag and then position it accordingly with `#request setgeometry x y width height` in your `rc.glsl`.
 
@@ -84,7 +84,7 @@ GLava aims to be compatible with _most_ EWMH compliant window managers. Below is
 | Xmonad | yes | No issues after enabling ewmh hints via `XMonad.Hooks.EwmhDesktops.ewmh`
 | Any non EWMH-compliant WM | no | Window types and hints will not work if the window manager does not support the EWMH standards.
 
-Note that some WMs listed without issues have specific overrides when using the `--desktop` flag. See `shaders/env_*.glsl` files for details.
+Note that some WMs listed without issues have specific overrides when using the `--desktop` flag. See the `shaders/glava/env_*.glsl` files for details.
 
 ## Reading from MPD's FIFO output
 

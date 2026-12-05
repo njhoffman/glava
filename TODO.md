@@ -603,10 +603,15 @@ Reviewed: 2026-12-05
     setsource a sink (it is a source) and says setsamplerate does nothing with fifo (fifo.c uses it). graph.glsl's
     "requires xroot or none" unverified. (review 2026-12-05)
     1.16.7: circle/radial no longer say xroot; bars' unused C_LINE is gone and BAR_OUTLINE_WIDTH says why it is not PX(); rc.glsl's setsource and setsamplerate comments describe what they do. graph's ANTI_ALIAS note kept (needs a compositor to check).
-- [ ] **README contradicts the code.** (p3) [docs] (added 2026-12-05) `README.md`
+- [x] **README contradicts the code.** (p3) [docs] (added 2026-12-05) (done 2026-12-05 03:35) `README.md`
     Refers to an image that is not there; says FFT runs on the CPU (setaccelfft true is the default); calls copying
     single files "not advised" (docs/configuration.md says a lone rc.glsl works); points at shaders/env_*.glsl; uses
     `meson build` instead of `meson setup`. (review 2026-12-05)
+    1.16.7: no missing image, meson setup, OpenGL 3.3 (the GPU FFT note was wrong: GLFFT is not linked, see its item), a lone rc.glsl is fine, shaders/glava/env_*.glsl. The CPU FFT note is right and stays.
+- [ ] **GLFFT is built but never linked.** (p3) [chore] (added 2026-12-05) `meson.build:100`, `glfft/`
+    meson builds glfft as a static library that nothing links (no glava code calls it); the FFT runs on the CPU
+    (transform_fft), with gravity and averaging on the GPU when setaccelfft is on. Either drop it from the build
+    (and the README's license section and CLAUDE.md's GL 4.3 note), or wire it in for a GPU FFT.
 - [x] **Pixel tests pass on a dark screenshot, and time screenshots with fixed sleeps.** (p2) [test] (added 2026-12-05) (done 2026-12-05 03:17) `tests/render.bats:239`, `:351`, `:367`, `:209`, `:328`, ...
     Tests asserting "nothing lit" also pass when glava never drew; screenshots and signals wait fixed seconds on
     loaded runners. Add a positive control in each run, and wait for --print-window's id (bounded) instead of
