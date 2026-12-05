@@ -1,4 +1,6 @@
 #include <stdlib.h>
+#include <string.h>
+#include <unistd.h> /* optind */
 #include <obs/obs-module.h>
 #include <obs/obs.h>
 #include <obs/util/threading.h>
@@ -110,7 +112,11 @@ static uint32_t get_height(void* data) {
 
 static void* work_thread(void* _) {
     UNUSED_PARAMETER(_);
-    glava_entry(1, (char**) &"glava", &handle);
+    /* getopt reads argv up to its NULL end; it keeps state between runs, so start it over */
+    static char  name[] = "glava";
+    static char* argv[] = { name, NULL };
+    optind = 0;
+    glava_entry(1, argv, &handle);
     return NULL;
 }
 
@@ -172,6 +178,7 @@ static void destroy(void* data) {
     struct mod_state* s = (struct mod_state*) data;
     if (s) {
         glava_join(s);
+        free(s->cfg.opts);
         bfree(s);
     }
 }
@@ -182,7 +189,6 @@ static void update(void* data, obs_data_t* settings) {
     s->cfg.w = (int) obs_data_get_int(settings, "width");
     s->cfg.h = (int) obs_data_get_int(settings, "height");
     const char* opts = obs_data_get_string(settings, "options");
-    printf("debug: input str '%s', set '%s'\n", opts, s->cfg.opts);
     bool opts_changed = s->cfg.opts == NULL || strcmp(opts, s->cfg.opts);
     if (s->cfg.opts != NULL) {
         free(s->cfg.opts);
@@ -193,7 +199,7 @@ static void update(void* data, obs_data_t* settings) {
         blog(LOG_INFO, "Updating GLava state");
         glava_join(s);
         glava_start(s);
-    } else {
+    } else if (s->gs_tex != NULL) { /* NULL: GLava did not start */
         glava_sizereq(handle, 0, 0, s->cfg.w, s->cfg.h);
         ((struct gs_texture_2d_internal*) s->gs_tex)->width  = s->cfg.w;
         ((struct gs_texture_2d_internal*) s->gs_tex)->height = s->cfg.h;
@@ -226,11 +232,13 @@ static void* create(obs_data_t* settings, obs_source_t* source) {
     struct obs_video_info ovi;
     if (!obs_get_video_info(&ovi)) {
         blog(LOG_ERROR, "Failed to obtain `obs_video_info`");
+        bfree(s);
         return NULL;
     }
     
     if (strncmp(ovi.graphics_module, "libobs-opengl", 13) != 0) {
         blog(LOG_ERROR, "No GLX rendering context present");
+        bfree(s);
         return NULL;
     }
     
