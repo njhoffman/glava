@@ -8,6 +8,7 @@
 #include <string.h>
 #include <errno.h>
 #include <poll.h>
+#include <time.h>
 
 #include "fifo.h"
 
@@ -116,8 +117,17 @@ static void* entry(void* data) {
         switch (poll(&pfd, 1, silent ? period : grace)) {
             case -1:
                 if (errno == EINTR) break;
+                /* not fatal: this thread runs inside other programs too (the OBS plugin). Start over
+                   with silence after a period, as when the FIFO is gone. */
                 fprintf(stderr, "FIFO backend: poll() failed (%s)\n", strerror(errno));
-                exit(EXIT_FAILURE);
+                if (pfd.fd >= 0) close(pfd.fd);
+                pfd.fd   = -1;
+                have     = 0;
+                reported = false;
+                push(audio, NULL, frames);
+                silent = true;
+                nanosleep(&(struct timespec) { .tv_sec = period / 1000, .tv_nsec = (period % 1000) * 1000000L }, NULL);
+                break;
             case 0:
                 push(audio, NULL, frames);
                 silent = true;
@@ -138,8 +148,12 @@ static void* entry(void* data) {
                     pfd.fd = open_fifo(audio->source, &reported);
                     have = 0;
                 } else if (errno != EAGAIN && errno != EINTR) {
+                    /* not fatal: reopen it, as after every writer closed it */
                     fprintf(stderr, "FIFO backend: read() failed (%s)\n", strerror(errno));
-                    exit(EXIT_FAILURE);
+                    close(pfd.fd);
+                    pfd.fd   = -1;
+                    have     = 0;
+                    reported = false;
                 }
                 break;
             }

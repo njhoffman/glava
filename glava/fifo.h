@@ -16,7 +16,7 @@ struct audio_data {
     unsigned int latency_ms; /* PulseAudio fragment length (setlatency); 0: one sample_sz */
     char *source; // pulse source
     int channels;
-	int terminate; // shared variable used to terminate audio thread
+    _Atomic int terminate; /* set by the main thread to end the audio thread */
     pthread_mutex_t mutex;
 };
 

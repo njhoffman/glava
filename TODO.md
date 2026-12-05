@@ -417,15 +417,17 @@ Reviewed: 2026-12-05
 - [ ] **circle's smoothing samples two neighbours twice.** (p3) [bug] (added 2026-12-05) `shaders/glava/circle/2.frag:16-23`
     a0 = a3 = (x+1, y), a4 = a7 = (x-1, y); the diagonals (x+1, y-1), (x-1, y+1) are never read, so the blur is
     lopsided. Inherited from upstream. (review 2026-12-05)
-- [ ] **Smaller runtime cleanups from the review.** (p3) [chore] (added 2026-12-05) `fifo.c`, `glava.c`, `render.c:757-773`, `glx_wcb.c`
+- [x] **Smaller runtime cleanups from the review.** (p3) [chore] (added 2026-12-05) (done 2026-12-05 02:43) `fifo.c`, `glava.c`, `render.c:757-773`, `glx_wcb.c`
     fifo.c exits from the audio thread on poll/read errors (kills OBS); audio.terminate is a plain int; copy_cfg
     forces umask 022 (copies are 0755); `--config-dir=` (empty) resolves at /; glx XOpenDisplay and glfw
     create_and_bind failures abort() with a core dump; transform_smooth makes b[0] NaN and accepts setsmoothratio 0;
     "Failed to detect the desktop environment!" lacks its newline (render.c:1559). (review 2026-12-05)
     Done: the newline; transform_smooth keeps b[0] and setsmoothratio is 1 or more (below 1 it ran past the
     buffer); an empty --config-dir is an error; backend failures exit 1 instead of abort(); --copy-config keeps the
-    umask and copies files 0666 before it (1.16.6). Left: the fifo.c thread exits and audio.terminate.
+    umask and copies files 0666 before it; fifo.c reopens after a read or poll error instead of exit(), and
+    audio.terminate is _Atomic (1.16.6).
 
+    All parts done in 1.16.6.
 ## 3. Features
 
 - [ ] **Wayland backend.** (p2) [feature] (added 2026-12-04) upstream #250, #257, #244
