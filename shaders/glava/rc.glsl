@@ -113,9 +113,11 @@
 
 /* Audio source
 
-   When the "pulseaudio" backend is set, this can be a number or
-   a name of an audio sink or device to record from. Set to "auto"
-   to use the default output device.
+   When the "pulseaudio" backend is set, this is the name (or index)
+   of a PulseAudio source to record from, such as an output's monitor
+   ("alsa_output.pci-0000_00_1b.0.analog-stereo.monitor"; `pactl list
+   sources short` lists them). A named source stays put; "auto" records
+   the default output's monitor and follows it when it changes.
    
    When the "fifo" backend is set, "auto" is interpreted as
    "/tmp/mpd.fifo". Otherwise, a valid path should be provided. */
@@ -228,9 +230,9 @@
    not using interpolation. It's generally OK to leave this
    value unless you have a strange PulseAudio configuration.
 
-   This option does nothing when using the "fifo" audio
-   backend. Instead, an ideal rate should be be configured
-   in the application generating the output. */
+   With the "fifo" audio backend, set this to the rate the writer
+   sends (MPD's fifo output format): the FIFO carries no rate, and it
+   sets how long a pause in the input is taken for silence. */
 #request setsamplerate 22050
 
 /* Enable GPU acceleration of the audio buffer's fourier transform.

@@ -20,9 +20,7 @@
 /* Whether to swap left/right audio buffers, set to 1 to enable */
 #define INVERT 0
 /* Aliasing factors. Higher values mean more defined and jagged lines.
-   Note: aliasing does not have a notable impact on performance, but requires
-   `xroot` transparency to be enabled since it relies on alpha blending with
-   the background. */
+   Note: aliasing does not have a notable impact on performance. */
 #define BAR_ALIAS_FACTOR 1.2
 #define C_ALIAS_FACTOR 1.8
 /* Offset (Y) of the visualization */

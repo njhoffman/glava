@@ -597,11 +597,12 @@ Reviewed: 2026-12-05
     rc.glsl runs first and env_<WM>.glsl after it, so the presets override rc.glsl (only -r wins), not the other way
     round. Fix the page, or load the presets first. (review 2026-12-05)
     1.16.6: the page now says the presets run after rc.glsl and override its setxwintype/setclickthrough/setdecorated, only their addxwinstate counts, and -r wins. Load order unchanged.
-- [ ] **Shader config comments are stale.** (p3) [docs] (added 2026-12-05) `shaders/glava/*.glsl`, `rc.glsl:188-190`, `:260-263`
+- [x] **Shader config comments are stale.** (p3) [docs] (added 2026-12-05) (done 2026-12-05 03:32) `shaders/glava/*.glsl`, `rc.glsl:188-190`, `:260-263`
     circle.glsl/radial.glsl say C_SMOOTH and alias factors need xroot (they work in every mode); bars.glsl defines
     an unused C_LINE and BAR_OUTLINE_WIDTH (also radial) is not in PX(), so it ignores setreference; rc.glsl calls
     setsource a sink (it is a source) and says setsamplerate does nothing with fifo (fifo.c uses it). graph.glsl's
     "requires xroot or none" unverified. (review 2026-12-05)
+    1.16.7: circle/radial no longer say xroot; bars' unused C_LINE is gone and BAR_OUTLINE_WIDTH says why it is not PX(); rc.glsl's setsource and setsamplerate comments describe what they do. graph's ANTI_ALIAS note kept (needs a compositor to check).
 - [ ] **README contradicts the code.** (p3) [docs] (added 2026-12-05) `README.md`
     Refers to an image that is not there; says FFT runs on the CPU (setaccelfft true is the default); calls copying
     single files "not advised" (docs/configuration.md says a lone rc.glsl works); points at shaders/env_*.glsl; uses

@@ -13,6 +13,5 @@
 /* Whether to fill in the space between the line and inner circle */
 #define C_FILL 0
 /* Whether to apply a post-processing image smoothing effect
-   1 to enable, 0 to disable. Only works with `xroot` transparency,
-   and improves performance if disabled. */
+   1 to enable, 0 to disable. Improves performance if disabled. */
 #define C_SMOOTH 1

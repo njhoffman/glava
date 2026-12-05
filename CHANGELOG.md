@@ -15,6 +15,9 @@ Upstream releases up to `v1.6.3` (plus 90 later upstream commits, through `6fc0e
 - `setfullscreencheck` no longer silences every X error for the rest of the run: it ignores errors only from its own reads of the active window.
 - `setprintframes` reports appear each second when glava's output goes to a file or a pipe; they used to come all at once when glava exited.
 
+### Changed
+- The comments in the stock configuration describe what the settings do: `setsource` takes a PulseAudio source (and a named one stays put), `setsamplerate` matters for the FIFO backend, and circle's and radial's smoothing work with every opacity.
+
 ## [1.16.6] - 2026-12-05
 
 ### Fixed

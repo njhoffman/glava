@@ -1,12 +1,12 @@
 /* Note: to only render a single channel, see `setmirror` in `rc.glsl`. */
 
-/* Center line thickness (pixels) */
-#define C_LINE 1
 /* Width (in pixels) of each bar */
 #define BAR_WIDTH PX(5)
 /* Width (in pixels) of each bar gap */
 #define BAR_GAP PX(1)
-/* Outline width (in pixels, set to 0 to disable outline drawing) */
+/* Outline width (in pixels, set to 0 to disable outline drawing). A plain
+   number, not PX(): the shader tests it with #if, so setreference does not
+   scale it */
 #define BAR_OUTLINE_WIDTH 1
 /* Amplify magnitude of the results each bar displays */
 #define AMPLIFY PX(300)
