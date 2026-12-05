@@ -6,6 +6,9 @@ Upstream releases up to `v1.6.3` (plus 90 later upstream commits, through `6fc0e
 
 ## [Unreleased]
 
+### Fixed
+- `libglava.so` no longer needs an executable stack when built with GCC 14 or later (nested-function trampolines go on the heap), so glibc 2.41+ can `dlopen` it (the OBS plugin failed to load with "cannot enable executable stack") and hardened kernels load it. The linker warning is gone too.
+
 ## [1.15.0] - 2026-12-04
 
 ### Added

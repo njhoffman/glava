@@ -50,9 +50,12 @@ Reviewed: 2026-12-04
     1.10.3: the pixmap was created at the screen's default depth (24) while `setopacity "native"` picks a 32-bit visual.
     Test mode already renders into an FBO, so the context is now made current on the unmapped window and no pixmap
     is created (also for the OBS hook). Passes on NVIDIA and Xvfb; `tests/render.bats` runs it.
-- [ ] **Executable stack in libglava.so.** (p3) [chore] linker warns "glava_render.c.o: requires executable stack"
+- [x] **Executable stack in libglava.so.** (p2) [bug] linker warns "glava_render.c.o: requires executable stack"
     GCC nested functions in `glava/render.c` that take addresses need stack trampolines, so the library is marked
     exec-stack (some hardened kernels/SELinux policies refuse to load it). Replace those nested functions with static ones.
+    Worse than a warning: glibc 2.41+ refuses to dlopen it ("cannot enable executable stack"), which breaks the OBS
+    plugin. Fixed in 1.16.0 with `-ftrampoline-impl=heap` (GCC 14+) instead of rewriting the 46 handlers; GCC < 14
+    keeps the old behavior. The handler table never outlives rd_new, so heap trampolines' lifetime is the same.
 - [x] **Release type always says "stable".** (p3) [bug] `glava/glava.c:23` tests `GLAD_DEBUG` instead of `GLAVA_DEBUG`
     Debug builds print "(stable, standalone)" in `--version`. Upstream typo; one-word fix. Fixed in 1.9.2.
     (`render.c:598` also tests `GLAD_DEBUG`, correctly: that is glad's own debug-loader macro.)

@@ -41,7 +41,8 @@ ninja -C build
 ./build/glava -h                              # standalone builds only find shaders in-tree
 ```
 
-Builds cleanly with GCC 15 since v1.7.0. Clang builds too (it needs `libblocksruntime-dev`). The only remaining warning is the executable-stack link warning (nested functions).
+Builds cleanly with GCC 15 since v1.7.0, with no warnings since 1.16.0: GCC 14+ builds use `-ftrampoline-impl=heap`, so
+the nested functions no longer need an executable stack (older GCC still warns). Clang builds too (it needs `libblocksruntime-dev`).
 
 The top-level `Makefile` is a thin compatibility wrapper (its own `build-make/`, `tests/make.bats`); prefer meson directly.
 `build/` is git-ignored; use a separate directory (e.g. `build-debug` with `--buildtype=debug`, which defines `GLAVA_DEBUG`) for experiments.
@@ -72,7 +73,7 @@ hosts only once its tag is pushed. Running it here replaces the `just release` l
 Each test runs in a sandbox with its own shader paths, so they never touch `~/.config/glava`.
 `just test-asan` builds `build-asan/` (AddressSanitizer) and runs `tests/asan.bats`, which drives shader and request
 processing without a window. Run it after changes to `glsl_ext.c` or the request code in `render.c`. ASan needs
-`detect_stack_use_after_return=0`: the request handlers are GCC nested functions, called through stack trampolines.
+`detect_stack_use_after_return=0`: the request handlers are GCC nested functions, called through trampolines.
 C unit tests (`tests/*_test.c`, built next to glava, run by `meson test` and `tests/units.bats`): `fifo_test` drives the
 FIFO audio backend against a real FIFO, `glsl_version_test` the shader `#version` scanner; neither needs a window.
 `tests/render.bats` renders on its own Xvfb display (llvmpipe, `GLAVA_WM_WAIT=0` since Xvfb has no window manager)

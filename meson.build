@@ -36,6 +36,13 @@ if cc.get_id() == 'clang'
   glava_dependencies += cc.find_library('BlocksRuntime')
 endif
 
+# GCC nested functions (render.c's request handlers) whose address is taken need trampolines. On
+# the stack they mark libglava.so as needing an executable stack, which hardened kernels refuse
+# and glibc 2.41+ will not dlopen (the OBS plugin). GCC 14+ can put them on the heap instead.
+if cc.get_id() == 'gcc' and cc.has_argument('-ftrampoline-impl=heap')
+  add_project_arguments('-ftrampoline-impl=heap', language: 'c')
+endif
+
 shader_dir = get_option('shader_install_dir')
 glava_version = meson.project_version()
 if glava_version == ''

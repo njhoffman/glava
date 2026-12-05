@@ -15,3 +15,20 @@ run_unit() {
 @test "FIFO audio backend" { run_unit fifo_test; }
 
 @test "shader #version scanner" { run_unit glsl_version_test; }
+
+@test "libglava.so does not need an executable stack, so it can be dlopened (glibc 2.41+, OBS)" {
+    command -v readelf >/dev/null || skip "needs readelf"
+    local lib
+    lib=$(dirname "$GLAVA")/libglava.so
+    [ -f "$lib" ] || skip "no libglava.so next to $GLAVA"
+    if [[ $(readelf -p .comment "$lib" 2>/dev/null) == *GCC* ]] && ! "${CC:-gcc}" -Q --help=common 2>/dev/null \
+            | grep -q -- '-ftrampoline-impl='; then
+        skip "GCC before 14 puts trampolines on the stack"
+    fi
+    run readelf -lW "$lib"
+    local stack
+    stack=$(awk '$1 == "GNU_STACK" { print $NF == "0x10" ? $(NF - 1) : $NF }' <<< "$output")
+    [ "$stack" = RW ] || { echo "GNU_STACK flags: $stack"; return 1; }
+    run python3 -I -c 'import ctypes, sys; ctypes.CDLL(sys.argv[1])' "$lib"
+    [ "$status" -eq 0 ] || { echo "$output"; return 1; }
+}
