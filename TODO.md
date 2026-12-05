@@ -230,9 +230,13 @@ Reviewed: 2026-12-04
 
 ## 5. Other forks (reference)
 
-- [ ] **Compare with the GitLab maintenance fork.** (p3) [chore] gitlab.com/wild-turtles-publicly-release/glava/glava
+- [x] **Compare with the GitLab maintenance fork.** (p3) [chore] gitlab.com/wild-turtles-publicly-release/glava/glava
     Inactive since 2021-12-10; merged upstream PRs #143, #185, #202 (without original authorship, see upstream #218).
     Cherry-pick from the original PR branches instead, so authors are kept.
+    Compared 2026-12-04: its 5 commits on upstream add nothing this fork lacks. #143 (skip glTextureBarrierNV when
+    missing): render.c already prefers core glTextureBarrier, falls back to NV, and warns. #185: glava.h already has
+    `extern` on glava_abort/glava_return; its GLFFT includes are moot (GCC 15 and Clang build clean). #202: superseded
+    by the 1.12.0 meson rewrite.
 
 ## 6. Driving GLava from another program
 
