@@ -638,7 +638,8 @@ setbufsize 1024' -r 'setsamplesize 4096|0|
 REQ
     cat > "$SANDBOX/cases.sh" <<'SH'
 while IFS='|' read -r req want_status want; do
-    out=$(eval "timeout 20 \"\$GLAVA\" -a fifo -r \"setsource \$SANDBOX/audio.fifo\" --check -r '$req'" 2>&1)
+    # 60 s: a loaded CI runner once took longer than 20 for one of these
+    out=$(eval "timeout 60 \"\$GLAVA\" -a fifo -r \"setsource \$SANDBOX/audio.fifo\" --check -r '$req'" 2>&1)
     st=$?
     if [ "$st" -ne "$want_status" ] || [[ $out != *"$want"* ]]; then echo "FAILED $req: status $st: $out"; fi
 done < "$SANDBOX/cases"
