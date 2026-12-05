@@ -272,6 +272,16 @@ static void list_entries(FILE* f, const struct cli_paths* paths) {
     }
 }
 
+/* Audio backend names, the default first: the order they register in depends on the compiler */
+static size_t audio_backends(const char** names, size_t max, const char* def) {
+    size_t n = 0;
+    for (size_t t = 0; t < audio_impls_idx && n < max; ++t)
+        if (def && !strcmp(audio_impls[t]->name, def)) names[n++] = audio_impls[t]->name;
+    for (size_t t = 0; t < audio_impls_idx && n < max; ++t)
+        if (!def || strcmp(audio_impls[t]->name, def)) names[n++] = audio_impls[t]->name;
+    return n;
+}
+
 bool cli_list(FILE* f, const char* kind, const char* audio_default,
               const struct cli_paths* paths) {
     if (!strcmp(kind, "modules")) {
@@ -290,9 +300,10 @@ bool cli_list(FILE* f, const char* kind, const char* audio_default,
         for (size_t t = 0; t < n; ++t)
             fprintf(f, "%s\t%s\n", names[t], def && !strcmp(def, names[t]) ? "default" : "");
     } else if (!strcmp(kind, "audio")) {
-        for (size_t t = 0; t < audio_impls_idx; ++t)
-            fprintf(f, "%s\t%s\n", audio_impls[t]->name,
-                    !strcmp(audio_impls[t]->name, audio_default) ? "default" : "");
+        const char* names[8];
+        size_t n = audio_backends(names, 8, audio_default);
+        for (size_t t = 0; t < n; ++t)
+            fprintf(f, "%s\t%s\n", names[t], !strcmp(names[t], audio_default) ? "default" : "");
     } else if (!strcmp(kind, "types")) {
         for (size_t t = 0; bind_types[t].n != NULL; ++t)
             if (bind_types[t].i != STDIN_TYPE_NONE)
@@ -390,9 +401,7 @@ void cli_print_help(FILE* f, bool color, const char* audio_default,
     size_t n = window_backends(names, &def);
     join_names(buf, sizeof(buf), names, n, def, c);
     fprintf(f, "  %swindow%s   %s\n", c->short_opt, c->reset, buf);
-    n = 0;
-    for (size_t t = 0; t < audio_impls_idx && n < 4; ++t)
-        names[n++] = audio_impls[t]->name;
+    n = audio_backends(names, 4, audio_default);
     join_names(buf, sizeof(buf), names, n, audio_default, c);
     fprintf(f, "  %saudio%s    %s\n", c->short_opt, c->reset, buf);
 
