@@ -305,3 +305,17 @@ make_xdg_module() {
     XDG_CONFIG_DIRS=$SANDBOX/xdg1 run xvfb-run -a timeout 30 "$GLAVA" "${audio[@]}" --check -m bars
     [ "$status" -eq 0 ] || { echo "no rc.glsl: $status: $output"; return 1; }
 }
+
+@test "--copy-config creates missing parent directories (a new account without ~/.config)" {
+    run "$GLAVA" --config-dir "$SANDBOX/a/b/c" --copy-config
+    [ "$status" -eq 0 ] || { echo "$output"; return 1; }
+    [ -f "$SANDBOX/a/b/c/rc.glsl" ] && [ -f "$SANDBOX/a/b/c/env_default.glsl" ]
+    # relative, with a trailing slash
+    run "$GLAVA" --config-dir "x/y/" --copy-config
+    [ "$status" -eq 0 ] || { echo "$output"; return 1; }
+    [ -f "x/y/rc.glsl" ]
+    # a parent that is a file is an error, not a crash
+    touch "$SANDBOX/file"
+    run "$GLAVA" --config-dir "$SANDBOX/file/sub" --copy-config
+    [ "$status" -eq 1 ] && [[ $output == *"could not create directory"*"Not a directory"* ]] || { echo "$status: $output"; return 1; }
+}

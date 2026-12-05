@@ -292,9 +292,10 @@ Reviewed: 2026-12-04
     `glava --check -e nope.glsl` prints "No module was selected, edit 'nope.glsl'..." and exits 1. Say that no search
     path has the file, and list the directories searched. Reproduced.
     1.16.3: "No entry file 'X' in any shader directory: <dirs>"; test in render.bats.
-- [ ] **-C cannot create a missing parent directory.** (p3) [bug] (added 2026-12-04) `glava.c:182`
+- [x] **-C cannot create a missing parent directory.** (p3) [bug] (added 2026-12-04) (done 2026-12-05 01:08) `glava.c:182`
     mkdir is not recursive: a new account without ~/.config, or `-C --config-dir=a/b/c`, aborts with "No such file or
     directory". Reproduced. Also docs/glava.1:183 says env_* files are skipped, but env_default.glsl is copied on purpose.
+    1.16.3: copy_cfg creates missing parents (mkdir -p); the man page says env_default.glsl is copied. Test in cli.bats.
 - [ ] **FIFO input is half the amplitude of PulseAudio's.** (p3) [bug] (added 2026-12-04) `fifo.c:52-55` (inherited from upstream)
     s16 samples divided by 65535 give +-0.5 where pulse gives +-1.0: a module draws half as tall on MPD's FIFO and sits
     nearer the idle threshold. Divide by 32768. Suspected from reading.

@@ -199,6 +199,24 @@ static const char* config_source(const char** search) {
     return search[t];
 }
 
+/* mkdir -p: create `dest` and any missing parent directories */
+static int mkdir_parents(const char* dest, mode_t mode) {
+    size_t len = strlen(dest);
+    char buf[len + 1];
+    memcpy(buf, dest, len + 1);
+    for (char* p = buf + 1; *p; ++p) {
+        if (*p != '/')
+            continue;
+        *p = '\0';
+        if (mkdir(buf, mode) && errno != EEXIST)
+            return -1;
+        *p = '/';
+    }
+    if (mkdir(buf, mode) && errno != EEXIST)
+        return -1;
+    return 0;
+}
+
 static void copy_cfg(const char* path, const char* dest, bool verbose) {
     size_t
         sl   = strlen(path),
@@ -211,7 +229,7 @@ static void copy_cfg(const char* path, const char* dest, bool verbose) {
     }
 
     umask(~(S_IRWXU | S_IRGRP | S_IROTH | S_IXGRP | S_IXOTH));
-    if (mkdir(dest, ACCESSPERMS) && errno != EEXIST) {
+    if (mkdir_parents(dest, ACCESSPERMS)) {
         fprintf(stderr, "could not create directory '%s': %s\n", dest, strerror(errno));
         glava_abort();
     }

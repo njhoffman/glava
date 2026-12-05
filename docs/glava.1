@@ -185,8 +185,10 @@ Cannot be combined with it.
 Copy the installed configuration into the user configuration directory:
 top-level files are copied, module directories are symlinked (so updates to
 the installed modules still apply), and
-.BI env_ *
-files are skipped. Existing files are overwritten.
+.BI env_ WM .glsl
+files are skipped, since window manager presets are always read from the installed
+configuration; env_default.glsl is copied. Missing parent directories are created.
+Existing files are overwritten.
 .TP
 .BI \-\-color= when
 Color the help output:
