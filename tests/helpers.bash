@@ -11,7 +11,17 @@
 
 : "${SRCDIR:=$(cd "$BATS_TEST_DIRNAME/.." && pwd)}"
 
+# GLAVA_TEST_PROGRESS=FILE: each test appends a timestamped start and end line to FILE. meson keeps none of a
+# suite's output when it kills the suite at its time limit, so this is what shows which test was running
+# (tools/ci.sh prints its last lines when a run fails).
+test_progress() {
+    [[ -n ${GLAVA_TEST_PROGRESS:-} ]] || return 0
+    printf '%(%T)T %s %s #%s: %s\n' -1 "$1" "${BATS_TEST_FILENAME##*/}" "${BATS_TEST_NUMBER:-?}" \
+        "${BATS_TEST_DESCRIPTION:-}" >> "$GLAVA_TEST_PROGRESS" 2>/dev/null || true
+}
+
 glava_setup() {
+    test_progress start
     [[ -n ${GLAVA:-} && -x $GLAVA ]] || {
         echo "GLAVA must point to the built glava binary" >&2
         return 1
@@ -38,6 +48,7 @@ glava_setup() {
 
 glava_teardown() {
     cd / && rm -rf "$SANDBOX"
+    test_progress end
 }
 
 # Create a user module named $1 (a directory with 1.frag)

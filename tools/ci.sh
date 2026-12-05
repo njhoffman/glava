@@ -57,12 +57,20 @@ build() {
 
 test_() {
     local rc=0
+    export GLAVA_TEST_PROGRESS=$PWD/$BUILD/meson-logs/progress.log
+    mkdir -p "${GLAVA_TEST_PROGRESS%/*}" && : > "$GLAVA_TEST_PROGRESS"
     meson test -C "$BUILD" --print-errorlogs || rc=$?
     # the bats suites speak TAP: meson prints only their stderr, while a failed test's details
     # (its "# " lines) are on stdout, in the test log
     if (( rc != 0 )); then
         echo "--- failed subtests (from $BUILD/meson-logs/testlog.txt) ---"
         grep -A25 '^not ok' "$BUILD/meson-logs/testlog.txt" | grep -E '^(not ok|# )' | cut -c1-300 || true
+        # a suite meson killed at its time limit leaves nothing in testlog.txt: the tests' own record does
+        echo "--- tests started without an end (a suite killed mid-test), then the last 15 lines of $GLAVA_TEST_PROGRESS ---"
+        awk '$2 == "start" { open[$3 " " $4] = $0 } $2 == "end" { delete open[$3 " " $4] }
+             END { for (k in open) print open[k] }' "$GLAVA_TEST_PROGRESS" | sort
+        echo "..."
+        tail -n 15 "$GLAVA_TEST_PROGRESS"
     fi
     return $rc
 }
