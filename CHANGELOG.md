@@ -6,6 +6,8 @@ Upstream releases up to `v1.6.3` (plus 90 later upstream commits, through `6fc0e
 
 ## [Unreleased]
 
+## [1.11.3] - 2026-12-04
+
 ### Fixed
 - A `--pipe` binding in parentheses, such as `#define C1 (@fg:#3366b2)` for a gradient, failed to compile when the binding was piped: the character after the binding (the `)`, or the line break) was dropped (upstream #227).
 - `bars` left a gap of about one bar at both window edges: the outermost bars were indexed outside the spectrum and dropped (upstream #215, #200). Only the width that does not fill a whole bar remains, split over both edges.
