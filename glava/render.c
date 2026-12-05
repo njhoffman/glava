@@ -192,6 +192,7 @@ struct gl_data {
     struct rd_bind* binds;
     struct glsl_define* defines; /* --define overrides, NULL-terminated, or NULL */
     bool idle_hide;     /* setidlehide: while idle show only the background color */
+    int  ref_height;    /* setreference: the window height module sizes are written for; 0 for pixels */
     bool idle_cleared;  /* the window shows the cleared frame */
     int  idle_geom[4];  /* the window's size and position when it was cleared */
     /* the newest --pipe value per binding (the last slot is STDIN), uploaded to every stage */
@@ -354,13 +355,21 @@ static GLuint shaderload(const char*             rpath,
         "#define USE_STDIN %d\n"
         "#if USE_STDIN == 1\n"
         "uniform %s STDIN;\n"
-        "#endif\n" "%s\n" "%s";
+        "#endif\n" "%s\n" "%s" "%s";
+
+    /* PX(v): a size in pixels for a window `setreference` tall, scaled to this window's height
+       (the `screen` uniform where it is used); without a reference, plain pixels */
+    char px[96];
+    if (gl->ref_height > 0)
+        snprintf(px, sizeof(px), "#define PX(v) (float(v) * float(screen.y) / %d.0)\n", gl->ref_height);
+    else
+        snprintf(px, sizeof(px), "#define PX(v) (float(v))\n");
     
-    size_t blen = strlen(header_fmt) + 32 + sizeof(profile) + pad;
+    size_t blen = strlen(header_fmt) + 32 + sizeof(profile) + sizeof(px) + pad;
     GLchar* buf = malloc((blen * sizeof(GLchar)) + ext.p_len);
     int written = snprintf(buf, blen, header_fmt, version, profile[0] ? " " : "", profile,
                            (double) gl->smooth_factor, gl->stdin_type != STDIN_TYPE_NONE,
-                           bind_types[gl->stdin_type].n, bind_header, efmt_header);
+                           bind_types[gl->stdin_type].n, bind_header, efmt_header, px);
     free(bind_header);
     free(efmt_header);
     if (written < 0) {
@@ -982,6 +991,7 @@ struct glava_renderer* rd_new(const char**    paths,        const char* entry,
         .binds             = bindings,
         .defines           = defines,
         .idle_hide         = false,
+        .ref_height        = 0,
         .idle_cleared      = false,
         .bg_setup          = false,
         .test_mode         = test_mode,
@@ -1231,6 +1241,14 @@ struct glava_renderer* rd_new(const char**    paths,        const char* entry,
           .handler = RHANDLER(name, args, { shader_version = *(int*) args[0]; })           },
         { .name = "setswap", .fmt = "i",
           .handler = RHANDLER(name, args, { gl->wcb->set_swap(*(int*) args[0]); })         },
+        { .name = "setreference", .fmt = "i",
+          .handler = RHANDLER(name, args, {
+                  int h = *(int*) args[0];
+                  if (h < 0) {
+                      fprintf(stderr, "Invalid reference height: %d (0 turns scaling off)\n", h);
+                      glava_abort();
+                  }
+                  gl->ref_height = h; })                                                    },
         { .name = "setidlehide", .fmt = "b",
           .handler = RHANDLER(name, args, { gl->idle_hide = *(bool*) args[0]; })            },
         { .name = "setidle", .fmt = "f",

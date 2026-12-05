@@ -358,6 +358,20 @@ this long; the default 3 seconds lets the visuals settle first. While paused,
 GLava redraws only when its window is resized, moved or exposed, and sound
 resumes rendering within 50 ms. 0 always renders.
 .TP
+.BI "setreference " height
+The window height module sizes are written for (0, the default, keeps them in
+pixels). Sizes written as
+.BI PX( value )
+in the module settings (bar width and gap, radius, line width, amplify,
+gradient) scale by the window's height divided by
+.IR height ,
+so one configuration looks the same on monitors of different heights. A size
+overridden with a plain number (for example with
+.BR \-\-define )
+stays in pixels;
+.B \-D 'BAR_WIDTH=PX(8)'
+scales.
+.TP
 .BI "setidlehide " BOOL
 While paused by
 .BR setidle ,

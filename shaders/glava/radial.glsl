@@ -1,18 +1,18 @@
 
 /* center radius (pixels) */
-#define C_RADIUS 128
+#define C_RADIUS PX(128)
 /* center line thickness (pixels) */
-#define C_LINE 2
+#define C_LINE PX(2)
 /* outline color */
 #define OUTLINE @bg:#333333
 /* number of bars (use even values for best results) */
 #define NBARS 160
 /* width (in pixels) of each bar*/
-#define BAR_WIDTH 4.5
+#define BAR_WIDTH PX(4.5)
 /* Amplify magnitude of the results each bar displays */
-#define AMPLIFY 300
+#define AMPLIFY PX(300)
 /* How quickly the gradient transitions, in pixels */
-#define GRADIENT 95
+#define GRADIENT PX(95)
 /* Bar color. This is a gradient by default. */
 #define COLOR @fg:mix(#cc3333, #cca0a0, clamp(d / GRADIENT, 0, 1))
 /* Angle (in radians) for how much to rotate the visualizer */

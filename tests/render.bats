@@ -594,3 +594,19 @@ SH
     XDG_CONFIG_DIRS=$SANDBOX/xdg1 run xvfb "" timeout 30 "$GLAVA" "${AUDIO[@]}" --check -m bars
     [ "$status" -eq 0 ] || { echo "no rc.glsl: $status: $output"; return 1; }
 }
+
+@test "setreference scales module sizes in PX() to the window's height" {
+    [ "$DISPLAY_MODE" = xvfb ] || skip "measures pixels on its own Xvfb display"
+    # circle's ring has a radius of PX(128): outside the 150-pixel-high capture in pixels, but
+    # 128 * 150 / 480 = 40 with a reference height of 480
+    local ring=(-D 'OUTLINE=#ffffff' -r 'setopacity none' -r 'setbg 000000ff' -r 'setidle 0')
+    BRIGHTNESS=max run module_brightness circle "${ring[@]}"
+    (( output < 10 )) || { echo "without a reference: max brightness $output"; return 1; }
+    BRIGHTNESS=max run module_brightness circle "${ring[@]}" -r 'setreference 480'
+    (( output > 60 )) || { echo "setreference 480: max brightness $output"; return 1; }
+}
+
+@test "setreference rejects a negative height" {
+    run xvfb "" timeout 20 "$GLAVA" "${AUDIO[@]}" --check -r 'setreference -1'
+    [ "$status" -eq 1 ] && [[ $output == *"Invalid reference height: -1"* ]] || { echo "$status: $output"; return 1; }
+}

@@ -56,6 +56,13 @@
 /* Window geometry (x, y, width, height) */
 #request setgeometry 0 0 800 600
 
+/* The window height that module sizes (`PX(...)` in the module
+   settings: bar width, radius, amplify, ...) are written for. The
+   sizes scale with the window's own height, so one configuration
+   looks the same on monitors of different heights. 0 keeps them in
+   pixels. */
+#request setreference 0
+
 /* Window background color (RGBA format).
    Does not work with `setopacity "xroot"` */
 #request setbg 00000000

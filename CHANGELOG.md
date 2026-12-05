@@ -6,6 +6,9 @@ Upstream releases up to `v1.6.3` (plus 90 later upstream commits, through `6fc0e
 
 ## [Unreleased]
 
+### Added
+- `setreference HEIGHT`: the window height module sizes are written for. The pixel sizes in the module settings (bar width and gap, radius, line width, amplify, gradient) are now written as `PX(...)`, which scales them by the window's height over `HEIGHT`, so one configuration looks the same on a 1080p and a 1440p monitor. The default, 0, keeps them in pixels; configurations copied before this keep their plain numbers.
+
 ### Fixed
 - `libglava.so` no longer needs an executable stack when built with GCC 14 or later (nested-function trampolines go on the heap), so glibc 2.41+ can `dlopen` it (the OBS plugin failed to load with "cannot enable executable stack") and hardened kernels load it. The linker warning is gone too.
 

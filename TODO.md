@@ -316,10 +316,12 @@ wallpaper and the windows, colors changed live from a menu). Checked against thi
     graph's quantum for every stream. A `setlatency <ms>` request (pa_buffer_attr fragsize) with a sane default.
     1.14.0: `setlatency MS` (0 to 2000) sets fragsize; the default stays 0 (one read, 128 frames) so update timing
     does not change unasked; 20-30 recommended for PipeWire (verified: node.latency 128/22050 -> 661/22050).
-- [ ] **Sizes that follow the window's height.** (p3) [feature] one config, monitors of several heights
+- [x] **Sizes that follow the window's height.** (p3) [feature] one config, monitors of several heights
     backdrop rewrites size defines as `(4.0 * float(screen.y) / 1080.0)` so a bar width looks the same on a 1080p and
     a 1440p monitor (`scaledDefines`). A `setreference <height>` request (or a `REF_HEIGHT` define every module scales
     its pixel sizes by) would make it the modules' own behavior.
+    1.16.0: `setreference HEIGHT` (default 0) and a `PX(v)` macro in the shader header; backdrop's SCALED_DEFINES
+    list is written as PX() in each module's settings. backdrop can drop scaledDefines for GLava >= 1.16.0.
 - [ ] **Colors that change in the shader.** (p2) [feature] palettes beyond two piped colors, without a writer
     backdrop turns a palette's hue every 250 ms by writing new colors to the pipe (`palette.source: cycle`), and can
     give bars a gradient of two colors only. With the `time` uniform working (2. time uniform), modules could take:

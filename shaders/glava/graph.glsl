@@ -1,11 +1,11 @@
 
 /* Vertical scale, larger values will amplify output */
-#define VSCALE 300
+#define VSCALE PX(300)
 /* Rendering direction, either -1 (outwards) or 1 (inwards). */
 #define DIRECTION 1
 
 /* Color gradient scale, (optionally) used in `COLOR` macro */
-#define GRADIENT 75
+#define GRADIENT PX(75)
 /* Color definition. By default this is a gradient formed by mixing two colors.
    `pos` represents the pixel position relative to the visualizer baseline. */
 #define COLOR @fg:mix(#802A2A, #4F4F92, clamp(pos / GRADIENT, 0, 1))
