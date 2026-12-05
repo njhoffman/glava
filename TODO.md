@@ -392,16 +392,6 @@ Reviewed: 2026-12-05
     `glava radial --pipe fg` loads bars and binds `_` (an optional argument must be attached: --pipe=fg). Error on
     leftover arguments, with a hint for `--pipe NAME`. Reproduced. (review 2026-12-05)
     1.16.6: leftover operands are an error, with a hint after -p/--pipe, -i/--stdin, or for a bare word (-m NAME). cli.bats.
-- [ ] **The OBS plugin's options field does nothing.** (p3) [bug] (added 2026-12-05) `glava-obs/entry.c:113`, `:185`
-    glava_entry always gets argc 1 with a cast string as argv (no NULL end); a debug printf is left in; update()
-    dereferences a NULL gs_tex after a failed start; create() leaks on failure. Split cfg.opts into argv, reset
-    optind. Found by reading. (review 2026-12-05)
-    Done (1.16.6): a NULL-terminated argv and optind reset, no debug printf, update() skips a NULL gs_tex, create()
-    and destroy() free what they allocated. Left: the options field. Inside OBS any glava error calls glava_abort,
-    exit() by default, which ends OBS (a typo in the field would), and glava_wait spins forever when glava never makes
-    a renderer. Needs an OBS-side glava_abort that ends only the glava thread and a wait that can give up (a new
-    libglava call) before the field is split into argv (wordexp, WRDE_NOCMD).
-    Deferred 2026-12-05: OBS is not used here (no libobs installed); take it up only if someone asks.
 - [x] **A stale GL error aborts --check with a misleading message.** (p2) [bug] (added 2026-12-05) (done 2026-12-05 02:37) `render.c:394`
     A failed util program link leaves GL_INVALID_VALUE from glGetUniformLocation(0, ...); the next shaderload aborts
     "invalid value while loading shader source" (reproduced). Drain glGetError first; skip lookups for program 0.
