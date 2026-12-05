@@ -269,6 +269,7 @@ if bats.found()
          env:     ['GLAVA=' + glava_exe.full_path(), 'SRCDIR=' + meson.current_source_dir()],
          depends: glava_exe,
          protocol: 'tap',
-         timeout: 300)
+         # render opens a display per test and grows with each one; slow runners need the headroom
+         timeout: suite == 'render' ? 900 : 300)
   endforeach
 endif

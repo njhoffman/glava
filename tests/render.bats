@@ -639,22 +639,28 @@ SH
 }
 
 @test "audio sizes are range checked instead of crashing (setsamplesize, setbufsize, ...)" {
-    local req want
-    # each was a segfault, a division by zero or a busy loop once audio flowed
-    while IFS='|' read -r req want; do
-        run xvfb "" timeout 20 "$GLAVA" "${AUDIO[@]}" --check -r "$req"
-        [ "$status" -eq 1 ] && [[ $output == *"$want"* ]] || { echo "$req: $status: $output"; return 1; }
-    done <<'REQ'
-setsamplesize 65536|Invalid sample size: 65536 bytes is 16384 frames, more than setbufsize (4096)
-setbufsize 128|more than setbufsize (128)
-setsamplesize 0|Invalid sample size: 0
-setsamplesize 1022|Invalid sample size: 1022
-setsamplerate 0|Invalid sample rate: 0
-setavgframes 0|Invalid averaging frames: 0
-setbufscale 0|Invalid buffer scale: 0
+    # each was a segfault, a division by zero or a busy loop once audio flowed; all cases share one
+    # Xvfb display, since starting one per case made this test the slowest in the suite
+    cat > "$SANDBOX/cases" <<'REQ'
+setsamplesize 65536|1|Invalid sample size: 65536 bytes is 16384 frames, more than setbufsize (4096)
+setbufsize 128|1|more than setbufsize (128)
+setsamplesize 0|1|Invalid sample size: 0
+setsamplesize 1022|1|Invalid sample size: 1022
+setsamplerate 0|1|Invalid sample rate: 0
+setavgframes 0|1|Invalid averaging frames: 0
+setbufscale 0|1|Invalid buffer scale: 0
+setbufsize 1024' -r 'setsamplesize 4096|0|
 REQ
-    run xvfb "" timeout 20 "$GLAVA" "${AUDIO[@]}" --check -r 'setbufsize 1024' -r 'setsamplesize 4096'
-    [ "$status" -eq 0 ] || { echo "a read as large as the buffer: $status: $output"; return 1; }
+    cat > "$SANDBOX/cases.sh" <<'SH'
+while IFS='|' read -r req want_status want; do
+    out=$(eval "timeout 20 \"\$GLAVA\" -a fifo -r \"setsource \$SANDBOX/audio.fifo\" --check -r '$req'" 2>&1)
+    st=$?
+    if [ "$st" -ne "$want_status" ] || [[ $out != *"$want"* ]]; then echo "FAILED $req: status $st: $out"; fi
+done < "$SANDBOX/cases"
+echo done
+SH
+    GLAVA_WM_WAIT=0 SANDBOX=$SANDBOX GLAVA=$GLAVA run xvfb "" bash "$SANDBOX/cases.sh"
+    [[ $output == *done* && $output != *FAILED* ]] || { echo "$output"; return 1; }
 }
 
 @test "a directory where a shader source belongs is an error, not a segfault (#include, rc.glsl, -e)" {
@@ -729,4 +735,12 @@ signal_run() {
     pipe_module
     run pipe_brightness $'bg = #000000\r\nfg\t=\t#ffffff\r\n'
     (( output > 200 )) || { echo "brightness $output; glava: $(cat "$SANDBOX/glava.log")"; return 1; }
+}
+
+@test "reloads right after start, before or as the window appears, keep the X server connection" {
+    [ "$DISPLAY_MODE" = xvfb ] || skip "needs its own Xvfb display (it resets when its last client leaves)"
+    # a reload closed GLava's last X connection; Xvfb then reset, and the new window's XOpenDisplay
+    # failed (abort) about one run in five
+    run signal_run 0 0.1 USR1 USR1 USR1 USR1 USR1 USR1 USR1 USR1 USR1 USR1 TERM
+    [[ $output =~ status\ 0\ after ]] || { echo "$output"; cat "$SANDBOX/sig.err"; return 1; }
 }
