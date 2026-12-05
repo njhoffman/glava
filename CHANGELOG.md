@@ -6,6 +6,8 @@ Upstream releases up to `v1.6.3` (plus 90 later upstream commits, through `6fc0e
 
 ## [Unreleased]
 
+## [1.9.3] - 2026-12-04
+
 ### Fixed
 - A module that declares its own `#version` (as GLSL files usually do) failed with "#version must appear on the first line"; its version and profile are now used (upstream #261).
 - `--copy-config` in standalone builds made every module link relative to the wrong directory, so none of them resolved.
