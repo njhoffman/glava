@@ -497,7 +497,7 @@ static void* create_and_bind(const char* name, const char* class,
     attr.border_pixel      = 0;
     
     unsigned long vmask = CWColormap | CWEventMask | CWBackPixmap | CWBorderPixel;
-    if (type[0] == '!') {
+    if (type && type[0] == '!') {
         vmask |= CWOverrideRedirect;
         attr.override_redirect = true;
         w->override_state = type[1];

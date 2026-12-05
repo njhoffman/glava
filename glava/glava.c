@@ -153,8 +153,8 @@ static void copy_cfg(const char* path, const char* dest, bool verbose) {
                 if (verbose)
                     printf("copy '%s' -> '%s'\n", p, f);
             cleanup:
-                if (source > 0) close(source);
-                if (dest > 0) close(dest);
+                if (source >= 0) close(source);
+                if (dest >= 0) close(dest);
             }
             break;
             case 2: {

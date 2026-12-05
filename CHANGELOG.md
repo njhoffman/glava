@@ -6,6 +6,12 @@ Upstream releases up to `v1.6.3` (plus 90 later upstream commits, through `6fc0e
 
 ## [Unreleased]
 
+### Fixed
+- Segfault at startup when the configuration never sets `setxwintype` (the default `rc.glsl` does; a custom entry may not).
+- The window icon was read with the wrong row stride, out of bounds for any non-square icon.
+- A PulseAudio default sink name longer than 1015 characters overflowed the buffer for its monitor source name.
+- Shader header buffers leaked on every shader compile; `--copy-config` could leave a file descriptor open.
+
 ## [1.9.3] - 2026-12-04
 
 ### Fixed

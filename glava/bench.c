@@ -81,6 +81,7 @@ void bench_report(const struct bench* b, FILE* out) {
                 + (tv_seconds(ru.ru_stime) - tv_seconds(b->ru_start.ru_stime));
 
     double* sorted = malloc((b->n ? b->n : 1) * sizeof(double));
+    if (!sorted) return;
     double sum = 0;
     for (size_t t = 0; t < b->n; ++t) { sorted[t] = b->times[t]; sum += b->times[t]; }
     qsort(sorted, b->n, sizeof(double), cmp_double);

@@ -48,9 +48,14 @@ Reviewed: 2026-12-04
     (`render.c:598` also tests `GLAD_DEBUG`, correctly: that is glad's own debug-loader macro.)
 - [ ] **Sources found by find at configure time.** (p3) [chore] adding a `.c` file needs `meson setup --reconfigure`
     Hit while adding `glava/bench.c` (undefined references until reconfigure). Part of the meson modernization item.
-- [ ] **Static analysis findings.** (p2) [bug] upstream #149 (scan-build)
+- [x] **Static analysis findings.** (p2) [bug] upstream #149 (scan-build)
     Leaks of `buf` and `bind_header` around `glava/render.c:325-329`; `realloc` at `render.c:1254` sized with the wrong type.
     Re-run `scan-build` and `-fsanitize=address,undefined` once the build is fixed; line numbers have moved.
+    Done in 1.9.4 with GCC 15 `-fanalyzer` (no scan-build here) plus ASan: a NULL window type crash (an entry without
+    `setxwintype`; `tests/render.bats`), the icon loader's row stride (out of bounds for non-square icons), the pulse
+    monitor name copied into a fixed 1024-byte buffer, shader header buffers leaked per compile, fd 0 never closed by
+    `--copy-config`. Left: unchecked `malloc` results and `malloc(1)`/`realloc` false positives in `glava.c` argument
+    parsing; rerun with `meson setup B -Dc_args=-fanalyzer` after larger changes.
 - [x] **Unchecked read() in FIFO input.** (p3) [bug] `glava/fifo.c:81` ignores the return value
     The drain read discards errors and EOF (a closed MPD FIFO would spin). Handle `-1`/EINTR and `0`.
 - [ ] **Replace legacy Makefile.** (p3) [refactor] the compatibility `Makefile` wipes `build/` on any state change

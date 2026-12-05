@@ -89,8 +89,8 @@ void xwin_assign_icon_bmp(struct gl_wcb* wcb, void* impl, const char* path) {
     unsigned long* off = malloc(asz * sizeof(unsigned long));
     for (size_t x = 0; x < header->width; ++x) {
         for (size_t y = 0; y < header->height; ++y) {
-            off[x + (((header->height - 1) - y) * header->height) + 2]
-                = ((const uint32_t*) data)[x + (y * header->height)];
+            off[x + (((header->height - 1) - y) * header->width) + 2]
+                = ((const uint32_t*) data)[x + (y * header->width)];
         }
     }
     /* The first two elements represent the icon dimensions */

@@ -17,12 +17,10 @@ static void cb(__attribute__((unused)) pa_context* pulseaudio_context,
 
 	/* Obtain default sink name */
     struct audio_data* audio = (struct audio_data*) userdata;
-	audio->source = malloc(sizeof(char) * 1024);
-
-	strcpy(audio->source,i->default_sink_name);
-
-	/* Append `.monitor` suffix */
-	audio->source = strcat(audio->source, ".monitor");
+	/* The default sink's monitor source: the sink name with a `.monitor` suffix */
+	size_t sz = strlen(i->default_sink_name) + sizeof(".monitor");
+	audio->source = malloc(sz);
+	snprintf(audio->source, sz, "%s.monitor", i->default_sink_name);
 
 	/* Quiting mainloop */
     pa_context_disconnect(pulseaudio_context);

@@ -33,3 +33,12 @@ render_user_module() {
     printf 'out vec4 fragColor;\nvoid main() { fragColor = vec4(0.0, 1.0, 0.0, 1.0); }\n' > "$USERDIR/plainmod/1.frag"
     render_user_module plainmod
 }
+
+@test "an entry that never sets setxwintype opens a window (no NULL window type)" {
+    "$GLAVA" --copy-config >/dev/null
+    printf '#request mod bars\n' > "$USERDIR/minimal.glsl"
+    GLAVA_BENCH_FRAMES=10 GLAVA_BENCH_WARMUP=2 run timeout 60 "$GLAVA" -e minimal.glsl \
+        -r 'setgeometry 0 0 200 150' -r 'setswap 0'
+    [ "$status" -eq 0 ] || { echo "status $status: $output"; return 1; }
+    [[ $output == *'GLAVA_BENCH {"frames": 10'* ]]
+}

@@ -331,10 +331,12 @@ static GLuint shaderload(const char*             rpath,
         "#endif\n" "%s\n" "%s";
     
     size_t blen = strlen(header_fmt) + 32 + sizeof(profile) + pad;
-    GLchar* buf = malloc((blen * sizeof(GLchar*)) + ext.p_len);
+    GLchar* buf = malloc((blen * sizeof(GLchar)) + ext.p_len);
     int written = snprintf(buf, blen, header_fmt, version, profile[0] ? " " : "", profile,
                            (double) gl->smooth_factor, gl->stdin_type != STDIN_TYPE_NONE,
                            bind_types[gl->stdin_type].n, bind_header, efmt_header);
+    free(bind_header);
+    free(efmt_header);
     if (written < 0) {
         fprintf(stderr, "snprintf() encoding error while prepending header to shader '%s'\n", path);
         return 0;
@@ -1261,7 +1263,7 @@ struct glava_renderer* rd_new(const char**    paths,        const char* entry,
                   }
                   ++bind->t_sz;
                   bind->transformations =
-                      realloc(bind->transformations, bind->t_sz * sizeof(void (*)(void*)));
+                      realloc(bind->transformations, bind->t_sz * sizeof(*bind->transformations));
                   bind->transformations[bind->t_sz - 1] = tran->apply;
                   ++t_count;
                   /* Edge case (for backwards compatibility): gravity and average is implied
