@@ -229,7 +229,7 @@ endif
 install_subdir('resources', install_dir: resource_dir)
 install_headers('glava/glava.h')
 
-# FIFO audio backend tests (C, no window); also run by tests/fifo.bats for `just test`
+# FIFO audio backend tests (C, no window); also run by tests/units.bats for `just test`
 fifo_test = executable('fifo_test',
   sources:      ['tests/fifo_test.c', 'glava/fifo.c'],
   include_directories: include_directories('glava'),
@@ -237,10 +237,17 @@ fifo_test = executable('fifo_test',
   install:      false)
 test('fifo', fifo_test, protocol: 'tap', timeout: 60)
 
+# Shader #version handling (C, no GL)
+glsl_version_test = executable('glsl_version_test',
+  sources:      ['tests/glsl_version_test.c', 'glava/glsl_version.c'],
+  include_directories: include_directories('glava'),
+  install:      false)
+test('glsl_version', glsl_version_test, protocol: 'tap')
+
 # CLI, completion and man page tests (bats); `meson test -C BUILD`
 bats = find_program('bats', required: false)
 if bats.found()
-  foreach suite : ['cli', 'completion', 'man', 'bench', 'asan']
+  foreach suite : ['cli', 'completion', 'man', 'bench', 'asan', 'render', 'units']
     test(suite, bats,
          args:    ['--tap', meson.current_source_dir() / 'tests' / suite + '.bats'],
          env:     ['GLAVA=' + glava_exe.full_path(), 'SRCDIR=' + meson.current_source_dir()],

@@ -66,9 +66,12 @@ hosts only once its tag is pushed. Running it here replaces the `just release` l
 `tests/bash_complete.bash`, zsh in a zpty via `tests/zsh_complete.zsh`, no history written), `man.bats`.
 Each test runs in a sandbox with its own shader paths, so they never touch `~/.config/glava`.
 `just test-asan` builds `build-asan/` (AddressSanitizer) and runs `tests/asan.bats`, which drives shader and request
-processing without a window. `tests/fifo_test.c` (built as `fifo_test`, run by `meson test` and
-`tests/fifo.bats`) drives the FIFO audio backend against a real FIFO, also without a window. Run it after changes to `glsl_ext.c` or the request code in `render.c`. ASan needs
+processing without a window. Run it after changes to `glsl_ext.c` or the request code in `render.c`. ASan needs
 `detect_stack_use_after_return=0`: the request handlers are GCC nested functions, called through stack trampolines.
+C unit tests (`tests/*_test.c`, built next to glava, run by `meson test` and `tests/units.bats`): `fifo_test` drives the
+FIFO audio backend against a real FIFO, `glsl_version_test` the shader `#version` scanner; neither needs a window.
+Windowed tests (`tests/render.bats`, the bench render test) run only with `GLAVA_TEST_RENDER=1`; run
+`GLAVA_TEST_RENDER=1 just test` after changes to shader loading or compilation.
 
 The renderer itself has no automated test besides GLava's render test, compiled in only for debug builds:
 

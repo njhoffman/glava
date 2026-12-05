@@ -20,6 +20,7 @@
 #include "render.h"
 #include "xwin.h"
 #include "glsl_ext.h"
+#include "glsl_version.h"
 
 typeof(bind_types) bind_types = {
     [STDIN_TYPE_NONE]  = { .n = "NONE",  .i = STDIN_TYPE_NONE  },
@@ -311,18 +312,27 @@ static GLuint shaderload(const char*             rpath,
     /* If this is raw input, skip processing */
     if (!raw) ext_process(&ext, rpath);
 
+    /* A module may declare its own #version (upstream #261). The header below has to come first, so the
+       module's line is blanked and the header uses the higher version, with the module's profile. */
+    char profile[16] = "";
+    int version = (int) shader_version;
+    if (!raw) {
+        int own = glsl_take_version(ext.processed, ext.p_len, profile, sizeof(profile));
+        if (own > version) version = own;
+    }
+
     /* Format GLSL header with defines, pipe bindings, and expand constants. */
     static const GLchar* header_fmt =
-        "#version %d\n"
+        "#version %d%s%s\n"
         "#define _SMOOTH_FACTOR %.6f\n"
         "#define USE_STDIN %d\n"
         "#if USE_STDIN == 1\n"
         "uniform %s STDIN;\n"
         "#endif\n" "%s\n" "%s";
     
-    size_t blen = strlen(header_fmt) + 32 + pad;
+    size_t blen = strlen(header_fmt) + 32 + sizeof(profile) + pad;
     GLchar* buf = malloc((blen * sizeof(GLchar*)) + ext.p_len);
-    int written = snprintf(buf, blen, header_fmt, (int) shader_version,
+    int written = snprintf(buf, blen, header_fmt, version, profile[0] ? " " : "", profile,
                            (double) gl->smooth_factor, gl->stdin_type != STDIN_TYPE_NONE,
                            bind_types[gl->stdin_type].n, bind_header, efmt_header);
     if (written < 0) {

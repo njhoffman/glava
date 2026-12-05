@@ -84,10 +84,22 @@ Reviewed: 2026-12-04
 - [ ] **Segfault when no usable GLX visual.** (p2) [bug] upstream #173, #141, #174 (GLXBadFBConfig)
     Immediate segfault over remote X, in VMs, and on some drivers instead of an error message. Check FBConfig and
     context creation results in `glava/glx_wcb.c` and exit with a clear message.
-- [ ] **Custom modules fail with "#version must appear on the first line".** (p2) [bug] upstream #261
+- [x] **Custom modules fail with "#version must appear on the first line".** (p2) [bug] upstream #261
     Built-in modules compile; user modules in `~/.config/glava/<mod>/` fail. Likely the `glsl_ext.c` preprocessor
     emits something before the user's own `#version` (GLava injects its own header at `render.c:316`). Reproduce and
     either strip a user `#version` or document that modules must not declare one.
+    Fixed in 1.9.3: a `#version` before any code is blanked and its number and profile go into GLava's header
+    (`glava/glsl_version.c`; `glsl_version_test`, `tests/render.bats`).
+- [ ] **A missing module renders nothing instead of failing.** (p3) [bug] `glava/render.c` "shaders folder ... does not exist!"
+    `-m nosuch` prints the message without a newline and keeps running with no stages (an empty window).
+    It should be an error listing the modules, as `--list=modules` does.
+- [ ] **User modules load only next to a user rc.glsl.** (p3) [bug] modules come from the directory the entry was found in
+    `--list=modules` and the completions show modules in `~/.config/glava` even when there is no `~/.config/glava/rc.glsl`,
+    but then glava loads modules only from the system directory. Either search user then system module directories, or
+    list only what will load.
+- [ ] **copy_cfg tests env_ on the full path.** (p3) [bug] `glava/glava.c` `strncmp(p, "env_", 4)` compares the source path,
+    so `env_*.glsl` files are copied although the code means to skip them. Decide which is intended first: user copies of
+    `env_*.glsl` are read before the system ones.
 - [ ] **setmirror has no effect in bars.** (p3) [bug] upstream #207
     `#request setmirror true` still renders both channels in `bars`. Check `shaders/glava/bars*` for the mirror path.
 - [ ] **Gradient colors via --pipe.** (p3) [bug] upstream #227
