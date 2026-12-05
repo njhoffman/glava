@@ -556,7 +556,7 @@ Reviewed: 2026-12-05
     1.16.2: the XDG render test moved to cli.bats (the install CI job runs it); the exec-stack test runs for clang
     builds (.comment says "clang version"); asan.bats left meson's suite list. bench.bats's render test stays opt-in
     (GLAVA_TEST_RENDER=1, a real GPU), on purpose.
-- [ ] **CI builds only standalone debug binaries.** (p2) [test] (added 2026-12-04) `.github/workflows/ci.yml:16-20`, `tools/ci.sh:38`
+- [x] **CI builds only standalone debug binaries.** (p2) [test] (added 2026-12-04) (done 2026-12-05 03:27) `.github/workflows/ci.yml:16-20`, `tools/ci.sh:38`
     Never covered: an installed build (cli.bats:255 and :267 then never run), `meson install`/uninstall (would have
     caught the RUNPATH and prefix items above), a release build, `-Dglfw=true`, `-Dobs=enabled` (libobs-dev 30 is in
     ubuntu:24.04), clang with ASan, the full suite under ASan (only asan.bats's 4 tests), `just lint`. One job building
@@ -566,6 +566,9 @@ Reviewed: 2026-12-05
     outside it and that it runs without LD_LIBRARY_PATH, runs cli/completion/man against it, and uninstalls. Still
     open: clang ASan, the full suite under ASan. Also in 1.16.2: an Arch "extras" job runs the lint (`tools/ci.sh lint`,
     which `just lint` now calls) and builds with -Dglfw=true -Dobs=enabled.
+    Done in 1.16.7: an Ubuntu clang ASan job (libclang-rt-dev in deps), and `tools/ci.sh asan` runs every suite
+    on the ASan build after asan.bats (leaks off, ASan errors exit 86).
+    All parts done (1.16.7).
 - [x] **No test sends a signal.** (p2) [test] (added 2026-12-04) (done 2026-12-05 01:04) SIGUSR1 reload and SIGTERM
     Reload destroys and recreates the renderer and window (`goto instantiate`), where use-after-free and leaks would
     show, and it is the path a live settings change would use. Under Xvfb with `--print-window`: SIGUSR1, expect a second

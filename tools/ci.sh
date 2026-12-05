@@ -4,7 +4,8 @@
 #   tools/ci.sh deps           install build and test dependencies (apt or pacman, as root)
 #   tools/ci.sh build [ASAN]   configure and build build-ci/ (standalone, debug); ASAN=asan adds AddressSanitizer
 #   tools/ci.sh test           meson test (bats suites, C unit tests, render tests on Xvfb)
-#   tools/ci.sh asan           tests/asan.bats against build-ci/ (built with `build asan`)
+#   tools/ci.sh asan           tests/asan.bats against build-ci/ (built with `build asan`), then every suite
+#                              (meson test) on that build, for memory errors (leaks are asan.bats's)
 #   tools/ci.sh install        a release build installed to a scratch prefix: the suites that test an
 #                              installed glava run against it, then it is uninstalled
 #   tools/ci.sh extras-deps    what lint and the optional backends need (Arch: glfw, obs-studio, shellcheck, ruff)
@@ -23,7 +24,7 @@ deps() {
         export DEBIAN_FRONTEND=noninteractive
         apt-get update -qq
         apt-get install -y -qq --no-install-recommends \
-            build-essential clang libblocksruntime-dev meson ninja-build pkg-config git ca-certificates \
+            build-essential clang libblocksruntime-dev libclang-rt-dev meson ninja-build pkg-config git ca-certificates \
             libpulse-dev libx11-dev libxext-dev libxrender-dev libgl-dev \
             bats bash-completion zsh fish groff man-db bsdutils python3 \
             xvfb xauth libgl1-mesa-dri mesa-utils x11-apps imagemagick python3-pil \
@@ -72,6 +73,10 @@ asan() {
     else
         GLAVA_ASAN=$PWD/$BUILD/glava bats tests/asan.bats
     fi
+    # Every suite on the ASan build. Leaks are off: many tests end glava early or on an error path, where
+    # what is still allocated at exit is expected. A memory error exits 86, which no test expects from glava.
+    # Nested-function trampolines need detect_stack_use_after_return=0 (see asan.bats).
+    ASAN_OPTIONS=detect_leaks=0:detect_stack_use_after_return=0:exitcode=86 test_
 }
 
 install_() {

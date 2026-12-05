@@ -18,6 +18,7 @@ jobs:
           - { image: "ubuntu:24.04", cc: clang }
           - { image: "archlinux:latest", cc: gcc }
           - { image: "ubuntu:24.04", cc: gcc, asan: true }
+          - { image: "ubuntu:24.04", cc: clang, asan: true }
           - { image: "ubuntu:24.04", cc: gcc, install: true }
           - { image: "archlinux:latest", cc: gcc, extras: true }
     env:
