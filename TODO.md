@@ -362,10 +362,11 @@ Reviewed: 2026-12-05
     transform_fft works in place on glava.c's buffer, refreshed only when `modified`: with setaccelfft false and a
     frame rate above the update rate, frames show the FFT of the FFT (setavgframes 1), or waste one. Run it only when
     modified, on a copy. Found by reading. (review 2026-12-05)
-- [ ] **-r does not override the smoothing requests in smooth_parameters.glsl.** (p2) [bug] (added 2026-12-05) `util/smooth.glsl`, `docs/glava.1:76-83`
+- [x] **-r does not override the smoothing requests in smooth_parameters.glsl.** (p2) [bug] (added 2026-12-05) (done 2026-12-05 02:44) `util/smooth.glsl`, `docs/glava.1:76-83`
     Its #request lines (setfftscale, setavgframes, setsmoothfactor, ...) run while stages compile, after -r, so
     `-r 'setavgframes 5'` loses to the file (reproduced). Mark -r settings as fixed, or apply -r again after the
     stages. (review 2026-12-05)
+    1.16.6: the set* requests given with -r are pinned (glsl_ext's pinned list, passed to shaderload and its includes): a #request of the same name in a module's files is skipped. render.bats.
 - [ ] **Directives inside /* */ comments run.** (p2) [bug] (added 2026-12-05) `glsl_ext.c:500-505`
     `/*\n#request setbufsize 3\n*/` aborts "Invalid buffer size: 3": commenting out a block of requests does not
     disable them (reproduced). Copy `#` as text while in a comment. (review 2026-12-05)

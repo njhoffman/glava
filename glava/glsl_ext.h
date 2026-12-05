@@ -57,6 +57,8 @@ struct glsl_ext {
     struct rd_bind* binds;         /* OPT IN: --pipe binds                                 */
     struct glsl_ext_efunc* efuncs; /* OPT IN: `#expand` binds                              */
     struct glsl_define* defines;   /* OPT IN: --define overrides                           */
+    const char* const* pinned;     /* OPT IN: request names set with -r, NULL-terminated:
+                                      a #request of one of them is skipped                 */
     void**       destruct;         /* internal                                             */
     size_t       destruct_sz;      /* internal                                             */
     char**       ss_lookup;        /* source-string lookup table                           */

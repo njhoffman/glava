@@ -244,7 +244,8 @@ static struct schar directive(struct glsl_ext* ext, char** args,
                 .ss_lookup   = ext->ss_lookup,
                 .ss_len      = ext->ss_len,
                 .efuncs      = ext->efuncs,
-                .defines     = ext->defines
+                .defines     = ext->defines,
+                .pinned      = ext->pinned
             };
 
             /* recursively process */
@@ -266,10 +267,16 @@ static struct schar directive(struct glsl_ext* ext, char** args,
             if (args_sz > 0) {
                 char* request = args[0];
 
+                /* a setting given with -r wins over the shader files read after it */
+                bool pinned = false;
+                if (ext->pinned)
+                    for (size_t p = 0; ext->pinned[p] != NULL && !pinned; ++p)
+                        pinned = !strcmp(ext->pinned[p], request);
+
                 struct request_handler* handler;
-                bool found = false;
+                bool found = pinned;
                 size_t t;
-                for (t = 0; (handler = &ext->handlers[t])->name != NULL; ++t) {
+                for (t = 0; !pinned && (handler = &ext->handlers[t])->name != NULL; ++t) {
                     if(!strcmp(handler->name, request)) {
                         found = true;
                         void** processed_args = malloc(strlen(handler->fmt) * sizeof(void*));

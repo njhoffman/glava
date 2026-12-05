@@ -1005,3 +1005,19 @@ C
     [ "$status" -eq 0 ] && [[ $output == *"failed to load icon"*"does not match the file"* ]] \
         || { echo "$status: $output"; return 1; }
 }
+
+@test "a set request given with -r wins over the same #request in the module's files (smooth_parameters.glsl)" {
+    local conf=$SANDBOX/pin
+    mkdir -p "$conf"
+    echo '#request mod bars' > "$conf/rc.glsl"
+    # an invalid value in the file: it fails unless -r's setting wins
+    sed 's/^#request setavgframes .*/#request setavgframes 17/' "$SRCDIR/shaders/glava/smooth_parameters.glsl" \
+        > "$conf/smooth_parameters.glsl"
+    run on_display timeout 30 "$GLAVA" "${AUDIO[@]}" --check -v --config-dir "$conf"
+    [ "$status" -ne 0 ] && [[ $output == *"Invalid averaging frames: 17"* ]] || { echo "$status: $output"; return 1; }
+    run on_display timeout 30 "$GLAVA" "${AUDIO[@]}" --check -v --config-dir "$conf" -r 'setavgframes 4'
+    [ "$status" -eq 0 ] && [[ $output == *"check: ok"* ]] || { echo "$status: $output"; return 1; }
+    # other requests are not pinned
+    run on_display timeout 30 "$GLAVA" "${AUDIO[@]}" --check -v --config-dir "$conf" -r 'setavgwindow false'
+    [ "$status" -ne 0 ] && [[ $output == *"Invalid averaging frames: 17"* ]] || { echo "$status: $output"; return 1; }
+}

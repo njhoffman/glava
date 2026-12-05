@@ -193,6 +193,7 @@ struct gl_data {
     int stdin_type;
     struct rd_bind* binds;
     struct glsl_define* defines; /* --define overrides, NULL-terminated, or NULL */
+    char** pinned;               /* names of the set* requests given with -r, NULL-terminated, or NULL */
     bool idle_hide;     /* setidlehide: while idle show only the background color */
     int  ref_height;    /* setreference: the window height module sizes are written for; 0 for pixels */
     bool idle_cleared;  /* the window shows the cleared frame */
@@ -342,7 +343,8 @@ static GLuint shaderload(const char*             rpath,
         .p_len      = raw ? s_len : 0,
         .binds      = gl->binds,
         .efuncs     = efuncs,
-        .defines    = gl->defines
+        .defines    = gl->defines,
+        .pinned     = (const char* const*) gl->pinned
     };
 
     /* If this is raw input, skip processing */
@@ -1595,6 +1597,18 @@ struct glava_renderer* rd_new(const char**    paths,        const char* entry,
         const char* req;
         char fbuf[64];
         int idx = 1;
+        /* The set* requests given with -r are pinned: the module's shader files, which are read after them
+           (smooth_parameters.glsl's #request lines, for one), cannot set them back */
+        size_t n_pinned = 0;
+        for (const char** i = requests; (req = *i) != NULL; ++i) {
+            while (*req == ' ' || *req == '\t') ++req;
+            size_t nl = strcspn(req, " \t");
+            if (nl > 3 && !strncmp(req, "set", 3)) {
+                gl->pinned = realloc(gl->pinned, sizeof(char*) * (n_pinned + 2));
+                gl->pinned[n_pinned++] = strndup(req, nl);
+                gl->pinned[n_pinned]   = NULL;
+            }
+        }
         for (const char** i = requests; (req = *i) != NULL; ++i) {
             size_t rlen = strlen(req) + 16;
             char* rbuf = malloc(rlen);
@@ -2801,6 +2815,11 @@ void*          rd_get_impl_window (struct glava_renderer* r)  { return r->gl->w;
 struct gl_wcb* rd_get_wcb         (struct glava_renderer* r)  { return r->gl->wcb; }
 
 void rd_destroy(struct glava_renderer* r) {
+    if (r->gl->pinned) {
+        for (char** p = r->gl->pinned; *p != NULL; ++p)
+            free(*p);
+        free(r->gl->pinned);
+    }
     r->gl->wcb->destroy(r->gl->w);
     free(r->gl->pipe_values);
     if (r->gl->interpolate_buf[0]) free(r->gl->interpolate_buf[0]);

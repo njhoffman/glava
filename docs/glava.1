@@ -87,7 +87,14 @@ after the entry file, exactly like a
 .BI "#request " request
 line. Quote it, since it holds the request name and its arguments:
 .BR "\-r 'setgeometry 0 0 1920 1080'" .
-May be given more than once; later requests win. See
+May be given more than once; later requests win. A
+.B set
+request given this way also wins over the module's shader files, which are
+read after it (such as
+.BR smooth_parameters.glsl ):
+their
+.B #request
+lines of the same name are skipped. See
 .BR REQUESTS .
 .TP
 .BR \-m ", " \-\-force\-mod =\fImodule\fP
