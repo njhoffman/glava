@@ -2510,8 +2510,9 @@ bool rd_update(struct glava_renderer* r, float* lb, float* rb, size_t bsz, bool 
                     }
                 }
                 
-                /* TODO: remove and replace with GLSL FFT */
-                if (bind->optimize_fft) {
+                /* The FFT works in place: without new audio, buf holds the last frame's output, and its FFT
+                   would be drawn (setavgframes 1). The GPU passes below reuse their last result then. */
+                if (bind->optimize_fft && modified) {
                     transform_fft(gl, &gl->t_data[c],
                                   &((struct gl_sampler_data) { .buf = buf, .sz = sz } ));
                 }
@@ -2519,7 +2520,8 @@ bool rd_update(struct glava_renderer* r, float* lb, float* rb, size_t bsz, bool 
                 glActiveTexture(GL_TEXTURE0 + offset);
                 
                 /* Update texture with our data */
-                update_1d_tex(tex, sz, gl->interpolate ? (ubuf ? ubuf : buf) : buf);
+                if (!bind->optimize_fft || modified)
+                    update_1d_tex(tex, sz, gl->interpolate ? (ubuf ? ubuf : buf) : buf);
                 
                 /* Apply audio-specific transformations in GLSL, if enabled */
                 if (bind->optimize_fft) {
@@ -2616,9 +2618,8 @@ bool rd_update(struct glava_renderer* r, float* lb, float* rb, size_t bsz, bool 
                         if (!gl->premultiply_alpha) glEnable(GL_BLEND);
                         
                     } else {
-                        /* No audio buffer update; use last average result */
-                        if (gl->avg_frames > 1)
-                            tex = av->tex;
+                        /* No audio buffer update: use the last average, or the last gravity result */
+                        tex = gl->avg_frames > 1 ? av->tex : gr_store->tex;
                     }
                 }
                 

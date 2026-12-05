@@ -358,10 +358,11 @@ Reviewed: 2026-12-05
     The second close is EBADF today (strace), but a driver thread opening a file in between (Mesa's shader cache)
     would lose its descriptor. Drop the close at :475. (review 2026-12-05)
     1.16.6: the close after compiling is gone (the fd is closed once the file is mapped).
-- [ ] **The CPU FFT runs on its own output in frames without new audio.** (p2) [bug] (added 2026-12-05) `render.c:2480-2483`, `:2586`
+- [x] **The CPU FFT runs on its own output in frames without new audio.** (p2) [bug] (added 2026-12-05) (done 2026-12-05 03:02) `render.c:2480-2483`, `:2586`
     transform_fft works in place on glava.c's buffer, refreshed only when `modified`: with setaccelfft false and a
     frame rate above the update rate, frames show the FFT of the FFT (setavgframes 1), or waste one. Run it only when
     modified, on a copy. Found by reading. (review 2026-12-05)
+    1.16.6: with setaccelfft (the default) the in-place CPU FFT and its upload run only on frames with new audio; other frames reuse the last average, or the gravity result with setavgframes 1. No test isolates it (it shows only when frames outrun updates); pixel tests and render.bats pass.
 - [x] **-r does not override the smoothing requests in smooth_parameters.glsl.** (p2) [bug] (added 2026-12-05) (done 2026-12-05 02:44) `util/smooth.glsl`, `docs/glava.1:76-83`
     Its #request lines (setfftscale, setavgframes, setsmoothfactor, ...) run while stages compile, after -r, so
     `-r 'setavgframes 5'` loses to the file (reproduced). Mark -r settings as fixed, or apply -r again after the

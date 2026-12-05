@@ -7,6 +7,7 @@ Upstream releases up to `v1.6.3` (plus 90 later upstream commits, through `6fc0e
 ## [Unreleased]
 
 ### Fixed
+- With `setavgframes 1`, frames between audio updates no longer show the FFT of the previous FFT, and no frame runs the FFT on the CPU without new audio.
 - OBS plugin: GLava gets a valid argument list, a source whose GLava failed to start no longer crashes OBS when resized, and the debug line on every settings change is gone.
 - An argument that is not an option is an error instead of being ignored: `glava radial` hints at `-m radial`, and `glava --pipe fg` (which bound `_` and ignored `fg`) at `--pipe=fg`.
 - `--copy-config` copies from a shader directory made of links (stow, Nix), which copied nothing, and replaces a module link left by an older install instead of keeping it dangling.
