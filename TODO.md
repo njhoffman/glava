@@ -492,8 +492,9 @@ Reviewed: 2026-12-05
     the last path as the defaults). Needed the : include and util/ fallback to the defaults (glsl_ext.c, render.c).
 - [ ] **Shader ideas from upstream.** (p3) [feature] (added 2026-12-04) mirrored/split bars (#191, #178), axis rotation (#217),
     VU meter (#208), volume bloom (#204), auto color cycling (#169), alternate radial (#58)
-- [ ] **CPU FFT path still in render.c.** (p3) [refactor] (added 2026-12-04) `glava/render.c:2176` marked for replacement by GLSL FFT
+- [x] **CPU FFT path still in render.c.** (p3) [refactor] (added 2026-12-04) (done 2026-12-05 07:10) `glava/render.c:2176` marked for replacement by GLSL FFT
     Keep it if it is the fallback for GL < 4.3; otherwise remove.
+    1.19.0 dropped GLFFT, so the CPU FFT is the only FFT: kept; the replacement marker went with GLFFT.
 - [ ] **Preset gallery: browse and preview example configurations.** (p2) [feature] (added 2026-12-04) requested 2026-12-04
     A set of example presets that show the breadth of GLava's settings (each module; gradients and GLSL colors; PX and
     setreference; smoothing and gravity; --pipe-driven colors; desktop/transparent windows; multi-pass user modules),
