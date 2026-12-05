@@ -164,3 +164,82 @@ Reviewed: 2026-12-04
 - [ ] **Compare with the GitLab maintenance fork.** (p3) [chore] gitlab.com/wild-turtles-publicly-release/glava/glava
     Inactive since 2021-12-10; merged upstream PRs #143, #185, #202 (without original authorship, see upstream #218).
     Cherry-pick from the original PR branches instead, so authors are kept.
+
+## 6. Driving GLava from another program
+
+What backdrop (github.com/njhoffman/backdrop, `src/visualizer/GlavaVisualizer.js`, `VisualizerManager.js`) works
+around today, and what would let it drive GLava as one layer of several (up to four instances per monitor between the
+wallpaper and the windows, colors changed live from a menu). Checked against this tree 2026-12-04.
+
+- [ ] **--pipe leaves lines that arrive together unread.** (p1) [bug] `glava/render.c:1862` mixes `select()` on the fd with stdio
+    Each frame `select()` on `STDIN_FILENO` decides whether to read, then `getchar()` reads from stdio's buffer. Lines
+    written together land in that buffer at once: after the first is parsed, the fd has nothing new, `select()` says so,
+    and the rest wait in the buffer until more data arrives, or forever. Lines sent before GLava's first frame are the
+    same. backdrop writes one line per 100 ms (`PIPE_GAP_MS`) and sends its first colors again once the window is up.
+    Fix: read the fd non-blocking with `read()` into an own line buffer and parse every complete line each frame (the
+    last value per name wins), or drain stdio until it is empty. Add a bats test piping two lines in one write.
+- [ ] **--pipe binds names by prefix.** (p2) [bug] `glava/render.c` matches with `strncmp(bd->name, name, name_len)`
+    `fg = ...` selects the first binding that starts with `fg`, so with `--pipe=fg2:vec4 --pipe=fg:vec4` (in that order)
+    `fg` sets `fg2`. Compare the whole name (`strlen(bd->name) == name_len`). Also, a 128-byte line buffer cuts a longer
+    line without saying so.
+- [ ] **A check mode: compile and exit.** (p2) [feature] report a bad module, define or shader without opening a window for long
+    GLava reports a bad raw define or shader only by exiting with code 1 (backdrop's `check.js` starts every instance of
+    every preset as a 1x1 window for a while and counts early exits). `--check` (or `--dry-run`): resolve the config,
+    preprocess and compile every shader of the module with the given requests and defines on an offscreen context, print
+    each error with its file and line, and exit 0 or 1. Pairs with the machine-readable errors below.
+- [ ] **Errors and state as machine-readable lines.** (p3) [feature] callers scrape stderr
+    `--log-format=json` (or a `GLAVA_STATUS_FD`): one JSON object per event: `ready` (window id, geometry, once mapped
+    and stacked), `error` (kind, file, line, message), `audio` (source opened, lost), `exit`. backdrop keeps the last
+    20 output lines for its log and guesses from exit codes.
+- [ ] **Say when the window is up, and its id.** (p2) [feature] callers find the window by title and race GLava's own restack
+    backdrop sets a unique title, searches for it with xdotool (`WINDOW_ATTEMPTS` x 100 ms), then waits `SETTLE_MS`
+    because GLava lowers itself after mapping, later than the window can be found ("X restack failed: Bad window" when
+    it restarts meanwhile). Print the window id on stdout once the window is mapped and GLava has finished stacking
+    (`--print-window`), and a request to leave stacking to the caller (`setxwintype` without the `!-` lowering).
+- [ ] **--define on the command line, per module.** (p2) [feature] see 3. `--define`; what backdrop needs from it
+    backdrop builds a config root per instance: every installed shader file symlinked, the module's settings file
+    copied with its `#define` lines replaced (`applyDefines`), and `XDG_CONFIG_HOME` pointed there, which also moves
+    PulseAudio's cookie (backdrop sets `PULSE_COOKIE` back). `--define NAME=VALUE` (repeatable, scoped to the module's
+    settings, overriding its `#define`) and `--config-dir DIR` (instead of `XDG_CONFIG_HOME`) would remove both.
+- [ ] **Change settings without a restart.** (p2) [feature] every change is a restart and a second of nothing
+    GLava reads its settings when it starts, so backdrop restarts an instance for any change but opacity (set on the
+    X window) and piped colors: about a second blank, longer on a busy machine. Live paths, cheapest first: let modules
+    take their numeric options (amplify, bar width, gap, radius) as piped uniforms with their `#define` as the default
+    (the upstream `shaders-accept-stdin-if-available` branch does this for colors, see 3.); `setgeometry` over the pipe
+    (move and resize the window); reload the module's shaders on SIGHUP or a pipe command, keeping the window and audio.
+- [ ] **Pick a channel.** (p2) [feature] modules read both channels; one speaker needs a remap source today
+    For a visualizer that follows one speaker (left half and right half of the screen), backdrop creates a PulseAudio
+    remap source per channel (`src/visualizer/channels.js`), mono from one channel of the monitor; through PipeWire's
+    pulse server a stereo remap copying one channel to both sides left the other silent. A request
+    `setchannel left|right|mono|both` applied to the captured buffers would drop the remap sources.
+- [ ] **Capture latency as a request.** (p3) [feature] GLava's small fragment size shrinks the sound server's quantum
+    backdrop sets `PULSE_LATENCY_MSEC` because GLava's capture asks for a fragment so small that PipeWire lowers the
+    graph's quantum for every stream. A `setlatency <ms>` request (pa_buffer_attr fragsize) with a sane default.
+- [ ] **Sizes that follow the window's height.** (p3) [feature] one config, monitors of several heights
+    backdrop rewrites size defines as `(4.0 * float(screen.y) / 1080.0)` so a bar width looks the same on a 1080p and
+    a 1440p monitor (`scaledDefines`). A `setreference <height>` request (or a `REF_HEIGHT` define every module scales
+    its pixel sizes by) would make it the modules' own behavior.
+- [ ] **Colors that change in the shader.** (p2) [feature] palettes beyond two piped colors, without a writer
+    backdrop turns a palette's hue every 250 ms by writing new colors to the pipe (`palette.source: cycle`), and can
+    give bars a gradient of two colors only. With the `time` uniform working (2. time uniform), modules could take:
+    gradients of more stops (`#define COLORS` as a list, or a 1D texture from a file); hue rotation with a period;
+    drifting between random colors; colors keyed to frequency (low to high across the bars) or loudness; a slow pulse
+    on beats. Each as defines with sane defaults, so a caller picks a look without streaming values. The backdrop
+    visualizer menu wants many more color choices (2026-12-04).
+- [ ] **Loudness that adapts.** (p3) [feature] a quiet track barely moves, a loud one clips
+    `amplify` is a fixed gain per module. An automatic gain (a slow-moving peak follower with attack and release
+    defines, off by default) would keep the bars in range across tracks and sources (the relay, a quiet stream).
+- [ ] **Bass and beat as uniforms.** (p3) [feature] shaders cannot react to the beat
+    Expose smoothed band energies (`uniform float BASS, MID, HIGH`) and a beat onset (`uniform float BEAT`, decaying
+    from 1) computed once from the FFT, so modules can pulse their size, glow or color with the music. Cheap ideas
+    to build on it: a radial that breathes with the bass, bars that flash on onsets.
+- [ ] **Several windows from one process.** (p3) [perf] each instance is a process with its own capture, FFT and GL context
+    backdrop runs up to four GLava instances per monitor (bars, two rings, a graph). One process drawing several
+    windows (one per `--instance` block, or a config listing modules with their geometry) would capture and analyse
+    the audio once and share a context. Large: GLava's state is global in places; measure the cost of four processes
+    first (`bench/`).
+- [ ] **No window under Xvfb.** (p3) [test] backdrop's integration tests use a stand-in window for GLava
+    GLava opens no window under Xvfb (no GLX visual it accepts with llvmpipe), so backdrop's stacking test runs a
+    fake visualizer. Find what it asks for (the RGBA visual for native transparency, see 2. Segfault when no usable
+    GLX visual) and accept a plain visual when transparency is unavailable, with a warning, so it runs headless in
+    tests. Related to 1. Render test fails on NVIDIA.
