@@ -484,8 +484,9 @@ static GLuint shaderload(const char*             rpath,
 }
 
 /* link shaders */
-#define shaderlink(...) shaderlink_f((GLuint[]) {__VA_ARGS__, 0})
-static GLuint shaderlink_f(GLuint* arr) {
+/* `name`, for errors: the stage's file, or what the program is for */
+#define shaderlink(name, ...) shaderlink_f(name, (GLuint[]) {__VA_ARGS__, 0})
+static GLuint shaderlink_f(const char* name, GLuint* arr) {
     GLuint f, p;
     int i = 0;
 
@@ -515,11 +516,11 @@ static GLuint shaderlink_f(GLuint* arr) {
         if (ilen) {
             GLchar buf[ilen];
             glGetProgramInfoLog(p, ilen, NULL, buf);
-            fprintf(stderr, "Shader linking failed for program %d:\n", (int) p);
+            fprintf(stderr, "Shader linking failed for '%s':\n", name);
             fwrite(buf, sizeof(GLchar), ilen - 1, stderr);
             return 0;
         } else {
-            fprintf(stderr, "Shader linking failed for program %d, but no info was available\n", (int) p);
+            fprintf(stderr, "Shader linking failed for '%s', but no info was available\n", name);
             return 0;
         }
     }
@@ -568,7 +569,9 @@ static GLuint shaderbuild_f(struct gl_data* gl,
     shaders[sz] = shaderload(NULL, GL_VERTEX_SHADER, VERTEX_SHADER_SRC,
                              NULL, NULL, handlers, shader_version, true, NULL, gl);
     fflush(stdout);
-    return shaderlink_f(shaders);
+    char name[strlen(shader_path) + strlen(arr[0]) + 2]; /* the path shaderload opened */
+    snprintf(name, sizeof(name), "%s/%s", shader_path, arr[0]);
+    return shaderlink_f(name, shaders);
 }
 
 static GLuint create_1d_tex() {
@@ -2435,7 +2438,7 @@ bool rd_update(struct glava_renderer* r, float* lb, float* rb, size_t bsz, bool 
                 "    fragment.a = 1.0F;"                                                             "\n"
                 "}"                                                                                  "\n";
             if (!gl->bg_setup) {
-                gl->bg_prog = shaderlink(shaderload(NULL, GL_VERTEX_SHADER, VERTEX_SHADER_SRC,
+                gl->bg_prog = shaderlink("the background overlay", shaderload(NULL, GL_VERTEX_SHADER, VERTEX_SHADER_SRC,
                                                     NULL, NULL, NULL, 330, true, NULL, gl),
                                          shaderload(NULL, GL_FRAGMENT_SHADER, frag_shader,
                                                     NULL, NULL, NULL, 330, true, NULL, gl));

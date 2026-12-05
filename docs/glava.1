@@ -286,7 +286,7 @@ glava \-\-completion=fish > ~/.config/fish/completions/glava.fish
 .B \-\-check
 Resolve the configuration with the other options given, compile every shader
 of the module on an offscreen window (it is never shown, and GLava does not
-wait for a window manager), and exit: 0 when everything compiles, 1 otherwise.
+wait for a window manager), and exit: 0 when everything compiles, 2 otherwise.
 Each compile error is printed with its file and line, for every stage that
 fails, followed by the number of failed shaders. Needs an X display, like a
 normal run; no audio is opened. With
@@ -294,6 +294,17 @@ normal run; no audio is opened. With
 prints
 .B check: ok
 on success.
+.TP
+.B \-\-strict
+With
+.BR \-\-check ,
+also exit 2 when a
+.B \-\-define
+matches no
+.B #define
+of the module or its settings (otherwise only a warning). Without
+.B \-\-check
+it is an error.
 .TP
 .BI \-\-config\-dir= dir
 Use

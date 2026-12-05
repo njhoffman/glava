@@ -116,6 +116,7 @@ static const struct cli_option cli_options[] = {
     { '\0', "list",        "KIND",         false, "list modules, requests, ... (see glava(1))" },
     { '\0', "completion",  "SHELL",        false, "print the zsh, bash or fish completion" },
     { '\0', "check",       NULL,           false, "compile the shaders offscreen; exit 2 on errors" },
+    { '\0', "strict",      NULL,           false, "with --check, fail on an unused --define" },
     { '\0', "print-window", NULL,          false, "print the X window id once it is mapped" },
     { '\0', "config-dir",  "DIR",          false, "user configuration directory (see FILES)" },
 };

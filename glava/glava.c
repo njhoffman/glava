@@ -339,7 +339,7 @@ static void copy_cfg(const char* path, const char* dest, bool verbose) {
 #define GLAVA_VERSION_STRING "GLava (glava) " GLAVA_VERSION " (" GLAVA_RELEASE_TYPE ")"
 
 /* long-only options */
-enum { OPT_COLOR = 256, OPT_LIST, OPT_COMPLETION, OPT_CHECK, OPT_PRINT_WINDOW, OPT_CONFIG_DIR };
+enum { OPT_COLOR = 256, OPT_LIST, OPT_COMPLETION, OPT_CHECK, OPT_PRINT_WINDOW, OPT_CONFIG_DIR, OPT_STRICT };
 
 static const char* opt_str = "dhvVe:Cm:b:r:a:s:D:i::p::";
 static struct option p_opts[] = {
@@ -363,6 +363,7 @@ static struct option p_opts[] = {
     {"check",       no_argument,       0, OPT_CHECK},
     {"print-window", no_argument,      0, OPT_PRINT_WINDOW},
     {"config-dir",  required_argument, 0, OPT_CONFIG_DIR},
+    {"strict",      no_argument,       0, OPT_STRICT},
     #ifdef GLAVA_DEBUG
     {"run-tests",   no_argument,       0, 'T'},
     #endif
@@ -453,7 +454,7 @@ void glava_entry(int argc, char** argv, glava_handle* ret) {
     size_t          binds_sz    = 0;
     
     bool verbose = false, copy_mode = false, desktop = false, test = false, show_help = false, check = false,
-        print_window = false;
+        print_window = false, strict = false;
     enum cli_color color_mode = CLI_COLOR_AUTO;
     const char* list_kind = NULL, * completion_shell = NULL;
     
@@ -521,6 +522,7 @@ void glava_entry(int argc, char** argv, glava_handle* ret) {
             case OPT_LIST:       list_kind       = optarg; break;
             case OPT_COMPLETION: completion_shell = optarg; break;
             case OPT_CHECK:      check = true;              break;
+            case OPT_STRICT:     strict = true;             break;
             case OPT_PRINT_WINDOW: print_window = true;     break;
             case OPT_CONFIG_DIR:
                 /* the user configuration directory, instead of $XDG_CONFIG_HOME/glava */
@@ -663,6 +665,10 @@ void glava_entry(int argc, char** argv, glava_handle* ret) {
     const char** system_shader_paths = shader_search_path(user_path, install_path);
     const struct cli_paths cli_paths = {
         .user = user_path, .system = install_path, .system_dirs = &system_shader_paths[1] };
+    if (strict && !check && !show_help) {
+        fprintf(stderr, "Error: --strict only applies to --check\n");
+        glava_config_abort();
+    }
     if (show_help) {
         cli_print_help(stdout, cli_use_color(color_mode, stdout), audio_impl_name, &cli_paths);
         glava_return();
@@ -749,7 +755,9 @@ instantiate: {}
 
     if (check) {
         /* --check: the config resolved and every shader was compiled offscreen; each error is printed */
-        int failures = rd_check_failures(rd);
+        int failures = rd_check_failures(rd), unmatched = 0;
+        for (struct glsl_define* d = defines; strict && d && d->name; ++d)
+            if (d->hits == 0) ++unmatched; /* rd_new warned of each */
         rd_destroy(rd);
         for (t = 0; t < owned_sz; ++t)
             free(owned[t]);
@@ -758,10 +766,13 @@ instantiate: {}
         free(binds);
         free(defines);
         free_search_path(system_shader_paths);
-        if (failures > 0) {
+        if (failures > 0)
             fprintf(stderr, "Error: %d shader%s failed to compile\n", failures, failures == 1 ? "" : "s");
+        if (unmatched > 0)
+            fprintf(stderr, "Error: %d --define%s matched no #define (--strict)\n", unmatched,
+                    unmatched == 1 ? "" : "s");
+        if (failures > 0 || unmatched > 0)
             exit(GLAVA_EXIT_CONFIG);
-        }
         if (verbose) printf("check: ok\n");
         exit(EXIT_SUCCESS);
     }

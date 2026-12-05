@@ -6,6 +6,14 @@ Upstream releases up to `v1.6.3` (plus 90 later upstream commits, through `6fc0e
 
 ## [Unreleased]
 
+### Added
+- `--strict`: with `--check`, a `--define` that matches no `#define` is an error (exit 2), not only a warning.
+
+### Fixed
+- A shader link failure names the stage file instead of a GL program number.
+- `--check` under Xvfb (or any offscreen window) no longer warns of no GLX swap control: an offscreen window sets no swap interval.
+- The man page said `--check` exits 1 on errors; it exits 2.
+
 ## [1.21.0] - 2026-12-05
 
 ### Changed

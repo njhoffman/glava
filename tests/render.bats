@@ -450,7 +450,7 @@ PY
     [[ $output != *"FPS"* && $output != *"compilation failed"* ]] || { echo "$output"; return 1; }
 }
 
-@test "--check reports every stage that fails to compile, then exits 1" {
+@test "--check reports every stage that fails to compile, then exits 2" {
     "$GLAVA" --copy-config >/dev/null
     mkdir -p "$USERDIR/broken"
     printf 'out vec4 fragColor;\nvoid main() {\n    fragColor = vec4(1.0) + nosuch;\n}\n' > "$USERDIR/broken/1.frag"
@@ -578,6 +578,30 @@ define_module() {
     [ "$status" -eq 2 ] && [[ $output != *"Warning: --define"* ]] || { echo "repeat: $status: $output"; return 1; }
     run "$GLAVA" -D 'NOEQUALS' --check
     [ "$status" -eq 2 ] && [[ $output == *"NAME an identifier"* ]] || { echo "$status: $output"; return 1; }
+}
+
+@test "--check --strict fails on a --define that matches nothing; --strict needs --check" {
+    define_module
+    run xvfb "" timeout 20 "$GLAVA" "${AUDIO[@]}" --check --strict -m defmod -D 'NOSUCH=1' -D 'NOTHING=2' -D 'FILL=#ffffff'
+    [ "$status" -eq 2 ] || { echo "status $status: $output"; return 1; }
+    [[ $output == *"--define NOSUCH: the module and its settings have no #define NOSUCH"* ]] || { echo "$output"; return 1; }
+    [[ $output == *"Error: 2 --defines matched no #define (--strict)"* ]] || { echo "$output"; return 1; }
+    run xvfb "" timeout 20 "$GLAVA" "${AUDIO[@]}" --check --strict -m defmod -D 'FILL=#ffffff'
+    [ "$status" -eq 0 ] || { echo "matching define: status $status: $output"; return 1; }
+    run "$GLAVA" --strict -m defmod
+    [ "$status" -eq 2 ] && [[ $output == *"--strict only applies to --check"* ]] || { echo "$status: $output"; return 1; }
+}
+
+@test "--check names the stage file of a link failure, and warns of no swap control never" {
+    "$GLAVA" --copy-config >/dev/null
+    mkdir -p "$USERDIR/unlinked"
+    # compiles, but declares a function it never defines: only linking fails
+    printf 'out vec4 fragColor;\nvec4 nosuch();\nvoid main() { fragColor = nosuch(); }\n' > "$USERDIR/unlinked/1.frag"
+    run xvfb "" timeout 20 "$GLAVA" "${AUDIO[@]}" --check -m unlinked
+    [ "$status" -eq 2 ] || { echo "status $status: $output"; return 1; }
+    [[ $output == *"Shader linking failed for '"*"unlinked/1.frag'"* ]] || { echo "$output"; return 1; }
+    run xvfb "" timeout 20 "$GLAVA" "${AUDIO[@]}" --check
+    [ "$status" -eq 0 ] && [[ $output != *"swap control"* ]] || { echo "status $status: $output"; return 1; }
 }
 
 @test "--define keeps line numbers: an error after a replaced continued #define points at its own line" {

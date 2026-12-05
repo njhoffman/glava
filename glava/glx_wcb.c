@@ -588,7 +588,9 @@ static void* create_and_bind(const char* name, const char* class,
     
     GLXDrawable drawable = glXGetCurrentDrawable();
     
-    set_swap_interval(drawable);
+    /* an offscreen window never swaps (and --check under Xvfb would warn of no swap control every time) */
+    if (!w->offscreen)
+        set_swap_interval(drawable);
 
     if (!transparent)
         XSelectInput(display, DefaultRootWindow(display), PropertyChangeMask);

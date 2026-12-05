@@ -756,8 +756,10 @@ wallpaper and the windows, colors changed live from a menu). Checked against thi
     and document the reprint. Reproduced under Xvfb.
     1.16.2: with --print-window the ids get a dup of stdout and fd 1 points at stderr, so every other stdout writer
     lands there; the id format stays bare `0x...` (backdrop parses it); the reprint after a reload is documented.
-- [ ] **--check output for a caller.** (p3) [feature] (added 2026-12-04) what backdrop would parse
+- [x] **--check output for a caller.** (p3) [feature] (added 2026-12-04) (done 2026-12-05 07:10) what backdrop would parse
     Under Xvfb/llvmpipe every `--check` prints "WARNING: no GLX swap control extension" (the offscreen context never
     swaps: skip the swap interval there). Link failures say "Shader linking failed for program N" without the stage
     file. A `--define` that matches nothing only warns and `--check` exits 0, though this section's check item lists a
     bad define among what it should report: a `--check --strict` failing on it would let backdrop drop its 1x1 probe.
+
+    1.22.0: --strict (with --check) exits 2 on a --define that matches nothing; link failures name the stage file (or the background overlay); an offscreen window sets no swap interval, so --check under Xvfb prints no swap-control warning.

@@ -120,6 +120,7 @@ _glava() {
     '(- *)--list=[list names for completion]:kind:(modules requests backends audio types entries options defines)' \
     '(- *)--completion=[print a completion script]:shell:(zsh bash fish)' \
     '--check[compile the shaders offscreen; exit 2 on errors]' \
+    '--strict[with --check, fail on an unused --define]' \
     '--print-window[print the X window id once it is mapped]' \
     '--config-dir=[user configuration directory]:directory:_files -/' \
     && return 0

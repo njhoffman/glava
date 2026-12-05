@@ -88,5 +88,6 @@ complete -c glava -l color            -x -a 'auto always never' -d 'color help o
 complete -c glava -l list             -x -a 'modules requests backends audio types entries options defines' -d 'list names for completion'
 complete -c glava -l completion       -x -a 'zsh bash fish' -d 'print a completion script'
 complete -c glava -l check            -d 'compile the shaders offscreen; exit 2 on errors'
+complete -c glava -l strict           -d 'with --check, fail on an unused --define'
 complete -c glava -l print-window     -d 'print the X window id once it is mapped'
 complete -c glava -l config-dir       -x -a '(__fish_complete_directories)' -d 'user configuration directory'
