@@ -135,3 +135,15 @@ assert_rendered() {
     [ "$status" -ne 124 ] || { echo "timed out: $output"; return 1; }
     [[ $output == *"no module 'nosuchmodule'"*"--list=modules"* ]] || { echo "$output"; return 1; }
 }
+
+@test "a user module loads without a user rc.glsl (as --list=modules shows it)" {
+    # No --copy-config: the entry comes from the system directory, the module from the user's
+    mkdir -p "$USERDIR/solomod"
+    printf 'out vec4 fragColor;\nvoid main() { fragColor = vec4(0.0, 0.0, 1.0, 1.0); }\n' > "$USERDIR/solomod/1.frag"
+    [ ! -e "$USERDIR/rc.glsl" ]
+    "$GLAVA" --list=modules | grep -qx $'solomod\tuser'
+    render -v -m solomod
+    assert_rendered
+    [[ $output == *"Loading module: 'solomod' ("*"/solomod')"* ]] || { echo "$output"; return 1; }
+    [[ $output != *"shaders/glava/solomod"* ]]
+}

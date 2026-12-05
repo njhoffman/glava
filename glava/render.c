@@ -1482,12 +1482,24 @@ struct glava_renderer* rd_new(const char**    paths,        const char* entry,
         glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
     }
     
-    size_t m_len = strlen(module);
-    size_t bsz = d_len + m_len + 2;
+    /* The module comes from the first config path that has it (the user's, then the system's), not only from
+       the directory the entry was found in: a user module works without a user rc.glsl, as --list=modules shows */
+    size_t m_len = strlen(module), bsz = d_len + m_len + 2;
+    for (const char** i = paths; *i != NULL; ++i)
+        if (strlen(*i) + m_len + 2 > bsz) bsz = strlen(*i) + m_len + 2;
     char shaders[bsz]; /* module pack path to use */
     snprintf(shaders, bsz, "%s/%s", data, module);
+    for (const char** i = paths; *i != NULL; ++i) {
+        char cand[bsz];
+        snprintf(cand, bsz, "%s/%s", *i, module);
+        struct stat mst;
+        if (!stat(cand, &mst) && S_ISDIR(mst.st_mode)) {
+            memcpy(shaders, cand, bsz);
+            break;
+        }
+    }
 
-    if (verbose) printf("Loading module: '%s'\n", module);
+    if (verbose) printf("Loading module: '%s' ('%s')\n", module, shaders);
     {
         DIR* mdir = opendir(shaders);
         if (mdir == NULL) {

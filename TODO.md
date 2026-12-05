@@ -109,10 +109,12 @@ Reviewed: 2026-12-04
     `-m nosuch` prints the message without a newline and keeps running with no stages (an empty window).
     It should be an error listing the modules, as `--list=modules` does.
     1.11.0: exits with an error naming the module and the directory, pointing at `--list=modules`.
-- [ ] **User modules load only next to a user rc.glsl.** (p3) [bug] modules come from the directory the entry was found in
+- [x] **User modules load only next to a user rc.glsl.** (p3) [bug] modules come from the directory the entry was found in
     `--list=modules` and the completions show modules in `~/.config/glava` even when there is no `~/.config/glava/rc.glsl`,
     but then glava loads modules only from the system directory. Either search user then system module directories, or
     list only what will load.
+    1.11.1: the module comes from the first config path that has it (user, then system). Its `:` includes still
+    resolve against the entry's directory, so a user module that includes a user-only `:file.glsl` needs a user rc.glsl.
 - [x] **copy_cfg tests env_ on the full path.** (p3) [bug] `glava/glava.c` `strncmp(p, "env_", 4)` compares the source path,
     so `env_*.glsl` files are copied although the code means to skip them. Decide which is intended first: user copies of
     `env_*.glsl` are read before the system ones.
