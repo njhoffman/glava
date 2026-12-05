@@ -6,6 +6,12 @@ Upstream releases up to `v1.6.3` (plus 90 later upstream commits, through `6fc0e
 
 ## [Unreleased]
 
+## [1.10.2] - 2026-12-04
+
+### Fixed
+- Builds outside a git checkout (release tarballs, shallow clones without tags) had an empty version; they now take it from the new `VERSION` file.
+- On an X server with no other clients (Xvfb, a bare X session), glava could fail to connect right after the window manager wait: closing the wait's connection made the server reset. The connection now stays open until the window backend has its own.
+
 ## [1.10.1] - 2026-12-04
 
 ### Added
