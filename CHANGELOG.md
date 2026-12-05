@@ -7,6 +7,7 @@ Upstream releases up to `v1.6.3` (plus 90 later upstream commits, through `6fc0e
 ## [Unreleased]
 
 ### Fixed
+- Directives in a `/* */` comment are commented out: commenting out a block of `#request` lines used to leave them running.
 - A `set` request given with `-r` wins over the module's shader files too: `-r 'setavgframes 5'` used to lose to `smooth_parameters.glsl`, which is read after it.
 - The FIFO audio backend reopens its FIFO after a read error instead of ending the process (which also ended OBS with the GLava source).
 - `--copy-config` follows your umask and copies files without the execute bit (they were always 0755).

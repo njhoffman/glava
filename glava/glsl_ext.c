@@ -507,6 +507,11 @@ void ext_process(struct glsl_ext* ext, const char* f) {
             case LINE_START: { /* processing start of line */
                 switch (at) {
                     case '#': {
+                        if (comment) {
+                            /* a directive in a block comment is commented out: GLSL copies it as text */
+                            state = GLSL;
+                            break;
+                        }
                         macro_start_idx = t;
                         state = MACRO;
                         continue;

@@ -1021,3 +1021,15 @@ C
     run on_display timeout 30 "$GLAVA" "${AUDIO[@]}" --check -v --config-dir "$conf" -r 'setavgwindow false'
     [ "$status" -ne 0 ] && [[ $output == *"Invalid averaging frames: 17"* ]] || { echo "$status: $output"; return 1; }
 }
+
+@test "directives in a /* */ comment are commented out; the ones after it still run" {
+    local conf=$SANDBOX/comment
+    mkdir -p "$conf"
+    printf '#request mod bars\n/*\n#request setbufsize 3\n  #request setsamplesize 3\n*/\n' > "$conf/rc.glsl"
+    run on_display timeout 30 "$GLAVA" "${AUDIO[@]}" --check -v --config-dir "$conf"
+    [ "$status" -eq 0 ] && [[ $output == *"check: ok"* ]] || { echo "$status: $output"; return 1; }
+    # after the comment ends, a directive runs again (an invalid one, to see it)
+    printf '#request setbufsize 3\n' >> "$conf/rc.glsl"
+    run on_display timeout 30 "$GLAVA" "${AUDIO[@]}" --check -v --config-dir "$conf"
+    [ "$status" -ne 0 ] && [[ $output == *"Invalid buffer size: 3"* ]] || { echo "$status: $output"; return 1; }
+}

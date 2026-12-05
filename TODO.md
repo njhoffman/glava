@@ -367,9 +367,10 @@ Reviewed: 2026-12-05
     `-r 'setavgframes 5'` loses to the file (reproduced). Mark -r settings as fixed, or apply -r again after the
     stages. (review 2026-12-05)
     1.16.6: the set* requests given with -r are pinned (glsl_ext's pinned list, passed to shaderload and its includes): a #request of the same name in a module's files is skipped. render.bats.
-- [ ] **Directives inside /* */ comments run.** (p2) [bug] (added 2026-12-05) `glsl_ext.c:500-505`
+- [x] **Directives inside /* */ comments run.** (p2) [bug] (added 2026-12-05) (done 2026-12-05 02:45) `glsl_ext.c:500-505`
     `/*\n#request setbufsize 3\n*/` aborts "Invalid buffer size: 3": commenting out a block of requests does not
     disable them (reproduced). Copy `#` as text while in a comment. (review 2026-12-05)
+    1.16.6: a # at the start of a line in a block comment is copied as text. render.bats checks a commented-out block and a directive after it.
 - [ ] **@/: includes change the include directory for the rest of the file.** (p2) [bug] (added 2026-12-05) `glsl_ext.c:195`, `:205`, `:217`
     After `#include "@bars.glsl"`, a following `#include "helper.glsl"` looks in the install path, not the module's
     directory (reproduced). Resolve into a local and pass it only to the child. (review 2026-12-05)
