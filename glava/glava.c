@@ -131,7 +131,9 @@ static void copy_cfg(const char* path, const char* dest, bool verbose) {
                 int source = -1, dest = -1;
                 uint8_t buf[pgsz];
                 ssize_t r, w = 0, a;
-                if (!strncmp(p, "env_", 4))
+                /* WM presets (env_<WM>.glsl) are always read from the system directory, so a user copy would
+                   never be used; env_default.glsl is read from the user's directory, so it is copied */
+                if (!strncmp(d->d_name, "env_", 4) && strcmp(d->d_name, "env_default.glsl"))
                     break;
                 if ((source = open(p, O_RDONLY)) < 0) {
                     fprintf(stderr, "failed to open (source) '%s': %s\n", p, strerror(errno));

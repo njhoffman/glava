@@ -222,3 +222,11 @@ ESC=$'\033'
     run "$GLAVA" --help --color=never
     [[ $output == *"-s, --source=SOURCE"* ]]
 }
+
+@test "--copy-config skips the WM presets, which are only read from the system directory" {
+    run "$GLAVA" --copy-config
+    [ "$status" -eq 0 ]
+    [ -f "$USERDIR/rc.glsl" ]
+    [ -f "$USERDIR/env_default.glsl" ]
+    ! ls "$USERDIR"/env_*.glsl | grep -v '/env_default\.glsl$'
+}

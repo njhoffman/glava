@@ -112,9 +112,11 @@ Reviewed: 2026-12-04
     `--list=modules` and the completions show modules in `~/.config/glava` even when there is no `~/.config/glava/rc.glsl`,
     but then glava loads modules only from the system directory. Either search user then system module directories, or
     list only what will load.
-- [ ] **copy_cfg tests env_ on the full path.** (p3) [bug] `glava/glava.c` `strncmp(p, "env_", 4)` compares the source path,
+- [x] **copy_cfg tests env_ on the full path.** (p3) [bug] `glava/glava.c` `strncmp(p, "env_", 4)` compares the source path,
     so `env_*.glsl` files are copied although the code means to skip them. Decide which is intended first: user copies of
     `env_*.glsl` are read before the system ones.
+    1.11.0: `rd_new` reads `env_<WM>.glsl` only from the system directory (upstream a38f79e, "prefer system defaults"),
+    but `env_default.glsl` from the user's. `--copy-config` now skips the WM presets and still copies env_default.
 - [ ] **setmirror has no effect in bars.** (p3) [bug] upstream #207
     `#request setmirror true` still renders both channels in `bars`. Check `shaders/glava/bars*` for the mirror path.
 - [ ] **Gradient colors via --pipe.** (p3) [bug] upstream #227
@@ -150,8 +152,12 @@ Reviewed: 2026-12-04
 - [ ] **Native PipeWire input.** (p2) [feature] only PulseAudio and MPD FIFO inputs exist
     Works today through pipewire-pulse; native capture would follow the default sink on change (upstream #21) and may
     avoid the latency issues in #262.
-- [ ] **Select audio device on the command line.** (p2) [feature] upstream #210, #211, #21
-    Expose the `setsource` request as a CLI flag, and optionally follow default-sink changes (#21 has a script).
+- [x] **Select audio device on the command line.** (p2) [feature] upstream #210, #211
+    Expose the `setsource` request as a CLI flag. 1.11.0: `-s, --source`.
+- [ ] **Follow default-sink changes.** (p3) [feature] upstream #21 (has a script)
+    With `setsource auto`, glava captures the monitor of the default sink at startup and keeps it when the default
+    changes (headphones plugged in, a Bluetooth device). Subscribe to PulseAudio server events in `pulse_input.c` and
+    reconnect to the new default's monitor.
 - [ ] **JACK input.** (p3) [feature] upstream branch `jack_support_revision` (2018), fork deonspengler/glava
     Both stalled; revisit only after a PipeWire input, which covers JACK clients too.
 - [ ] **Pick the monitor.** (p3) [feature] upstream #243; geometry percentages, upstream #146

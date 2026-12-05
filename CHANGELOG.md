@@ -6,6 +6,12 @@ Upstream releases up to `v1.6.3` (plus 90 later upstream commits, through `6fc0e
 
 ## [Unreleased]
 
+### Added
+- `-s, --source=SOURCE` selects the audio source (a PulseAudio source, or the FIFO's path with `-a fifo`), the same as `-r 'setsource "SOURCE"'` (upstream #210, #211). zsh, bash and fish complete it with `auto`, PulseAudio's sources and file paths.
+
+### Fixed
+- `--copy-config` copied the window manager presets (`env_<WM>.glsl`), which glava only ever reads from the system directory, so editing the copies had no effect; they are no longer copied (`env_default.glsl` still is).
+
 ## [1.10.3] - 2026-12-04
 
 ### Fixed
