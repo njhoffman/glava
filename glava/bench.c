@@ -76,9 +76,13 @@ void bench_report(const struct bench* b, FILE* out) {
     double now = bench_now();
     struct rusage ru;
     getrusage(RUSAGE_SELF, &ru);
-    double wall = now - b->t_start;
-    double cpu  = (tv_seconds(ru.ru_utime) - tv_seconds(b->ru_start.ru_utime))
-                + (tv_seconds(ru.ru_stime) - tv_seconds(b->ru_start.ru_stime));
+    /* stopped before the warmup ended: nothing was measured, so wall time and CPU are 0 */
+    bool measured = b->t_start > 0;
+    double wall = measured ? now - b->t_start : 0;
+    double cpu  = measured
+        ? (tv_seconds(ru.ru_utime) - tv_seconds(b->ru_start.ru_utime))
+        + (tv_seconds(ru.ru_stime) - tv_seconds(b->ru_start.ru_stime))
+        : 0;
 
     double* sorted = malloc((b->n ? b->n : 1) * sizeof(double));
     if (!sorted) return;

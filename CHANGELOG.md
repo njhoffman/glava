@@ -10,6 +10,7 @@ Upstream releases up to `v1.6.3` (plus 90 later upstream commits, through `6fc0e
 - `-e` with a file that no shader directory has says so and lists the directories searched, instead of "No module was selected".
 - Desktop mode (`-d`) with a short `--config-dir`, or a config directory made without `--copy-config`, no longer aborts with "Failed to load default presets": the presets path was cut short, and `env_default.glsl` is now also looked for in the install path.
 - `--copy-config` creates missing parent directories, as on a new account without `~/.config`, instead of failing with "No such file or directory".
+- `GLAVA_BENCH` stopped before its warmup ended reports a wall time and CPU of 0, instead of the system uptime and lifetime CPU.
 - `-Dglx=false` without `-Dglfw=true` stops at configure time, instead of building a glava that cannot open a window.
 
 ## [1.16.2] - 2026-12-05

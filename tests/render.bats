@@ -794,3 +794,12 @@ SH
     [ "$status" -eq 0 ] && [[ $output == *"check: ok"* ]] || { echo "nosuchwm: $status: $output"; return 1; }
     [[ $output == *'No presets for current desktop environment ("nosuchwm")'* ]] || { echo "$output"; return 1; }
 }
+
+@test "GLAVA_BENCH stopped during the warmup reports no wall time or CPU (not the uptime)" {
+    GLAVA_BENCH_FRAMES=10 GLAVA_BENCH_WARMUP=100000 run on_display timeout 3 "$GLAVA" "${AUDIO[@]}" \
+        -r 'setgeometry 0 0 200 150'
+    local line
+    line=$(grep '^GLAVA_BENCH ' <<< "$output") || { echo "no report: $output"; return 1; }
+    [[ $line == *'"complete": false'* && $line == *'"wall_s": 0.000000'* && $line == *'"cpu_pct": 0.00'* ]] \
+        || { echo "$line"; return 1; }
+}

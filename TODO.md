@@ -299,10 +299,11 @@ Reviewed: 2026-12-04
 - [ ] **FIFO input is half the amplitude of PulseAudio's.** (p3) [bug] (added 2026-12-04) `fifo.c:52-55` (inherited from upstream)
     s16 samples divided by 65535 give +-0.5 where pulse gives +-1.0: a module draws half as tall on MPD's FIFO and sits
     nearer the idle threshold. Divide by 32768. Suspected from reading.
-- [ ] **GLAVA_BENCH reports nonsense when stopped during warmup.** (p3) [bug] (added 2026-12-04) `bench.c:79`
+- [x] **GLAVA_BENCH reports nonsense when stopped during warmup.** (p3) [bug] (added 2026-12-04) (done 2026-12-05 01:08) `bench.c:79`
     t_start and ru_start stay zero, so wall_s is the uptime (44175 s seen) and cpu_pct lifetime CPU over uptime. Report
     0 or null when the warmup did not end. Reproduced.
 
+    1.16.3: wall_s and cpu_pct are 0 when the warmup did not end; test in render.bats.
 ## 3. Features
 
 - [ ] **Wayland backend.** (p2) [feature] (added 2026-12-04) upstream #250, #257, #244
