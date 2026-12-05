@@ -1347,6 +1347,7 @@ SH
 command_run() {
     mkfifo "$SANDBOX/stdin.fifo"
     local lines
+    command -v xwininfo >/dev/null || skip "needs xwininfo"
     printf -v lines '%q ' "$@"
     cat > "$SANDBOX/commands.sh" <<SH
 GLAVA_WM_WAIT=0 "$GLAVA" -v -a fifo -s "$SANDBOX/audio.fifo" -r 'setgeometry 10 20 200 150' -r 'setidle 0' \
@@ -1368,7 +1369,6 @@ SH
 
 @test "--pipe #request setgeometry moves and resizes the window live, and a reload keeps it" {
     [ "$DISPLAY_MODE" = xvfb ] || skip "needs its own Xvfb display, without a window manager"
-    command -v xwininfo >/dev/null || skip "needs xwininfo"
     command_run '#request setgeometry 40 50 300 220' USR1
     [ -f "$SANDBOX/alive" ] || { cat "$SANDBOX/glava.log"; return 1; }
     run python3 -I - "$SANDBOX/status.jsonl" <<'PY'
