@@ -128,8 +128,10 @@ Reviewed: 2026-12-04
     Not reproducible here: `setmirror true` gives modules `_CHANNELS 1` and bars then draws one averaged spectrum
     across the width. Only `#define DISABLE_MONO 1` in a (copied) `bars.glsl` keeps two channels. `tests/render.bats`
     checks the define reaches modules.
-- [ ] **Gradient colors via --pipe.** (p3) [bug] upstream #227
+- [x] **Gradient colors via --pipe.** (p3) [bug] upstream #227
     `--pipe=fg --pipe=bg` with a gradient fails; reproduce and document the supported way, or fix the binding.
+    1.11.3: a matched `@bind` dropped the character that ended it (`)` in `(@fg:#3366b2)`, or the newline);
+    `glsl_ext.c` now parses that character again.
 - [ ] **Edge padding with bars.** (p3) [bug] upstream #215, #200, #168
     Full-width geometry leaves a gap at the left/right screen edges; bar count/width rounding in the bars shader.
 - [ ] **Alpha tied to color brightness.** (p3) [bug] upstream #198

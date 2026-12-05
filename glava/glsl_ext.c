@@ -576,6 +576,14 @@ void ext_process(struct glsl_ext* ext, const char* f) {
                                 break;
                             }
                         }
+                        if (m) {
+                            /* The character that ended the binding is not part of it: parse it again as GLSL
+                               (it was dropped before, so `(@fg:#3366b2)` lost its ')', upstream #227) */
+                            if (at == '\n') --line;
+                            --t;
+                            state = GLSL;
+                            continue;
+                        }
                         if (!m) {
                             if (parsed_default && b_restart > 0) {
                                 /* To emit the default, we push back the cursor to where it starts

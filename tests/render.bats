@@ -159,3 +159,29 @@ assert_rendered() {
     [ "$status" -ne 0 ]
     [[ $output == *"mono_seen"* ]] || { echo "$output"; return 1; }
 }
+
+# A copy of bars.glsl whose colors are --pipe bindings written as the user's lines
+pipe_bars() {
+    "$GLAVA" --copy-config >/dev/null
+    if [ -L "$USERDIR/bars.glsl" ]; then cp --remove-destination "$(readlink -f "$USERDIR/bars.glsl")" "$USERDIR/bars.glsl"; fi
+    python3 - "$USERDIR/bars.glsl" "$1" <<'PY'
+import re, sys
+path, color = sys.argv[1], sys.argv[2]
+s = open(path).read()
+s = re.sub(r'^#define COLOR .*$', lambda _: color, s, count=1, flags=re.M)
+s = re.sub(r'^#define BAR_OUTLINE @bg:.*$', '#define BAR_OUTLINE vec4(COLOR.rgb * 1.5, COLOR.a)', s, count=1, flags=re.M)
+open(path, 'w').write(s)
+PY
+}
+
+@test "a gradient of two --pipe bindings in parentheses compiles (upstream #227)" {
+    pipe_bars $'#define C1 (@fg:#3366b2)\n#define C2 (@bg:#a0a0b2)\n#define COLOR mix(C1, C2, clamp(d / GRADIENT, 0, 1))'
+    render -m bars --pipe=fg --pipe=bg < /dev/null
+    assert_rendered
+}
+
+@test "a --pipe binding that ends its line keeps the line break" {
+    pipe_bars $'#define C1 @fg:#3366b2\n#define COLOR mix(C1, #a0a0b2, clamp(d / GRADIENT, 0, 1))'
+    render -m bars --pipe=fg < /dev/null
+    assert_rendered
+}
