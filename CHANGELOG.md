@@ -6,6 +6,8 @@ Upstream releases up to `v1.6.3` (plus 90 later upstream commits, through `6fc0e
 
 ## [Unreleased]
 
+## [1.17.0] - 2026-12-05
+
 ### Fixed
 - Click-through no longer reads an uninitialized window id when the window's parent cannot be queried.
 - The edge smoothing in circle, graph and wave reads all eight neighbouring pixels; it read two of them twice and two never, which blurred to one side.
