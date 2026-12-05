@@ -321,7 +321,8 @@ sleep 3
 xwd -root -silent | convert xwd:- "$SANDBOX/shot.png"
 wait
 SH
-    xvfb-run -a -s "-screen 0 320x240x24" bash "$SANDBOX/pipe.sh"
+    # quiet: ImageMagick 7 warns that convert is deprecated, and callers read this function's output
+    xvfb-run -a -s "-screen 0 320x240x24" bash "$SANDBOX/pipe.sh" > /dev/null 2>&1
     [ -f "$SANDBOX/shot.png" ] || { cat "$SANDBOX/glava.log"; return 1; }
     python3 -I - "$SANDBOX/shot.png" <<'PY'
 import sys
