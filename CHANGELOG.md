@@ -6,6 +6,8 @@ Upstream releases up to `v1.6.3` (plus 90 later upstream commits, through `6fc0e
 
 ## [Unreleased]
 
+## [1.10.1] - 2026-12-04
+
 ### Added
 - Continuous integration (GitHub Actions): builds and runs the whole test suite, rendering included (Xvfb, software GL), with gcc and clang on Ubuntu 24.04 and gcc on Arch Linux, plus the AddressSanitizer tests. `tools/ci.sh` runs the same steps in a local container.
 
