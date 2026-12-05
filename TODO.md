@@ -235,13 +235,15 @@ Reviewed: 2026-12-04
     different speed with setframerate or vsync, and it stops with setidle. docs/glava.1:404 says "timecycle seconds".
     Make it wall-clock seconds; stages that bind `time` would keep drawing during idle at a low rate (a setidlefps)
     rather than freeze. Needed by 6. "Colors that change in the shader". No test covers it.
-- [ ] **SIGTERM, SIGINT and SIGUSR1 are lost while there is no renderer.** (p2) [bug] `glava-cli/cli.c:8-15`, `glava.c:333`, `:341`
+- [x] **SIGTERM, SIGINT and SIGUSR1 are lost while there is no renderer.** (p2) [bug] `glava-cli/cli.c:8-15`, `glava.c:333`, `:341`
     The handlers act only through `handle`, NULL until rd_new returns (the WM wait of up to GLAVA_WM_WAIT, shader
     compiling, every reload, all of `--check`): `glava_terminate` swaps NULL and returns, so a TERM then is swallowed and
     the process runs on; it also leaves NULL behind, so a second Ctrl-C during a hung shutdown does nothing. Reproduced:
     no WM, GLAVA_WM_WAIT=6, TERM after 1 s, still running at 12 s. A caller stopping glava early leaks it. Record a
     pending terminate and check it after rd_new and in the WM wait (or restore SIG_DFL after the first signal). The
     handlers also printf, which is not async-signal-safe.
+    1.16.2: a terminate or reload without a renderer is kept pending and applied when rd_new returns; the WM wait
+    stops on a pending terminate; TERM/INT use SA_RESETHAND; the handlers write() to stderr. render.bats sends signals.
 - [x] **#include of a directory segfaults.** (p2) [bug] `glsl_ext.c:206-207`
     open() succeeds on a directory, mmap fails, and the check is `!map` instead of MAP_FAILED, so ext_process reads
     (void*)-1: `#include "subdir"` (or `":bars"` naming the module directory) exits 139 under `--check`. An empty
@@ -389,6 +391,8 @@ Reviewed: 2026-12-04
     show, and it is the path a live settings change would use. Under Xvfb with `--print-window`: SIGUSR1, expect a second
     id and still rendering; SIGTERM, expect exit 0; the same under ASan. Also untested: the time uniform, the texture
     barrier fallbacks, a continuous pipe writer, bad or partial vec values.
+    Partly done in 1.16.2: render.bats sends TERM during the WM wait and USR1 then TERM to a running glava (exit status,
+    messages); still open: the reload under ASan, a second window id, and the rest listed above.
 - [ ] **Completion option lists are not checked against the option table.** (p3) [test] `completions/_glava:85-104`, `glava.fish:47-66`, `glava.bash:96`
     zsh, fish and bash's fallback list options by hand; they match today, but only --help and the man page are compared
     with p_opts. A completion.bats test grepping each `--list=options` name in all three needs no shell installed.

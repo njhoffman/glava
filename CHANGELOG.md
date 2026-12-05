@@ -6,6 +6,9 @@ Upstream releases up to `v1.6.3` (plus 90 later upstream commits, through `6fc0e
 
 ## [Unreleased]
 
+### Fixed
+- SIGTERM, Ctrl-C and SIGUSR1 are no longer lost while glava waits for a window manager, compiles shaders or reloads: the request is kept and applied as soon as the renderer exists, and the wait stops at once. A second Ctrl-C during a shutdown that hangs ends the process. The signal messages go to stderr, keeping stdout for `--print-window`.
+
 ## [1.16.1] - 2026-12-04
 
 ### Fixed

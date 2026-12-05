@@ -198,12 +198,12 @@ void xwin_wait_for_wm(void) {
             }
             if (props) XFree(props);
         }
-        if (exists || waited >= limit) break;
+        if (exists || waited >= limit || glava_terminate_pending()) break;
         nanosleep(&tv, NULL);
         waited += 0.05;
     }
 
-    if (!exists)
+    if (!exists && !glava_terminate_pending())
         fprintf(stderr, "no EWMH window manager after %gs, continuing without one "
                 "(GLAVA_WM_WAIT sets the wait)\n", limit);
 

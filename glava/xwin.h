@@ -13,6 +13,8 @@ void xwin_assign_icon_bmp(struct gl_wcb* wcb, void* impl, const char* path);
 bool xwin_should_render(struct gl_wcb* wcb, void* impl);
 unsigned long xwin_viewable_id(struct gl_wcb* wcb, void* impl);
 void xwin_wait_for_wm(void);
+/* true once glava_terminate was called before the renderer existed (glava.c); the WM wait stops */
+bool glava_terminate_pending(void);
 void xwin_end_wm_wait(void);
 bool xwin_settype(struct gl_wcb* wcb, void* impl, const char* type);
 void xwin_setdesktop(struct gl_wcb* wcb, void* impl, unsigned long desktop);

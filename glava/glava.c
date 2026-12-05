@@ -82,6 +82,15 @@
 
 static volatile bool reload = false;
 
+/* A terminate or reload that arrives while there is no renderer (the WM wait, compiling shaders,
+   between reloads) is kept here and applied once there is one, instead of being lost */
+enum { PENDING_NONE, PENDING_RELOAD, PENDING_TERMINATE };
+static int pending = PENDING_NONE;
+
+bool glava_terminate_pending(void) {
+    return __atomic_load_n(&pending, __ATOMIC_SEQ_CST) == PENDING_TERMINATE;
+}
+
 __attribute__((noreturn, visibility("default"))) void glava_return_builtin(void) { exit(EXIT_SUCCESS); }
 __attribute__((noreturn, visibility("default"))) void glava_abort_builtin (void) { exit(EXIT_FAILURE); }
 __attribute__((noreturn, visibility("default"))) void (*glava_return)     (void) = glava_return_builtin;
@@ -334,6 +343,8 @@ void glava_terminate(glava_handle* ref) {
     glava_handle store = __atomic_exchange_n(ref, NULL, __ATOMIC_SEQ_CST);
     if (store)
         __atomic_store_n(&store->alive, false, __ATOMIC_SEQ_CST);
+    else
+        __atomic_store_n(&pending, PENDING_TERMINATE, __ATOMIC_SEQ_CST);
 }
 
 /* Atomic reload request */
@@ -343,6 +354,10 @@ void glava_reload(glava_handle* ref) {
     if (store) {
         __atomic_store_n(&reload,       true,  __ATOMIC_SEQ_CST);
         __atomic_store_n(&store->alive, false, __ATOMIC_SEQ_CST);
+    } else {
+        int none = PENDING_NONE; /* a pending terminate wins */
+        __atomic_compare_exchange_n(&pending, &none, PENDING_RELOAD, false,
+                                    __ATOMIC_SEQ_CST, __ATOMIC_SEQ_CST);
     }
 }
 
@@ -643,6 +658,16 @@ instantiate: {}
     }
     if (ret)
         __atomic_store_n(ret, rd, __ATOMIC_SEQ_CST);
+    switch (__atomic_exchange_n(&pending, PENDING_NONE, __ATOMIC_SEQ_CST)) {
+        case PENDING_TERMINATE:
+            __atomic_store_n(&rd->alive, false, __ATOMIC_SEQ_CST);
+            break;
+        case PENDING_RELOAD:
+            if (ret) __atomic_store_n(ret, NULL, __ATOMIC_SEQ_CST);
+            __atomic_store_n(&reload,    true,  __ATOMIC_SEQ_CST);
+            __atomic_store_n(&rd->alive, false, __ATOMIC_SEQ_CST);
+            break;
+    }
     
     b0 = malloc(rd->bufsize_request * sizeof(float));
     b1 = malloc(rd->bufsize_request * sizeof(float));

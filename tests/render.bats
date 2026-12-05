@@ -654,3 +654,37 @@ REQ
     render --pipe=fg < <(yes 'fg = #ffffff')
     assert_rendered
 }
+
+# signal_run WM_WAIT SECONDS SIGNAL...: start glava on its own Xvfb display, send each SIGNAL after
+# SECONDS, and print its exit status and how long it took to exit after the last signal
+signal_run() {
+    local wait=$1 delay=$2
+    shift 2
+    xvfb "" bash -c '
+        glava=$3 sandbox=$4
+        GLAVA_WM_WAIT=$1 "$glava" -a fifo -r "setsource $sandbox/audio.fifo" -r "setgeometry 0 0 200 150" \
+            > "$sandbox/sig.out" 2> "$sandbox/sig.err" &
+        pid=$!
+        for s in "${@:5}"; do sleep "$2"; kill -"$s" $pid; done
+        t0=$(date +%s%N)
+        for i in $(seq 100); do kill -0 $pid 2>/dev/null || break; sleep 0.1; done
+        kill -0 $pid 2>/dev/null && { kill -KILL $pid; echo "still running 10 s after the last signal"; }
+        wait $pid
+        echo "status $? after $(( ($(date +%s%N) - t0) / 1000000 )) ms"' _ "$wait" "$delay" "$GLAVA" "$SANDBOX" "$@"
+}
+
+@test "SIGTERM while waiting for a window manager ends glava (it was lost before the renderer existed)" {
+    [ "$DISPLAY_MODE" = xvfb ] || skip "needs its own Xvfb display (no window manager)"
+    run signal_run 6 1 TERM
+    [[ $output =~ status\ 0\ after\ ([0-9]+)\ ms ]] && (( BASH_REMATCH[1] < 3000 )) || { echo "$output"; cat "$SANDBOX/sig.err"; return 1; }
+    [[ $(cat "$SANDBOX/sig.err") == *"Interrupt received, closing..."* ]] || { cat "$SANDBOX/sig.err"; return 1; }
+    [[ $(cat "$SANDBOX/sig.err") != *"no EWMH window manager after"* ]] || { cat "$SANDBOX/sig.err"; return 1; }
+    [ ! -s "$SANDBOX/sig.out" ] || { echo "stdout: $(cat "$SANDBOX/sig.out")"; return 1; }
+}
+
+@test "SIGUSR1 reloads a running glava and SIGTERM then ends it" {
+    [ "$DISPLAY_MODE" = xvfb ] || skip "needs its own Xvfb display"
+    run signal_run 0 2 USR1 TERM
+    [[ $output =~ status\ 0\ after\ ([0-9]+)\ ms ]] && (( BASH_REMATCH[1] < 3000 )) || { echo "$output"; cat "$SANDBOX/sig.err"; return 1; }
+    [[ $(cat "$SANDBOX/sig.err") == *"User signal received, reloading..."*"Interrupt received, closing..."* ]] || { cat "$SANDBOX/sig.err"; return 1; }
+}
