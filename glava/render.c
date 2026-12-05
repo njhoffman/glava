@@ -891,6 +891,8 @@ struct glava_renderer* rd_new(const char**    paths,        const char* entry,
         .mirror_input         = false,
         .gl                   = malloc(sizeof(struct gl_data)),
         .bufsize_request      = 8192,
+        .idle_delay           = 3.0F,
+        .idle                 = false,
         .rate_request         = 22000,
         .samplesize_request   = 1024,
         .audio_source_request = NULL,
@@ -1179,6 +1181,8 @@ struct glava_renderer* rd_new(const char**    paths,        const char* entry,
           .handler = RHANDLER(name, args, { shader_version = *(int*) args[0]; })           },
         { .name = "setswap", .fmt = "i",
           .handler = RHANDLER(name, args, { gl->wcb->set_swap(*(int*) args[0]); })         },
+        { .name = "setidle", .fmt = "f",
+          .handler = RHANDLER(name, args, { r->idle_delay = *(float*) args[0]; })          },
         { .name = "setframerate", .fmt = "i",
           .handler = RHANDLER(name, args, { gl->rate = *(int*) args[0]; })                 },
         { .name = "setprintframes", .fmt = "b",
@@ -1781,6 +1785,21 @@ bool rd_update(struct glava_renderer* r, float* lb, float* rb, size_t bsz, bool 
     struct gl_data* gl = r->gl;
     size_t t, a, fbsz = bsz * sizeof(float);
     
+    static char     stdin_buf_store[128] = {};
+    static char*    stdin_buf            = stdin_buf_store;
+    static int      stdin_select         = STDIN_TYPE_NONE;
+    static size_t   stdin_idx            = 0;
+    static bool     stdin_uniform_ready  = false;
+    static size_t   stdin_bind_off       = 0;
+    static char*    stdin_name           = NULL;
+    static size_t   stdin_name_len       = 0;
+    static bool     pipe_eof             = false;
+    static union {
+        bool     b;
+        int      i;
+        float    f[4];
+    } stdin_parsed;
+    
     if (gl->wcb->should_close(gl->w)) {
         r->alive = false;
         return true;
@@ -1793,6 +1812,27 @@ bool rd_update(struct glava_renderer* r, float* lb, float* rb, size_t bsz, bool 
     /* Stop rendering when fullscreen windows are focused */
     if (gl->check_fullscreen && !xwin_should_render(gl->wcb, gl->w))
         return false;
+
+    bool bg_new = gl->copy_desktop && gl->wcb->bg_changed(gl->w);
+
+    /* Idle (input silent for setidle seconds, the visuals have settled): skip the frame
+       unless the window needs a redraw. Offscreen readers (OBS) wait for frames: never idle there. */
+    if (r->idle && !gl->test_mode && !gl->wcb->offscreen()) {
+        int iw, ih, ix, iy;
+        gl->wcb->get_fbsize(gl->w, &iw, &ih);
+        gl->wcb->get_pos(gl->w, &ix, &iy);
+        bool redraw = gl->wcb->damaged(gl->w) || bg_new
+            || iw != gl->lww || ih != gl->lwh || ix != gl->lwx || iy != gl->lwy;
+        if (!redraw && !pipe_eof && (gl->stdin_type != STDIN_TYPE_NONE || gl->binds[0].name != NULL)) {
+            fd_set fds;
+            FD_ZERO(&fds);
+            FD_SET(STDIN_FILENO, &fds);
+            struct timeval timeout = { 0, 0 };
+            redraw = select(1, &fds, NULL, NULL, &timeout) > 0; /* --pipe input changes uniforms */
+        }
+        if (!redraw)
+            return false;
+    }
 
     /* Force disable interpolation if the update rate is close to or higher than the frame rate */
     float uratio = (gl->ur / gl->fr); /* update : framerate ratio */
@@ -1867,7 +1907,7 @@ bool rd_update(struct glava_renderer* r, float* lb, float* rb, size_t bsz, bool 
     }
 
     /* Resize and grab new background data if needed */
-    if (gl->copy_desktop && (gl->wcb->bg_changed(gl->w)
+    if (gl->copy_desktop && (bg_new
                              || ww != gl->lww || wh != gl->lwh
                              || wx != gl->lwx || wy != gl->lwy)) {
         gl->bg_tex = xwin_copyglbg(r, gl->bg_tex);
@@ -1880,20 +1920,6 @@ bool rd_update(struct glava_renderer* r, float* lb, float* rb, size_t bsz, bool 
     
     glViewport(0, 0, ww, wh);
     
-    static char     stdin_buf_store[128] = {};
-    static char*    stdin_buf            = stdin_buf_store;
-    static int      stdin_select         = STDIN_TYPE_NONE;
-    static size_t   stdin_idx            = 0;
-    static bool     stdin_uniform_ready  = false;
-    static size_t   stdin_bind_off       = 0;
-    static char*    stdin_name           = NULL;
-    static size_t   stdin_name_len       = 0;
-    static bool     pipe_eof             = false;
-    static union {
-        bool     b;
-        int      i;
-        float    f[4];
-    } stdin_parsed;
     
     /* Parse stdin data, if nessecary */
     if (!pipe_eof && (gl->stdin_type != STDIN_TYPE_NONE || gl->binds[0].name != NULL)) {
@@ -2031,12 +2057,9 @@ bool rd_update(struct glava_renderer* r, float* lb, float* rb, size_t bsz, bool 
                 stdin_buf    = stdin_buf_store;
                 stdin_buf[0] = '\0';
                 stdin_idx    = 0;
+                if (c == EOF)
+                    pipe_eof = true; /* stop polling a closed stdin */
                 break;
-                
-                if (c == EOF) {
-                    pipe_eof = true;
-                    break;
-                }
             };
         }
     }

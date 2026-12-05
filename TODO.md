@@ -159,9 +159,12 @@ Reviewed: 2026-12-04
     Fixed in 1.9.2 with the unchecked read() and two more found in the same loop: EOF from a closed writer
     busy-looped (pushing the stale buffer as audio), and the blocking open() ignored `terminate`.
     Covered by `tests/fifo_test.c` (`fifo_test`, run by `meson test` and `tests/fifo.bats`).
-- [ ] **Idle CPU usage.** (p3) [perf] upstream #189, #180
+- [x] **Idle CPU usage.** (p3) [perf] upstream #189, #180
     ~10-30% CPU with no audio or when covered. Sleep when the input is silent (closed upstream PRs #48/#49 tried this)
     and lower the default sample rate.
+    1.12.0: `setidle SECONDS` (default 3) pauses rendering once the samples stay below -80 dBFS; redraws only on
+    resize, move, expose, wallpaper change or `--pipe` input. Silent FIFO on NVIDIA: 14% -> 0% CPU (bars, radial).
+    The sample rate is left alone: it sets the frequency range shown, not idle cost.
 
 ## 3. Features
 

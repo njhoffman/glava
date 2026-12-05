@@ -6,11 +6,16 @@ Upstream releases up to `v1.6.3` (plus 90 later upstream commits, through `6fc0e
 
 ## [Unreleased]
 
+### Added
+- `setidle SECONDS` (default 3): once the input has been silent (below about -80 dBFS) that long, GLava stops rendering until sound returns (within 50 ms), redrawing only when its window is resized, moved, exposed or the wallpaper changes. A paused MPD or no playing audio dropped from about 14% CPU to 0% (upstream #189, #180; the closed PRs #48 and #49 polled `pacmd` for this). `setidle 0` keeps rendering. With `-v`, GLava prints when it pauses and resumes.
+
 ### Changed
 - **Breaking for build scripts:** meson options renamed as in upstream PR #202: `disable_glx` is now `glx` (default true), `enable_glfw` is `glfw`, `disable_config` is `config-tool` (default false), and `disable_obs` is the feature option `obs` (default `auto`: the plugin is built when libobs is installed; `-Dobs=disabled` skips it, `-Dobs=enabled` requires it). Existing build directories must be recreated (`rm -rf build && meson setup build ...`); the Justfile does this for its own.
 - Dependencies are found through pkg-config (`libpulse`, `x11`, `xext`, `xrender`, `glfw3`, `libobs`, `gl`), and `dl`/`m` are optional, which helps non-glibc systems (upstream #170, #252). libglava exports only its public API (hidden symbol visibility). meson 0.56 or newer is required.
 
 ### Fixed
+- `--pipe` stops reading stdin once it is closed instead of polling it every frame.
+- `xroot` transparency copied the desktop background on every frame after the first wallpaper change; it copies it once per change.
 - bars with `setopacity "native"`: colors are premultiplied by their alpha, as in graph, circle and radial, so a compositor shows transparent colors transparent instead of tying the alpha to the brightness (upstream #198). The `USE_ALPHA` option in bars.glsl is removed; copies of it in user configs are ignored.
 
 ## [1.11.3] - 2026-12-04

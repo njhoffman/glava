@@ -10,6 +10,8 @@
 #include <limits.h>
 #include <getopt.h>
 #include <errno.h>
+#include <math.h>
+#include <time.h>
 #include <sys/stat.h>
 #include <sys/types.h>
 
@@ -539,6 +541,16 @@ instantiate: {}
     pthread_create(&thread, NULL, impl->entry, (void*) &audio);
     struct bench bench;
     bench_init(&bench, bench_t_entry);
+    /* Idle: after rd->idle_delay seconds without a sample above IDLE_LEVEL (about -80 dBFS) the
+       visuals have settled and the renderer only redraws on window changes; sound resumes it.
+       The benchmark and test mode measure rendering, so they never idle. */
+    #define IDLE_LEVEL 1e-4F
+    struct timespec now, last_sound;
+    clock_gettime(CLOCK_MONOTONIC, &last_sound);
+    bool can_idle = rd->idle_delay > 0.0F && !bench.on;
+    #ifdef GLAVA_DEBUG
+    can_idle = can_idle && !rd_get_test_mode(rd);
+    #endif
     while (__atomic_load_n(&rd->alive, __ATOMIC_SEQ_CST)) {
 
         rd_time(rd); /* update timer for this frame */
@@ -556,6 +568,31 @@ instantiate: {}
             audio.modified = false; /* set this flag to false until the next time we read */
         }
         pthread_mutex_unlock(&audio.mutex);
+
+        if (can_idle) {
+            clock_gettime(CLOCK_MONOTONIC, &now);
+            if (modified) {
+                float peak = 0.0F;
+                for (t = 0; t < rd->bufsize_request; ++t) {
+                    float l = fabsf(lb[t]), r = fabsf(rb[t]);
+                    if (l > peak) peak = l;
+                    if (r > peak) peak = r;
+                }
+                if (peak > IDLE_LEVEL)
+                    last_sound = now;
+            }
+            double silent = (double) (now.tv_sec - last_sound.tv_sec)
+                + (double) (now.tv_nsec - last_sound.tv_nsec) / 1e9;
+            bool idle = silent >= rd->idle_delay;
+            if (idle != rd->idle) {
+                rd->idle = idle;
+                if (verbose) {
+                    if (idle) printf("Idle: input silent for %.1fs, rendering paused\n", (double) rd->idle_delay);
+                    else      printf("Idle: input resumed, rendering\n");
+                    fflush(stdout);
+                }
+            }
+        }
 
         bool ret = rd_update(rd, lb, rb, rd->bufsize_request, modified);
         

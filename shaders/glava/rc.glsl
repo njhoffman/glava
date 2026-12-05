@@ -134,6 +134,12 @@
    simply set to zero (or lower) to disable the frame limiter. */
 #request setframerate 0
 
+/* Pause rendering once the input has been silent for this many
+   seconds, which leaves time for the visuals to settle. While
+   paused GLava only redraws when the window changes, and sound
+   resumes rendering within 50ms. Set to 0 to always render. */
+#request setidle 3
+
 /* Suspends rendering if a fullscreen window is focused while
    GLava is still visible (ie. on another monitor). This prevents
    rendering from interfering with other graphically intensive

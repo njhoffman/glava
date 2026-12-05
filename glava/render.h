@@ -11,6 +11,8 @@ typedef struct glava_renderer {
     volatile bool alive;
     bool    mirror_input;
     size_t  bufsize_request, rate_request, samplesize_request;
+    float   idle_delay; /* seconds of silent input before rendering pauses; 0 never pauses */
+    bool    idle;       /* set by the main loop: input silent for idle_delay, redraw only when needed */
     char*   audio_source_request;
     unsigned int    off_tex; /* final GL texture for offscreen rendering */
     pthread_mutex_t lock; /* lock for reading from offscreen texture  */
@@ -76,7 +78,8 @@ struct gl_wcb {
                                 bool clickthrough, bool offscreen);
     bool     (*should_close)   (void* ptr);
     bool     (*should_render)  (void* ptr);
-    bool     (*bg_changed)     (void* ptr);
+    bool     (*bg_changed)     (void* ptr); /* the desktop background changed since the last call */
+    bool     (*damaged)        (void* ptr); /* the window needs a redraw (exposed) since the last call */
     void     (*swap_buffers)   (void* ptr);
     void     (*raise)          (void* ptr);
     void     (*destroy)        (void* ptr);
@@ -115,6 +118,7 @@ struct gl_wcb {
         WCB_FUNC(should_close),                 \
         WCB_FUNC(should_render),                \
         WCB_FUNC(bg_changed),                   \
+        WCB_FUNC(damaged),                      \
         WCB_FUNC(swap_buffers),                 \
         WCB_FUNC(raise),                        \
         WCB_FUNC(destroy),                      \

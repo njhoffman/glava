@@ -176,7 +176,7 @@ struct glxwin {
     Window w;
     GLXContext context;
     double time;
-    bool should_close, should_render, bg_changed, clickthrough, offscreen;
+    bool should_close, should_render, bg_changed, damaged, clickthrough, offscreen;
     char override_state;
 };
 
@@ -344,6 +344,10 @@ static void process_events(struct glxwin* w) {
                         break;
                 }
                 break;
+            case Expose:
+                if (ev.xexpose.count == 0)
+                    w->damaged = true;
+                break;
             case PropertyNotify:
                 if (ev.xproperty.atom == ATOM__XROOTPMAP_ID) {
                     w->bg_changed = true;
@@ -428,6 +432,7 @@ static void* create_and_bind(const char* name, const char* class,
         .should_close   = false,
         .should_render  = true,
         .bg_changed     = false,
+        .damaged        = false,
         .clickthrough   = false,
         .offscreen      = off
     };
@@ -639,7 +644,8 @@ static void set_visible(struct glxwin* w, bool visible) {
 }
 
 static bool should_close (struct glxwin* w) { return w->should_close; }
-static bool bg_changed   (struct glxwin* w) { return w->bg_changed; }
+static bool bg_changed   (struct glxwin* w) { bool c = w->bg_changed; w->bg_changed = false; return c; }
+static bool damaged      (struct glxwin* w) { process_events(w); bool d = w->damaged; w->damaged = false; return d; }
 static bool should_render(struct glxwin* w) {
     if (w->offscreen)
         return true;

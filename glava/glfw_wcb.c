@@ -67,6 +67,10 @@ extern struct gl_wcb wcb_glfw;
 
 static bool offscreen(void) { return false; }
 
+/* GLFW reports damage through the refresh callback */
+static bool glfw_damaged = false;
+static void on_refresh(GLFWwindow* w) { glfw_damaged = true; }
+
 static void* create_and_bind(const char* name, const char* class,
                              const char* type, const char** states,
                              size_t states_sz,
@@ -94,6 +98,7 @@ static void* create_and_bind(const char* name, const char* class,
     
     glfwSetWindowPos(w, x, y);
     glfwMakeContextCurrent(w);
+    glfwSetWindowRefreshCallback(w, on_refresh);
     
     if (!glad_instantiated) {
         gladLoadGL();
@@ -135,6 +140,9 @@ static Window   get_x11_window (GLFWwindow* w)                 { return glfwGetX
 static bool     should_close   (GLFWwindow* w)                 { return glfwWindowShouldClose(w); }
 static bool     should_render  (GLFWwindow* w)                 { return true; }
 static bool     bg_changed     (GLFWwindow* w)                 { return false; }
+/* events are otherwise polled only after a swap, so idle windows poll here */
+static bool     damaged        (GLFWwindow* w)                 { glfwPollEvents(); bool d = glfw_damaged;
+                                                                  glfw_damaged = false; return d; }
 static void     get_fbsize     (GLFWwindow* w, int* d, int* h) { glfwGetFramebufferSize(w, d, h); }
 static void     get_pos        (GLFWwindow* w, int* x, int* y) { glfwGetWindowPos(w, x, y);       }
 static double   get_time       (GLFWwindow* w)                 { return glfwGetTime();            }

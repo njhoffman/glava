@@ -242,3 +242,57 @@ PY
     run lit_columns 640
     [ "$output" = none ] || { echo "lit columns (gaps $output): transparent white was drawn"; return 1; }
 }
+
+# idle_run SECONDS SCHEDULE GLAVA_ARGS...: run glava verbose for SECONDS with FIFO audio written by SCHEDULE,
+# a python list of (seconds, "silence" | "noise") phases; output in $output
+idle_run() {
+    local secs=$1 schedule=$2
+    shift 2
+    cat > "$SANDBOX/idle.sh" <<SH
+timeout $((secs + 2)) python3 -I -c '
+import os, random, time
+fd = os.open("$SANDBOX/audio.fifo", os.O_WRONLY)
+for length, kind in $schedule:
+    end = time.time() + length
+    while time.time() < end:
+        data = bytes(random.getrandbits(8) for _ in range(4096)) if kind == "noise" else bytes(4096)
+        try:
+            os.write(fd, data)
+        except BrokenPipeError:
+            raise SystemExit
+        time.sleep(0.02)
+' &
+timeout $secs "\$@"
+wait
+SH
+    run on_display bash "$SANDBOX/idle.sh" "$GLAVA" -v "${AUDIO[@]}" -r 'setgeometry 0 0 200 150' \
+        -r 'setprintframes true' "$@"
+}
+
+# Frames are counted only when rendered: at most one FPS report (the second in progress) between the pause
+# and the resume (or the end)
+assert_no_frames_while_paused() {
+    local n
+    n=$(awk '/rendering paused/ { p = 1; next } /input resumed/ { exit } p && /^FPS:/ { n++ } END { print n + 0 }' <<< "$output")
+    (( n <= 1 )) || { echo "$n FPS reports while paused: $output"; return 1; }
+}
+
+@test "silent input pauses rendering after setidle seconds, and sound resumes it" {
+    idle_run 6 '[(2.5, "silence"), (1.5, "noise"), (2, "silence")]' -r 'setidle 1'
+    [[ $output != *"compilation failed"* ]] || { echo "$output"; return 1; }
+    [[ $output == *"rendering paused"* ]] || { echo "$output"; return 1; }
+    [[ $output == *"input resumed"* ]] || { echo "$output"; return 1; }
+    assert_no_frames_while_paused
+}
+
+@test "setidle 0 never pauses rendering" {
+    idle_run 3 '[(4, "silence")]' -r 'setidle 0'
+    [[ $output == *"FPS:"* ]] || { echo "$output"; return 1; }
+    [[ $output != *"rendering paused"* ]] || { echo "$output"; return 1; }
+}
+
+@test "--pipe with a closed stdin still pauses on silence" {
+    idle_run 4 '[(5, "silence")]' -r 'setidle 0.5' -m bars --pipe=fg < /dev/null
+    [[ $output == *"rendering paused"* ]] || { echo "$output"; return 1; }
+    assert_no_frames_while_paused
+}
