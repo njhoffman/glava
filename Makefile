@@ -1,53 +1,42 @@
-.PHONY: all install clean ninja
+# Compatibility wrapper for packaging scripts that run `make && make install`; use meson directly
+# instead (see README.md). It builds in its own directory, so meson build directories are never touched.
+#   make [BUILD=debug] [INSTALL=standalone]    configure (again when the options change) and build
+#   make [DESTDIR=...] install                 meson install
+#   make clean                                 remove the build directory
+.PHONY: all install clean
 
-# In case these were specified explicitly as options instead of environment variables, export them to child processes
-export DESTDIR
-export CFLAGS
-
-BUILD_DIR = build
-
-MESON_CONF = $(BUILD_DIR) -Dobs=disabled -Dconfig-tool=false --prefix /usr
-
-# Support assigning standalone/debug builds as the old Makefile did, otherwise complain
+BUILD_DIR  = build-make
+MESON_OPTS = -Dobs=disabled -Dconfig-tool=false --prefix=/usr
 
 ifeq ($(BUILD),debug)
-    MESON_CONF += --buildtype=debug
-else
-    ifdef BUILD
-        $(warning WARNING: ignoring build option '$(BUILD)' in compatibility Makefile)
-    endif
+    MESON_OPTS += --buildtype=debug
+else ifdef BUILD
+    $(warning ignoring BUILD=$(BUILD): only BUILD=debug is supported)
 endif
 
 ifeq ($(INSTALL),standalone)
-    MESON_CONF += -Dstandalone=true
-else
-    ifdef INSTALL
-        $(warning WARNING: ignoring install option '$(INSTALL)' in compatibility Makefile)
-    endif
+    MESON_OPTS += -Dstandalone=true
+else ifdef INSTALL
+    $(warning ignoring INSTALL=$(INSTALL): only INSTALL=standalone is supported)
 endif
 
-# Store relevant variables that may change depending on the environment or user input
-STATE = $(BUILD),$(INSTALL),$(PYTHON),$(CC),$(CFLAGS),$(DESTDIR)
-# Only update the file if the contents changed, `make` just looks at the timestamp
-$(shell if [[ ! -e build_state ]]; then touch build_state; fi)
-$(shell if [ '$(STATE)' != "`cat build_state`" ]; then echo '$(STATE)' > build_state; fi)
+# meson reads CC and CFLAGS only when it sets up a build directory, so a change to any of these
+# sets it up again (in BUILD_DIR, never anywhere else)
+STATE = $(BUILD)|$(INSTALL)|$(CC)|$(CFLAGS)|$(DESTDIR)
+export CFLAGS DESTDIR
 
-all: ninja
-
-# Rebuild if the makefile state changes to maintain old behaviour and smooth rebuilds with altered parameters
-build: build_state
-	$(warning !!PACKAGE MAINTAINER NOTICE!!)
-	$(warning Configuring build for compatibility with old makefile. Some new features may be missing.)
-	$(warning If you are a package maintainer consider using meson directly!)
-	@rm -rf $(BUILD_DIR)
-	meson $(BUILD_DIR)
-	meson configure $(MESON_CONF)
-
-ninja: build
-	ninja -C $(BUILD_DIR)
+all:
+	@state='$(STATE)'; \
+	if [ ! -f '$(BUILD_DIR)/build.ninja' ]; then \
+	    meson setup '$(BUILD_DIR)' $(MESON_OPTS) || exit 1; \
+	elif [ "$$state" != "$$(cat '$(BUILD_DIR)/make_state' 2>/dev/null)" ]; then \
+	    meson setup --wipe '$(BUILD_DIR)' $(MESON_OPTS) || exit 1; \
+	fi; \
+	printf '%s\n' "$$state" > '$(BUILD_DIR)/make_state'
+	ninja -C '$(BUILD_DIR)'
 
 install:
-	ninja -C build install
+	meson install -C '$(BUILD_DIR)'
 
 clean:
-	rm -rf $(BUILD_DIR)
+	rm -rf '$(BUILD_DIR)'

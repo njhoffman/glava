@@ -1,4 +1,8 @@
-build/build-dev/
+build/
+build-dev/
+build-make/
+# written by the Makefile before 1.15.0
+build_state
 build-bench/
 build-asan/
 __pycache__/

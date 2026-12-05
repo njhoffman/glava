@@ -16,6 +16,7 @@ Upstream releases up to `v1.6.3` (plus 90 later upstream commits, through `6fc0e
 - README documents `ninja -C build uninstall` (upstream #239), and `just uninstall` removes the `~/.local` install.
 
 ### Fixed
+- The compatibility `Makefile` no longer deletes `build/`: it builds in its own `build-make/` directory, writes nothing on a dry run (it left `build_state` in the source tree), sets the build up again only when its options change, and works under a POSIX `/bin/sh`.
 - A configuration directory with only an `rc.glsl` works: module configs (`:bars.glsl`), `smooth_parameters.glsl` and `util/` missing from it come from the installed defaults, instead of failing to compile until `--copy-config` filled it. Files that are there still take precedence.
 - `--help` fits in 80 columns for installed builds: the configuration and defaults paths are on separate lines, with `$HOME` shown as `~`.
 

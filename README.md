@@ -17,7 +17,7 @@ To uninstall, run `sudo ninja -C build uninstall` from the same build directory:
 
 You can pass `-Dbuildtype=debug` to Meson for debug builds of glava, and `-Dstandalone=true` to run glava directly from the `build` directory.
 
-Note that versions since `2.0` use Meson for the build system, although the `Makefile` will remain to work identically to earlier `1.xx` releases (with new features disabled). Package maintainers are encouraged to use Meson directly instead of the Make wrapper.
+GLava builds with Meson. The `Makefile` is a thin wrapper for older packaging scripts (`make [BUILD=debug] [INSTALL=standalone] && make DESTDIR=... install`): it builds in its own `build-make/` directory with the OBS plugin and configuration tool disabled. Package maintainers are encouraged to use Meson directly.
 
 **Requirements:**
 
@@ -103,7 +103,7 @@ Note the `22050` sample rate -- this is the reccommended setting for GLava. Rest
 
 ## Using GLava with OBS
 
-GLava installs a plugin for rendering directly to an OBS scene, if support was enabled at compile-time. This is enabled by default in Meson, but it is overridden to disabled in the `Makefile` for build compatibility.
+GLava installs a plugin for rendering directly to an OBS scene, if support was enabled at compile-time. Meson builds it whenever `libobs` is found (`-Dobs=disabled` skips it); the compatibility `Makefile` always disables it.
 
 To use the plugin, simply select `GLava Direct Source` from the source list in OBS and position the output accordingly. You can provide options to GLava in the source properties.
 

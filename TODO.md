@@ -69,8 +69,10 @@ Reviewed: 2026-12-04
     parsing; rerun with `meson setup B -Dc_args=-fanalyzer` after larger changes.
 - [x] **Unchecked read() in FIFO input.** (p3) [bug] `glava/fifo.c:81` ignores the return value
     The drain read discards errors and EOF (a closed MPD FIFO would spin). Handle `-1`/EINTR and `0`.
-- [ ] **Replace legacy Makefile.** (p3) [refactor] the compatibility `Makefile` wipes `build/` on any state change
+- [x] **Replace legacy Makefile.** (p3) [refactor] the compatibility `Makefile` wipes `build/` on any state change
     It uses bash `[[` under make's default `/bin/sh`. Drop it or reduce it to thin meson/ninja targets.
+    1.15.0: thin wrapper in its own `build-make/`, POSIX sh, state file inside it, `--wipe` only on option changes;
+    kept for old packaging scripts. `tests/make.bats` guards it.
 - [ ] **Verify swap control on Mesa.** (p3) [test] the v1.7.1 `glXSwapIntervalMESA` fallback is untested
     Only the `GLX_EXT_swap_control` path was exercised (NVIDIA). Check `setswap 0`/`1` on an AMD or Intel Mesa machine.
 - [ ] **Verify OBS plugin build with libobs installed.** (p3) [test] only the "libobs not found" path of the v1.7.1 meson change was built

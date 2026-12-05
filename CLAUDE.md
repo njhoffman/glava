@@ -43,7 +43,7 @@ ninja -C build
 
 Builds cleanly with GCC 15 since v1.7.0. Clang builds too (it needs `libblocksruntime-dev`). The only remaining warning is the executable-stack link warning (nested functions).
 
-The top-level `Makefile` is a legacy wrapper that wipes and reconfigures `build/` on every state change; prefer meson directly.
+The top-level `Makefile` is a thin compatibility wrapper (its own `build-make/`, `tests/make.bats`); prefer meson directly.
 `build/` is git-ignored; use a separate directory (e.g. `build-debug` with `--buildtype=debug`, which defines `GLAVA_DEBUG`) for experiments.
 
 ## Justfile
