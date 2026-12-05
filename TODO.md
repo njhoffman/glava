@@ -720,13 +720,19 @@ wallpaper and the windows, colors changed live from a menu). Checked against thi
     its pixel sizes by) would make it the modules' own behavior.
     1.16.0: `setreference HEIGHT` (default 0) and a `PX(v)` macro in the shader header; backdrop's SCALED_DEFINES
     list is written as PX() in each module's settings. backdrop can drop scaledDefines for GLava >= 1.16.0.
-- [ ] **Colors that change in the shader.** (p2) [feature] (added 2026-12-04) palettes beyond two piped colors, without a writer
+- [x] **Colors that change in the shader.** (p2) [feature] (added 2026-12-04) (done 2026-12-05 08:31) palettes beyond two piped colors, without a writer
     backdrop turns a palette's hue every 250 ms by writing new colors to the pipe (`palette.source: cycle`), and can
     give bars a gradient of two colors only. With the `time` uniform working (2. time uniform), modules could take:
     gradients of more stops (`#define COLORS` as a list, or a 1D texture from a file); hue rotation with a period;
     drifting between random colors; colors keyed to frequency (low to high across the bars) or loudness; a slow pulse
     on beats. Each as defines with sane defaults, so a caller picks a look without streaming values. The backdrop
     visualizer menu wants many more color choices (2026-12-04).
+    1.24.0 (decided 2026-12-05: a shared GLSL include): util/palette.glsl, COLOR_MODE HEIGHT/SPECTRUM/LEVEL/CYCLE/HUE,
+    PALETTE of 1-8 stops, PALETTE_PERIOD; bars, radial, graph (gradients), wave and circle (one color). Defaults
+    unchanged. Left as their own items: drifting between random colors, and the beat pulse (needs BASS/BEAT).
+- [ ] **Colors that drift between random colors.** (p3) [feature] (added 2026-12-05) the last look from "Colors that change in the shader"
+    A COLOR_MODE that eases from one random color to the next every PALETTE_PERIOD (a hash of floor(time / period)
+    as the seed), optionally picking only among the PALETTE stops. Small, in util/palette.glsl.
 - [ ] **Loudness that adapts.** (p3) [feature] (added 2026-12-04) a quiet track barely moves, a loud one clips
     `amplify` is a fixed gain per module. An automatic gain (a slow-moving peak follower with attack and release
     defines, off by default) would keep the bars in range across tracks and sources (the relay, a quiet stream).
@@ -734,6 +740,7 @@ wallpaper and the windows, colors changed live from a menu). Checked against thi
     Expose smoothed band energies (`uniform float BASS, MID, HIGH`) and a beat onset (`uniform float BEAT`, decaying
     from 1) computed once from the FFT, so modules can pulse their size, glow or color with the music. Cheap ideas
     to build on it: a radial that breathes with the bass, bars that flash on onsets.
+    Then a palette COLOR_MODE that brightens on beats (util/palette.glsl, from "Colors that change in the shader").
 - [ ] **Several windows from one process.** (p3) [perf] (added 2026-12-04) each instance is a process with its own capture, FFT and GL context
     backdrop runs up to four GLava instances per monitor (bars, two rings, a graph). One process drawing several
     windows (one per `--instance` block, or a config listing modules with their geometry) would capture and analyse

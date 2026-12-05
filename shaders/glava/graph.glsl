@@ -11,7 +11,16 @@
 #define GRADIENT PX(@gradient:75)
 /* Color definition. By default this is a gradient formed by mixing two colors.
    `pos` represents the pixel position relative to the visualizer baseline. */
-#define COLOR @fg:mix(#802A2A, #4F4F92, clamp(pos / GRADIENT, 0, 1))
+#define COLOR @fg:palette_color(pos / GRADIENT, idx / half_w, s / GRADIENT)
+/* How COLOR takes its colors from PALETTE (see util/palette.glsl): HEIGHT, a gradient along each bar;
+   SPECTRUM, each bar by its frequency, low to high; LEVEL, each bar by its height; CYCLE, all bars one
+   color moving through the palette; HUE, the HEIGHT gradient with its hue turning. A copied config with
+   its own COLOR keeps it. */
+#define COLOR_MODE HEIGHT
+/* One to eight colors, comma separated, in order */
+#define PALETTE #802A2A, #4F4F92
+/* Seconds for CYCLE and HUE to come round */
+#define PALETTE_PERIOD 30
 /* 1 to draw outline, 0 to disable */
 #define DRAW_OUTLINE 0
 /* 1 to draw edge highlight, 0 to disable */

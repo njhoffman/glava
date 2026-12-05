@@ -1454,3 +1454,95 @@ level_module() {
     grep -qF -- '--pipe: #reload takes no arguments: "#reload extra"' "$SANDBOX/glava.log" || { cat "$SANDBOX/glava.log"; return 1; }
     [ "$(grep -c -- '--pipe: #define needs a NAME' "$SANDBOX/glava.log")" = 2 ] || { cat "$SANDBOX/glava.log"; return 1; }
 }
+
+# palette_shot ARGS...: a module that paints palette_color(x, x, x) across a 200x100 window (x from 0 at the left to
+# 1 at the right), run with ARGS on Xvfb; prints the colors at x = 0.05, 0.5 and 0.95 as R,G,B, for a screenshot once
+# it draws and another about a second later (one line each)
+palette_shot() {
+    command -v xwd >/dev/null && command -v convert >/dev/null && python3 -c 'import PIL' 2>/dev/null \
+        || skip "needs xwd, ImageMagick and python3 PIL"
+    "$GLAVA" --copy-config >/dev/null
+    mkdir -p "$USERDIR/pal"
+    cat > "$USERDIR/pal/1.frag" <<'GLSL'
+#request uniform "screen" screen
+uniform ivec2 screen;
+#define COLOR_MODE HEIGHT
+#define PALETTE #ff0000, #00ff00, #0000ff
+#define PALETTE_PERIOD 30
+#include ":util/palette.glsl"
+out vec4 fragColor;
+void main() {
+    float x = gl_FragCoord.x / float(screen.x);
+    fragColor = palette_color(x, x, x);
+}
+GLSL
+    printf -v args '%q ' "$@"
+    cat > "$SANDBOX/pal.sh" <<SH
+GLAVA_WM_WAIT=0 timeout 30 "$GLAVA" -a fifo -s "$SANDBOX/audio.fifo" -r 'setgeometry 0 0 200 100' -r 'setidle 0' \
+    -r 'setprintframes true' -m pal $args > "$SANDBOX/glava.log" 2>&1 &
+glava=\$!
+. "$SRCDIR/tests/shoot.bash"
+if wait_frames "$SANDBOX/glava.log" 2 \$glava; then
+    shoot "$SANDBOX/shot1.png"
+    sleep 1.2
+    shoot "$SANDBOX/shot2.png"
+fi
+kill \$glava 2>/dev/null
+wait
+SH
+    xvfb_run 320x240x24 bash "$SANDBOX/pal.sh" > /dev/null 2>&1
+    [ -f "$SANDBOX/shot2.png" ] || { cat "$SANDBOX/glava.log"; return 1; }
+    python3 -I - "$SANDBOX/shot1.png" "$SANDBOX/shot2.png" <<'PY'
+import sys
+from PIL import Image
+for f in sys.argv[1:]:
+    im = Image.open(f).convert("RGB")
+    print(" ".join("%d,%d,%d" % im.getpixel((x, 50)) for x in (10, 100, 190)))
+PY
+}
+
+# near R,G,B COLOR: each channel of COLOR within 40 of R, G and B
+near() {
+    local IFS=,
+    local -a want=($1) got=($2)
+    for c in 0 1 2; do
+        (( ${got[c]} - ${want[c]} <= 40 && ${want[c]} - ${got[c]} <= 40 )) || return 1
+    done
+}
+
+@test "palette: HEIGHT, SPECTRUM and LEVEL run through the PALETTE stops in order" {
+    [ "$DISPLAY_MODE" = xvfb ] || skip "measures pixels on its own Xvfb display"
+    for mode in HEIGHT SPECTRUM LEVEL; do
+        run palette_shot -D COLOR_MODE=$mode
+        [ "$status" = 0 ] || { echo "$output"; return 1; }
+        read -r left middle right <<< "${lines[0]}"
+        near 230,13,0 "$left" && near 0,255,0 "$middle" && near 0,13,230 "$right" \
+            || { echo "$mode: $output"; return 1; }
+    done
+}
+
+@test "palette: one color, and -D PALETTE with five stops at even spacing" {
+    [ "$DISPLAY_MODE" = xvfb ] || skip "measures pixels on its own Xvfb display"
+    run palette_shot -D 'PALETTE=#ffffff'
+    read -r left middle right <<< "${lines[0]}"
+    near 255,255,255 "$left" && near 255,255,255 "$right" || { echo "$output"; return 1; }
+    run palette_shot -D 'PALETTE=#000000, #ffffff, #000000, #ffffff, #000000'
+    read -r left middle right <<< "${lines[0]}"
+    # stops at 0, 0.25, 0.5, 0.75 and 1: x = 0.05 is a fifth of the way to white, 0.5 the black stop, 0.95 four
+    # fifths of the way from white back to black
+    near 51,51,51 "$left" && near 0,0,0 "$middle" && near 51,51,51 "$right" || { echo "$output"; return 1; }
+}
+
+@test "palette: CYCLE moves every pixel through the palette over PALETTE_PERIOD, HUE turns the gradient" {
+    [ "$DISPLAY_MODE" = xvfb ] || skip "measures pixels on its own Xvfb display"
+    run palette_shot -D COLOR_MODE=CYCLE -D PALETTE_PERIOD=3
+    [ "$status" = 0 ] || { echo "$output"; return 1; }
+    read -r l1 m1 r1 <<< "${lines[0]}"
+    read -r l2 m2 r2 <<< "${lines[1]}"
+    # one color across the window, and a different one a second later
+    [ "$l1" = "$r1" ] && [ "$l2" = "$r2" ] && [ "$l1" != "$l2" ] || { echo "$output"; return 1; }
+    run palette_shot -D COLOR_MODE=HUE -D PALETTE_PERIOD=3
+    read -r l1 m1 r1 <<< "${lines[0]}"
+    read -r l2 m2 r2 <<< "${lines[1]}"
+    [ "$l1" != "$r1" ] && [ "$l1" != "$l2" ] || { echo "$output"; return 1; }
+}

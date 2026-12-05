@@ -65,8 +65,32 @@ Colors are `vec4` values with components from `0.0` to `1.0`, written `#RRGGBB` 
 ```
 
 where `d` is the module's distance from the baseline, `mix` interpolates between the two colors and `clamp(..., 0, 1)`
-limits the factor. `bars.glsl` defines its default gradient the same way. Other useful functions are `dot`, `cross`,
-`ceil`, `floor`, `distance` and the trigonometric ones (`asin`, `cosh`, `tan`).
+limits the factor. Other useful functions are `dot`, `cross`, `ceil`, `floor`, `distance` and the trigonometric ones
+(`asin`, `cosh`, `tan`).
+
+### Palettes
+
+The installed modules take their colors from three settings, so a look needs no GLSL and no program writing colors to
+the pipe:
+
+- `PALETTE`: one to eight colors, comma separated, in order.
+- `COLOR_MODE`: how the palette is used. `HEIGHT` (the default) is a gradient along each bar; `SPECTRUM` colors each
+  bar by its frequency, low to high; `LEVEL` by its height; `CYCLE` gives every bar one color that moves through the
+  palette and back to the first; `HUE` turns the hue of the `HEIGHT` gradient through every color.
+- `PALETTE_PERIOD`: the seconds `CYCLE` and `HUE` take to come round (30).
+
+`wave` and `circle` draw one color: `CYCLE` and `HUE` change it over time, the other modes show the first color.
+
+```bash
+$ glava -m bars -D COLOR_MODE=SPECTRUM -D 'PALETTE=#ff0000, #ffff00, #00ff00, #00ffff, #0000ff'
+$ glava -m radial -D COLOR_MODE=HUE -D PALETTE_PERIOD=60
+```
+
+The same settings work in a module's settings file, and with `#define` lines on the `--pipe` input followed by
+`#reload`. A piped `fg` still replaces the palette while it is set. A settings file copied before 1.24.0 sets `COLOR`
+itself and keeps its own colors; copy it again (`glava -C`) or change its `COLOR` to the installed one to use palettes.
+`util/palette.glsl` holds the code, for your own modules: define the three settings, include it, and call
+`palette_color(height, spectrum, level)` with each from 0 to 1.
 
 ## Sizes that follow the window's height
 

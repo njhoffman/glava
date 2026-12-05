@@ -8,6 +8,7 @@ uniform int audio_sz;
 
 #include "@bars.glsl"
 #include ":bars.glsl"
+#include ":util/palette.glsl"
 
 #request uniform "audio_l" audio_l
 #request transform audio_l "fft"

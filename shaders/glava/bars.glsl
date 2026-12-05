@@ -16,7 +16,16 @@
 /* How quickly the gradient transitions, in pixels */
 #define GRADIENT PX(@gradient:80)
 /* Bar color. By default this provides a blue-white gradient. */
-#define COLOR @fg:mix(#3366b2, #a0a0b2, clamp(d / GRADIENT, 0, 1))
+#define COLOR @fg:palette_color(d / GRADIENT, p, v / GRADIENT)
+/* How COLOR takes its colors from PALETTE (see util/palette.glsl): HEIGHT, a gradient along each bar;
+   SPECTRUM, each bar by its frequency, low to high; LEVEL, each bar by its height; CYCLE, all bars one
+   color moving through the palette; HUE, the HEIGHT gradient with its hue turning. A copied config with
+   its own COLOR keeps it. */
+#define COLOR_MODE HEIGHT
+/* One to eight colors, comma separated, in order */
+#define PALETTE #3366b2, #a0a0b2
+/* Seconds for CYCLE and HUE to come round */
+#define PALETTE_PERIOD 30
 /* Outline color. By default this provides a 'glint' outline based on the bar color */
 #define BAR_OUTLINE @bg:vec4(COLOR.rgb * 1.5, COLOR.a)
 /* Direction that the bars are facing, 0 for inward, 1 for outward */

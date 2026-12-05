@@ -17,7 +17,16 @@
 /* How quickly the gradient transitions, in pixels */
 #define GRADIENT PX(@gradient:95)
 /* Bar color. This is a gradient by default. */
-#define COLOR @fg:mix(#cc3333, #cca0a0, clamp(d / GRADIENT, 0, 1))
+#define COLOR @fg:palette_color(d / GRADIENT, pos, v / GRADIENT)
+/* How COLOR takes its colors from PALETTE (see util/palette.glsl): HEIGHT, a gradient along each bar;
+   SPECTRUM, each bar by its frequency, low to high; LEVEL, each bar by its height; CYCLE, all bars one
+   color moving through the palette; HUE, the HEIGHT gradient with its hue turning. A copied config with
+   its own COLOR keeps it. */
+#define COLOR_MODE HEIGHT
+/* One to eight colors, comma separated, in order */
+#define PALETTE #cc3333, #cca0a0
+/* Seconds for CYCLE and HUE to come round */
+#define PALETTE_PERIOD 30
 /* Angle (in radians) for how much to rotate the visualizer */
 #define ROTATE @rotate:(PI / 2)
 /* Whether to swap left/right audio buffers, set to 1 to enable */

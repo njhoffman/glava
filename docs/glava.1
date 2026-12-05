@@ -610,6 +610,30 @@ so
 changes it while glava runs, and a piped value inside
 .B PX()
 scales like the default.
+.PP
+Their colors come from
+.B PALETTE
+(one to eight colors, comma separated) as
+.B COLOR_MODE
+says:
+.B HEIGHT
+(a gradient along each bar, the default),
+.B SPECTRUM
+(each bar by its frequency),
+.B LEVEL
+(each bar by its height),
+.B CYCLE
+(every bar one color, moving through the palette) or
+.B HUE
+(the gradient with its hue turning);
+.B PALETTE_PERIOD
+is the seconds
+.B CYCLE
+and
+.B HUE
+take to come round:
+.BR "\-D COLOR_MODE=SPECTRUM \-D 'PALETTE=#ff0000, #00ff00, #0000ff'" .
+.PP
 .B glava \-\-list=defines \-m
 .I module
 shows each setting's binding. Settings tested with

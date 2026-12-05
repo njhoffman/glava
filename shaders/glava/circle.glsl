@@ -6,7 +6,14 @@
 /* center line thickness (pixels) */
 #define C_LINE PX(@c_line:1.5)
 /* outline color */
-#define OUTLINE @fg:#333333
+#define OUTLINE @fg:palette_color(0.0, 0.0, 0.0)
+/* How OUTLINE changes (see util/palette.glsl): HEIGHT keeps the first PALETTE color; CYCLE moves
+   through the palette and HUE turns the color's hue, once every PALETTE_PERIOD seconds */
+#define COLOR_MODE HEIGHT
+/* One to eight colors, comma separated, in order */
+#define PALETTE #333333
+/* Seconds for CYCLE and HUE to come round */
+#define PALETTE_PERIOD 30
 /* Amplify magnitude of the results each bar displays */
 #define AMPLIFY PX(@amplify:150)
 /* Angle (in radians) for how much to rotate the visualizer */

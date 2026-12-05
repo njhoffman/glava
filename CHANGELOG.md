@@ -6,6 +6,9 @@ Upstream releases up to `v1.6.3` (plus 90 later upstream commits, through `6fc0e
 
 ## [Unreleased]
 
+### Added
+- Palettes: the installed modules take their colors from `PALETTE` (one to eight colors) as `COLOR_MODE` says: `HEIGHT` (a gradient along each bar, as before), `SPECTRUM` (by frequency), `LEVEL` (by bar height), `CYCLE` (one color moving through the palette) or `HUE` (the gradient's hue turning), with `PALETTE_PERIOD` for the last two. Plain `#define`s, so `-D`, a settings file or `#define` on the pipe pick a look; the defaults look as before. `util/palette.glsl` offers the same to your own modules.
+
 ## [1.23.0] - 2026-12-05
 
 ### Added

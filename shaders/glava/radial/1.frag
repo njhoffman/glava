@@ -9,6 +9,7 @@ uniform int audio_sz;
 #include ":util/smooth.glsl"
 #include "@radial.glsl"
 #include ":radial.glsl"
+#include ":util/palette.glsl"
 
 #request uniform "audio_l" audio_l
 #request transform audio_l "fft"
