@@ -953,3 +953,17 @@ C
     [ "$status" -ne 0 ] && [[ $output == *"has no GLX extension"* ]] || { echo "$status: $output"; return 1; }
     [[ $output != *"version mismatch"* ]] || { echo "$output"; return 1; }
 }
+
+@test "--check goes on past a broken util shader: one failure, no stale GL error, no NUL in the log" {
+    local conf=$SANDBOX/brokenutil
+    mkdir -p "$conf"
+    cp -r "$SRCDIR/shaders/glava/util" "$conf/"
+    echo '#request mod bars' > "$conf/rc.glsl"
+    printf 'out vec4 fragment;\nvoid main() { fragment = undefined_thing; }\n' > "$conf/util/smooth_pass.frag"
+    on_display timeout 30 "$GLAVA" "${AUDIO[@]}" --check --config-dir "$conf" > "$SANDBOX/out" 2>&1 || true
+    run cat "$SANDBOX/out"
+    [[ $output == *"smooth_pass.frag"* && $output == *"1 shader failed to compile"* ]] || { echo "$output"; return 1; }
+    [[ $output != *"while loading shader source"* ]] || { echo "$output"; return 1; }
+    run grep -c -P '\x00' "$SANDBOX/out"
+    [ "$output" = 0 ] || { echo "NUL bytes on $output lines"; return 1; }
+}

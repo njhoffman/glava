@@ -388,6 +388,8 @@ static GLuint shaderload(const char*             rpath,
     memcpy(buf + written, ext.processed, ext.p_len);
     if (!raw) ext_unmap_file(map, map_len);
     
+    /* errors left by earlier calls (a --check run goes on past a failed program) are not this shader's */
+    while (glGetError() != GL_NO_ERROR);
     GLuint s = glCreateShader(type);
     GLint sl = (GLint) (ext.p_len + written);
     glShaderSource(s, 1, (const GLchar* const*) &buf, &sl);
@@ -409,7 +411,9 @@ static GLuint shaderload(const char*             rpath,
         glGetShaderiv(s, GL_INFO_LOG_LENGTH, &ilen);
         if (ilen) {
             GLchar* ebuf = malloc(sizeof(GLchar) * ilen);
-            glGetShaderInfoLog(s, ilen, NULL, ebuf);
+            GLsizei got = 0;
+            glGetShaderInfoLog(s, ilen, &got, ebuf);
+            ilen = got; /* without the terminating NUL, which would be printed with the last line */
             
             /* check for `#error __disablestage` and flag `*skipped` accordingly */
             if (skipped != NULL) {
@@ -1835,10 +1839,12 @@ struct glava_renderer* rd_new(const char**    paths,        const char* entry,
         if (!(gl->sm_prog = shaderbuild(gl, util, data, dd, handlers, shader_version,
                                         NULL, "smooth_pass.frag")))
             shader_failed(gl);
-        gl->sm_utex = glGetUniformLocation(gl->sm_prog, "tex");
-        gl->sm_usz  = glGetUniformLocation(gl->sm_prog, "sz");
-        gl->sm_uw   = glGetUniformLocation(gl->sm_prog, "w");
-        glBindFragDataLocation(gl->sm_prog, 1, "fragment");
+        else { /* program 0 (a failed build in a --check run) has no uniforms: looking them up is an error */
+            gl->sm_utex = glGetUniformLocation(gl->sm_prog, "tex");
+            gl->sm_usz  = glGetUniformLocation(gl->sm_prog, "sz");
+            gl->sm_uw   = glGetUniformLocation(gl->sm_prog, "w");
+            glBindFragDataLocation(gl->sm_prog, 1, "fragment");
+        }
         loading_smooth_pass = false;
         
         if (gl->accel_fft) {
@@ -1846,8 +1852,10 @@ struct glava_renderer* rd_new(const char**    paths,        const char* entry,
             if (!(gl->gr_prog = shaderbuild(gl, util, data, dd, handlers, shader_version,
                                             NULL, "gravity_pass.frag")))
                 shader_failed(gl);
-            gl->gr_utex  = glGetUniformLocation(gl->gr_prog, "tex");
-            gl->gr_udiff = glGetUniformLocation(gl->gr_prog, "diff");
+            else {
+                gl->gr_utex  = glGetUniformLocation(gl->gr_prog, "tex");
+                gl->gr_udiff = glGetUniformLocation(gl->gr_prog, "diff");
+            }
         
             /* Compile averaging shader */
             if (!(gl->av_prog = shaderbuild(gl, util, data, dd, handlers, shader_version,
@@ -1857,14 +1865,15 @@ struct glava_renderer* rd_new(const char**    paths,        const char* entry,
             gl->av_utex = malloc(sizeof(GLuint) * gl->avg_frames);
             for (size_t t = 0; t < gl->avg_frames; ++t) {
                 snprintf(buf, sizeof(buf), "t%d", (int) t);
-                gl->av_utex[t] = glGetUniformLocation(gl->av_prog, buf);
+                gl->av_utex[t] = gl->av_prog ? glGetUniformLocation(gl->av_prog, buf) : -1;
             }
         
             /* Compile pass shader (straight 1D texture map) */
             if (!(gl->p_prog = shaderbuild(gl, util, data, dd, handlers, shader_version,
                                            NULL, "pass.frag")))
                 shader_failed(gl);
-            gl->p_utex  = glGetUniformLocation(gl->p_prog, "tex");
+            else
+                gl->p_utex = glGetUniformLocation(gl->p_prog, "tex");
         }
     }
 

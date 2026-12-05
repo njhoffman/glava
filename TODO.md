@@ -387,10 +387,11 @@ Reviewed: 2026-12-05
     glava_entry always gets argc 1 with a cast string as argv (no NULL end); a debug printf is left in; update()
     dereferences a NULL gs_tex after a failed start; create() leaks on failure. Split cfg.opts into argv, reset
     optind. Found by reading. (review 2026-12-05)
-- [ ] **A stale GL error aborts --check with a misleading message.** (p2) [bug] (added 2026-12-05) `render.c:394`
+- [x] **A stale GL error aborts --check with a misleading message.** (p2) [bug] (added 2026-12-05) (done 2026-12-05 02:37) `render.c:394`
     A failed util program link leaves GL_INVALID_VALUE from glGetUniformLocation(0, ...); the next shaderload aborts
     "invalid value while loading shader source" (reproduced). Drain glGetError first; skip lookups for program 0.
     (review 2026-12-05)
+    1.16.6: errors are drained before glShaderSource's check; util uniform lookups skip program 0. The compile log is printed without its NUL. render.bats breaks util/smooth_pass.frag.
 - [ ] **The window icon mapping leaks on each reload and trusts the file.** (p2) [bug] (added 2026-12-05) `xwin.c:56`
     Never munmapped (1 -> 6 mappings after 5 reloads, reproduced); mmap/fstat unchecked; a short glava.bmp reads out
     of bounds. munmap, check MAP_FAILED, validate the header against the size. (review 2026-12-05)
