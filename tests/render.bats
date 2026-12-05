@@ -354,11 +354,13 @@ PY
     (( output > 200 )) || { echo "brightness $output; glava: $(cat "$SANDBOX/glava.log")"; return 1; }
 }
 
-@test "--pipe warns about a line longer than its buffer" {
+@test "--pipe ignores a line longer than its buffer, with a warning" {
     [ "$DISPLAY_MODE" = xvfb ] || skip "measures pixels on its own Xvfb display"
     pipe_module
     run pipe_brightness "fg = #$(printf 'f%.0s' {1..200})"$'\n'
-    grep -q "longer than 127 characters" "$SANDBOX/glava.log" || { cat "$SANDBOX/glava.log"; return 1; }
+    grep -q "longer than 127 characters, ignored" "$SANDBOX/glava.log" || { cat "$SANDBOX/glava.log"; return 1; }
+    # the cut line is not applied (its first 127 characters were before)
+    (( output < 50 )) || { echo "brightness $output"; return 1; }
 }
 
 @test "--pipe selects a binding by its whole name, not a prefix" {
@@ -710,4 +712,21 @@ signal_run() {
     run signal_run 0 2 USR1 TERM
     [[ $output =~ status\ 0\ after\ ([0-9]+)\ ms ]] && (( BASH_REMATCH[1] < 3000 )) || { echo "$output"; cat "$SANDBOX/sig.err"; return 1; }
     [[ $(cat "$SANDBOX/sig.err") == *"User signal received, reloading..."*"Interrupt received, closing..."* ]] || { cat "$SANDBOX/sig.err"; return 1; }
+}
+
+@test "--pipe: a value that does not parse whole is rejected, not set from stale or partial parts" {
+    [ "$DISPLAY_MODE" = xvfb ] || skip "measures pixels on its own Xvfb display"
+    pipe_module
+    # each fg line is bad; before, "red" and "1,1" set fg from what bg = 1,1,1,1 left behind (white)
+    run pipe_brightness $'bg = 1,1,1,1\nfg = red\nfg = 1,1\nfg = #fff\nfg = 0.5,abc,1,1\nfg = 1,1,1,1,1\n'
+    (( output < 50 )) || { echo "brightness $output; glava: $(cat "$SANDBOX/glava.log")"; return 1; }
+    run grep -c '^Bad vec4 value for "fg", ignored' "$SANDBOX/glava.log"
+    [ "$output" = 5 ] || { echo "$output rejections:"; cat "$SANDBOX/glava.log"; return 1; }
+}
+
+@test "--pipe: CRLF line ends and tabs around = are accepted" {
+    [ "$DISPLAY_MODE" = xvfb ] || skip "measures pixels on its own Xvfb display"
+    pipe_module
+    run pipe_brightness $'bg = #000000\r\nfg\t=\t#ffffff\r\n'
+    (( output > 200 )) || { echo "brightness $output; glava: $(cat "$SANDBOX/glava.log")"; return 1; }
 }

@@ -222,7 +222,7 @@ Reviewed: 2026-12-04
     means no frame is ever drawn and `alive` never checked: a black window at 99% CPU that SIGTERM does not stop. Give a
     frame a budget (what one read() returned, or N lines) and leave the rest for the next frame. Reproduced.
     1.16.1: one read() (4 KiB) per frame; the rest is parsed in later frames (render.bats, `yes` as the writer).
-- [ ] **Bad --pipe values set the uniform anyway.** (p2) [bug] `render.c:2155-2192`
+- [x] **Bad --pipe values set the uniform anyway.** (p2) [bug] `render.c:2155-2192`
     vec2/3/4 accept any sscanf result but EOF, and `stdin_parsed` is one static union for every binding, so missing
     components come from the last value parsed, another binding's included (`bg = 1,1,1,1` then `fg = red`: fg turns
     white, no message). int/float use strtol/strtof with no endptr check (garbage is 0; 3000000000 wraps). A line cut at
@@ -230,6 +230,8 @@ Reviewed: 2026-12-04
     input rejects colors with an invisible-character message and bools fail; tabs around `=` are not skipped. Require
     every field, check endptr, range-check ints, drop cut lines, strip `\r` and tabs, and report each rejected line.
     Probes reproduced; a `name = default` line to reset a binding would fit the same change.
+    1.16.2: pipe_parse parses each line into a fresh value (exact component count, endptr, int range, #rrggbb[aa]);
+    rejected and cut lines are reported and ignored; `\r` dropped, tabs as spaces. The `name = default` reset is not done.
 - [ ] **The time uniform counts frames, not seconds.** (p2) [bug] `render.c:2584`
     `++gl->time` once per rendered frame, wrapping at timecycle (60): at 60 FPS it wraps every second, it runs at a
     different speed with setframerate or vsync, and it stops with setidle. docs/glava.1:404 says "timecycle seconds".

@@ -7,6 +7,7 @@
 #include <math.h>
 #include <time.h>
 #include <pthread.h>
+#include <limits.h>
 
 #include <sys/ioctl.h>
 #include <sys/mman.h>
@@ -1963,6 +1964,74 @@ static int pipe_getc(bool* may_read) {
     return (unsigned char) pipe_rbuf[pipe_rpos++];
 }
 
+union pipe_parsed {
+    bool  b;
+    int   i;
+    float f[4];
+};
+
+static const char* const pipe_type_names[] = {
+    [STDIN_TYPE_INT]  = "int",  [STDIN_TYPE_FLOAT] = "float", [STDIN_TYPE_BOOL] = "bool",
+    [STDIN_TYPE_VEC2] = "vec2", [STDIN_TYPE_VEC3]  = "vec3",  [STDIN_TYPE_VEC4] = "vec4"
+};
+
+/* exactly `n` comma-separated floats, spaces allowed around them */
+static bool pipe_parse_floats(const char* s, float* out, int n) {
+    for (int k = 0; k < n; ++k) {
+        char* end;
+        while (*s == ' ') ++s;
+        errno = 0;
+        out[k] = strtof(s, &end);
+        if (end == s || errno == ERANGE)
+            return false;
+        s = end;
+        while (*s == ' ') ++s;
+        if (k < n - 1) {
+            if (*s != ',')
+                return false;
+            ++s;
+        }
+    }
+    return *s == '\0';
+}
+
+/* A --pipe value of `type`, all of it: a value that does not parse whole is rejected rather than
+   set from the parts that did (or from an earlier value) */
+static bool pipe_parse(int type, const char* s, union pipe_parsed* out) {
+    memset(out, 0, sizeof(*out));
+    switch (type) {
+        case STDIN_TYPE_BOOL:
+            if (!strcmp(s, "true") || !strcmp(s, "TRUE") || !strcmp(s, "True") || !strcmp(s, "1")) {
+                out->b = true;
+                return true;
+            }
+            return !strcmp(s, "false") || !strcmp(s, "FALSE") || !strcmp(s, "False") || !strcmp(s, "0");
+        case STDIN_TYPE_INT: {
+            char* end;
+            errno = 0;
+            long v = strtol(s, &end, 10);
+            if (end == s || *end != '\0' || errno == ERANGE || v < INT_MIN || v > INT_MAX)
+                return false;
+            out->i = (int) v;
+            return true;
+        }
+        case STDIN_TYPE_FLOAT: return pipe_parse_floats(s, out->f, 1);
+        case STDIN_TYPE_VEC2:  return pipe_parse_floats(s, out->f, 2);
+        case STDIN_TYPE_VEC3:  return pipe_parse_floats(s, out->f, 3);
+        case STDIN_TYPE_VEC4:
+            if (s[0] == '#') {
+                size_t len = strlen(s + 1);
+                if (len != 6 && len != 8)
+                    return false;
+                out->f[3] = 1.0F;
+                float* ptrs[] = { &out->f[0], &out->f[1], &out->f[2], &out->f[3] };
+                return ext_parse_color(s + 1, 2, ptrs);
+            }
+            return pipe_parse_floats(s, out->f, 4);
+        default: return false;
+    }
+}
+
 bool rd_update(struct glava_renderer* r, float* lb, float* rb, size_t bsz, bool modified) {
     struct gl_data* gl = r->gl;
     size_t t, a, fbsz = bsz * sizeof(float);
@@ -1971,17 +2040,12 @@ bool rd_update(struct glava_renderer* r, float* lb, float* rb, size_t bsz, bool 
     static char*    stdin_buf            = stdin_buf_store;
     static int      stdin_select         = STDIN_TYPE_NONE;
     static size_t   stdin_idx            = 0;
-    static bool     stdin_uniform_ready  = false;
     static size_t   stdin_bind_off       = 0;
     static char*    stdin_name           = NULL;
     static size_t   stdin_name_len       = 0;
     static bool     pipe_eof             = false;
     static bool     stdin_long           = false;
-    static union {
-        bool     b;
-        int      i;
-        float    f[4];
-    } stdin_parsed;
+    static union pipe_parsed stdin_parsed;
     
     if (gl->wcb->should_close(gl->w)) {
         r->alive = false;
@@ -2128,15 +2192,19 @@ bool rd_update(struct glava_renderer* r, float* lb, float* rb, size_t bsz, bool 
         bool may_read = true;
         while ((c = pipe_getc(&may_read)) != PIPE_WAIT) {
             if (c != EOF && c != '\n') {
+                if (c == '\r')
+                    continue; /* CRLF input */
+                if (c == '\t')
+                    c = ' ';
                 if (stdin_idx < (sizeof(stdin_buf_store) / sizeof(*stdin_buf_store)) - 1)
                     stdin_buf[stdin_idx++] = c;
                 else if (!stdin_long) {
-                    fprintf(stderr, "--pipe line longer than %zu characters, cut: \"%.*s...\"\n",
+                    fprintf(stderr, "--pipe line longer than %zu characters, ignored: \"%.*s...\"\n",
                             sizeof(stdin_buf_store) - 1, (int) stdin_idx, stdin_buf_store);
                     stdin_long = true;
                 }
             } else {
-                if (stdin_idx == 0)
+                if (stdin_idx == 0 || stdin_long)
                     goto reset;
                 stdin_buf[stdin_idx] = '\0';
                 
@@ -2192,79 +2260,32 @@ bool rd_update(struct glava_renderer* r, float* lb, float* rb, size_t bsz, bool 
                     }
                 }
                 
-                switch (stdin_select) {
-                    case STDIN_TYPE_BOOL:
-                        if (!strcmp("true", stdin_buf) ||
-                            !strcmp("TRUE", stdin_buf) ||
-                            !strcmp("True", stdin_buf) ||
-                            !strcmp("1",    stdin_buf)) {
-                            stdin_parsed.b = true;
-                            stdin_uniform_ready = true;
-                        } else if (!strcmp("false", stdin_buf) ||
-                                   !strcmp("FALSE", stdin_buf) ||
-                                   !strcmp("False", stdin_buf) ||
-                                   !strcmp("0",    stdin_buf)) {
-                            stdin_parsed.b = false;
-                            stdin_uniform_ready = true;
-                        } else {
-                            fprintf(stderr, "Bad format for boolean: \"%s\"\n", stdin_buf);
-                        }
-                        break;
-                    case STDIN_TYPE_INT:
-                        errno = 0;
-                        stdin_parsed.i = (int) strtol(stdin_buf, NULL, 10);
-                        if (errno != ERANGE) stdin_uniform_ready = true;
-                        break;
-                    case STDIN_TYPE_FLOAT:
-                        errno = 0;
-                        stdin_parsed.f[0] = strtof(stdin_buf, NULL);
-                        if (errno != ERANGE) stdin_uniform_ready = true;
-                        break;
-                    case STDIN_TYPE_VEC2:
-                        if (EOF != sscanf(stdin_buf, "%f,%f",
-                                          &stdin_parsed.f[0], &stdin_parsed.f[1]))
-                            stdin_uniform_ready = true;
-                        break;
-                    case STDIN_TYPE_VEC3:
-                        if (EOF != sscanf(stdin_buf, "%f,%f,%f",
-                                          &stdin_parsed.f[0], &stdin_parsed.f[1],
-                                          &stdin_parsed.f[2]))
-                            stdin_uniform_ready = true;
-                        break;
-                    case STDIN_TYPE_VEC4:
-                        if (stdin_buf[0] == '#') {
-                            stdin_parsed.f[0] = 0.0F;
-                            stdin_parsed.f[1] = 0.0F;
-                            stdin_parsed.f[2] = 0.0F;
-                            stdin_parsed.f[3] = 1.0F;
-                            float* ptrs[] = {
-                                &stdin_parsed.f[0], &stdin_parsed.f[1],
-                                &stdin_parsed.f[2], &stdin_parsed.f[3]
-                            };
-                            if (ext_parse_color(stdin_buf + 1, 2, ptrs)) {
-                                stdin_uniform_ready = true;
-                            } else fprintf(stderr, "Bad format for color string: \"%s\"\n", stdin_buf);
-                        } else if (EOF != sscanf(stdin_buf, "%f,%f,%f,%f",
-                                                 &stdin_parsed.f[0], &stdin_parsed.f[1],
-                                                 &stdin_parsed.f[2], &stdin_parsed.f[3]))
-                            stdin_uniform_ready = true;
-                        break;
-                    default: break;
+                bool parsed = false;
+                if (stdin_select != STDIN_TYPE_NONE) {
+                    parsed = pipe_parse(stdin_select, stdin_buf, &stdin_parsed);
+                    if (!parsed) {
+                        if (gl->stdin_type == STDIN_TYPE_NONE)
+                            fprintf(stderr, "Bad %s value for \"%.*s\", ignored: \"%s\"\n",
+                                    pipe_type_names[stdin_select], (int) stdin_name_len, stdin_name, stdin_buf);
+                        else
+                            fprintf(stderr, "Bad %s value, ignored: \"%s\"\n",
+                                    pipe_type_names[stdin_select], stdin_buf);
+                    }
                 }
-                if (stdin_uniform_ready) {
+                if (parsed) {
                     /* keep the newest value per binding; the stages upload it below */
                     struct pipe_value* pv = &gl->pipe_values[gl->stdin_type != STDIN_TYPE_NONE
                                                              ? gl->pipe_values_sz - 1 : stdin_bind_off];
                     pv->dirty = true;
                     pv->type  = stdin_select;
                     memcpy(&pv->v, &stdin_parsed, sizeof(pv->v));
-                    stdin_uniform_ready = false;
                 }
             reset:
                 stdin_buf    = stdin_buf_store;
                 stdin_buf[0] = '\0';
                 stdin_idx    = 0;
                 stdin_long   = false;
+                stdin_name   = NULL;
                 if (c == EOF) {
                     pipe_eof = true; /* stop polling a closed stdin */
                     break;
