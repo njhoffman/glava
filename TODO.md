@@ -127,9 +127,10 @@ Reviewed: 2026-12-05
     Debian/Ubuntu, so an install without them aborts "Failed to load GLX functions". Reproduced with a dlopen shim.
     Use `dl_names[i]` and try `libGL.so.1` first. (review 2026-12-05)
     1.16.6: dlopen(dl_names[i]); render.bats checks the first lookup with LD_DEBUG=libs.
-- [ ] **libglava.so installs unversioned into the public libdir.** (p3) [chore] (added 2026-12-05) `meson.build:122-129, 263`
+- [x] **libglava.so installs unversioned into the public libdir.** (p3) [chore] (added 2026-12-05) (done 2026-12-05 05:37) `meson.build:122-129, 263`
     No soversion, no .pc, a generic `glava.h` in includedir: distributions flag this. Install it privately
     (libdir/glava, the RUNPATH already exists) or give it a soversion. (review 2026-12-05)
+    1.19.0: private (decided 2026-12-05): libdir/glava, RUNPATH there for every prefix (the binary and the OBS plugin), no glava.h; just release links lib/<triplet>/glava/libglava.so and removes the old link; ci.sh install checks nothing lands in the public libdir or includedir; provision's recipe removes the old libdir/libglava.so.
 - [ ] **glava-config is built nowhere in CI and has stale code.** (p3) [chore] (added 2026-12-05) `meson.build`, `glava-config/`
     `run_command('find'...)` without `check:`, hard-coded `-I/usr/include/<lua>` instead of `dependency('lua-5.3')`,
     placeholder requests in `mappings.lua:9-21` (fakeident, ...), `main.lua:40-42` falls back to /home/.config/glava

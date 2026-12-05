@@ -9,6 +9,9 @@ Upstream releases up to `v1.6.3` (plus 90 later upstream commits, through `6fc0e
 ### Removed
 - GLFFT, a GPU FFT library that was built but never used (the FFT runs on the CPU), and its compute shaders in `util/`. Building GLava no longer needs a C++ compiler.
 
+### Changed
+- libglava.so is private to GLava: it installs into `lib/<triplet>/glava/`, found through RUNPATH, and `glava.h` is no longer installed. A `libglava.so` left in the library directory by an earlier install is unused and can be deleted (`just release` and provision's recipe remove it).
+
 ## [1.18.1] - 2026-12-05
 
 ### Fixed

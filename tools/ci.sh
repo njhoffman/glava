@@ -98,6 +98,13 @@ install_() {
     # the pixel-test module is for debug builds' --run-tests only
     [[ ! -e $prefix/etc/xdg/glava/test && ! -e $prefix/etc/xdg/glava/test_rc.glsl ]] \
         || { echo "a release install has the test module"; return 1; }
+    # libglava.so is private: in libdir/glava, with no header and nothing in the loader's search path
+    local public
+    public=$(meson introspect "$build" --installed | python3 -c \
+        'import json, re, sys; print("\n".join(d for d in json.load(sys.stdin).values() if re.search(r"/include/|/lib[^/]*(/[^/]*-linux-gnu)?/libglava", d)))')
+    [[ -z $public ]] || { echo "installed publicly:"; echo "$public"; return 1; }
+    compgen -G "$prefix/lib*/glava/libglava.so" >/dev/null || compgen -G "$prefix/lib/*/glava/libglava.so" >/dev/null \
+        || { echo "no libglava.so in libdir/glava"; return 1; }
     # it finds its libglava.so (RUNPATH) and its shaders without help
     local bin=$prefix/bin/glava
     env -u LD_LIBRARY_PATH "$bin" --version

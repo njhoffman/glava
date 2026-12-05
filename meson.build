@@ -105,13 +105,10 @@ completions_h = custom_target(
   input:   ['tools/embed_completions.py'] + completion_files,
   command: [find_program('python3'), '@INPUT0@', '@OUTPUT@', '@INPUT1@', '@INPUT2@', '@INPUT3@'])
 
-# The loader only searches the system library directories, so a glava installed under another prefix
-# (~/.local, /opt/glava) finds its libglava.so through RUNPATH. Not under /usr: distributions reject an
-# RPATH that names a system directory, and it needs none.
-glava_rpath = ''
-if get_option('prefix') != '/usr'
-  glava_rpath = get_option('prefix') / get_option('libdir')
-endif
+# libglava.so is private to glava (and its OBS plugin): it has no stable ABI, so it installs into
+# libdir/glava, outside the loader's search path, with no header, and they find it through RUNPATH.
+glava_libdir = get_option('libdir') / 'glava'
+glava_rpath = get_option('prefix') / glava_libdir
 
 libglava = shared_library(
   'glava',
@@ -121,6 +118,7 @@ libglava = shared_library(
     'glava/pulse_input.c', 'glava/render.c', 'glava/xwin.c') + [completions_h],
   dependencies: glava_dependencies,
   install:      true,
+  install_dir:  glava_libdir,
   gnu_symbol_visibility: 'hidden')
 
 glava_exe = executable(
@@ -268,7 +266,6 @@ if not get_option('standalone')
   install_man(man_page)
 endif
 install_subdir('resources', install_dir: resource_dir)
-install_headers('glava/glava.h')
 
 # FIFO audio backend tests (C, no window); also run by tests/units.bats for `just test`
 fifo_test = executable('fifo_test',

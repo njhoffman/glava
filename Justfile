@@ -112,7 +112,7 @@ install: rel-setup
 
 # The binary and library are links, so a later `ninja -C build` takes effect without reinstalling;
 # shader, man page and completion changes still need this recipe.
-# release build in build/, installed into ~/.local, ~/.local/bin/glava and libglava.so linked to build/
+# release build in build/, installed into ~/.local, ~/.local/bin/glava and lib/<triplet>/glava/libglava.so linked to build/
 release: rel-setup
     #!/usr/bin/env bash
     set -euo pipefail
@@ -121,13 +121,14 @@ release: rel-setup
     ninja -C {{ rel }}
     libdir="$prefix/$(meson introspect {{ rel }} --buildoptions | python3 -c \
         'import json,sys; print(next(o["value"] for o in json.load(sys.stdin) if o["name"] == "libdir"))')"
-    # drop the links first so meson install writes real files instead of through them
-    rm -f "$prefix/bin/glava" "$libdir/libglava.so"
+    # drop the links first so meson install writes real files instead of through them; libdir/libglava.so is
+    # where releases before 1.19.0 put the library (it is private, in libdir/glava, since)
+    rm -f "$prefix/bin/glava" "$libdir/glava/libglava.so" "$libdir/libglava.so"
     meson install -C {{ rel }} --skip-subprojects --quiet
     ln -sfn "$root/{{ rel }}/glava" "$prefix/bin/glava"
-    ln -sfn "$root/{{ rel }}/libglava.so" "$libdir/libglava.so"
+    ln -sfn "$root/{{ rel }}/libglava.so" "$libdir/glava/libglava.so"
     echo "$prefix/bin/glava -> $(readlink "$prefix/bin/glava")"
-    echo "$libdir/libglava.so -> $(readlink "$libdir/libglava.so")"
+    echo "$libdir/glava/libglava.so -> $(readlink "$libdir/glava/libglava.so")"
     "$prefix/bin/glava" --version
 
 # remove what `just install` or `just release` put in ~/.local (meson's install log in build/)
