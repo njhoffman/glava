@@ -37,6 +37,11 @@ run_unit() {
     local stack
     stack=$(awk '$1 == "GNU_STACK" { print $NF == "0x10" ? $(NF - 1) : $NF }' <<< "$output")
     [ "$stack" = RW ] || { echo "GNU_STACK flags: $stack"; return 1; }
+    # a sanitizer build's library needs the sanitizer runtime that only an instrumented program brings
+    # (clang's is linked into executables): python cannot load it, whatever its stack
+    if readelf -sW --dyn-syms "$lib" 2>/dev/null | grep -qE 'UND __asan_init'; then
+        return 0
+    fi
     run python3 -I -c 'import ctypes, sys; ctypes.CDLL(sys.argv[1])' "$lib"
     [ "$status" -eq 0 ] || { echo "$output"; return 1; }
 }
