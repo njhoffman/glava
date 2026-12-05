@@ -622,11 +622,12 @@ Reviewed: 2026-12-05
     loaded runners. Add a positive control in each run, and wait for --print-window's id (bounded) instead of
     sleeping. (review 2026-12-05)
     1.16.7: screenshots follow glava's frame reports (tests/shoot.bash: wait_frames, wait_log; bounded), which are also the positive control; the --pipe writes, the reload and the idle captures are sequenced on them instead of fixed sleeps.
-- [ ] **Shader branches behind #if are never compiled by a test.** (p3) [test] (added 2026-12-05) `shaders/glava/`
+- [x] **Shader branches behind #if are never compiled by a test.** (p3) [test] (added 2026-12-05) (done 2026-12-05 05:24) `shaders/glava/`
     DIRECTION, FLIP, MIRROR_YX, C_FILL, ANTI_ALIAS, JOIN_CHANNELS, DISABLE_MONO, and setaccelfft false,
     setinterpolate true, setsmoothpass false. A `--check -m M -D X=1` matrix is cheap. Also untested: --pipe=NAME:TYPE
     with non-vec4 types, setopacity xroot. (review 2026-12-05)
 
+    1.18.0: render.bats compiles every module with each #if setting turned from its default (-D), and each with setaccelfft false / setinterpolate true / setsmoothpass false and setopacity none / setmirror true / setchannel mono, all on one Xvfb (about 6 s). A broken FLIP branch fails it. Not covered: --pipe=NAME:TYPE for non-vec4 types, setopacity xroot.
 ## 5. Other forks (reference)
 
 - [x] **Compare with the GitLab maintenance fork.** (p3) [chore] (done 2026-12-04 22:33) gitlab.com/wild-turtles-publicly-release/glava/glava

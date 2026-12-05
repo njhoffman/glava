@@ -1140,3 +1140,33 @@ SH
     [ "$status" -eq 0 ] && [[ $output == *"gap/4.frag' is not loaded: there is no 3.frag"* ]] \
         || { echo "$status: $output"; return 1; }
 }
+
+# module and arguments per --check run: each turns one #if branch of a module away from its default
+CHECK_MATRIX=(
+    "bars -D DIRECTION=1" "bars -D DISABLE_MONO=1" "bars -D FLIP=1" "bars -D INVERT=1" "bars -D MIRROR_YX=1"
+    "bars -D BAR_OUTLINE_WIDTH=0"
+    "radial -D BAR_OUTLINE_WIDTH=1" "radial -D INVERT=1"
+    "circle -D C_FILL=1" "circle -D C_SMOOTH=0" "circle -D INVERT=1"
+    "graph -D ANTI_ALIAS=1" "graph -D DIRECTION=-1" "graph -D DRAW_HIGHLIGHT=0" "graph -D DRAW_OUTLINE=1"
+    "graph -D INVERT=1" "graph -D JOIN_CHANNELS=1"
+)
+
+@test "every #if branch of the shipped modules compiles, and so do the request-selected paths" {
+    [ "$DISPLAY_MODE" = xvfb ] || skip "needs its own Xvfb display"
+    local m runs=("${CHECK_MATRIX[@]}")
+    for m in bars circle graph radial wave; do
+        runs+=("$m -r setaccelfft\ false -r setinterpolate\ true -r setsmoothpass\ false"
+               "$m -r setopacity\ none -r setmirror\ true -r setchannel\ mono")
+    done
+    # one display for every run: a server start each would add a second per case
+    {
+        echo 'cd "$1"; shift; failed=0'
+        for m in "${runs[@]}"; do
+            printf 'out=$(GLAVA_WM_WAIT=0 timeout 20 "$@" --check -m %s 2>&1); rc=$?\n' "$m"
+            printf '(( rc == 0 )) || { failed=1; printf "%%s: status %%s\\n%%s\\n" %q $rc "$out"; }\n' "$m"
+        done
+        echo 'exit $failed'
+    } > "$SANDBOX/matrix.sh"
+    run xvfb_run 640x480x24 bash "$SANDBOX/matrix.sh" "$SRCDIR/glava" "$GLAVA" "${AUDIO[@]}"
+    [ "$status" -eq 0 ] || { echo "$output"; return 1; }
+}
