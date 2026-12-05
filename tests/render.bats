@@ -894,3 +894,9 @@ SH
     [ -n "$first" ] || skip "no LD_DEBUG output (not glibc?)"
     [ "$first" = "find library=libGL.so.1" ] || { echo "first lookup: $first"; return 1; }
 }
+
+@test "a transform request outside a module is an error, not a crash" {
+    run on_display timeout 30 "$GLAVA" "${AUDIO[@]}" --check -r 'transform audio_l fft'
+    [ "$status" -eq 1 ] && [[ $output == *"Cannot transform 'audio_l' outside of a context"* ]] \
+        || { echo "$status: $output"; return 1; }
+}

@@ -343,9 +343,10 @@ Reviewed: 2026-12-05
     The property outlives a crashed or replaced WM; reading _NET_WM_NAME from the gone window is BadWindow, and
     glava exits (reproduced). xwin_wait_for_wm also takes it as a WM. Trap errors around the read (handler + XSync),
     treat failure as no WM. (review 2026-12-05)
-- [ ] **A `transform` request outside a module crashes.** (p1) [bug] (added 2026-12-05) `render.c:1364`
+- [x] **A `transform` request outside a module crashes.** (p1) [bug] (added 2026-12-05) (done 2026-12-05 02:26) `render.c:1364`
     `glava --check -r 'transform audio_l fft'` dereferences a NULL `current` (reproduced). Add the "needs module
     context" check the `uniform` handler has. (review 2026-12-05)
+    1.16.6: the same context check as uniform; test in render.bats.
 - [ ] **The frame limiter uses CLOCK_REALTIME: a clock step back freezes rendering.** (p2) [bug] (added 2026-12-05) `glx_wcb.c:680`, `render.c:2676`
     An NTP step, resume or `date -s` back by an hour makes the limiter sleep ~3600 s with setframerate > 0
     (reproduced with a shim). Use CLOCK_MONOTONIC and cap the sleep at the frame target. (review 2026-12-05)

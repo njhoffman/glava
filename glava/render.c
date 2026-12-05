@@ -1359,6 +1359,11 @@ struct glava_renderer* rd_new(const char**    paths,        const char* entry,
                   gl->timecycle = v; })                                                    },
         { .name = "transform", .fmt = "ss",
           .handler = RHANDLER(name, args, {
+                  if (!current) {
+                      fprintf(stderr, "Cannot transform '%s' outside of a context"
+                              " (load a module first!)\n", (const char*) args[0]);
+                      glava_abort();
+                  }
                   size_t t;
                   struct gl_bind* bind = NULL;
                   for (t = 0; t < current->binds_sz; ++t) {
