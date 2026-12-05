@@ -370,8 +370,8 @@ static GLuint shaderload(const char*             rpath,
             /* check for `#error __disablestage` and flag `*skipped` accordingly */
             if (skipped != NULL) {
                 bool last = false;
-                static const char* skip_keyword = "__disablestage";
-                size_t sksz = sizeof(skip_keyword);
+                static const char skip_keyword[] = "__disablestage";
+                size_t sksz = sizeof(skip_keyword) - 1;
                 for(size_t t = 0; t < (size_t) ilen; ++t) {
                     if (ebuf[t] == '_') {
                         if (last && !strncmp(ebuf + t - 1, skip_keyword, sksz)) {
@@ -418,11 +418,12 @@ static GLuint shaderload(const char*             rpath,
             
         free_ebuf:
             free(ebuf);
-            return 0;
         } else {
             fprintf(stderr, "Shader compilation failed for '%s', but no info was available\n", path);
-            return 0;
         }
+        /* Failed or disabled (`#error __disablestage`): release what the stage loaded, like a success does */
+        glDeleteShader(s);
+        s = 0;
     }
     
     if (!raw) ext_free(&ext);
@@ -1443,6 +1444,7 @@ struct glava_renderer* rd_new(const char**    paths,        const char* entry,
             ext.source_len = rlen;
             ext_process(&ext, fbuf);
             ext_free(&ext);
+            free(rbuf); /* request arguments are copied out of the source */
             ++idx;
         }
     }
@@ -2525,6 +2527,7 @@ void rd_destroy(struct glava_renderer* r) {
             free((char*) bind->name); /* strdup */
         }
         free(stage->binds);
+        free(stage->pipe_uniforms);
         free((char*) stage->name); /* strdup */
     }
     if (r->gl->av_utex)

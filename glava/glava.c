@@ -280,6 +280,8 @@ void glava_entry(int argc, char** argv, glava_handle* ret) {
     
     char**          requests    = malloc(1);
     size_t          requests_sz = 0;
+    char**          owned       = malloc(1); /* requests glava allocated itself (-s, -m), freed at the end */
+    size_t          owned_sz    = 0;
     struct rd_bind* binds       = malloc(1);
     size_t          binds_sz    = 0;
     
@@ -308,6 +310,7 @@ void glava_entry(int argc, char** argv, glava_handle* ret) {
                 char* req = malloc(sz);
                 snprintf(req, sz, "setsource \"%s\"", optarg);
                 append_buf(requests, &requests_sz, req);
+                append_buf(owned, &owned_sz, req);
                 break;
             }
             case '?': glava_abort(); break;
@@ -468,6 +471,7 @@ void glava_entry(int argc, char** argv, glava_handle* ret) {
         char* force_req_buf = malloc(bsz);
         snprintf(force_req_buf, bsz, "mod %s", force);
         append_buf(requests, &requests_sz, force_req_buf);
+        append_buf(owned, &owned_sz, force_req_buf);
     }
 
     /* Null terminate array arguments */
@@ -599,4 +603,10 @@ instantiate: {}
     rd_destroy(rd);
     if (__atomic_exchange_n(&reload, false, __ATOMIC_SEQ_CST))
         goto instantiate;
+
+    for (t = 0; t < owned_sz; ++t)
+        free(owned[t]);
+    free(owned);
+    free(requests);
+    free(binds);
 }

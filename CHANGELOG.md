@@ -6,6 +6,9 @@ Upstream releases up to `v1.6.3` (plus 90 later upstream commits, through `6fc0e
 
 ## [Unreleased]
 
+### Fixed
+- Memory, a file descriptor and a shader object leaked for each disabled shader stage (`#error __disablestage`), and the `__disablestage` check compared only its first 8 characters. Request buffers, stage uniform arrays and the argument lists leaked too. The ASan tests now fail on any leak.
+
 ## [1.11.1] - 2026-12-04
 
 ### Fixed

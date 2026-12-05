@@ -13,10 +13,9 @@ setup() {
     [[ -n ${GLAVA_ASAN:-} && -x $GLAVA_ASAN ]] || skip "set GLAVA_ASAN to an ASan build (just test-asan)"
     GLAVA=$GLAVA_ASAN glava_setup
     [ "$STANDALONE" = 1 ] || skip "needs a standalone build"
-    # Leaks are reported separately (TODO.md); the request handlers are nested
-    # functions whose trampolines need an executable stack, which ASan's fake
-    # stack is not.
-    export ASAN_OPTIONS=detect_leaks=0:detect_stack_use_after_return=0:exitcode=86
+    # The request handlers are nested functions whose trampolines need an
+    # executable stack, which ASan's fake stack is not.
+    export ASAN_OPTIONS=detect_leaks=1:detect_stack_use_after_return=0:exitcode=86
 }
 teardown() { if [[ -n ${SANDBOX:-} ]]; then glava_teardown; fi; }
 
@@ -46,4 +45,16 @@ refute_asan() {
     refute_asan
     [ "$status" -eq 1 ]
     [[ $output == *"unknown request type 'nosuchrequest'"* ]]
+}
+
+
+@test "a full run of every module leaks nothing (shader loading, disabled stages, teardown)" {
+    command -v xvfb-run >/dev/null 2>&1 || skip "needs xvfb-run"
+    mkfifo "$SANDBOX/audio.fifo"
+    for mod in bars radial graph wave circle; do
+        GLAVA_WM_WAIT=0 GLAVA_BENCH_FRAMES=5 GLAVA_BENCH_WARMUP=1 run xvfb-run -a -s "-screen 0 640x480x24" \
+            timeout 120 "$GLAVA_ASAN" -a fifo -s "$SANDBOX/audio.fifo" -r 'setgeometry 0 0 200 150' -m "$mod"
+        refute_asan || { echo "module $mod"; return 1; }
+        [ "$status" -eq 0 ] || { echo "module $mod, status $status: $output"; return 1; }
+    done
 }
