@@ -515,9 +515,10 @@ Reviewed: 2026-12-05
 - [ ] **Pipeable numeric settings by default.** (p3) [feature] (added 2026-12-05) `shaders/glava/*.glsl`
     e.g. `AMPLIFY @amp:PX(300)`, `GRADIENT @grad:...`, so a driver changes sensitivity live with --pipe=amp:float:
     part of "Change settings without a restart". Small. (review 2026-12-05)
-- [ ] **setprintframes off by default.** (p3) [feature] (added 2026-12-05) `shaders/glava/rc.glsl`
+- [x] **setprintframes off by default.** (p3) [feature] (added 2026-12-05) (done 2026-12-05 05:11) `shaders/glava/rc.glsl`
     An FPS line every second on stdout floods the journal under systemd or autostart (debug builds only print it;
     check what release builds do before changing). Small. (review 2026-12-05)
+    1.18.0: release builds printed it too; rc.glsl and render.c's default are false now, -r 'setprintframes true' turns it on. Nothing parsed it (bench reads GLAVA_BENCH, backdrop nothing); render.bats already asked for it.
 - [ ] **A systemd user unit and an autostart .desktop file.** (p3) [feature] (added 2026-12-05)
     With Restart=on-failure and the -d example; most users run glava as a desktop widget. Small. (review 2026-12-05)
 - [ ] **examples/ with driver scripts.** (p3) [feature] (added 2026-12-05)

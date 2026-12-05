@@ -440,3 +440,8 @@ PY
     run "$GLAVA" --list=defines -m nosuchmodule
     [ "$status" -eq 2 ] && [[ $output == *"no settings file nosuchmodule.glsl"* ]] || { echo "$status: $output"; return 1; }
 }
+
+@test "setprintframes is off by default in rc.glsl and the renderer" {
+    grep -qx '#request setprintframes false' "$SRCDIR/shaders/glava/rc.glsl"
+    grep -q '\.print_fps *= false,' "$SRCDIR/glava/render.c"
+}

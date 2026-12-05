@@ -175,8 +175,9 @@
    Second'. Updates are performed when new data is submitted
    by pulseaudio, and require transformations to be re-applied
    (thus being a good measure of how much work your CPU has to
-   perform over time) */
-#request setprintframes true
+   perform over time). Off by default: a line every second fills
+   the journal of a glava started by systemd or autostart. */
+#request setprintframes false
 
 /* PulseAudio sample buffer size. Lower values result in more
    frequent audio updates (also depends on sampling rate), but
