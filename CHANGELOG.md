@@ -6,6 +6,8 @@ Upstream releases up to `v1.6.3` (plus 90 later upstream commits, through `6fc0e
 
 ## [Unreleased]
 
+## [1.16.2] - 2026-12-05
+
 ### Changed
 - Install directories follow `--prefix`: shaders go to `<prefix>/etc/xdg/glava` (still `/etc/xdg/glava` for `/usr`), resources to `<datadir>/glava`, the OBS plugin to `<libdir>/obs-plugins` (on Debian and Ubuntu `/usr/lib/x86_64-linux-gnu/obs-plugins`, where their OBS looks). A `/usr/local` install no longer writes into `/etc/xdg` and `/usr/share`; the `-D...install_dir` options still override.
 
