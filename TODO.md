@@ -421,9 +421,10 @@ Reviewed: 2026-12-04
     Partly done in 1.16.2: render.bats sends TERM during the WM wait and USR1 then TERM to a running glava (exit status,
     messages). 1.16.2: --print-window's second id after a reload (render.bats), two reloads then TERM under ASan
     (asan.bats). The other untested areas listed above have their own items or tests now.
-- [ ] **Completion option lists are not checked against the option table.** (p3) [test] (added 2026-12-04) `completions/_glava:85-104`, `glava.fish:47-66`, `glava.bash:96`
+- [x] **Completion option lists are not checked against the option table.** (p3) [test] (added 2026-12-04) (done 2026-12-05 01:37) `completions/_glava:85-104`, `glava.fish:47-66`, `glava.bash:96`
     zsh, fish and bash's fallback list options by hand; they match today, but only --help and the man page are compared
     with p_opts. A completion.bats test grepping each `--list=options` name in all three needs no shell installed.
+    1.16.4: completion.bats compares --list=options with all three scripts, both ways, reading the files (no shell needed).
 - [x] **setidle's docs omit what wakes it.** (p3) [docs] (added 2026-12-04) (done 2026-12-05 01:09) `docs/glava.1:355`
     Says redraws happen only on resize, move or expose; the code also redraws on --pipe input and wallpaper changes, and
     time-driven animation freezes meanwhile (see the time uniform item).

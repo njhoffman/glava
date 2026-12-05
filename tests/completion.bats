@@ -179,3 +179,28 @@ fish_complete() {
     run fish_complete 'glava --config-dir=conf'
     [[ $output == *"confdir/"* ]] || { echo "$output"; return 1; }
 }
+
+@test "the zsh, fish and bash fallback option lists match the option table, both ways" {
+    # read from the scripts, so no shell needs to be installed
+    local zsh fish bash_fallback name short missing=() extra=()
+    zsh=$(< "$SRCDIR/completions/_glava")
+    fish=$(< "$SRCDIR/completions/glava.fish")
+    bash_fallback=$(grep -o 'opts="--[^"]*"' "$SRCDIR/completions/glava.bash" | sed 's/^opts="//; s/"$//')
+    [ -n "$bash_fallback" ] || { echo "no fallback list in glava.bash"; return 1; }
+    while IFS='|' read -r name short _; do  # not tab: read merges empty tab-separated fields
+        [[ $zsh == *"$name"[=\[\}]* || $zsh == *"$name,"* ]] || missing+=("zsh $name")
+        [[ $fish =~ -l\ ${name#--}[[:space:]] ]] || missing+=("fish $name")
+        [[ " $bash_fallback " == *" $name "* ]] || missing+=("bash $name")
+        if [[ $short == -? ]]; then
+            [[ $zsh == *"{$short"[,+-]* ]] || missing+=("zsh $short")
+            [[ $fish =~ -s\ ${short#-}[[:space:]] ]] || missing+=("fish $short")
+        fi
+    done < <("$GLAVA" --list=options | tr '\t' '|')
+    local known
+    known=" $("$GLAVA" --list=options | cut -f1 | tr '\n' ' ') "
+    for name in $bash_fallback $(grep '^complete -c glava' "$SRCDIR/completions/glava.fish" | grep -o -- ' -l [a-z-]*' | sed 's/^ -l /--/'); do
+        [[ $known == *" $name "* ]] || extra+=("$name")
+    done
+    [ ${#missing[@]} -eq 0 ] || { echo "missing: ${missing[*]}"; return 1; }
+    [ ${#extra[@]} -eq 0 ] || { echo "not glava options: ${extra[*]}"; return 1; }
+}
