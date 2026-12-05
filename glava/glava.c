@@ -634,6 +634,20 @@ void glava_entry(int argc, char** argv, glava_handle* ret) {
         }
     }
 
+    /* glava takes no operands: one is a mistake, often a value meant for an option whose value must be attached */
+    if (optind < argc) {
+        fprintf(stderr, "Unexpected argument '%s'", argv[optind]);
+        const char* prev = argv[optind - 1];
+        if (!strcmp(prev, "-p") || !strcmp(prev, "--pipe"))
+            fprintf(stderr, ": a --pipe binding is attached to the option (--pipe=%s or -p%s)", argv[optind], argv[optind]);
+        else if (!strcmp(prev, "-i") || !strcmp(prev, "--stdin"))
+            fprintf(stderr, ": a --stdin type is attached to the option (--stdin=%s or -i%s)", argv[optind], argv[optind]);
+        else if (argv[optind][0] != '-')
+            fprintf(stderr, ": a module is chosen with -m %s", argv[optind]);
+        fprintf(stderr, "\nSee 'glava --help'.\n");
+        exit(EXIT_FAILURE);
+    }
+
     /* Informational options run after parsing, so --color applies wherever it appears */
     const char** system_shader_paths = shader_search_path(user_path, install_path);
     const struct cli_paths cli_paths = {

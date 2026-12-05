@@ -362,3 +362,13 @@ make_xdg_module() {
     run "$GLAVA" -v --config-dir "$SANDBOX/dest" --copy-config
     [ "$status" -eq 0 ] && [[ $output != *symlink* ]] || { echo "$output"; return 1; }
 }
+
+@test "a positional argument is an error, with a hint for a detached --pipe value or a module name" {
+    run "$GLAVA" radial
+    [ "$status" -eq 1 ] && [[ $output == *"Unexpected argument 'radial': a module is chosen with -m radial"* ]] \
+        || { echo "$status: $output"; return 1; }
+    run "$GLAVA" --pipe fg
+    [ "$status" -eq 1 ] && [[ $output == *"attached to the option (--pipe=fg or -pfg)"* ]] || { echo "$status: $output"; return 1; }
+    run "$GLAVA" --check -- -x
+    [ "$status" -eq 1 ] && [[ $output == *"Unexpected argument '-x'"* ]] || { echo "$status: $output"; return 1; }
+}

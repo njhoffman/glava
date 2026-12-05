@@ -384,9 +384,10 @@ Reviewed: 2026-12-05
     GLX 1.2/1.3 pass the 1.4 check; without GLX it prints uninitialized numbers ("0.-1916231424 available",
     reproduced with -extension GLX). Pass (major, minor), report a missing GLX extension. (review 2026-12-05)
     1.16.6: glXQueryVersion gets (major, minor); a False return reports a display without GLX. render.bats runs Xvfb -extension GLX.
-- [ ] **Positional arguments are silently ignored.** (p2) [bug] (added 2026-12-05) `glava.c:436`
+- [x] **Positional arguments are silently ignored.** (p2) [bug] (added 2026-12-05) (done 2026-12-05 02:52) `glava.c:436`
     `glava radial --pipe fg` loads bars and binds `_` (an optional argument must be attached: --pipe=fg). Error on
     leftover arguments, with a hint for `--pipe NAME`. Reproduced. (review 2026-12-05)
+    1.16.6: leftover operands are an error, with a hint after -p/--pipe, -i/--stdin, or for a bare word (-m NAME). cli.bats.
 - [ ] **The OBS plugin's options field does nothing, and its argv is invalid.** (p2) [bug] (added 2026-12-05) `glava-obs/entry.c:113`, `:185`
     glava_entry always gets argc 1 with a cast string as argv (no NULL end); a debug printf is left in; update()
     dereferences a NULL gs_tex after a failed start; create() leaks on failure. Split cfg.opts into argv, reset
