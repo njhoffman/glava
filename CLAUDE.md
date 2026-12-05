@@ -45,6 +45,9 @@ The top-level `Makefile` is a legacy wrapper that wipes and reconfigures `build/
 
 `just build` (standalone debug build in `build-dev/`), `just test`, `just lint`, `just run ARGS`, `just install`
 (release build in `build/`, installs to `~/.local`: binary, shaders in `~/.local/etc/xdg`, man page, completions).
+`just release` does the same install, then symlinks `~/.local/bin/glava` and `~/.local/lib/x86_64-linux-gnu/libglava.so`
+to `build/`: the user's glava runs from this checkout, so `ninja -C build` updates it (shaders still need `just release`).
+Both links are needed: `build/glava`'s RUNPATH lists `~/.local/lib` before `$ORIGIN`.
 Do not reconfigure `build/` for experiments; it holds the `~/.local` install configuration.
 
 ## CLI pieces

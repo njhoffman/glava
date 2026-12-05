@@ -75,16 +75,44 @@ man:
 help: build
     cd glava && ../{{ dev }}/glava --help
 
-# build and install into ~/.local (binary, library, shaders in ~/.local/etc/xdg, man page, completions)
-install:
+# configure build/ for ~/.local (applied every time: the version string comes from git describe at configure time)
+[private]
+rel-setup:
     #!/usr/bin/env bash
     set -euo pipefail
-    if [[ ! -f {{ rel }}/build.ninja ]]; then
-        meson setup {{ rel }} --prefix "$HOME/.local" -Ddisable_obs=true \
-            -Dshader_install_dir="$HOME/.local/etc/xdg" -Dresource_install_dir="$HOME/.local/share/glava"
+    prefix="$HOME/.local"
+    opts=(--prefix "$prefix" --buildtype=release -Ddisable_obs=true
+          -Dshader_install_dir="$prefix/etc/xdg" -Dresource_install_dir="$prefix/share/glava")
+    if [[ -f {{ rel }}/build.ninja ]]; then
+        meson setup --reconfigure {{ rel }} "${opts[@]}" >/dev/null
+    else
+        meson setup {{ rel }} "${opts[@]}"
     fi
+
+# build and install into ~/.local (binary, library, shaders in ~/.local/etc/xdg, man page, completions)
+install: rel-setup
     ninja -C {{ rel }}
     meson install -C {{ rel }} --skip-subprojects
+
+# The binary and library are links, so a later `ninja -C build` takes effect without reinstalling;
+# shader, man page and completion changes still need this recipe.
+# release build in build/, installed into ~/.local, ~/.local/bin/glava and libglava.so linked to build/
+release: rel-setup
+    #!/usr/bin/env bash
+    set -euo pipefail
+    prefix="$HOME/.local"
+    root=$(pwd -P)
+    ninja -C {{ rel }}
+    libdir="$prefix/$(meson introspect {{ rel }} --buildoptions | python3 -c \
+        'import json,sys; print(next(o["value"] for o in json.load(sys.stdin) if o["name"] == "libdir"))')"
+    # drop the links first so meson install writes real files instead of through them
+    rm -f "$prefix/bin/glava" "$libdir/libglava.so"
+    meson install -C {{ rel }} --skip-subprojects --quiet
+    ln -sfn "$root/{{ rel }}/glava" "$prefix/bin/glava"
+    ln -sfn "$root/{{ rel }}/libglava.so" "$libdir/libglava.so"
+    echo "$prefix/bin/glava -> $(readlink "$prefix/bin/glava")"
+    echo "$libdir/libglava.so -> $(readlink "$libdir/libglava.so")"
+    "$prefix/bin/glava" --version
 
 # write the completion scripts from the dev build into the user's completion directories
 completions: build

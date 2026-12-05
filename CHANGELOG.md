@@ -6,6 +6,14 @@ Upstream releases up to `v1.6.3` (plus 90 later upstream commits, through `6fc0e
 
 ## [Unreleased]
 
+## [1.9.1] - 2026-12-04
+
+### Added
+- `just release`: builds the release configuration in `build/`, installs it into `~/.local`, and symlinks `~/.local/bin/glava` and `libglava.so` to the build, so a rebuild takes effect without reinstalling.
+
+### Fixed
+- `just install` installed into `/etc/xdg` and `/usr/share/glava` when `build/` had been configured before the recipe existed; it now applies the `~/.local` paths on every run.
+
 ## [1.9.0] - 2026-12-04
 
 ### Added
