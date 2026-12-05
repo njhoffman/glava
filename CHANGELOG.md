@@ -6,6 +6,8 @@ Upstream releases up to `v1.6.3` (plus 90 later upstream commits, through `6fc0e
 
 ## [Unreleased]
 
+## [1.14.0] - 2026-12-04
+
 ### Added
 - `-D`/`--define NAME=VALUE` (repeatable): override a module setting without copying shader files. Every `#define NAME` in the module, its installed and user settings and what they include takes the value, which is written as in the file, colors such as `#3366b2` and `@bind` defaults included. A repeated name takes its last value; a name that nothing defines prints a warning (upstream #254).
 - `setlatency MS`: the PulseAudio capture fragment. GLava asked for one read at a time (about 6 ms), which makes PipeWire shorten its period for every stream; `setlatency 25` replaces `PULSE_LATENCY_MSEC`. The default, 0, keeps the old behavior.
