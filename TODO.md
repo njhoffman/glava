@@ -596,10 +596,11 @@ Reviewed: 2026-12-05
     Refers to an image that is not there; says FFT runs on the CPU (setaccelfft true is the default); calls copying
     single files "not advised" (docs/configuration.md says a lone rc.glsl works); points at shaders/env_*.glsl; uses
     `meson build` instead of `meson setup`. (review 2026-12-05)
-- [ ] **Pixel tests pass on a dark screenshot, and time screenshots with fixed sleeps.** (p2) [test] (added 2026-12-05) `tests/render.bats:239`, `:351`, `:367`, `:209`, `:328`, ...
+- [x] **Pixel tests pass on a dark screenshot, and time screenshots with fixed sleeps.** (p2) [test] (added 2026-12-05) (done 2026-12-05 03:17) `tests/render.bats:239`, `:351`, `:367`, `:209`, `:328`, ...
     Tests asserting "nothing lit" also pass when glava never drew; screenshots and signals wait fixed seconds on
     loaded runners. Add a positive control in each run, and wait for --print-window's id (bounded) instead of
     sleeping. (review 2026-12-05)
+    1.16.7: screenshots follow glava's frame reports (tests/shoot.bash: wait_frames, wait_log; bounded), which are also the positive control; the --pipe writes, the reload and the idle captures are sequenced on them instead of fixed sleeps.
 - [ ] **Shader branches behind #if are never compiled by a test.** (p3) [test] (added 2026-12-05) `shaders/glava/`
     DIRECTION, FLIP, MIRROR_YX, C_FILL, ANTI_ALIAS, JOIN_CHANNELS, DISABLE_MONO, and setaccelfft false,
     setinterpolate true, setsmoothpass false. A `--check -m M -D X=1` matrix is cheap. Also untested: --pipe=NAME:TYPE

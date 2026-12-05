@@ -194,24 +194,31 @@ capture_bars() {
     shift
     command -v xwd >/dev/null && command -v convert >/dev/null && python3 -c 'import PIL' 2>/dev/null \
         || skip "needs xwd, ImageMagick and python3 PIL"
-    local args
-    printf -v args '%q ' "$@"
+    local args=
+    (( $# == 0 )) || printf -v args '%q ' "$@" # with no arguments, %q makes '', an argument of its own
     cat > "$SANDBOX/shot.sh" <<SH
-timeout 8 python3 -I -c '
+timeout 30 python3 -I -c '
 import os, random, time
 fd = os.open("$SANDBOX/audio.fifo", os.O_WRONLY)
-end = time.time() + 6
-while time.time() < end:
-    os.write(fd, bytes(random.getrandbits(8) for _ in range(4096)))
-    time.sleep(0.01)
+end = time.time() + 25
+try:
+    while time.time() < end:
+        os.write(fd, bytes(random.getrandbits(8) for _ in range(4096)))
+        time.sleep(0.01)
+except BrokenPipeError:
+    pass
 ' &
-GLAVA_WM_WAIT=0 timeout 6 "$GLAVA" -a fifo -s "$SANDBOX/audio.fifo" -r 'setgeometry 0 0 $width 200' -m bars $args > "$SANDBOX/glava.log" 2>&1 &
-sleep 3.5
-xwd -root -silent | convert xwd:- "$SANDBOX/shot.png"
+writer=\$!
+GLAVA_WM_WAIT=0 timeout 30 "$GLAVA" -a fifo -s "$SANDBOX/audio.fifo" -r 'setgeometry 0 0 $width 200' -m bars \
+    -r 'setprintframes true' $args > "$SANDBOX/glava.log" 2>&1 &
+glava=\$!
+. "$SRCDIR/tests/shoot.bash"
+wait_frames "$SANDBOX/glava.log" 2 \$glava && shoot "$SANDBOX/shot.png"
+kill \$glava \$writer 2>/dev/null
 wait
 SH
     xvfb-run -a -s "-screen 0 $((width + 40))x300x24" bash "$SANDBOX/shot.sh"
-    [ -f "$SANDBOX/shot.png" ] || { cat "$SANDBOX/glava.log"; return 1; }
+    [ -f "$SANDBOX/shot.png" ] || { echo "glava drew no frames:"; cat "$SANDBOX/glava.log"; return 1; }
 }
 
 # lit_columns WIDTH: "FIRST_GAP LAST_GAP" of columns with any pixel brighter than black, or "none"
@@ -313,20 +320,25 @@ pipe_module() {
     printf 'out vec4 fragColor;\nvoid main() { fragColor = (@fg:#000000); }\n' > "$USERDIR/pipe2/2.frag"
 }
 
-# pipe_brightness INPUT: run pipe2 with $PIPE_ARGS (default --pipe=bg --pipe=fg) on Xvfb, write INPUT to its stdin in one write after
-# a second, screenshot two seconds later and print the window's mean brightness (0-255)
+# pipe_brightness INPUT: run pipe2 with $PIPE_ARGS (default --pipe=bg --pipe=fg) on Xvfb, write INPUT to its stdin in one write
+# once it draws, screenshot two frame reports (seconds) later and print the window's mean brightness (0-255)
 pipe_brightness() {
     command -v xwd >/dev/null && command -v convert >/dev/null && python3 -c 'import PIL' 2>/dev/null \
         || skip "needs xwd, ImageMagick and python3 PIL"
     mkfifo "$SANDBOX/stdin.fifo"
     printf '%s' "$1" > "$SANDBOX/input"
     cat > "$SANDBOX/pipe.sh" <<SH
-(sleep 1; python3 -I -c 'import os, sys; os.write(1, open(sys.argv[1], "rb").read())' "$SANDBOX/input"; sleep 4) \
-    > "$SANDBOX/stdin.fifo" &
-GLAVA_WM_WAIT=0 timeout 4 "$GLAVA" -a fifo -s "$SANDBOX/audio.fifo" -r 'setgeometry 0 0 200 150' -r 'setidle 0' \
-    -m pipe2 ${PIPE_ARGS:---pipe=bg --pipe=fg} < "$SANDBOX/stdin.fifo" > "$SANDBOX/glava.log" 2>&1 &
-sleep 3
-xwd -root -silent | convert xwd:- "$SANDBOX/shot.png"
+GLAVA_WM_WAIT=0 timeout 30 "$GLAVA" -a fifo -s "$SANDBOX/audio.fifo" -r 'setgeometry 0 0 200 150' -r 'setidle 0' \
+    -r 'setprintframes true' -m pipe2 ${PIPE_ARGS:---pipe=bg --pipe=fg} < "$SANDBOX/stdin.fifo" > "$SANDBOX/glava.log" 2>&1 &
+glava=\$!
+exec 5> "$SANDBOX/stdin.fifo" # the writer stays open until the screenshot
+. "$SRCDIR/tests/shoot.bash"
+if wait_frames "$SANDBOX/glava.log" 1 \$glava; then
+    python3 -I -c 'import os, sys; os.write(1, open(sys.argv[1], "rb").read())' "$SANDBOX/input" >&5
+    wait_frames "$SANDBOX/glava.log" \$((\$(grep -c 'FPS: ' "$SANDBOX/glava.log") + 2)) \$glava && shoot "$SANDBOX/shot.png"
+fi
+exec 5>&-
+kill \$glava 2>/dev/null
 wait
 SH
     # quiet: ImageMagick 7 warns that convert is deprecated, and callers read this function's output
@@ -473,18 +485,25 @@ SH
 
 
 # module_brightness MODULE ARGS...: render MODULE on Xvfb with ARGS, print the window's mean brightness (0-255);
-# with BRIGHTNESS=max, the brightest pixel
+# with BRIGHTNESS=max, the brightest pixel. The screenshot follows two frame reports, or with MB_WAIT=paused
+# the idle pause (setidle shorter than the first report's second)
 module_brightness() {
     command -v xwd >/dev/null && command -v convert >/dev/null && python3 -c 'import PIL' 2>/dev/null \
         || skip "needs xwd, ImageMagick and python3 PIL"
-    local m=$1 args
+    local m=$1 args=
     shift
-    printf -v args '%q ' "$@"
+    (( $# == 0 )) || printf -v args '%q ' "$@" # with no arguments, %q makes '', an argument of its own
     cat > "$SANDBOX/mod.sh" <<SH
-GLAVA_WM_WAIT=0 timeout 3 "$GLAVA" -a fifo -s "$SANDBOX/audio.fifo" -r 'setgeometry 0 0 200 150' -r 'setidle 0' \
-    -m $m $args > "$SANDBOX/glava.log" 2>&1 &
-sleep 2
-xwd -root -silent | convert xwd:- "$SANDBOX/shot.png"
+GLAVA_WM_WAIT=0 timeout 30 "$GLAVA" -a fifo -s "$SANDBOX/audio.fifo" -r 'setgeometry 0 0 200 150' -r 'setidle 0' \
+    -v -r 'setprintframes true' -m $m $args > "$SANDBOX/glava.log" 2>&1 &
+glava=\$!
+. "$SRCDIR/tests/shoot.bash"
+if [ "${MB_WAIT:-frames}" = paused ]; then
+    wait_log "$SANDBOX/glava.log" "rendering paused" \$glava && sleep 0.3 && shoot "$SANDBOX/shot.png"
+else
+    wait_frames "$SANDBOX/glava.log" 2 \$glava && shoot "$SANDBOX/shot.png"
+fi
+kill \$glava 2>/dev/null
 wait
 SH
     xvfb-run -a -s "-screen 0 320x240x24" bash "$SANDBOX/mod.sh" > /dev/null 2>&1
@@ -590,9 +609,9 @@ SH
     # circle draws its ring even on silence (made small and white to fit and stand out); an opaque black
     # background makes the capture exact
     local ring=(-D 'C_RADIUS=40' -D 'OUTLINE=#ffffff' -r 'setopacity none' -r 'setbg 000000ff' -r 'setidle 0.5')
-    BRIGHTNESS=max run module_brightness circle "${ring[@]}"
+    BRIGHTNESS=max MB_WAIT=paused run module_brightness circle "${ring[@]}"
     (( output > 60 )) || { echo "without setidlehide: max brightness $output"; return 1; }
-    BRIGHTNESS=max run module_brightness circle "${ring[@]}" -r 'setidlehide true'
+    BRIGHTNESS=max MB_WAIT=paused run module_brightness circle "${ring[@]}" -r 'setidlehide true'
     (( output < 10 )) || { echo "with setidlehide: max brightness $output"; return 1; }
 }
 
@@ -817,15 +836,20 @@ SH
     mkfifo "$SANDBOX/stdin.fifo"
     # fg is sent once, before the reload, and the writer stays open without sending again (as backdrop does)
     cat > "$SANDBOX/reload_pipe.sh" <<SH
-(sleep 1; printf 'fg = #ffffff\n'; sleep 8) > "$SANDBOX/stdin.fifo" &
 # not under timeout(1): it dies on SIGUSR1 and would orphan glava
 GLAVA_WM_WAIT=0 "$GLAVA" -a fifo -s "$SANDBOX/audio.fifo" -r 'setgeometry 0 0 200 150' -r 'setidle 0' \
-    -m pipe2 --pipe=fg < "$SANDBOX/stdin.fifo" > "$SANDBOX/glava.log" 2>&1 &
+    -r 'setprintframes true' -m pipe2 --pipe=fg < "$SANDBOX/stdin.fifo" > "$SANDBOX/glava.log" 2>&1 &
 pid=\$!
-sleep 2.5
-kill -USR1 \$pid
-sleep 3
-xwd -root -silent | convert xwd:- "$SANDBOX/shot.png"
+exec 5> "$SANDBOX/stdin.fifo" # open, without sending again, until the end
+. "$SRCDIR/tests/shoot.bash"
+if wait_frames "$SANDBOX/glava.log" 1 \$pid; then
+    printf 'fg = #ffffff\n' >&5
+    wait_frames "$SANDBOX/glava.log" \$((\$(grep -c 'FPS: ' "$SANDBOX/glava.log") + 1)) \$pid
+    kill -USR1 \$pid
+    # frames from the reloaded renderer
+    wait_frames "$SANDBOX/glava.log" \$((\$(grep -c 'FPS: ' "$SANDBOX/glava.log") + 2)) \$pid && shoot "$SANDBOX/shot.png"
+fi
+exec 5>&-
 kill -TERM \$pid
 for _ in \$(seq 50); do kill -0 \$pid 2>/dev/null || break; sleep 0.1; done
 kill -KILL \$pid 2>/dev/null
