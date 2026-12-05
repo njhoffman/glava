@@ -141,11 +141,41 @@ bash_complete() {
 
 # fish
 
+# fish_complete LINE: fish's completions for LINE with the script loaded, the candidate of each line only
+fish_complete() {
+    fish --no-config -c "source '$COMPDIR/glava.fish'; complete -C \"\$argv[1]\"" "$1" | cut -f1
+}
+
 @test "fish: -m and --list complete" {
     command -v fish >/dev/null || skip "fish not installed"
     make_user_module mymod
-    run fish --no-config -c "source '$COMPDIR/glava.fish'; complete -C 'glava -m '"
-    [[ $output == *mymod* ]]
-    run fish --no-config -c "source '$COMPDIR/glava.fish'; complete -C 'glava --list='"
-    [[ $output == *requests* ]]
+    run fish_complete 'glava -m '
+    assert_line_in_output mymod
+    run fish_complete 'glava --list='
+    assert_line_in_output --list=requests
+}
+
+@test "fish: -r completes request names, a request's values, and modules after mod" {
+    command -v fish >/dev/null || skip "fish not installed"
+    make_user_module mymod
+    run fish_complete "glava -r 'setop"
+    [[ $output == *"setopacity "* ]] || { echo "$output"; return 1; }
+    run fish_complete "glava -r 'setopacity "
+    [[ $output == *"setopacity native"* && $output == *"setopacity xroot"* ]] || { echo "$output"; return 1; }
+    run fish_complete "glava -r 'mod my"
+    [[ $output == *"mod mymod"* ]] || { echo "$output"; return 1; }
+}
+
+@test "fish: --color, -a and --config-dir complete" {
+    command -v fish >/dev/null || skip "fish not installed"
+    run fish_complete 'glava --color='
+    assert_line_in_output --color=auto
+    assert_line_in_output --color=never
+    run fish_complete 'glava -a '
+    assert_line_in_output pulseaudio
+    assert_line_in_output fifo
+    mkdir -p "$SANDBOX/confdir"
+    cd "$SANDBOX"
+    run fish_complete 'glava --config-dir=conf'
+    [[ $output == *"confdir/"* ]] || { echo "$output"; return 1; }
 }
