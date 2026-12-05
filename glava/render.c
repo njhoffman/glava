@@ -2752,6 +2752,7 @@ bool rd_update(struct glava_renderer* r, float* lb, float* rb, size_t bsz, bool 
             printf("FPS: %.2f, UPS: %.2f\n",
                    (double) gl->fr, (double) gl->ur);
             #endif
+            fflush(stdout); /* a file or a pipe is block-buffered: report each second as it comes */
         }
         gl->tcounter = 0;                     /* reset timer          */
         gl->fcounter = 0;                     /* reset frame counter  */

@@ -6,6 +6,9 @@ Upstream releases up to `v1.6.3` (plus 90 later upstream commits, through `6fc0e
 
 ## [Unreleased]
 
+### Fixed
+- `setprintframes` reports appear each second when glava's output goes to a file or a pipe; they used to come all at once when glava exited.
+
 ## [1.16.6] - 2026-12-05
 
 ### Fixed
