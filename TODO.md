@@ -78,6 +78,10 @@ Reviewed: 2026-12-04
     kept for old packaging scripts. `tests/make.bats` guards it.
 - [ ] **Verify swap control on Mesa.** (p3) [test] the v1.7.1 `glXSwapIntervalMESA` fallback is untested
     Only the `GLX_EXT_swap_control` path was exercised (NVIDIA). Check `setswap 0`/`1` on an AMD or Intel Mesa machine.
+    2026-12-04: Mesa 26 llvmpipe on the NVIDIA X server (`__GLX_VENDOR_LIBRARY_NAME=mesa LIBGL_ALWAYS_SOFTWARE=1`)
+    lists the swap extensions per client/server but none in the usable set (`glXQueryExtensionsString`), so glava warns
+    and renders unthrottled: correct. Forcing the MESA path needs an LD_PRELOAD that wraps `dlsym` (glava dlopens
+    libGL), hiding GLX_EXT_swap_control from glXQueryExtensionsString; still needs a real radeonsi/iris machine.
 - [x] **Verify OBS plugin build with libobs installed.** (p3) [test] only the "libobs not found" path of the v1.7.1 meson change was built
     Verified 2026-12-04 in the ubuntu:24.04 CI image with libobs-dev 30.0.2: `-Dobs=enabled` builds libglava-obs.so with
     no warnings of its own, and it dlopens. That image's GCC 13 still marks libglava.so exec-stack (glibc 2.39 allows
