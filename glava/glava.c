@@ -20,7 +20,7 @@
 #include "cli_info.h"
 #include "bench.h"
 
-#ifdef GLAD_DEBUG
+#ifdef GLAVA_DEBUG
 #define GLAVA_RELEASE_TYPE_PREFIX "debug, "
 #else
 #define GLAVA_RELEASE_TYPE_PREFIX "stable, "

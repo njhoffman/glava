@@ -8,6 +8,7 @@ Upstream releases up to `v1.6.3` (plus 90 later upstream commits, through `6fc0e
 
 ### Fixed
 - Crash or heap corruption whenever more than one request is given on the command line, including `-m MODULE` with any `-r` (upstream #150, #147).
+- `--version` reported debug builds as "stable".
 
 ### Added
 - `just test-asan`: builds an AddressSanitizer build and runs `tests/asan.bats` against it.

@@ -43,8 +43,9 @@ Reviewed: 2026-12-04
 - [ ] **Executable stack in libglava.so.** (p3) [chore] linker warns "glava_render.c.o: requires executable stack"
     GCC nested functions in `glava/render.c` that take addresses need stack trampolines, so the library is marked
     exec-stack (some hardened kernels/SELinux policies refuse to load it). Replace those nested functions with static ones.
-- [ ] **Release type always says "stable".** (p3) [bug] `glava/glava.c:22` tests `GLAD_DEBUG` instead of `GLAVA_DEBUG`
-    Debug builds print "(stable, standalone)" in `--version`. Upstream typo; one-word fix.
+- [x] **Release type always says "stable".** (p3) [bug] `glava/glava.c:23` tests `GLAD_DEBUG` instead of `GLAVA_DEBUG`
+    Debug builds print "(stable, standalone)" in `--version`. Upstream typo; one-word fix. Fixed in 1.9.2.
+    (`render.c:598` also tests `GLAD_DEBUG`, correctly: that is glad's own debug-loader macro.)
 - [ ] **Sources found by find at configure time.** (p3) [chore] adding a `.c` file needs `meson setup --reconfigure`
     Hit while adding `glava/bench.c` (undefined references until reconfigure). Part of the meson modernization item.
 - [ ] **Static analysis findings.** (p2) [bug] upstream #149 (scan-build)

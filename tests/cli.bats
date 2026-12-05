@@ -191,3 +191,10 @@ ESC=$'\033'
     [ "$status" -eq 0 ]
     [[ $output == "GLava (glava) v"* ]]
 }
+
+@test "--version names the release type of the build" {
+    # --run-tests exists only in debug builds (GLAVA_DEBUG); a release build rejects it
+    if "$GLAVA" --run-tests --version >/dev/null 2>&1; then want="(debug, "; else want="(stable, "; fi
+    run "$GLAVA" --version
+    [[ $output == *"$want"* ]] || { echo "want $want in: $output"; return 1; }
+}
