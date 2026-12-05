@@ -157,12 +157,20 @@ static void copy_cfg(const char* path, const char* dest, bool verbose) {
                 if (dest > 0) close(dest);
             }
             break;
-            case 2:
-                if (symlink(p, f) && errno != EEXIST)
-                    fprintf(stderr, "failed to symlink '%s' -> '%s': %s\n", p, f, strerror(errno));
+            case 2: {
+                /* A link target is resolved from the link's directory, not the current one: standalone
+                   builds copy from a cwd-relative path (../shaders/glava), so make it absolute. */
+                char cwd[PATH_MAX], target[PATH_MAX + pl];
+                if (p[0] != '/' && getcwd(cwd, sizeof(cwd)))
+                    snprintf(target, sizeof(target), "%s/%s", cwd, p);
+                else
+                    snprintf(target, sizeof(target), "%s", p);
+                if (symlink(target, f) && errno != EEXIST)
+                    fprintf(stderr, "failed to symlink '%s' -> '%s': %s\n", target, f, strerror(errno));
                 else if (verbose)
-                    printf("symlink '%s' -> '%s'\n", p, f);
+                    printf("symlink '%s' -> '%s'\n", target, f);
                 break;
+            }
         }
     }
     closedir(dir);

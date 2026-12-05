@@ -198,3 +198,16 @@ ESC=$'\033'
     run "$GLAVA" --version
     [[ $output == *"$want"* ]] || { echo "want $want in: $output"; return 1; }
 }
+
+@test "--copy-config links every module directory to one that exists" {
+    run "$GLAVA" --copy-config
+    [ "$status" -eq 0 ]
+    local n=0 link
+    for link in "$USERDIR"/*; do
+        [[ -L $link ]] || continue
+        n=$((n + 1))
+        [[ -d $link/ ]] || { echo "broken: $link -> $(readlink "$link")"; return 1; }
+    done
+    [ "$n" -ge 5 ]
+    [ -d "$USERDIR/util/" ] && [ -f "$USERDIR/rc.glsl" ]
+}
