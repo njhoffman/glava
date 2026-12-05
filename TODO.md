@@ -261,9 +261,10 @@ Reviewed: 2026-12-04
     for the path to appear instead of exiting. Reproduced.
     1.16.1: init refuses a path that exists and is not a FIFO (main thread, exit 1); an open failure is reported once,
     silence is pushed and the open retried each period (fifo_test 7 and 8).
-- [ ] **XDG_CONFIG_HOME empty or relative, or HOME unset, gives wrong user paths.** (p2) [bug] `glava.c:68`
+- [x] **XDG_CONFIG_HOME empty or relative, or HOME unset, gives wrong user paths.** (p2) [bug] `glava.c:68`
     `XDG_CONFIG_HOME=` reads /glava (and `-C` writes there), a relative one resolves against the cwd, and without HOME
     it is /home/.config/glava. The XDG spec says ignore an empty or relative value; fall back to getpwuid() for HOME.
+    1.16.2: user_config_path() does both (FHS builds); cli.bats covers it, but only non-standalone builds run it.
     Reproduced through `--help`'s config line.
 - [ ] **--pipe is not read while setidlehide hides the window.** (p3) [bug] `render.c:1953-1971`, check_fullscreen at ~1939
     The hide branch (and the fullscreen pause before it) returns before the stdin parse, so the writer's pipe fills

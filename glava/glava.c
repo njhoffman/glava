@@ -15,6 +15,7 @@
 #include <time.h>
 #include <sys/stat.h>
 #include <sys/types.h>
+#include <pwd.h>
 
 #include "fifo.h"
 #include "pulse_input.h"
@@ -65,7 +66,8 @@
 #ifndef SHADER_INSTALL_PATH
 #define SHADER_INSTALL_PATH "/etc/xdg/glava"
 #endif
-#define SHADER_USER_PATH FORMAT("%s/glava", ENV("XDG_CONFIG_HOME", "%s/.config", ENV("HOME", "/home")))
+#define SHADER_USER_PATH user_config_path()
+#define GLAVA_XDG_USER_PATH
 /* OSX */
 #elif (defined(__APPLE__) && defined(__MACH__)) || defined(GLAVA_OSX)
 #ifndef SHADER_INSTALL_PATH
@@ -81,6 +83,27 @@
 #endif
 
 static volatile bool reload = false;
+
+#ifdef GLAVA_XDG_USER_PATH
+/* $XDG_CONFIG_HOME/glava, else ~/.config/glava. The XDG spec ignores an empty or relative
+   XDG_CONFIG_HOME; a missing or relative HOME is looked up in the user database. */
+static char* user_config_path(void) {
+    const char* xdg = getenv("XDG_CONFIG_HOME");
+    if (xdg && xdg[0] == '/')
+        return FORMAT("%s/glava", xdg);
+    const char* home = getenv("HOME");
+    if (!home || home[0] != '/') {
+        struct passwd* pw = getpwuid(getuid());
+        home = pw && pw->pw_dir && pw->pw_dir[0] == '/' ? pw->pw_dir : NULL;
+    }
+    if (!home) {
+        fprintf(stderr, "Neither XDG_CONFIG_HOME nor HOME is set, and the user database has no home "
+                "directory: no user configuration\n");
+        home = "/nonexistent";
+    }
+    return FORMAT("%s/.config/glava", home);
+}
+#endif
 
 /* A terminate or reload that arrives while there is no renderer (the WM wait, compiling shaders,
    between reloads) is kept here and applied once there is one, instead of being lost */

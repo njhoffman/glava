@@ -272,3 +272,18 @@ make_xdg_module() {
     XDG_CONFIG_DIRS="$SANDBOX/nothing:$SANDBOX/xdg1:$SANDBOX/xdg2" run "$GLAVA" --copy-config
     [ "$status" -eq 0 ] && grep -q 'from xdg1' "$USERDIR/rc.glsl"
 }
+
+@test "XDG_CONFIG_HOME empty or relative is ignored, and a missing HOME comes from the user database" {
+    [ "$STANDALONE" = 0 ] || skip "standalone builds use the source tree's userconf"
+    local pwhome
+    pwhome=$(getent passwd "$(id -u)" | cut -d: -f6)
+    # help shows the user directory as its "config:" line, $HOME as ~
+    XDG_CONFIG_HOME= HOME=$SANDBOX/h run "$GLAVA" -h
+    [[ $output == *"config:   ~/.config/glava/rc.glsl"* ]] || { echo "empty: $output"; return 1; }
+    XDG_CONFIG_HOME=rel/conf HOME=$SANDBOX/h run "$GLAVA" -h
+    [[ $output == *"config:   ~/.config/glava/rc.glsl"* ]] || { echo "relative: $output"; return 1; }
+    XDG_CONFIG_HOME=$SANDBOX/x HOME=$SANDBOX/h run "$GLAVA" -h
+    [[ $output == *"config:   $SANDBOX/x/glava/rc.glsl"* ]] || { echo "absolute: $output"; return 1; }
+    run env -u HOME -u XDG_CONFIG_HOME "$GLAVA" -h
+    [[ $output == *"config:   $pwhome/.config/glava/rc.glsl"* ]] || { echo "no HOME (expected $pwhome): $output"; return 1; }
+}
