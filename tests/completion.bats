@@ -131,6 +131,14 @@ bash_complete() {
     assert_line_in_output fifo
 }
 
+@test "bash: -s completes auto and file paths" {
+    touch "$SANDBOX/my.fifo"
+    cd "$SANDBOX"
+    run bash_complete glava -s ''
+    assert_line_in_output auto
+    assert_line_in_output my.fifo
+}
+
 # fish
 
 @test "fish: -m and --list complete" {

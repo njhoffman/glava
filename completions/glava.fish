@@ -54,6 +54,7 @@ complete -c glava -s m -l force-mod   -x -a '(__glava_list modules)' -d 'load th
 complete -c glava -s e -l entry       -r -F -a '(__glava_list entries)' -d 'entry file instead of rc.glsl'
 complete -c glava -s b -l backend     -x -a '(__glava_list backends)' -d 'window backend'
 complete -c glava -s a -l audio       -x -a '(__glava_list audio)' -d 'audio input backend'
+complete -c glava -s s -l source      -r -F -a 'auto (command -q pactl; and pactl list short sources 2>/dev/null | cut -f2)' -d 'audio source: PulseAudio source or FIFO path'
 complete -c glava -s p -l pipe        -d 'read @BIND values from stdin (--pipe=BIND[:TYPE])'
 complete -c glava -s i -l stdin       -x -a '(__glava_list types)' -d 'read one value from stdin (deprecated)'
 complete -c glava -s C -l copy-config -d 'copy the installed config to the user directory'

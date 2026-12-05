@@ -47,6 +47,12 @@ _glava() {
             mapfile -t COMPREPLY < <(compgen -W "$(_glava_list backends)" -- "$cur"); return ;;
         -a|--audio)
             mapfile -t COMPREPLY < <(compgen -W "$(_glava_list audio)" -- "$cur"); return ;;
+        -s|--source)
+            local sources="auto"
+            command -v pactl >/dev/null && sources+=" $(pactl list short sources 2>/dev/null | cut -f2)"
+            mapfile -t COMPREPLY < <(compgen -W "$sources" -- "$cur")
+            mapfile -t -O "${#COMPREPLY[@]}" COMPREPLY < <(compgen -f -- "$cur")
+            return ;;
         -e|--entry)
             mapfile -t COMPREPLY < <(compgen -W "$(_glava_list entries)" -- "$cur")
             mapfile -t -O "${#COMPREPLY[@]}" COMPREPLY < <(compgen -f -X '!*.glsl' -- "$cur")
@@ -83,10 +89,10 @@ _glava() {
     if [[ $cur == -* ]]; then
         local opts
         opts=$("${COMP_WORDS[0]:-glava}" --list=options 2>/dev/null | cut -f1,2 | tr '\t' '\n')
-        [[ -n $opts ]] || opts="--help --version --verbose --desktop --request --force-mod --entry --backend --audio --pipe --stdin --copy-config --color --list --completion"
+        [[ -n $opts ]] || opts="--help --version --verbose --desktop --request --force-mod --entry --backend --audio --source --pipe --stdin --copy-config --color --list --completion"
         mapfile -t COMPREPLY < <(compgen -W "$opts" -- "$cur")
         # options with a required argument take it after '='
-        if [[ ${#COMPREPLY[@]} -eq 1 && ${COMPREPLY[0]} == --@(request|force-mod|entry|backend|audio|color|list|completion) ]]; then
+        if [[ ${#COMPREPLY[@]} -eq 1 && ${COMPREPLY[0]} == --@(request|force-mod|entry|backend|audio|source|color|list|completion) ]]; then
             COMPREPLY=("${COMPREPLY[0]}=")
             compopt -o nospace 2>/dev/null
         fi

@@ -183,12 +183,13 @@ static void copy_cfg(const char* path, const char* dest, bool verbose) {
 /* long-only options */
 enum { OPT_COLOR = 256, OPT_LIST, OPT_COMPLETION };
 
-static const char* opt_str = "dhvVe:Cm:b:r:a:i::p::";
+static const char* opt_str = "dhvVe:Cm:b:r:a:s:i::p::";
 static struct option p_opts[] = {
     {"help",        no_argument,       0, 'h'},
     {"verbose",     no_argument,       0, 'v'},
     {"desktop",     no_argument,       0, 'd'},
     {"audio",       required_argument, 0, 'a'},
+    {"source",      required_argument, 0, 's'},
     {"request",     required_argument, 0, 'r'},
     {"entry",       required_argument, 0, 'e'},
     {"force-mod",   required_argument, 0, 'm'},
@@ -295,6 +296,18 @@ void glava_entry(int argc, char** argv, glava_handle* ret) {
             case 'm': force           = optarg; break;
             case 'b': backend         = optarg; break;
             case 'a': audio_impl_name = optarg; break;
+            case 's': {
+                /* Same as -r 'setsource "SOURCE"', in command-line order with the other requests */
+                if (strpbrk(optarg, "\"\n")) {
+                    fprintf(stderr, "Error: --source cannot contain '\"' or a newline\n");
+                    glava_abort();
+                }
+                size_t sz = strlen(optarg) + sizeof("setsource \"\"");
+                char* req = malloc(sz);
+                snprintf(req, sz, "setsource \"%s\"", optarg);
+                append_buf(requests, &requests_sz, req);
+                break;
+            }
             case '?': glava_abort(); break;
             case 'V':
                 puts(GLAVA_VERSION_STRING);

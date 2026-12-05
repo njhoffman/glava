@@ -117,3 +117,14 @@ assert_rendered() {
     [ "$status" -eq 0 ] || { echo "status $status: $output"; return 1; }
     [[ $output == *"Reading pixels from final framebuffer"* ]]
 }
+
+@test "-s picks the FIFO to read" {
+    render -a fifo -s "$SANDBOX/audio.fifo"
+    assert_rendered
+}
+
+@test "-s is applied after rc.glsl and earlier requests" {
+    render -a fifo -r "setsource $SANDBOX/audio.fifo" -s "$SANDBOX/missing.fifo"
+    [ "$status" -ne 0 ]
+    [[ $output == *"failed to open FIFO audio source \"$SANDBOX/missing.fifo\""* ]] || { echo "$output"; return 1; }
+}

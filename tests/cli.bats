@@ -211,3 +211,14 @@ ESC=$'\033'
     [ "$n" -ge 5 ]
     [ -d "$USERDIR/util/" ] && [ -f "$USERDIR/rc.glsl" ]
 }
+
+@test "--source rejects a double quote" {
+    run "$GLAVA" --source 'bad"name'
+    [ "$status" -ne 0 ]
+    [[ $output == *"--source cannot contain"* ]]
+}
+
+@test "help documents -s/--source" {
+    run "$GLAVA" --help --color=never
+    [[ $output == *"-s, --source=SOURCE"* ]]
+}

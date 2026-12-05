@@ -109,8 +109,20 @@ Audio backend:
 .B pulseaudio
 (default) or
 .BR fifo .
-Select the source with
-.BR setsource .
+.TP
+.BR \-s ", " \-\-source =\fIsource\fP
+Audio source: a PulseAudio source name
+.RB ( "pactl list short sources" ;
+a sink's monitor captures what it plays) or, with
+.BR "\-a fifo" ,
+the FIFO's path. The same as
+.BI "\-r 'setsource \(dq" source "\(dq'" \fR,\fP
+applied in command-line order with the other requests; the default,
+.BR auto ,
+is the default sink's monitor (or
+.B /tmp/mpd.fifo
+for
+.BR fifo ).
 .TP
 .BR \-p ", " \-\-pipe [=\fIbind\fP[: \fItype\fP]]
 Read values for
@@ -442,7 +454,7 @@ Run on the desktop with the default module.
 .B "glava \-m radial \-r 'setgeometry 0 0 1920 1080'"
 The radial module, full HD.
 .TP
-.B "glava \-a fifo \-r 'setsource /tmp/mpd.fifo'"
+.B "glava \-a fifo \-s /tmp/mpd.fifo"
 Visualize MPD's FIFO output.
 .TP
 .B "echo 'fg = #ff0000ff' | glava \-\-pipe=fg"
