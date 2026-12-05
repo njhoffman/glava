@@ -6,6 +6,9 @@ Upstream releases up to `v1.6.3` (plus 90 later upstream commits, through `6fc0e
 
 ## [Unreleased]
 
+### Added
+- A systemd user unit, `glava.service` (`systemctl --user enable --now glava.service`), that runs `glava -d` in the graphical session and restarts it when it fails but not on a configuration error; and an autostart entry, `share/glava/glava.desktop`, to copy to `~/.config/autostart/`.
+
 ## [1.19.0] - 2026-12-05
 
 ### Added

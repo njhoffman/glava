@@ -523,8 +523,9 @@ Reviewed: 2026-12-05
     An FPS line every second on stdout floods the journal under systemd or autostart (debug builds only print it;
     check what release builds do before changing). Small. (review 2026-12-05)
     1.18.0: release builds printed it too; rc.glsl and render.c's default are false now, -r 'setprintframes true' turns it on. Nothing parsed it (bench reads GLAVA_BENCH, backdrop nothing); render.bats already asked for it.
-- [ ] **A systemd user unit and an autostart .desktop file.** (p3) [feature] (added 2026-12-05)
+- [x] **A systemd user unit and an autostart .desktop file.** (p3) [feature] (added 2026-12-05) (done 2026-12-05 06:13)
     With Restart=on-failure and the -d example; most users run glava as a desktop widget. Small. (review 2026-12-05)
+    1.20.0: dist/glava.service.in (datadir/systemd/user, installed not enabled, Restart=on-failure, RestartPreventExitStatus=2 for config errors, PartOf graphical-session.target) and dist/glava-autostart.desktop.in (an example in datadir/glava/glava.desktop, not /etc/xdg/autostart); tests/session.bats (systemd-analyze verify, desktop-file-validate; both added to ci.sh deps).
 - [ ] **examples/ with driver scripts.** (p3) [feature] (added 2026-12-05)
     pywal/wpgtk colors, MPD per-song colors, swapping presets with pkill -USR1; the docs show only one-liners. Small.
     (review 2026-12-05)

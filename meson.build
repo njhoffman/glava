@@ -267,6 +267,20 @@ if not get_option('standalone')
 endif
 install_subdir('resources', install_dir: resource_dir)
 
+# A systemd user unit and an XDG autostart entry that run glava on the desktop (glava -d). The unit goes where
+# systemd looks for user units under this prefix, installed but not enabled; the autostart entry is an example
+# in datadir/glava, to copy to ~/.config/autostart: in /etc/xdg/autostart it would start glava for every user.
+# Both are generated in the build directory either way, for the tests.
+session_conf = configuration_data({'BINDIR': get_option('prefix') / get_option('bindir')})
+glava_service = configure_file(input: 'dist/glava.service.in', output: 'glava.service',
+                               configuration: session_conf)
+glava_autostart = configure_file(input: 'dist/glava-autostart.desktop.in', output: 'glava-autostart.desktop',
+                                 configuration: session_conf)
+if not get_option('standalone')
+  install_data(glava_service,   install_dir: get_option('datadir') / 'systemd' / 'user')
+  install_data(glava_autostart, install_dir: get_option('datadir') / 'glava', rename: 'glava.desktop')
+endif
+
 # FIFO audio backend tests (C, no window); also run by tests/units.bats for `just test`
 fifo_test = executable('fifo_test',
   sources:      ['tests/fifo_test.c', 'glava/fifo.c'],
@@ -287,7 +301,7 @@ test('glsl_version', glsl_version_test, protocol: 'tap')
 bats = find_program('bats', required: false)
 if bats.found()
   # asan.bats is not here: it needs an AddressSanitizer build (just test-asan, tools/ci.sh asan)
-  foreach suite : ['cli', 'completion', 'man', 'bench', 'render', 'units', 'make', 'pulse']
+  foreach suite : ['cli', 'completion', 'man', 'bench', 'render', 'units', 'make', 'pulse', 'session']
     test(suite, bats,
          args:    ['--tap', meson.current_source_dir() / 'tests' / suite + '.bats'],
          env:     ['GLAVA=' + glava_exe.full_path(), 'SRCDIR=' + meson.current_source_dir()],

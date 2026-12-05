@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=GLava
+Comment=Audio visualizer on the desktop
+Exec=@BINDIR@/glava -d
+Terminal=false
+NoDisplay=true
+X-GNOME-Autostart-enabled=true

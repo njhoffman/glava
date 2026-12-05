@@ -23,6 +23,7 @@ Sync with upstream: `git fetch upstream && git merge upstream/master`.
 - `glava-cli/cli.c`: the `glava` executable, a thin wrapper around `libglava`
 - `glava-config/`: GTK configuration tool in Lua (off by default, `-Dconfig-tool=true`)
 - `glava-obs/`: OBS Studio source plugin (built when `libobs` is installed: `-Dobs=auto`; `-Dobs=disabled` skips it)
+- `dist/`: templates for the systemd user unit and the XDG autostart entry (meson fills in the binary's path)
 - `shaders/glava/`: GLSL modules (`bars`, `circle`, `graph`, `radial`, `wave`), `rc.glsl` (main config), `env_*.glsl` (per-WM defaults), `test/` and `test_rc.glsl` (test mode)
 
 ## Build

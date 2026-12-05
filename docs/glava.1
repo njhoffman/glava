@@ -604,6 +604,26 @@ copies the first system one with an
 .IB /etc/xdg/glava/env_ wm .glsl
 Per window manager settings used by
 .BR \-d .
+.TP
+.I share/systemd/user/glava.service
+A systemd user unit that runs
+.B glava \-d
+in the graphical session, under the install prefix's
+.I share
+(where systemd looks for user units). Installed, not enabled:
+.BR "systemctl \-\-user enable \-\-now glava.service" .
+It restarts glava when it fails, but not on a configuration error (exit status 2). Change the arguments with
+.BR "systemctl \-\-user edit glava.service" .
+Under a plain X session, run
+.B systemctl \-\-user import\-environment DISPLAY XAUTHORITY
+first, so the service can reach the display.
+.TP
+.I share/glava/glava.desktop
+An autostart entry for
+.BR "glava \-d" :
+copy it to
+.I ~/.config/autostart/
+to start glava with an XDG desktop session (it is not installed there, which would start glava for every user).
 .SH ENVIRONMENT
 .TP
 .B XDG_CONFIG_HOME

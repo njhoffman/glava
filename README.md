@@ -86,6 +86,17 @@ GLava aims to be compatible with _most_ EWMH compliant window managers. Below is
 
 Note that some WMs listed without issues have specific overrides when using the `--desktop` flag. See the `shaders/glava/env_*.glsl` files for details.
 
+## Starting GLava with the session
+
+An install (not a standalone build) includes a systemd user unit that runs `glava -d`, restarting it when it fails but not on a configuration error:
+
+```bash
+systemctl --user enable --now glava.service
+systemctl --user edit glava.service    # other arguments: ExecStart= then ExecStart=/path/to/glava -d -m radial
+```
+
+Under a plain X session (no systemd graphical session), run `systemctl --user import-environment DISPLAY XAUTHORITY` first, e.g. in `~/.xinitrc`. For an XDG desktop's autostart instead, copy `share/glava/glava.desktop` from the install prefix to `~/.config/autostart/`.
+
 ## Reading from MPD's FIFO output
 
 Add the following to your `~/.config/mpd.conf`:

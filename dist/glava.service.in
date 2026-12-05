@@ -1,0 +1,24 @@
+# GLava on the desktop, as a systemd user service. Installed, not enabled:
+#   systemctl --user enable --now glava.service
+# The service needs the session's DISPLAY: desktops that run a systemd graphical session export it; under a
+# plain X session, run `systemctl --user import-environment DISPLAY XAUTHORITY` first (e.g. in ~/.xinitrc).
+# Arguments go in a drop-in (systemctl --user edit glava.service):
+#   [Service]
+#   ExecStart=
+#   ExecStart=@BINDIR@/glava -d -m radial
+
+[Unit]
+Description=GLava audio visualizer on the desktop
+Documentation=man:glava(1)
+PartOf=graphical-session.target
+After=graphical-session.target
+
+[Service]
+ExecStart=@BINDIR@/glava -d
+Restart=on-failure
+RestartSec=2
+# exit status 2 is a configuration error (glava(1), EXIT STATUS): restarting would fail the same way
+RestartPreventExitStatus=2
+
+[Install]
+WantedBy=graphical-session.target
