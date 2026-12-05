@@ -675,10 +675,12 @@ static void get_pos(struct glxwin* w, int* x, int* y) {
     XTranslateCoordinates(display, w->w, DefaultRootWindow(display), 0, 0, x, y, &_ignored);
 }
 
+/* Frame timing: the monotonic clock, which a wall clock step (NTP, resume, date -s) does not move */
 static double get_timert(void) {
     struct timespec tv;
-    if (clock_gettime(CLOCK_REALTIME, &tv)) {
-        fprintf(stderr, "clock_gettime(CLOCK_REALTIME, ...): %s\n", strerror(errno));
+    if (clock_gettime(CLOCK_MONOTONIC, &tv)) {
+        fprintf(stderr, "clock_gettime(CLOCK_MONOTONIC, ...): %s\n", strerror(errno));
+        return 0;
     }
     return (double) tv.tv_sec + ((double) tv.tv_nsec / 1000000000.0);
 }

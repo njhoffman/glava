@@ -7,6 +7,7 @@ Upstream releases up to `v1.6.3` (plus 90 later upstream commits, through `6fc0e
 ## [Unreleased]
 
 ### Fixed
+- Frames keep coming when the wall clock steps back (NTP, resume, `date -s`) with `setframerate`: the frame limiter used the wall clock and could sleep for the size of the step.
 - `setavgframes` takes 1 to 16 (each frame is a texture sampler; more did not link), and `#expand` no longer overflows its buffer: a large value in smooth_parameters.glsl was a heap overflow.
 - `setopacity xroot` no longer ends glava with BadMatch when the window reaches past the screen's edge: the part over the screen is copied and the rest is black.
 - `-d` no longer exits with BadWindow when the window manager crashed or was replaced and left its `_NET_SUPPORTING_WM_CHECK` property naming a window that is gone: that counts as no window manager.

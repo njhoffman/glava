@@ -471,8 +471,7 @@ static GLuint shaderload(const char*             rpath,
     }
     
     if (!raw) ext_free(&ext);
-    free(buf);
-    close(fd);
+    free(buf); /* fd was closed after mapping the file */
     return s;
 }
 
@@ -2684,7 +2683,7 @@ bool rd_update(struct glava_renderer* r, float* lb, float* rb, size_t bsz, bool 
     /* Handling sleeping (to meet target framerate) */
     if (gl->rate > 0) {
         double target = 1.0 / (double) gl->rate; /* 1 / freq = time per frame */
-        if (duration < target) {
+        if (duration >= 0 && duration < target) { /* never more than one frame's sleep */
             double sleep = target - duration;
             struct timespec tv = {
                 .tv_sec = (time_t) floor(sleep),

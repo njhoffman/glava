@@ -350,12 +350,14 @@ Reviewed: 2026-12-05
     `glava --check -r 'transform audio_l fft'` dereferences a NULL `current` (reproduced). Add the "needs module
     context" check the `uniform` handler has. (review 2026-12-05)
     1.16.6: the same context check as uniform; test in render.bats.
-- [ ] **The frame limiter uses CLOCK_REALTIME: a clock step back freezes rendering.** (p2) [bug] (added 2026-12-05) `glx_wcb.c:680`, `render.c:2676`
+- [x] **The frame limiter uses CLOCK_REALTIME: a clock step back freezes rendering.** (p2) [bug] (added 2026-12-05) (done 2026-12-05 02:31) `glx_wcb.c:680`, `render.c:2676`
     An NTP step, resume or `date -s` back by an hour makes the limiter sleep ~3600 s with setframerate > 0
     (reproduced with a shim). Use CLOCK_MONOTONIC and cap the sleep at the frame target. (review 2026-12-05)
-- [ ] **shaderload closes its fd twice.** (p2) [bug] (added 2026-12-05) `render.c:277`, `:475`
+    1.16.6: get_timert uses CLOCK_MONOTONIC; the limiter sleeps only for a duration in [0, target). render.bats steps CLOCK_REALTIME back an hour with an LD_PRELOAD shim.
+- [x] **shaderload closes its fd twice.** (p2) [bug] (added 2026-12-05) (done 2026-12-05 02:31) `render.c:277`, `:475`
     The second close is EBADF today (strace), but a driver thread opening a file in between (Mesa's shader cache)
     would lose its descriptor. Drop the close at :475. (review 2026-12-05)
+    1.16.6: the close after compiling is gone (the fd is closed once the file is mapped).
 - [ ] **The CPU FFT runs on its own output in frames without new audio.** (p2) [bug] (added 2026-12-05) `render.c:2480-2483`, `:2586`
     transform_fft works in place on glava.c's buffer, refreshed only when `modified`: with setaccelfft false and a
     frame rate above the update rate, frames show the FFT of the FFT (setavgframes 1), or waste one. Run it only when

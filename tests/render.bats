@@ -919,3 +919,30 @@ SH
         [ "$status" -eq 0 ] && [[ $output != *"X Error"* ]] || { echo "$g: $status: $output"; return 1; }
     done
 }
+
+@test "a wall clock step back does not stop frames (the frame limiter uses the monotonic clock)" {
+    command -v "${CC:-cc}" >/dev/null || skip "needs a C compiler for the clock shim"
+    # an LD_PRELOAD shim: CLOCK_REALTIME jumps back an hour 2 s in (NTP, resume, date -s)
+    cat > "$SANDBOX/clockstep.c" <<'C'
+#define _GNU_SOURCE
+#include <dlfcn.h>
+#include <time.h>
+int clock_gettime(clockid_t id, struct timespec* tp) {
+    static int (*real)(clockid_t, struct timespec*);
+    static time_t start;
+    if (!real) real = dlsym(RTLD_NEXT, "clock_gettime");
+    int r = real(id, tp);
+    if (id == CLOCK_REALTIME) {
+        if (!start) start = tp->tv_sec;
+        if (tp->tv_sec - start >= 2) tp->tv_sec -= 3600;
+    }
+    return r;
+}
+C
+    "${CC:-cc}" -shared -fPIC -o "$SANDBOX/clockstep.so" "$SANDBOX/clockstep.c" -ldl
+    LD_PRELOAD=$SANDBOX/clockstep.so run on_display timeout 6 "$GLAVA" "${AUDIO[@]}" -r 'setgeometry 0 0 200 150' \
+        -r 'setprintframes true' -r 'setframerate 60' -r 'setidle 0'
+    [[ $output == *"FPS: "* ]] || skip "this build does not print frames (release)"
+    run grep -c "FPS: " <<< "$output"
+    (( output >= 4 )) || { echo "$output FPS lines in 6 s"; return 1; }
+}
