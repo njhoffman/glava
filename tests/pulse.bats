@@ -86,7 +86,8 @@ stop_glava() {
     # and it is read again once it is back, not the default sink's monitor
     pactl load-module module-null-sink sink_name=sinka >/dev/null
     wait_source sinka.monitor
-    grep -q 'PulseAudio source "sinka.monitor" opened' "$SANDBOX/glava.log" || { cat "$SANDBOX/glava.log"; return 1; }
+    # the stream is up before glava logs it: wait for the line rather than read the log once
+    wait_log 'PulseAudio source "sinka.monitor" opened'
     stop_glava || { echo "no exit on TERM"; cat "$SANDBOX/glava.log"; return 1; }
 }
 
