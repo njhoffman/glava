@@ -6,6 +6,8 @@ Upstream releases up to `v1.6.3` (plus 90 later upstream commits, through `6fc0e
 
 ## [Unreleased]
 
+## [1.13.0] - 2026-12-04
+
 ### Added
 - `--check`: resolve the configuration, compile every shader of the module on an offscreen window and exit, 0 when everything compiles, 1 otherwise, with each error's file and line for every failing stage. No window is shown, no window manager is waited for, and no audio is opened, so a caller can validate a module, its defines and requests in about a second.
 - `setchannel left|right|mono|both`: show one captured channel (or their average) on both sides, for a visualizer that follows one speaker, without a PulseAudio remap source per channel. Modules keep their two-channel layout, unlike `setmirror`.
