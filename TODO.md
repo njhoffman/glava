@@ -3,7 +3,7 @@
 Open work for the njhoffman/glava fork of jarcode-foss/glava (upstream master `6fc0e32`, last upstream commit 2021-06-17).
 `upstream #N` refers to https://github.com/jarcode-foss/glava/issues/N (issues and PRs share the numbering).
 Upstream scanned 2026-12-04: 216 issues (92 open), 45 PRs (7 open), 70 forks (7 with commits ahead).
-Reviewed: 2026-12-04
+Reviewed: 2026-12-05
 
 ## 1. Build
 
@@ -122,6 +122,22 @@ Reviewed: 2026-12-04
     packages, which build upstream 1.6.3. A PKGBUILD (AUR glava-njhoffman-git) and a tag-triggered workflow publishing a
     `meson dist` tarball. Check packager defaults: `strip=true` empties makepkg's -debug split, and `obs` as an auto
     feature becomes required under arch-meson's `--auto-features=enabled` (both suspected, not run).
+- [ ] **libGL is loaded as libGL.so only, never libGL.so.1.** (p1) [bug] (added 2026-12-05) `glx_wcb.c:235`
+    `dlopen(dl_names[1], ...)` ignores the loop index. The unversioned libGL.so link ships only in -dev packages on
+    Debian/Ubuntu, so an install without them aborts "Failed to load GLX functions". Reproduced with a dlopen shim.
+    Use `dl_names[i]` and try `libGL.so.1` first. (review 2026-12-05)
+- [ ] **libglava.so installs unversioned into the public libdir.** (p3) [chore] (added 2026-12-05) `meson.build:122-129, 263`
+    No soversion, no .pc, a generic `glava.h` in includedir: distributions flag this. Install it privately
+    (libdir/glava, the RUNPATH already exists) or give it a soversion. (review 2026-12-05)
+- [ ] **glava-config is built nowhere in CI and has stale code.** (p3) [chore] (added 2026-12-05) `meson.build`, `glava-config/`
+    `run_command('find'...)` without `check:`, hard-coded `-I/usr/include/<lua>` instead of `dependency('lua-5.3')`,
+    placeholder requests in `mappings.lua:9-21` (fakeident, ...), `main.lua:40-42` falls back to /home/.config/glava
+    and ignores --config-dir and XDG_CONFIG_DIRS. (review 2026-12-05)
+- [ ] **Small build and CI hygiene.** (p3) [chore] (added 2026-12-05) `.gitignore`, `tools/ci.sh:16`, `Makefile`, `ci.yml`
+    .gitignore lacks build-ci/, build-install/, build-extras/, ci-prefix/ (local tools/ci.sh runs); ci.sh's header
+    says `cp -a` where CLAUDE.md says clone; the Makefile hard-codes --prefix=/usr and ignores PREFIX=; ci.yml has no
+    `permissions: contents: read`, no concurrency cancel, no scheduled run (archlinux:latest breakage shows only on
+    push). (review 2026-12-05)
 
 ## 2. Runtime bugs
 
@@ -314,6 +330,89 @@ Reviewed: 2026-12-04
     0 or null when the warmup did not end. Reproduced.
 
     1.16.3: wall_s and cpu_pct are 0 when the warmup did not end; test in render.bats.
+- [ ] **Heap overflow in #expand with a large setavgframes.** (p1) [bug] (added 2026-12-05) `glsl_ext.c:359-368`, `render.c:1851`, `:2564`
+    The buffer allows 4 digits per index; `setavgframes 12000` overflows it (ASan, reproduced). From 40 the program
+    exceeds the texture unit limit and fails to link; `av_utex` names (`char buf[6]`) collide from 10000. Build with
+    sbuf, cap setavgframes in its handler (GL_MAX_TEXTURE_IMAGE_UNITS - 3). (review 2026-12-05)
+- [ ] **setopacity xroot kills glava when the window reaches past the screen edge.** (p1) [bug] (added 2026-12-05) `xwin.c:431`
+    XShmGetImage of a rectangle outside the root raises BadMatch with no handler: Xlib exits. Reproduced with
+    `setgeometry 500 300 300 300` on 640x480. Clip to the drawable and fill the rest; check XShmCreateImage/shmat;
+    create the segment 0600, not 0777. (review 2026-12-05)
+- [ ] **A stale _NET_SUPPORTING_WM_CHECK crashes -d.** (p1) [bug] (added 2026-12-05) `xwin.c:243`
+    The property outlives a crashed or replaced WM; reading _NET_WM_NAME from the gone window is BadWindow, and
+    glava exits (reproduced). xwin_wait_for_wm also takes it as a WM. Trap errors around the read (handler + XSync),
+    treat failure as no WM. (review 2026-12-05)
+- [ ] **A `transform` request outside a module crashes.** (p1) [bug] (added 2026-12-05) `render.c:1364`
+    `glava --check -r 'transform audio_l fft'` dereferences a NULL `current` (reproduced). Add the "needs module
+    context" check the `uniform` handler has. (review 2026-12-05)
+- [ ] **The frame limiter uses CLOCK_REALTIME: a clock step back freezes rendering.** (p2) [bug] (added 2026-12-05) `glx_wcb.c:680`, `render.c:2676`
+    An NTP step, resume or `date -s` back by an hour makes the limiter sleep ~3600 s with setframerate > 0
+    (reproduced with a shim). Use CLOCK_MONOTONIC and cap the sleep at the frame target. (review 2026-12-05)
+- [ ] **shaderload closes its fd twice.** (p2) [bug] (added 2026-12-05) `render.c:277`, `:475`
+    The second close is EBADF today (strace), but a driver thread opening a file in between (Mesa's shader cache)
+    would lose its descriptor. Drop the close at :475. (review 2026-12-05)
+- [ ] **The CPU FFT runs on its own output in frames without new audio.** (p2) [bug] (added 2026-12-05) `render.c:2480-2483`, `:2586`
+    transform_fft works in place on glava.c's buffer, refreshed only when `modified`: with setaccelfft false and a
+    frame rate above the update rate, frames show the FFT of the FFT (setavgframes 1), or waste one. Run it only when
+    modified, on a copy. Found by reading. (review 2026-12-05)
+- [ ] **-r does not override the smoothing requests in smooth_parameters.glsl.** (p2) [bug] (added 2026-12-05) `util/smooth.glsl`, `docs/glava.1:76-83`
+    Its #request lines (setfftscale, setavgframes, setsmoothfactor, ...) run while stages compile, after -r, so
+    `-r 'setavgframes 5'` loses to the file (reproduced). Mark -r settings as fixed, or apply -r again after the
+    stages. (review 2026-12-05)
+- [ ] **Directives inside /* */ comments run.** (p2) [bug] (added 2026-12-05) `glsl_ext.c:500-505`
+    `/*\n#request setbufsize 3\n*/` aborts "Invalid buffer size: 3": commenting out a block of requests does not
+    disable them (reproduced). Copy `#` as text while in a comment. (review 2026-12-05)
+- [ ] **@/: includes change the include directory for the rest of the file.** (p2) [bug] (added 2026-12-05) `glsl_ext.c:195`, `:205`, `:217`
+    After `#include "@bars.glsl"`, a following `#include "helper.glsl"` looks in the install path, not the module's
+    directory (reproduced). Resolve into a local and pass it only to the child. (review 2026-12-05)
+- [ ] **--copy-config skips symlinked files, and never repairs existing links.** (p2) [bug] (added 2026-12-05) `glava.c:250`, `:303`
+    A shader directory of symlinks (stow, Nix) copies nothing, exit 0 (DT_LNK). A dangling module link from an older
+    install survives -C while -v prints it as created. stat() DT_LNK/DT_UNKNOWN entries; readlink and replace a
+    differing link. Both reproduced. (review 2026-12-05)
+- [ ] **The GLX version check swaps major and minor and ignores failure.** (p2) [bug] (added 2026-12-05) `glx_wcb.c:446`
+    GLX 1.2/1.3 pass the 1.4 check; without GLX it prints uninitialized numbers ("0.-1916231424 available",
+    reproduced with -extension GLX). Pass (major, minor), report a missing GLX extension. (review 2026-12-05)
+- [ ] **Positional arguments are silently ignored.** (p2) [bug] (added 2026-12-05) `glava.c:436`
+    `glava radial --pipe fg` loads bars and binds `_` (an optional argument must be attached: --pipe=fg). Error on
+    leftover arguments, with a hint for `--pipe NAME`. Reproduced. (review 2026-12-05)
+- [ ] **The OBS plugin's options field does nothing, and its argv is invalid.** (p2) [bug] (added 2026-12-05) `glava-obs/entry.c:113`, `:185`
+    glava_entry always gets argc 1 with a cast string as argv (no NULL end); a debug printf is left in; update()
+    dereferences a NULL gs_tex after a failed start; create() leaks on failure. Split cfg.opts into argv, reset
+    optind. Found by reading. (review 2026-12-05)
+- [ ] **A stale GL error aborts --check with a misleading message.** (p2) [bug] (added 2026-12-05) `render.c:394`
+    A failed util program link leaves GL_INVALID_VALUE from glGetUniformLocation(0, ...); the next shaderload aborts
+    "invalid value while loading shader source" (reproduced). Drain glGetError first; skip lookups for program 0.
+    (review 2026-12-05)
+- [ ] **The window icon mapping leaks on each reload and trusts the file.** (p2) [bug] (added 2026-12-05) `xwin.c:56`
+    Never munmapped (1 -> 6 mappings after 5 reloads, reproduced); mmap/fstat unchecked; a short glava.bmp reads out
+    of bounds. munmap, check MAP_FAILED, validate the header against the size. (review 2026-12-05)
+- [ ] **setfullscreencheck installs an X error handler that silences every later error.** (p3) [bug] (added 2026-12-05) `xwin.c:289`
+    stub_handler is never restored, so X error behaviour depends on an unrelated request. One deliberate handler at
+    backend init (log, ignore BadWindow/BadMatch), or save and restore around the call. (review 2026-12-05)
+- [ ] **Click-through shapes only glava's own window while walking its parents.** (p3) [bug] (added 2026-12-05) `glx_wcb.c:305`
+    Passes `w->w` instead of `win` on every iteration; `parent` is uninitialized when find_parent fails. Decide
+    whether frames should be shaped; initialize parent = None. (review 2026-12-05)
+- [ ] **setswap does nothing with the GLFW backend.** (p3) [bug] (added 2026-12-05) `glfw_wcb.c:150`
+    glfwSwapInterval runs while requests are parsed, before a context is current. Store it, apply it after
+    glfwMakeContextCurrent. Found by reading. (review 2026-12-05)
+- [ ] **Directive names match by prefix; a bare # line is an error; errors name the next line.** (p3) [bug] (added 2026-12-05) `glsl_ext.c:724-726`, `:750`, `:497`
+    `#req setbufsize 3` runs as #request; a lone `#` (a GLSL null directive) fails with a raw newline in the
+    message; directive errors report line + 1. Reproduced. (review 2026-12-05)
+- [ ] **Request numbers are parsed without an end check.** (p3) [bug] (added 2026-12-05) `glsl_ext.c:287`, `:293`
+    `setbufsize abc` reports "Invalid buffer size: 0"; `setframerate sixty` silently becomes 0 (unlimited).
+    Check the end pointer and report the raw text. Reproduced. (review 2026-12-05)
+- [ ] **A module without 1.frag passes --check and draws nothing.** (p3) [bug] (added 2026-12-05) `render.c:1680-1698`
+    Stages are counted from 1.frag up: none gives 0 stages and "check: ok"; a gap drops the stages after it.
+    Fail on 0, warn about stages past a gap. Reproduced. (review 2026-12-05)
+- [ ] **circle's smoothing samples two neighbours twice.** (p3) [bug] (added 2026-12-05) `shaders/glava/circle/2.frag:16-23`
+    a0 = a3 = (x+1, y), a4 = a7 = (x-1, y); the diagonals (x+1, y-1), (x-1, y+1) are never read, so the blur is
+    lopsided. Inherited from upstream. (review 2026-12-05)
+- [ ] **Smaller runtime cleanups from the review.** (p3) [chore] (added 2026-12-05) `fifo.c`, `glava.c`, `render.c:757-773`, `glx_wcb.c`
+    fifo.c exits from the audio thread on poll/read errors (kills OBS); audio.terminate is a plain int; copy_cfg
+    forces umask 022 (copies are 0755); `--config-dir=` (empty) resolves at /; glx XOpenDisplay and glfw
+    create_and_bind failures abort() with a core dump; transform_smooth makes b[0] NaN and accepts setsmoothratio 0;
+    "Failed to detect the desktop environment!" lacks its newline (render.c:1559). (review 2026-12-05)
+
 ## 3. Features
 
 - [ ] **Wayland backend.** (p2) [feature] (added 2026-12-04) upstream #250, #257, #244
@@ -369,6 +468,27 @@ Reviewed: 2026-12-04
     format (a header comment in each preset's rc.glsl vs a separate file), how the runner is shipped (a script in
     tools/, a `glava --list=presets`, a just recipe), test audio for a silent machine (a FIFO fed with a generated
     signal), and a check that every preset still compiles (`--check` in the test suite).
+- [ ] **Pipe the background color, not only the outline.** (p2) [feature] (added 2026-12-05) modules' `@bg` bindings, `setbg`
+    In bars, graph, radial and wave `@bg` drives the outline; tools piping a pywal-style fg/bg pair expect bg to be
+    the background, and setbg cannot be piped. A BACKGROUND @bg: define or a pipe binding for setbg. Small-medium.
+    (review 2026-12-05)
+- [ ] **glava --list=defines MODULE.** (p2) [feature] (added 2026-12-05) `cli_info.c`
+    Each module setting with its default and comment, so completions can offer -D NAME= and drivers and the preset
+    gallery can build UIs without parsing GLSL. Medium. (review 2026-12-05)
+- [ ] **Pipeable numeric settings by default.** (p3) [feature] (added 2026-12-05) `shaders/glava/*.glsl`
+    e.g. `AMPLIFY @amp:PX(300)`, `GRADIENT @grad:...`, so a driver changes sensitivity live with --pipe=amp:float:
+    part of "Change settings without a restart". Small. (review 2026-12-05)
+- [ ] **setprintframes off by default.** (p3) [feature] (added 2026-12-05) `shaders/glava/rc.glsl`
+    An FPS line every second on stdout floods the journal under systemd or autostart (debug builds only print it;
+    check what release builds do before changing). Small. (review 2026-12-05)
+- [ ] **A systemd user unit and an autostart .desktop file.** (p3) [feature] (added 2026-12-05)
+    With Restart=on-failure and the -d example; most users run glava as a desktop widget. Small. (review 2026-12-05)
+- [ ] **examples/ with driver scripts.** (p3) [feature] (added 2026-12-05)
+    pywal/wpgtk colors, MPD per-song colors, swapping presets with pkill -USR1; the docs show only one-liners. Small.
+    (review 2026-12-05)
+- [ ] **Release artifacts from CI.** (p3) [feature] (added 2026-12-05) `.github/workflows/`
+    On a tag, attach a source tarball (with VERSION, so no tags are needed) and a built binary; complements
+    "Packaging for the fork". Medium. (review 2026-12-05)
 
 ## 4. Docs
 
@@ -436,6 +556,27 @@ Reviewed: 2026-12-04
     time-driven animation freezes meanwhile (see the time uniform item).
 
     1.16.3: the man page lists wallpaper changes and --pipe input, and says time-driven animation stands still.
+- [ ] **-d's man page has the presets' order backwards.** (p2) [docs] (added 2026-12-05) `docs/glava.1:64-73`, `render.c:1506`, `:1551`
+    rc.glsl runs first and env_<WM>.glsl after it, so the presets override rc.glsl (only -r wins), not the other way
+    round. Fix the page, or load the presets first. (review 2026-12-05)
+- [ ] **Shader config comments are stale.** (p3) [docs] (added 2026-12-05) `shaders/glava/*.glsl`, `rc.glsl:188-190`, `:260-263`
+    circle.glsl/radial.glsl say C_SMOOTH and alias factors need xroot (they work in every mode); bars.glsl defines
+    an unused C_LINE and BAR_OUTLINE_WIDTH (also radial) is not in PX(), so it ignores setreference; rc.glsl calls
+    setsource a sink (it is a source) and says setsamplerate does nothing with fifo (fifo.c uses it). graph.glsl's
+    "requires xroot or none" unverified. (review 2026-12-05)
+- [ ] **README contradicts the code.** (p3) [docs] (added 2026-12-05) `README.md`
+    Refers to an image that is not there; says FFT runs on the CPU (setaccelfft true is the default); calls copying
+    single files "not advised" (docs/configuration.md says a lone rc.glsl works); points at shaders/env_*.glsl; uses
+    `meson build` instead of `meson setup`. (review 2026-12-05)
+- [ ] **Pixel tests pass on a dark screenshot, and time screenshots with fixed sleeps.** (p2) [test] (added 2026-12-05) `tests/render.bats:239`, `:351`, `:367`, `:209`, `:328`, ...
+    Tests asserting "nothing lit" also pass when glava never drew; screenshots and signals wait fixed seconds on
+    loaded runners. Add a positive control in each run, and wait for --print-window's id (bounded) instead of
+    sleeping. (review 2026-12-05)
+- [ ] **Shader branches behind #if are never compiled by a test.** (p3) [test] (added 2026-12-05) `shaders/glava/`
+    DIRECTION, FLIP, MIRROR_YX, C_FILL, ANTI_ALIAS, JOIN_CHANNELS, DISABLE_MONO, and setaccelfft false,
+    setinterpolate true, setsmoothpass false. A `--check -m M -D X=1` matrix is cheap. Also untested: --pipe=NAME:TYPE
+    with non-vec4 types, setopacity xroot. (review 2026-12-05)
+
 ## 5. Other forks (reference)
 
 - [x] **Compare with the GitLab maintenance fork.** (p3) [chore] (done 2026-12-04 22:33) gitlab.com/wild-turtles-publicly-release/glava/glava
