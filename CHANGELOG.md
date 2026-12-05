@@ -6,6 +6,8 @@ Upstream releases up to `v1.6.3` (plus 90 later upstream commits, through `6fc0e
 
 ## [Unreleased]
 
+## [1.12.1] - 2026-12-04
+
 ### Fixed
 - `--pipe`: lines written together (or before the first frame) were read one per new write, so all but the first waited, possibly forever; every complete line is now applied in the frame it arrives, the last value per name winning.
 - `--pipe`: a value reached only the module's first shader stage; a binding used in a later stage never changed.
