@@ -27,14 +27,14 @@ refute_asan() {
 @test "several requests reuse one glsl_ext without a double free (upstream #150)" {
     run timeout 30 "$GLAVA_ASAN" -r 'setmirror false' -r 'setmirror true' -r 'setopacity none' -r 'nosuchrequest'
     refute_asan
-    [ "$status" -eq 1 ]
+    [ "$status" -eq 2 ]
     [[ $output == *"unknown request type 'nosuchrequest'"* ]]
 }
 
 @test "-m with further requests does not crash (upstream #147)" {
     run timeout 30 "$GLAVA_ASAN" -m bars -r 'setmirror false' -r 'nosuchrequest'
     refute_asan
-    [ "$status" -eq 1 ]
+    [ "$status" -eq 2 ]
     [[ $output == *"unknown request type 'nosuchrequest'"* ]]
 }
 
@@ -43,7 +43,7 @@ refute_asan() {
     printf '#request mod wave\n#include "extra.glsl"\n#request setopacity none\n' > "$USERDIR/mine.glsl"
     run timeout 30 "$GLAVA_ASAN" -e mine.glsl -r 'setmirror false' -r 'nosuchrequest'
     refute_asan
-    [ "$status" -eq 1 ]
+    [ "$status" -eq 2 ]
     [[ $output == *"unknown request type 'nosuchrequest'"* ]]
 }
 

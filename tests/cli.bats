@@ -62,7 +62,7 @@ ESC=$'\033'
 
 @test "--color rejects unknown values" {
     run "$GLAVA" --color=sometimes --help
-    [ "$status" -eq 1 ]
+    [ "$status" -eq 2 ]
     [[ $output == *'invalid --color value "sometimes"'* ]]
 }
 
@@ -178,13 +178,13 @@ ESC=$'\033'
 
 @test "--list rejects unknown kinds and names the valid ones" {
     run "$GLAVA" --list=shaders
-    [ "$status" -eq 1 ]
+    [ "$status" -eq 2 ]
     [[ $output == *'unknown --list kind "shaders" (modules, requests, backends, audio, types, entries, options)'* ]]
 }
 
 @test "unknown options fail" {
     run "$GLAVA" --no-such-option
-    [ "$status" -eq 1 ]
+    [ "$status" -eq 2 ]
 }
 
 @test "--version prints the version" {
@@ -322,9 +322,9 @@ make_xdg_module() {
 
 @test "an empty --config-dir is an error, not the root directory" {
     run "$GLAVA" --config-dir= --list=modules
-    [ "$status" -eq 1 ] && [[ $output == *"--config-dir needs a directory"* ]] || { echo "$status: $output"; return 1; }
+    [ "$status" -eq 2 ] && [[ $output == *"--config-dir needs a directory"* ]] || { echo "$status: $output"; return 1; }
     run "$GLAVA" --config-dir "" --copy-config
-    [ "$status" -eq 1 ] && [[ $output == *"--config-dir needs a directory"* ]] || { echo "$status: $output"; return 1; }
+    [ "$status" -eq 2 ] && [[ $output == *"--config-dir needs a directory"* ]] || { echo "$status: $output"; return 1; }
 }
 
 @test "no X server: an error and exit 1, not an abort with a core dump" {
@@ -365,12 +365,12 @@ make_xdg_module() {
 
 @test "a positional argument is an error, with a hint for a detached --pipe value or a module name" {
     run "$GLAVA" radial
-    [ "$status" -eq 1 ] && [[ $output == *"Unexpected argument 'radial': a module is chosen with -m radial"* ]] \
+    [ "$status" -eq 2 ] && [[ $output == *"Unexpected argument 'radial': a module is chosen with -m radial"* ]] \
         || { echo "$status: $output"; return 1; }
     run "$GLAVA" --pipe fg
-    [ "$status" -eq 1 ] && [[ $output == *"attached to the option (--pipe=fg or -pfg)"* ]] || { echo "$status: $output"; return 1; }
+    [ "$status" -eq 2 ] && [[ $output == *"attached to the option (--pipe=fg or -pfg)"* ]] || { echo "$status: $output"; return 1; }
     run "$GLAVA" --check -- -x
-    [ "$status" -eq 1 ] && [[ $output == *"Unexpected argument '-x'"* ]] || { echo "$status: $output"; return 1; }
+    [ "$status" -eq 2 ] && [[ $output == *"Unexpected argument '-x'"* ]] || { echo "$status: $output"; return 1; }
 }
 
 @test "request numbers parse whole: 12abc and out-of-range integers are errors; hex and 1e-2 still work" {
@@ -382,7 +382,7 @@ make_xdg_module() {
     fi
     # ending with an unknown request exits right after the others
     run "${disp[@]}" "$GLAVA" -r 'setbufsize 12abc' -r nosuchrequest
-    [ "$status" -eq 1 ] && [[ $output == *"request 'setbufsize' expects an integer, got '12abc'"* ]] \
+    [ "$status" -eq 2 ] && [[ $output == *"request 'setbufsize' expects an integer, got '12abc'"* ]] \
         || { echo "$status: $output"; return 1; }
     run "${disp[@]}" "$GLAVA" -r 'setsmoothfactor 0.5x' -r nosuchrequest
     [[ $output == *"request 'setsmoothfactor' expects a number, got '0.5x'"* ]] || { echo "$output"; return 1; }
@@ -405,4 +405,22 @@ for path in sorted(glob.glob(sys.argv[1] + "/*/*.frag")):
 print("\n".join(bad) if bad else "ok")
 PY
     [ "$output" = ok ] || { echo "$output"; return 1; }
+}
+
+@test "exit status 2 means a configuration error (running again fails the same way), 1 another failure" {
+    run "$GLAVA" --no-such-option
+    [ "$status" -eq 2 ] || { echo "option: $status: $output"; return 1; }
+    run "$GLAVA" stray-operand
+    [ "$status" -eq 2 ] || { echo "operand: $status: $output"; return 1; }
+    # no display is no configuration error: it may be there next time
+    run env -u DISPLAY "$GLAVA" -r nosuchrequest
+    [ "$status" -eq 1 ] && [[ $output == *"No backend available"* || $output == *"XOpenDisplay"* ]] \
+        || { echo "no display: $status: $output"; return 1; }
+    local -a disp=()
+    if [[ -z ${DISPLAY:-} ]]; then
+        command -v xvfb-run >/dev/null || skip "needs a display or xvfb-run"
+        disp=(xvfb-run -a)
+    fi
+    run "${disp[@]}" "$GLAVA" -r 'setframerate sixty' -r nosuchrequest
+    [ "$status" -eq 2 ] || { echo "request: $status: $output"; return 1; }
 }

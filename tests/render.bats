@@ -427,7 +427,7 @@ PY
     printf 'out vec4 fragColor;\nvoid main() {\n    fragColor = vec4(1.0) + nosuch;\n}\n' > "$USERDIR/broken/1.frag"
     printf 'out vec4 fragColor;\nvoid main() { fragColor = vec3(1.0); }\n' > "$USERDIR/broken/2.frag"
     run xvfb "" timeout 20 "$GLAVA" "${AUDIO[@]}" --check -m broken
-    [ "$status" -eq 1 ] || { echo "status $status: $output"; return 1; }
+    [ "$status" -eq 2 ] || { echo "status $status: $output"; return 1; }
     [[ $output == *"compilation failed for"*"1.frag"* ]] || { echo "$output"; return 1; }
     [[ $output == *"compilation failed for"*"2.frag"* ]] || { echo "$output"; return 1; }
     [[ $output == *"2 shaders failed to compile"* ]] || { echo "$output"; return 1; }
@@ -543,12 +543,12 @@ define_module() {
     [ "$status" -eq 0 ] || { echo "status $status: $output"; return 1; }
     [[ $output == *"--define NOSUCH: the module and its settings have no #define NOSUCH"* ]] || { echo "$output"; return 1; }
     run "$GLAVA" -D '1X=1' --check
-    [ "$status" -eq 1 ] && [[ $output == *"NAME an identifier"* ]] || { echo "$status: $output"; return 1; }
+    [ "$status" -eq 2 ] && [[ $output == *"NAME an identifier"* ]] || { echo "$status: $output"; return 1; }
     # a repeated name takes its last value (here one that cannot compile), without a warning for the first
     run xvfb "" timeout 20 "$GLAVA" "${AUDIO[@]}" --check -m defmod -D 'FILL=#ffffff' -D 'FILL=vec4('
-    [ "$status" -eq 1 ] && [[ $output != *"Warning: --define"* ]] || { echo "repeat: $status: $output"; return 1; }
+    [ "$status" -eq 2 ] && [[ $output != *"Warning: --define"* ]] || { echo "repeat: $status: $output"; return 1; }
     run "$GLAVA" -D 'NOEQUALS' --check
-    [ "$status" -eq 1 ] && [[ $output == *"NAME an identifier"* ]] || { echo "$status: $output"; return 1; }
+    [ "$status" -eq 2 ] && [[ $output == *"NAME an identifier"* ]] || { echo "$status: $output"; return 1; }
 }
 
 @test "--define keeps line numbers: an error after a replaced continued #define points at its own line" {
@@ -558,7 +558,7 @@ define_module() {
     printf '#include "settings.glsl"\nout vec4 fragColor;\nvoid main() { fragColor = FILL; }\nvoid broken() { nosuch(); }\n' \
         > "$USERDIR/defmod/1.frag"
     run xvfb "" timeout 20 "$GLAVA" "${AUDIO[@]}" --check -m defmod -D 'FILL=#ffffff'
-    [ "$status" -eq 1 ] || { echo "status $status: $output"; return 1; }
+    [ "$status" -eq 2 ] || { echo "status $status: $output"; return 1; }
     # drivers write the line as "1.frag":4(17) (Mesa), 0(4) or 1.frag:4: (others)
     [[ $output == *'1.frag":4('* || $output == *"(4)"* || $output == *"1.frag:4:"* ]] || { echo "$output"; return 1; }
 }
@@ -570,7 +570,7 @@ define_module() {
     run xvfb "" timeout 20 "$GLAVA" "${AUDIO[@]}" --check --config-dir "$dir" -m dirmod
     [ "$status" -eq 0 ] || { echo "status $status: $output"; return 1; }
     run xvfb "" timeout 20 "$GLAVA" "${AUDIO[@]}" --check -m dirmod
-    [ "$status" -eq 1 ] && [[ $output == *"no module 'dirmod'"* ]] || { echo "without: $status: $output"; return 1; }
+    [ "$status" -eq 2 ] && [[ $output == *"no module 'dirmod'"* ]] || { echo "without: $status: $output"; return 1; }
 }
 
 @test "setlatency sets the capture fragment the sound server sees (PipeWire)" {
@@ -601,7 +601,7 @@ SH
 
 @test "setlatency rejects a value out of range" {
     run xvfb "" timeout 20 "$GLAVA" "${AUDIO[@]}" --check -r 'setlatency 5000'
-    [ "$status" -eq 1 ] && [[ $output == *"Invalid latency: 5000 ms"* ]] || { echo "$status: $output"; return 1; }
+    [ "$status" -eq 2 ] && [[ $output == *"Invalid latency: 5000 ms"* ]] || { echo "$status: $output"; return 1; }
 }
 
 @test "setidlehide clears the window while the input is silent (upstream #177)" {
@@ -623,7 +623,7 @@ SH
     # a module config in the user directory still wins over the default one
     printf '#define BAR_WIDTH (\n' > "$USERDIR/bars.glsl"
     run xvfb "" timeout 30 "$GLAVA" "${AUDIO[@]}" --check
-    [ "$status" -eq 1 ] || { echo "user bars.glsl ignored: $status: $output"; return 1; }
+    [ "$status" -eq 2 ] || { echo "user bars.glsl ignored: $status: $output"; return 1; }
 }
 
 @test "setreference scales module sizes in PX() to the window's height" {
@@ -639,24 +639,24 @@ SH
 
 @test "setreference rejects a negative height" {
     run xvfb "" timeout 20 "$GLAVA" "${AUDIO[@]}" --check -r 'setreference -1'
-    [ "$status" -eq 1 ] && [[ $output == *"Invalid reference height: -1"* ]] || { echo "$status: $output"; return 1; }
+    [ "$status" -eq 2 ] && [[ $output == *"Invalid reference height: -1"* ]] || { echo "$status: $output"; return 1; }
 }
 
 @test "audio sizes are range checked instead of crashing (setsamplesize, setbufsize, ...)" {
     # each was a segfault, a division by zero or a busy loop once audio flowed; all cases share one
     # Xvfb display, since starting one per case made this test the slowest in the suite
     cat > "$SANDBOX/cases" <<'REQ'
-setsamplesize 65536|1|Invalid sample size: 65536 bytes is 16384 frames, more than setbufsize (4096)
-setbufsize 128|1|more than setbufsize (128)
-setsamplesize 0|1|Invalid sample size: 0
-setsamplesize 1022|1|Invalid sample size: 1022
-setsamplerate 0|1|Invalid sample rate: 0
-setavgframes 0|1|Invalid averaging frames: 0
-setavgframes 17|1|Invalid averaging frames: 17 (1 to 16)
-setsmoothratio 0|1|Invalid smooth ratio: 0 (1 or more)
-setsmoothratio 0.5|1|Invalid smooth ratio: 0.5
-setsmoothratio nan|1|Invalid smooth ratio: nan
-setbufscale 0|1|Invalid buffer scale: 0
+setsamplesize 65536|2|Invalid sample size: 65536 bytes is 16384 frames, more than setbufsize (4096)
+setbufsize 128|2|more than setbufsize (128)
+setsamplesize 0|2|Invalid sample size: 0
+setsamplesize 1022|2|Invalid sample size: 1022
+setsamplerate 0|2|Invalid sample rate: 0
+setavgframes 0|2|Invalid averaging frames: 0
+setavgframes 17|2|Invalid averaging frames: 17 (1 to 16)
+setsmoothratio 0|2|Invalid smooth ratio: 0 (1 or more)
+setsmoothratio 0.5|2|Invalid smooth ratio: 0.5
+setsmoothratio nan|2|Invalid smooth ratio: nan
+setbufscale 0|2|Invalid buffer scale: 0
 setbufsize 1024' -r 'setsamplesize 4096|0|
 REQ
     cat > "$SANDBOX/cases.sh" <<'SH'
@@ -677,11 +677,11 @@ SH
     mkdir -p "$conf/sub" "$SANDBOX/dirconf2/rc.glsl"
     printf '#include "sub"\n' > "$conf/rc.glsl"
     run xvfb "" timeout 20 "$GLAVA" "${AUDIO[@]}" --check --config-dir="$conf"
-    [ "$status" -eq 1 ] && [[ $output == *"#include directive '$conf/sub': Is a directory"* ]] || { echo "include: $status: $output"; return 1; }
+    [ "$status" -eq 2 ] && [[ $output == *"#include directive '$conf/sub': Is a directory"* ]] || { echo "include: $status: $output"; return 1; }
     run xvfb "" timeout 20 "$GLAVA" "${AUDIO[@]}" --check --config-dir="$SANDBOX/dirconf2"
-    [ "$status" -eq 1 ] && [[ $output == *"Failed to load entry '$SANDBOX/dirconf2/rc.glsl': Is a directory"* ]] || { echo "rc.glsl: $status: $output"; return 1; }
+    [ "$status" -eq 2 ] && [[ $output == *"Failed to load entry '$SANDBOX/dirconf2/rc.glsl': Is a directory"* ]] || { echo "rc.glsl: $status: $output"; return 1; }
     run xvfb "" timeout 20 "$GLAVA" "${AUDIO[@]}" --check --config-dir="$conf" -e sub
-    [ "$status" -eq 1 ] && [[ $output == *"Failed to load entry '$conf/sub': Is a directory"* ]] || { echo "-e: $status: $output"; return 1; }
+    [ "$status" -eq 2 ] && [[ $output == *"Failed to load entry '$conf/sub': Is a directory"* ]] || { echo "-e: $status: $output"; return 1; }
     # an empty file maps to nothing, which mmap refuses
     : > "$conf/empty.glsl"
     printf '#include "empty.glsl"\n#request mod bars\n' > "$conf/rc.glsl"
@@ -780,12 +780,12 @@ signal_run() {
     python3 -c 'import sys; t = float(sys.argv[1]); sys.exit(0 if 0.2 < t < 0.8 else 1)' "$t" \
         || { echo "wrapped at 1.5: time $t (about 2 - 1.5 expected)"; echo "$output"; return 1; }
     run on_display timeout 20 "$GLAVA" "${AUDIO[@]}" --check -r 'timecycle 0'
-    [ "$status" -eq 1 ] && [[ $output == *"Invalid time cycle: 0"* ]] || { echo "$status: $output"; return 1; }
+    [ "$status" -eq 2 ] && [[ $output == *"Invalid time cycle: 0"* ]] || { echo "$status: $output"; return 1; }
 }
 
 @test "-e with a file no shader directory has names the file and the directories searched" {
     run on_display timeout 30 "$GLAVA" "${AUDIO[@]}" --check -e nope.glsl
-    [ "$status" -eq 1 ] || { echo "$status: $output"; return 1; }
+    [ "$status" -eq 2 ] || { echo "$status: $output"; return 1; }
     [[ $output == *"No entry file 'nope.glsl' in any shader directory:"*shaders/glava* ]] || { echo "$output"; return 1; }
     [[ $output != *"No module was selected"* ]] || { echo "$output"; return 1; }
 }
@@ -925,7 +925,7 @@ SH
 
 @test "a transform request outside a module is an error, not a crash" {
     run on_display timeout 30 "$GLAVA" "${AUDIO[@]}" --check -r 'transform audio_l fft'
-    [ "$status" -eq 1 ] && [[ $output == *"Cannot transform 'audio_l' outside of a context"* ]] \
+    [ "$status" -eq 2 ] && [[ $output == *"Cannot transform 'audio_l' outside of a context"* ]] \
         || { echo "$status: $output"; return 1; }
 }
 

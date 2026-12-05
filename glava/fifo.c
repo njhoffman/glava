@@ -11,6 +11,7 @@
 #include <time.h>
 
 #include "fifo.h"
+#include "glava.h"
 
 /* Implementation struct storage */
 
@@ -29,7 +30,7 @@ static void init(struct audio_data* audio) {
     struct stat st;
     if (!stat(audio->source, &st) && !S_ISFIFO(st.st_mode)) {
         fprintf(stderr, "FIFO audio source \"%s\" is not a FIFO (create one with mkfifo)\n", audio->source);
-        exit(EXIT_FAILURE);
+        exit(GLAVA_EXIT_CONFIG);
     }
 }
 

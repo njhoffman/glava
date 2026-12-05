@@ -20,6 +20,7 @@
 #include <unistd.h>
 
 #include "fifo.h"
+#include "glava.h"
 
 #define RATE    44100
 #define SAMPLE  1024                 /* bytes per update, as `setsamplesize` */
@@ -282,7 +283,7 @@ int main(void) {
     int wst = 0;
     waitpid(child, &wst, 0);
     snprintf(why, sizeof(why), "init exit status %d", WIFEXITED(wst) ? WEXITSTATUS(wst) : -1);
-    ok(WIFEXITED(wst) && WEXITSTATUS(wst) == EXIT_FAILURE, "a regular file is refused as a FIFO source", why);
+    ok(WIFEXITED(wst) && WEXITSTATUS(wst) == GLAVA_EXIT_CONFIG, "a regular file is refused as a FIFO source", why);
     unlink(path);
 
     rmdir(dir);

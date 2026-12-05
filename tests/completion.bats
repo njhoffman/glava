@@ -28,7 +28,7 @@ bash_complete() {
 
 @test "--completion rejects unknown shells" {
     run "$GLAVA" --completion=tcsh
-    [ "$status" -eq 1 ]
+    [ "$status" -eq 2 ]
     [[ $output == *'unknown --completion shell "tcsh"'* ]]
 }
 

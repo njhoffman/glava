@@ -73,13 +73,13 @@ static void se_append(struct sbuf* sbuf, size_t elen, const char* fmt, ...) {
 #define parse_error(line, f, fmt, ...)                                  \
     do {                                                                \
         fprintf(stderr, "[%s:%d] " fmt "\n", f, (int) line, __VA_ARGS__); \
-        glava_abort();                                                  \
+        glava_config_abort();                                           \
     } while (0)
 
 #define parse_error_s(line, f, s)                           \
     do {                                                    \
         fprintf(stderr, "[%s:%d] " s "\n", f, (int) line);  \
-        glava_abort();                                      \
+        glava_config_abort();                               \
     } while (0)
 
 struct schar {

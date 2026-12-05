@@ -115,9 +115,15 @@ bool glava_terminate_pending(void) {
 }
 
 __attribute__((noreturn, visibility("default"))) void glava_return_builtin(void) { exit(EXIT_SUCCESS); }
-__attribute__((noreturn, visibility("default"))) void glava_abort_builtin (void) { exit(EXIT_FAILURE); }
+/* The status glava_abort's default exits with: glava_config_abort sets GLAVA_EXIT_CONFIG first */
+static int abort_status = EXIT_FAILURE;
+__attribute__((noreturn, visibility("default"))) void glava_abort_builtin (void) { exit(abort_status); }
 __attribute__((noreturn, visibility("default"))) void (*glava_return)     (void) = glava_return_builtin;
 __attribute__((noreturn, visibility("default"))) void (*glava_abort)      (void) = glava_abort_builtin;
+__attribute__((noreturn)) void glava_config_abort(void) {
+    abort_status = GLAVA_EXIT_CONFIG;
+    glava_abort();
+}
 
 /* Copy installed shaders/configuration from the installed location
    (usually /etc/xdg). Modules (folders) will be linked instead of
@@ -466,7 +472,7 @@ void glava_entry(int argc, char** argv, glava_handle* ret) {
                 /* Same as -r 'setsource "SOURCE"', in command-line order with the other requests */
                 if (strpbrk(optarg, "\"\n")) {
                     fprintf(stderr, "Error: --source cannot contain '\"' or a newline\n");
-                    glava_abort();
+                    glava_config_abort();
                 }
                 size_t sz = strlen(optarg) + sizeof("setsource \"\"");
                 char* req = malloc(sz);
@@ -484,7 +490,7 @@ void glava_entry(int argc, char** argv, glava_handle* ret) {
                     ok = isalnum((unsigned char) optarg[c]) || optarg[c] == '_';
                 if (!ok) {
                     fprintf(stderr, "Error: --define needs NAME=VALUE with NAME an identifier: \"%s\"\n", optarg);
-                    glava_abort();
+                    glava_config_abort();
                 }
                 /* a repeated NAME takes the last value, like the rest of the command line */
                 size_t d;
@@ -501,7 +507,7 @@ void glava_entry(int argc, char** argv, glava_handle* ret) {
                 append_buf(defines, &defines_sz, ((struct glsl_define) { .name = name, .value = eq + 1 }));
                 break;
             }
-            case '?': glava_abort(); break;
+            case '?': glava_config_abort(); break;
             case 'V':
                 puts(GLAVA_VERSION_STRING);
                 glava_return();
@@ -509,7 +515,7 @@ void glava_entry(int argc, char** argv, glava_handle* ret) {
             case OPT_COLOR:
                 if (!cli_parse_color(optarg, &color_mode)) {
                     fprintf(stderr, "Error: invalid --color value \"%s\" (auto, always or never)\n", optarg);
-                    glava_abort();
+                    glava_config_abort();
                 }
                 break;
             case OPT_LIST:       list_kind       = optarg; break;
@@ -521,7 +527,7 @@ void glava_entry(int argc, char** argv, glava_handle* ret) {
                 if (!optarg[0]) {
                     /* an empty path would name the root directory */
                     fprintf(stderr, "--config-dir needs a directory (got an empty one)\n");
-                    exit(EXIT_FAILURE);
+                    exit(GLAVA_EXIT_CONFIG);
                 }
                 user_path = optarg;
                 break;
@@ -550,7 +556,7 @@ void glava_entry(int argc, char** argv, glava_handle* ret) {
                 if (*parsed_name == '\0') {
                     fprintf(stderr, "Error: invalid pipe binding name: \"%s\"\n"
                             "Zero length names are not permitted.\n", parsed_name);
-                    glava_abort();
+                    glava_config_abort();
                 }
                 for (char* c = parsed_name; *c != '\0'; ++c) {
                     switch (*c) {
@@ -558,7 +564,7 @@ void glava_entry(int argc, char** argv, glava_handle* ret) {
                             if (c == parsed_name) {
                                 fprintf(stderr, "Error: invalid pipe binding name: \"%s\" ('%c')\n"
                                         "Valid names may not start with a number.\n", parsed_name, *c);
-                                glava_abort();
+                                glava_config_abort();
                             }
                         case 'a' ... 'z':
                         case 'A' ... 'Z':
@@ -567,13 +573,13 @@ void glava_entry(int argc, char** argv, glava_handle* ret) {
                             fprintf(stderr, "Error: invalid pipe binding name: \"%s\" ('%c')\n"
                                     "Valid names may only contain [a..z], [A..Z], [0..9] "
                                     "and '_' characters.\n", parsed_name, *c);
-                            glava_abort();
+                            glava_config_abort();
                     }
                 }
                 for (size_t t = 0; t < binds_sz; ++t) {
                     if (!strcmp(binds[t].name, parsed_name)) {
                         fprintf(stderr, "Error: attempted to re-bind pipe argument: \"%s\"\n", parsed_name);
-                        glava_abort();
+                        glava_config_abort();
                     }
                 }
                 int type = -1;
@@ -591,7 +597,7 @@ void glava_entry(int argc, char** argv, glava_handle* ret) {
                 }
                 if (type == -1) {
                     fprintf(stderr, "Error: Unsupported `--pipe` GLSL type: \"%s\"\n", parsed_type);
-                    glava_abort();
+                    glava_config_abort();
                 }
                 struct rd_bind bd = {
                     .name  = parsed_name,
@@ -618,13 +624,13 @@ void glava_entry(int argc, char** argv, glava_handle* ret) {
                 }
                 if (stdin_type == -1) {
                     fprintf(stderr, "Error: Unsupported `--stdin` GLSL type: \"%s\"\n", optarg);
-                    glava_abort();
+                    glava_config_abort();
                 }
                 break;
             }
             conflict_error:
                 fprintf(stderr, "Error: cannot use `--pipe` and `--stdin` together\n");
-                glava_abort();
+                glava_config_abort();
                 #ifdef GLAVA_DEBUG
             case 'T': {
                 entry = "test_rc.glsl";
@@ -645,7 +651,7 @@ void glava_entry(int argc, char** argv, glava_handle* ret) {
         else if (argv[optind][0] != '-')
             fprintf(stderr, ": a module is chosen with -m %s", argv[optind]);
         fprintf(stderr, "\nSee 'glava --help'.\n");
-        exit(EXIT_FAILURE);
+        exit(GLAVA_EXIT_CONFIG);
     }
 
     /* Informational options run after parsing, so --color applies wherever it appears */
@@ -662,7 +668,7 @@ void glava_entry(int argc, char** argv, glava_handle* ret) {
             for (size_t t = 0; cli_list_kinds[t]; ++t)
                 fprintf(stderr, "%s%s", t ? ", " : "", cli_list_kinds[t]);
             fprintf(stderr, ")\n");
-            glava_abort();
+            glava_config_abort();
         }
         glava_return();
     }
@@ -670,7 +676,7 @@ void glava_entry(int argc, char** argv, glava_handle* ret) {
         if (!cli_completion(stdout, completion_shell)) {
             fprintf(stderr, "Error: unknown --completion shell \"%s\" (zsh, bash or fish)\n",
                     completion_shell);
-            glava_abort();
+            glava_config_abort();
         }
         glava_return();
     }
@@ -710,7 +716,7 @@ void glava_entry(int argc, char** argv, glava_handle* ret) {
 
     if (!impl) {
         fprintf(stderr, "The specified audio backend (\"%s\") is not available.\n", audio_impl_name);
-        glava_abort();
+        glava_config_abort();
     }
 
     /* --print-window: standard output carries only window ids. The ids get their own descriptor and
@@ -746,7 +752,7 @@ instantiate: {}
         free_search_path(system_shader_paths);
         if (failures > 0) {
             fprintf(stderr, "Error: %d shader%s failed to compile\n", failures, failures == 1 ? "" : "s");
-            exit(EXIT_FAILURE);
+            exit(GLAVA_EXIT_CONFIG);
         }
         if (verbose) printf("check: ok\n");
         exit(EXIT_SUCCESS);

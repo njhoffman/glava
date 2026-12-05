@@ -617,8 +617,20 @@ Reload the configuration and shaders.
 .BR SIGINT ", " SIGTERM
 Close the window and exit.
 .SH EXIT STATUS
-0 on success, 1 on errors (bad arguments, shader compile failures, missing
-modules or audio sources).
+.TP
+.B 0
+Success.
+.TP
+.B 1
+A failure that may pass on another try: no X display, no audio server,
+no usable GLX visual or context, a file that could not be written.
+.TP
+.B 2
+An error in what glava was told to do: an unknown or malformed option,
+a bad request or request value, a module, entry or include file that
+does not exist, a shader that does not compile (\fB\-\-check\fR too).
+Running the same command again fails the same way, so a supervisor
+should report it rather than restart glava.
 .SH EXAMPLES
 .TP
 .B glava \-d

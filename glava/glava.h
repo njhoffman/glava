@@ -15,6 +15,11 @@ struct glava_renderer;
 
 typedef struct glava_renderer* volatile glava_handle;
 extern __attribute__((noreturn, visibility("default"))) void (*glava_abort)            (void);
+/* Exit status for an error in what glava was told to do (options, requests, shaders, files named): run
+   again unchanged, it fails the same way. Other failures (no display, no audio server) exit 1 and may pass. */
+#define GLAVA_EXIT_CONFIG 2
+/* glava_abort, exiting with GLAVA_EXIT_CONFIG when glava_abort is the default */
+extern __attribute__((noreturn)) void glava_config_abort(void);
 extern __attribute__((noreturn, visibility("default"))) void (*glava_return)           (void);
 __attribute__((visibility("default")))           void glava_assign_external_ctx (void* ctx);
 __attribute__((visibility("default")))           void glava_entry               (int argc, char** argv, glava_handle* ret);
