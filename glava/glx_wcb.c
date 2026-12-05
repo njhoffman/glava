@@ -232,7 +232,7 @@ static void init(void) {
 
     void* hgl = NULL;
     for(size_t i = 0; i < (sizeof(dl_names) / sizeof(dl_names[0])) && hgl == NULL; ++i)
-        hgl = dlopen(dl_names[1], RTLD_LAZY);
+        hgl = dlopen(dl_names[i], RTLD_LAZY);
 
     if (!hgl) {
         fprintf(stderr, "Failed to load GLX functions (libGL and libGLX do not exist!)\n");

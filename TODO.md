@@ -122,10 +122,11 @@ Reviewed: 2026-12-05
     packages, which build upstream 1.6.3. A PKGBUILD (AUR glava-njhoffman-git) and a tag-triggered workflow publishing a
     `meson dist` tarball. Check packager defaults: `strip=true` empties makepkg's -debug split, and `obs` as an auto
     feature becomes required under arch-meson's `--auto-features=enabled` (both suspected, not run).
-- [ ] **libGL is loaded as libGL.so only, never libGL.so.1.** (p1) [bug] (added 2026-12-05) `glx_wcb.c:235`
+- [x] **libGL is loaded as libGL.so only, never libGL.so.1.** (p1) [bug] (added 2026-12-05) (done 2026-12-05 02:26) `glx_wcb.c:235`
     `dlopen(dl_names[1], ...)` ignores the loop index. The unversioned libGL.so link ships only in -dev packages on
     Debian/Ubuntu, so an install without them aborts "Failed to load GLX functions". Reproduced with a dlopen shim.
     Use `dl_names[i]` and try `libGL.so.1` first. (review 2026-12-05)
+    1.16.6: dlopen(dl_names[i]); render.bats checks the first lookup with LD_DEBUG=libs.
 - [ ] **libglava.so installs unversioned into the public libdir.** (p3) [chore] (added 2026-12-05) `meson.build:122-129, 263`
     No soversion, no .pc, a generic `glava.h` in includedir: distributions flag this. Install it privately
     (libdir/glava, the RUNPATH already exists) or give it a soversion. (review 2026-12-05)

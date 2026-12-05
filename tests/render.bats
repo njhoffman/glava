@@ -884,3 +884,13 @@ SH
     run xvfb "" bash "$SANDBOX/hide.sh"
     [[ $output == *"wrote in"* ]] || { echo "$output"; cat "$SANDBOX/glava.log"; return 1; }
 }
+
+@test "libGL is loaded as libGL.so.1, which runtime packages ship (libGL.so is in -dev packages)" {
+    # glibc's LD_DEBUG=libs names every library lookup
+    LD_DEBUG=libs run on_display timeout 30 "$GLAVA" "${AUDIO[@]}" --check
+    [ "$status" -eq 0 ] || { echo "$output"; return 1; }
+    local first
+    first=$(grep -oE 'find library=libGL\.so[.0-9]*' <<< "$output" | head -1)
+    [ -n "$first" ] || skip "no LD_DEBUG output (not glibc?)"
+    [ "$first" = "find library=libGL.so.1" ] || { echo "first lookup: $first"; return 1; }
+}
