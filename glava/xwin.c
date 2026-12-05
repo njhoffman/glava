@@ -96,7 +96,7 @@ void xwin_assign_icon_bmp(struct gl_wcb* wcb, void* impl, const char* path) {
     /* The first two elements represent the icon dimensions */
     off[0] = header->width;
     off[1] = header->height;
-    XChangeProperty(d, w, XInternAtom(d, "_NET_WM_ICON", true),
+    XChangeProperty(d, w, XInternAtom(d, "_NET_WM_ICON", false),
                     XA_CARDINAL, 32, PropModeReplace, (const unsigned char*) off, asz);
     free(off);
     close(fd);
@@ -152,14 +152,28 @@ Window* __attribute__ ((unused)) xwin_get_desktop_layer(struct gl_wcb* wcb) {
     return &desktop;
 }
 
+/* Wait for an EWMH window manager (glava may autostart before it), at most
+   GLAVA_WM_WAIT seconds (default 5; 0 skips the wait). Without a limit glava
+   hung forever where there is none: Xvfb, a bare X session, a non-EWMH WM. */
 void xwin_wait_for_wm(void) {
-    Display* d = XOpenDisplay(0);
+    double limit = 5;
+    const char* env = getenv("GLAVA_WM_WAIT");
+    if (env && *env) {
+        char* end;
+        double v = strtod(env, &end);
+        if (*end == '\0' && v >= 0) limit = v;
+    }
+    if (limit == 0) return;
+
+    Display* d = XOpenDisplay(NULL);
+    if (!d) return; /* the window backend reports the missing display */
 
     Atom check = None;
     bool exists = false;
     struct timespec tv = { .tv_sec = 0, .tv_nsec = 50 * 1000000 };
-    
-    do {
+    double waited = 0;
+
+    while (true) {
         if (check == None) {
             check = XInternAtom(d, "_NET_SUPPORTING_WM_CHECK", true);
         }
@@ -172,10 +186,16 @@ void xwin_wait_for_wm(void) {
                     break;
                 }
             }
-            XFree(props);
+            if (props) XFree(props);
         }
-        if (!exists) nanosleep(&tv, NULL);
-    } while (!exists);
+        if (exists || waited >= limit) break;
+        nanosleep(&tv, NULL);
+        waited += 0.05;
+    }
+
+    if (!exists)
+        fprintf(stderr, "no EWMH window manager after %gs, continuing without one "
+                "(GLAVA_WM_WAIT sets the wait)\n", limit);
 
     XCloseDisplay(d);
 }

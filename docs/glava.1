@@ -404,6 +404,11 @@ When set and non-empty, help is not colored (unless
 When set and non-empty, help is colored even when not on a terminal (unless
 .BR \-\-color=never ).
 .TP
+.B GLAVA_WM_WAIT
+Seconds to wait at startup for an EWMH window manager (default 5; 0 does not wait).
+GLava waits so that it can be started before the window manager; without one
+(a bare X session, Xvfb) it continues after the wait with a warning.
+.TP
 .BR GLAVA_BENCH_FRAMES ", " GLAVA_BENCH_WARMUP
 When
 .B GLAVA_BENCH_FRAMES
