@@ -124,9 +124,11 @@ assert_rendered() {
 }
 
 @test "-s is applied after rc.glsl and earlier requests" {
-    render -a fifo -r "setsource $SANDBOX/audio.fifo" -s "$SANDBOX/missing.fifo"
+    # a path that is not a FIFO fails at startup, so the error names the source glava used
+    : > "$SANDBOX/not-a.fifo"
+    render -a fifo -r "setsource $SANDBOX/audio.fifo" -s "$SANDBOX/not-a.fifo"
     [ "$status" -ne 0 ]
-    [[ $output == *"failed to open FIFO audio source \"$SANDBOX/missing.fifo\""* ]] || { echo "$output"; return 1; }
+    [[ $output == *"FIFO audio source \"$SANDBOX/not-a.fifo\" is not a FIFO"* ]] || { echo "$output"; return 1; }
 }
 
 @test "an unknown module is an error, not an empty window" {
