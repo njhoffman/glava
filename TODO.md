@@ -375,10 +375,11 @@ Reviewed: 2026-12-05
     After `#include "@bars.glsl"`, a following `#include "helper.glsl"` looks in the install path, not the module's
     directory (reproduced). Resolve into a local and pass it only to the child. (review 2026-12-05)
     1.16.6: the directory is resolved into a local and passed only to the child. render.bats.
-- [ ] **--copy-config skips symlinked files, and never repairs existing links.** (p2) [bug] (added 2026-12-05) `glava.c:250`, `:303`
+- [x] **--copy-config skips symlinked files, and never repairs existing links.** (p2) [bug] (added 2026-12-05) (done 2026-12-05 02:51) `glava.c:250`, `:303`
     A shader directory of symlinks (stow, Nix) copies nothing, exit 0 (DT_LNK). A dangling module link from an older
     install survives -C while -v prints it as created. stat() DT_LNK/DT_UNKNOWN entries; readlink and replace a
     differing link. Both reproduced. (review 2026-12-05)
+    1.16.6: links and unknown entries are stat()ed (followed); an existing module link with another target is replaced (-v says what it was), a real directory kept. cli.bats.
 - [x] **The GLX version check swaps major and minor and ignores failure.** (p2) [bug] (added 2026-12-05) (done 2026-12-05 02:36) `glx_wcb.c:446`
     GLX 1.2/1.3 pass the 1.4 check; without GLX it prints uninitialized numbers ("0.-1916231424 available",
     reproduced with -extension GLX). Pass (major, minor), report a missing GLX extension. (review 2026-12-05)

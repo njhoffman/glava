@@ -342,3 +342,23 @@ make_xdg_module() {
     [ "$status" -eq 0 ] || { echo "$output"; return 1; }
     [ "$(stat -c %a "$SANDBOX/c022/rc.glsl")" = 644 ] || { stat -c '%a %n' "$SANDBOX/c022/rc.glsl"; return 1; }
 }
+
+@test "--copy-config copies through a shader directory of links and replaces a stale module link" {
+    [ "$STANDALONE" = 1 ] || skip "copies from the source tree's shaders (standalone builds)"
+    # standalone builds copy ../shaders/glava, relative to the working directory: make it all links (stow, Nix)
+    mkdir -p "$SANDBOX/tree/run" "$SANDBOX/tree/shaders/glava" "$SANDBOX/dest/radial"
+    local f
+    for f in "$SRCDIR"/shaders/glava/*; do ln -s "$f" "$SANDBOX/tree/shaders/glava/"; done
+    ln -s /nonexistent/bars "$SANDBOX/dest/bars"   # left by an older install
+    cd "$SANDBOX/tree/run"
+    run "$GLAVA" -v --config-dir "$SANDBOX/dest" --copy-config
+    [ "$status" -eq 0 ] || { echo "$output"; return 1; }
+    [ -f "$SANDBOX/dest/rc.glsl" ] && [ ! -L "$SANDBOX/dest/rc.glsl" ] || { ls -l "$SANDBOX/dest"; return 1; }
+    [ -f "$SANDBOX/dest/bars/1.frag" ] || { echo "bars still dangles: $(readlink "$SANDBOX/dest/bars")"; return 1; }
+    [[ $output == *"(was '/nonexistent/bars')"* ]] || { echo "$output"; return 1; }
+    # a directory of the user's own is kept
+    [ -d "$SANDBOX/dest/radial" ] && [ ! -L "$SANDBOX/dest/radial" ] || { ls -l "$SANDBOX/dest"; return 1; }
+    # a second copy leaves the links as they are, quietly
+    run "$GLAVA" -v --config-dir "$SANDBOX/dest" --copy-config
+    [ "$status" -eq 0 ] && [[ $output != *symlink* ]] || { echo "$output"; return 1; }
+}

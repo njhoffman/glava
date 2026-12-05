@@ -7,6 +7,7 @@ Upstream releases up to `v1.6.3` (plus 90 later upstream commits, through `6fc0e
 ## [Unreleased]
 
 ### Fixed
+- `--copy-config` copies from a shader directory made of links (stow, Nix), which copied nothing, and replaces a module link left by an older install instead of keeping it dangling.
 - An `#include` with `@` or `:` no longer changes where the rest of the file's includes are looked up: a plain `#include` after `#include "@bars.glsl"` looked in the install path instead of next to the file.
 - Directives in a `/* */` comment are commented out: commenting out a block of `#request` lines used to leave them running.
 - A `set` request given with `-r` wins over the module's shader files too: `-r 'setavgframes 5'` used to lose to `smooth_parameters.glsl`, which is read after it.

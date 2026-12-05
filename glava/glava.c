@@ -247,11 +247,12 @@ static void copy_cfg(const char* path, const char* dest, bool verbose) {
         snprintf(p, pl, "%s/%s", path, d->d_name);
         snprintf(f, fl, "%s/%s", dest, d->d_name);
         
-        if (d->d_type != DT_UNKNOWN) /* don't bother with stat if we already have the type */
-            type = d->d_type == DT_REG ? 1 : (d->d_type == DT_DIR ? 2 : 0);
-        else {
+        if (d->d_type == DT_REG || d->d_type == DT_DIR) /* don't bother with stat if we already have the type */
+            type = d->d_type == DT_REG ? 1 : 2;
+        else if (d->d_type == DT_UNKNOWN || d->d_type == DT_LNK) {
+            /* stat follows links: a shader directory made of links (stow, Nix) copies what they point to */
             struct stat st;
-            if (lstat(p, &st)) {
+            if (stat(p, &st)) {
                 fprintf(stderr, "failed to stat '%s': %s\n", p, strerror(errno));
             } else
                 type = S_ISREG(st.st_mode) ? 1 : (S_ISDIR(st.st_mode) ? 2 : 0);
@@ -301,10 +302,27 @@ static void copy_cfg(const char* path, const char* dest, bool verbose) {
                     snprintf(target, sizeof(target), "%s/%s", cwd, p);
                 else
                     snprintf(target, sizeof(target), "%s", p);
-                if (symlink(target, f) && errno != EEXIST)
+                if (!symlink(target, f)) {
+                    if (verbose)
+                        printf("symlink '%s' -> '%s'\n", target, f);
+                } else if (errno != EEXIST) {
                     fprintf(stderr, "failed to symlink '%s' -> '%s': %s\n", target, f, strerror(errno));
-                else if (verbose)
-                    printf("symlink '%s' -> '%s'\n", target, f);
+                } else {
+                    /* A link from an older copy (an install since moved or removed) is replaced; a
+                       directory of the user's own (a module copied to edit) is kept */
+                    char old[PATH_MAX + pl];
+                    ssize_t ol = readlink(f, old, sizeof(old) - 1);
+                    if (ol >= 0) {
+                        old[ol] = '\0';
+                        if (strcmp(old, target)) {
+                            if (unlink(f) || symlink(target, f))
+                                fprintf(stderr, "failed to replace symlink '%s' -> '%s': %s\n",
+                                        target, f, strerror(errno));
+                            else if (verbose)
+                                printf("symlink '%s' -> '%s' (was '%s')\n", target, f, old);
+                        }
+                    }
+                }
                 break;
             }
         }
