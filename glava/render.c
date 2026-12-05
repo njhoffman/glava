@@ -1262,11 +1262,29 @@ struct glava_renderer* rd_new(const char**    paths,        const char* entry,
                   if (wintitle && wintitle != wintitle_default) free((char*) wintitle);
                   wintitle = strdup((char*) args[0]); })                                   },
         { .name = "setbufsize", .fmt = "i",
-          .handler = RHANDLER(name, args, { r->bufsize_request = *(int*) args[0]; })       },
+          .handler = RHANDLER(name, args, {
+                  int v = *(int*) args[0];
+                  if (v < 16 || v > (1 << 20)) {
+                      fprintf(stderr, "Invalid buffer size: %d (16 to %d samples)\n", v, 1 << 20);
+                      glava_abort();
+                  }
+                  r->bufsize_request = (size_t) v; })                                       },
         { .name = "setbufscale", .fmt = "i",
-          .handler = RHANDLER(name, args, { gl->bufscale = *(int*) args[0]; })             },
+          .handler = RHANDLER(name, args, {
+                  int v = *(int*) args[0];
+                  if (v < 1) {
+                      fprintf(stderr, "Invalid buffer scale: %d (1 or more)\n", v);
+                      glava_abort();
+                  }
+                  gl->bufscale = (size_t) v; })                                             },
         { .name = "setsamplerate", .fmt = "i",
-          .handler = RHANDLER(name, args, { r->rate_request = *(int*) args[0]; })          },
+          .handler = RHANDLER(name, args, {
+                  int v = *(int*) args[0];
+                  if (v < 1000 || v > 384000) {
+                      fprintf(stderr, "Invalid sample rate: %d (1000 to 384000 Hz)\n", v);
+                      glava_abort();
+                  }
+                  r->rate_request = (size_t) v; })                                          },
         { .name = "setlatency", .fmt = "i",
           .handler = RHANDLER(name, args, {
                   int ms = *(int*) args[0];
@@ -1276,12 +1294,25 @@ struct glava_renderer* rd_new(const char**    paths,        const char* entry,
                   }
                   r->latency_request = ms; })                                              },
         { .name = "setsamplesize", .fmt = "i",
-          .handler = RHANDLER(name, args, { r->samplesize_request = *(int*) args[0]; })    },
+          .handler = RHANDLER(name, args, {
+                  /* bytes of one read: stereo frames of 4 bytes (s16 FIFO; the PulseAudio backend
+                     reads floats, sizing its frames from the same count) */
+                  int v = *(int*) args[0];
+                  if (v < 4 || v % 4 != 0) {
+                      fprintf(stderr, "Invalid sample size: %d (a positive multiple of 4)\n", v);
+                      glava_abort();
+                  }
+                  r->samplesize_request = (size_t) v; })                                    },
         { .name = "setaccelfft", .fmt = "b",
           .handler = RHANDLER(name, args, { gl->accel_fft = *(bool*) args[0]; })           },
         { .name = "setavgframes", .fmt = "i",
           .handler = RHANDLER(name, args, {
-                  if (!loading_smooth_pass) gl->avg_frames = *(int*) args[0]; })           },
+                  int v = *(int*) args[0];
+                  if (v < 1) {
+                      fprintf(stderr, "Invalid averaging frames: %d (1 or more)\n", v);
+                      glava_abort();
+                  }
+                  if (!loading_smooth_pass) gl->avg_frames = (size_t) v; })                 },
         { .name = "setavgwindow", .fmt = "b",
           .handler = RHANDLER(name, args, {
                   if (!loading_smooth_pass) gl->avg_window = *(bool*) args[0]; })          },
@@ -1802,6 +1833,18 @@ struct glava_renderer* rd_new(const char**    paths,        const char* entry,
 
     /* Compile averaging shader */
     
+    /* One read (samplesize / 4 frames) must fit in the buffer; the audio backends shift it in */
+    if (r->samplesize_request / 4 > r->bufsize_request) {
+        fprintf(stderr, "Invalid sample size: %zu bytes is %zu frames, more than setbufsize (%zu)\n",
+                r->samplesize_request, r->samplesize_request / 4, r->bufsize_request);
+        glava_abort();
+    }
+    if (gl->bufscale > r->bufsize_request) {
+        fprintf(stderr, "Invalid buffer scale: %zu is more than setbufsize (%zu)\n",
+                gl->bufscale, r->bufsize_request);
+        glava_abort();
+    }
+
     /* target seconds per update */
     gl->target_spu = (float) (r->samplesize_request / 4) / (float) r->rate_request;
     

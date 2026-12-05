@@ -90,12 +90,14 @@ Reviewed: 2026-12-04
     Document `ninja -C build uninstall` (meson provides it) instead of a custom script.
     Done: README documents it, `just uninstall` runs it for the ~/.local install; checked against a scratch prefix
     (54 files in 26 directories installed, none left).
-- [ ] **An installed glava outside /usr and /usr/local cannot start.** (p1) [bug] no runtime path to libglava.so
+- [x] **An installed glava outside /usr and /usr/local cannot start.** (p1) [bug] no runtime path to libglava.so
     The installed binary has no RUNPATH and libglava.so goes to `<prefix>/lib/x86_64-linux-gnu`, which the loader
     searches only under /usr and /usr/local: `just install` into ~/.local (or any own prefix) fails with "libglava.so:
     cannot open shared object file". `just release` hides it (a symlink into the build tree, RUNPATH `$ORIGIN`).
     Set `install_rpath` to prefix/libdir on the executable and the OBS plugin when libdir is not a system one, or link
     the CLI statically. Verified with `meson install` to a scratch prefix (`readelf -d`: no RUNPATH).
+    1.16.1: install_rpath prefix/libdir on glava and the OBS plugin unless the prefix is /usr; a scratch-prefix install
+    runs without LD_LIBRARY_PATH, a /usr install has no RUNPATH.
     Found by a review of the fork's changes at 2146189 (2026-12-04); line numbers are that commit's.
 - [ ] **Install directories ignore --prefix.** (p2) [bug] `meson_options.txt` defaults are absolute paths
     `shader_install_dir` '/etc/xdg', `resource_install_dir` '/usr/share/glava', `lua_install_dir` '/usr/share' and
@@ -205,13 +207,16 @@ Reviewed: 2026-12-04
     1.12.0: `setidle SECONDS` (default 3) pauses rendering once the samples stay below -80 dBFS; redraws only on
     resize, move, expose, wallpaper change or `--pipe` input. Silent FIFO on NVIDIA: 14% -> 0% CPU (bars, radial).
     The sample rate is left alone: it sets the frequency range shown, not idle cost.
-- [ ] **setbufsize and setsamplesize are not range checked.** (p1) [bug] `render.c:1265`, `:1279`; `fifo.c:41`; `pulse_input.c:158`
+- [x] **setbufsize and setsamplesize are not range checked.** (p1) [bug] `render.c:1265`, `:1279`; `fifo.c:41`; `pulse_input.c:158`
     `-r 'setsamplesize 65536'` (16384 frames over a 4096 buffer) segfaults once FIFO data flows (`size_t keep =
     audio_buf_sz - frames` underflows); `-r 'setbufsize 128'` segfaults in rd_update. A samplesize of 0 is a zero-length
     VLA and a read of 0 taken as EOF (spins); one not a multiple of 4 likely swaps L/R every update. Validate in the
     handlers (samplesize > 0, multiple of 4, samplesize/4 <= bufsize); better, give the request table min, max and
     multiple-of rules and check every integer request against it in one place (setframerate, setavgframes, setbufscale).
     Both segfaults reproduced (exit 139). Found by a review of the fork's changes at 2146189 (2026-12-04); line numbers are that commit's.
+    1.16.1: checked in the handlers (bufsize 16..2^20, samplesize a positive multiple of 4, samplerate 1000..384000,
+    avgframes and bufscale >= 1) and, after the config, samplesize/4 <= bufsize and bufscale <= bufsize. Not yet a
+    table-driven check for every integer request.
 - [ ] **A fast --pipe writer hangs the render loop.** (p2) [bug] `render.c:2071`
     The drain loop runs until the fd is empty; a writer that keeps the pipe full (`yes 'fg = #ffffff' | glava --pipe=fg`)
     means no frame is ever drawn and `alive` never checked: a black window at 99% CPU that SIGTERM does not stop. Give a

@@ -418,10 +418,12 @@ means
 .BR /tmp/mpd.fifo ).
 .TP
 .BI "setsamplerate " hz
-PulseAudio sample rate (default 22050).
+PulseAudio sample rate (default 22050; 1000 to 384000).
 .TP
 .BI "setsamplesize " samples
 Samples per read; sets the update rate (1024 at 22050 Hz gives about 86 UPS).
+A positive multiple of 4, and at most four times
+.BR setbufsize .
 .TP
 .BI "setlatency " ms
 PulseAudio capture fragment (0 to 2000). The default 0 asks for one read at a
@@ -431,7 +433,8 @@ cost of audio arriving in larger bursts. Replaces
 .BR PULSE_LATENCY_MSEC .
 .TP
 .BI "setbufsize " samples
-Audio buffer size used for processing; larger adds "gravity" and costs FFT time.
+Audio buffer size used for processing; larger adds "gravity" and costs FFT time
+(16 to 1048576).
 .TP
 .BI "setbufscale " scale
 Deprecated: shrink the buffer before processing.

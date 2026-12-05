@@ -610,3 +610,22 @@ SH
     run xvfb "" timeout 20 "$GLAVA" "${AUDIO[@]}" --check -r 'setreference -1'
     [ "$status" -eq 1 ] && [[ $output == *"Invalid reference height: -1"* ]] || { echo "$status: $output"; return 1; }
 }
+
+@test "audio sizes are range checked instead of crashing (setsamplesize, setbufsize, ...)" {
+    local req want
+    # each was a segfault, a division by zero or a busy loop once audio flowed
+    while IFS='|' read -r req want; do
+        run xvfb "" timeout 20 "$GLAVA" "${AUDIO[@]}" --check -r "$req"
+        [ "$status" -eq 1 ] && [[ $output == *"$want"* ]] || { echo "$req: $status: $output"; return 1; }
+    done <<'REQ'
+setsamplesize 65536|Invalid sample size: 65536 bytes is 16384 frames, more than setbufsize (4096)
+setbufsize 128|more than setbufsize (128)
+setsamplesize 0|Invalid sample size: 0
+setsamplesize 1022|Invalid sample size: 1022
+setsamplerate 0|Invalid sample rate: 0
+setavgframes 0|Invalid averaging frames: 0
+setbufscale 0|Invalid buffer scale: 0
+REQ
+    run xvfb "" timeout 20 "$GLAVA" "${AUDIO[@]}" --check -r 'setbufsize 1024' -r 'setsamplesize 4096'
+    [ "$status" -eq 0 ] || { echo "a read as large as the buffer: $status: $output"; return 1; }
+}
