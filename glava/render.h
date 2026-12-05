@@ -71,6 +71,11 @@ int              rd_check_failures (struct glava_renderer*);
 bool             rd_update         (struct glava_renderer*, float* lb, float* rb,
                                     size_t bsz, bool modified);
 void             rd_destroy        (struct glava_renderer*);
+/* A reload keeps the --pipe values: save them before rd_destroy, give them to the new renderer
+   (same bindings) after rd_new. rd_restore_pipe frees the saved values; NULL is ignored. */
+struct rd_pipe_state;
+struct rd_pipe_state* rd_save_pipe (struct glava_renderer*);
+void             rd_restore_pipe   (struct glava_renderer*, struct rd_pipe_state*);
 void             rd_time           (struct glava_renderer*);
 void*            rd_get_impl_window(struct glava_renderer*);
 struct gl_wcb*   rd_get_wcb        (struct glava_renderer*);

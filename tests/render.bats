@@ -803,3 +803,37 @@ SH
     [[ $line == *'"complete": false'* && $line == *'"wall_s": 0.000000'* && $line == *'"cpu_pct": 0.00'* ]] \
         || { echo "$line"; return 1; }
 }
+
+@test "a SIGUSR1 reload keeps the --pipe values sent before it" {
+    [ "$DISPLAY_MODE" = xvfb ] || skip "measures pixels on its own Xvfb display"
+    command -v xwd >/dev/null && command -v convert >/dev/null && python3 -c 'import PIL' 2>/dev/null \
+        || skip "needs xwd, ImageMagick and python3 PIL"
+    pipe_module
+    mkfifo "$SANDBOX/stdin.fifo"
+    # fg is sent once, before the reload, and the writer stays open without sending again (as backdrop does)
+    cat > "$SANDBOX/reload_pipe.sh" <<SH
+(sleep 1; printf 'fg = #ffffff\n'; sleep 8) > "$SANDBOX/stdin.fifo" &
+# not under timeout(1): it dies on SIGUSR1 and would orphan glava
+GLAVA_WM_WAIT=0 "$GLAVA" -a fifo -s "$SANDBOX/audio.fifo" -r 'setgeometry 0 0 200 150' -r 'setidle 0' \
+    -m pipe2 --pipe=fg < "$SANDBOX/stdin.fifo" > "$SANDBOX/glava.log" 2>&1 &
+pid=\$!
+sleep 2.5
+kill -USR1 \$pid
+sleep 3
+xwd -root -silent | convert xwd:- "$SANDBOX/shot.png"
+kill -TERM \$pid
+for _ in \$(seq 50); do kill -0 \$pid 2>/dev/null || break; sleep 0.1; done
+kill -KILL \$pid 2>/dev/null
+wait \$pid
+SH
+    xvfb-run -a -s "-screen 0 320x240x24" bash "$SANDBOX/reload_pipe.sh" > /dev/null 2>&1
+    [ -f "$SANDBOX/shot.png" ] || { cat "$SANDBOX/glava.log"; return 1; }
+    grep -q "reloading" "$SANDBOX/glava.log" || { echo "no reload:"; cat "$SANDBOX/glava.log"; return 1; }
+    run python3 -I - "$SANDBOX/shot.png" <<'PY'
+import sys
+from PIL import Image
+im = Image.open(sys.argv[1]).convert("L").crop((10, 10, 190, 140))
+print(sum(im.tobytes()) // (im.width * im.height))
+PY
+    (( output > 200 )) || { echo "brightness $output after the reload; glava: $(cat "$SANDBOX/glava.log")"; return 1; }
+}

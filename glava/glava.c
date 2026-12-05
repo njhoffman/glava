@@ -688,9 +688,12 @@ void glava_entry(int argc, char** argv, glava_handle* ret) {
         } else if (fd >= 0) close(fd);
     }
 
+    struct rd_pipe_state* pipe_state = NULL; /* --pipe values carried over a reload */
 instantiate: {}
     glava_renderer* rd = rd_new(system_shader_paths, entry, (const char**) requests,
                     backend, binds, stdin_type, desktop, verbose, test, check, defines);
+    rd_restore_pipe(rd, pipe_state);
+    pipe_state = NULL;
 
     if (check) {
         /* --check: the config resolved and every shader was compiled offscreen; each error is printed */
@@ -883,8 +886,10 @@ instantiate: {}
     /* Destroying the renderer closes GLava's last X connection, and a server that resets when its last
        client leaves (Xvfb, a bare Xorg) would be resetting when the new renderer connects */
     bool reloading = __atomic_exchange_n(&reload, false, __ATOMIC_SEQ_CST);
-    if (reloading)
+    if (reloading) {
         xwin_hold_display();
+        pipe_state = rd_save_pipe(rd);
+    }
     rd_destroy(rd);
     if (reloading)
         goto instantiate;

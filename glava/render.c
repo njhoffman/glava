@@ -208,6 +208,7 @@ struct gl_data {
         } v;
     }* pipe_values;
     size_t pipe_values_sz;
+    bool pipe_restored; /* values carried over a reload: upload them on the first frame */
     GLuint bg_prog, bg_utex, bg_screen;
     bool bg_setup;
     GLuint sm_utex, sm_usz, sm_uw,
@@ -2206,7 +2207,9 @@ bool rd_update(struct glava_renderer* r, float* lb, float* rb, size_t bsz, bool 
     if (!pipe_eof && (gl->stdin_type != STDIN_TYPE_NONE || gl->binds[0].name != NULL)) {
         int c;
         
-        for (size_t p = 0; p < gl->pipe_values_sz; ++p)
+        if (gl->pipe_restored)
+            gl->pipe_restored = false; /* not uploaded yet */
+        else for (size_t p = 0; p < gl->pipe_values_sz; ++p)
             gl->pipe_values[p].dirty = false; /* uploaded to every stage last frame */
         
         bool may_read = true;
@@ -2802,4 +2805,34 @@ void rd_destroy(struct glava_renderer* r) {
     if (r->audio_source_request)
         free(r->audio_source_request);
     free(r);
+}
+
+struct rd_pipe_state {
+    size_t sz;
+    struct pipe_value values[];
+};
+
+struct rd_pipe_state* rd_save_pipe(struct glava_renderer* r) {
+    struct gl_data* gl = r->gl;
+    if (!gl->pipe_values) return NULL;
+    struct rd_pipe_state* st = malloc(sizeof(*st) + gl->pipe_values_sz * sizeof(struct pipe_value));
+    if (!st) return NULL;
+    st->sz = gl->pipe_values_sz;
+    memcpy(st->values, gl->pipe_values, st->sz * sizeof(struct pipe_value));
+    return st;
+}
+
+void rd_restore_pipe(struct glava_renderer* r, struct rd_pipe_state* st) {
+    if (!st) return;
+    struct gl_data* gl = r->gl;
+    if (gl->pipe_values && gl->pipe_values_sz == st->sz) {
+        for (size_t p = 0; p < st->sz; ++p) {
+            if (st->values[p].type == STDIN_TYPE_NONE)
+                continue; /* never sent: the stages keep their default */
+            gl->pipe_values[p] = st->values[p];
+            gl->pipe_values[p].dirty = true;
+            gl->pipe_restored = true;
+        }
+    }
+    free(st);
 }

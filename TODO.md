@@ -276,11 +276,15 @@ Reviewed: 2026-12-04
     The hide branch (and the fullscreen pause before it) returns before the stdin parse, so the writer's pipe fills
     (backdrop's `palette.source: cycle` writes every 250 ms: about 64 KB in a few minutes, then its writes block) and
     every stale line is applied in one frame when sound returns. Drain and parse without drawing on those paths.
-- [ ] **A reload drops the piped values.** (p3) [bug] (added 2026-12-04) `render.c:2669`, `glava.c:805` (`goto instantiate`)
+- [x] **A reload drops the piped values.** (p3) [bug] (added 2026-12-04) (done 2026-12-05 01:22) `render.c:2669`, `glava.c:805` (`goto instantiate`)
     rd_destroy frees `pipe_values`, so after SIGUSR1 the stages show their `@fg:default` until the writer sends again
     (backdrop sends only on change), while the parser's static state carries over. Keep the last value per binding
     across rd_new. Each reload also waits for the WM again (`xwin_wait_for_wm` in rd_new): 5 s per reload without an
     EWMH WM (suspected).
+    1.16.3: rd_save_pipe/rd_restore_pipe carry the values over rd_new; render.bats checks the color after a reload. The WM wait per reload is its own item now.
+- [ ] **Each reload may wait for the window manager again.** (p3) [bug] (added 2026-12-05) `xwin_wait_for_wm` in rd_new
+    Suspected from the reload path: without an EWMH WM, every SIGUSR1 reload would wait GLAVA_WM_WAIT (5 s) again.
+    Not verified. Check on Xvfb with GLAVA_WM_WAIT unset; if so, wait only before the first renderer.
 - [x] **env_*.glsl path buffer sized for the wrong directory.** (p3) [bug] (added 2026-12-04) (done 2026-12-05 01:07) `render.c:1428-1431`, `:1467`, `:1480`
     `bsz` comes from the entry directory's length, but :1467 writes the defaults directory: a short `--config-dir`
     truncates "/etc/xdg/glava/env_i3.glsl", the open fails, and the env_default fallback (:1480) looks only in the entry
