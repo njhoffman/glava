@@ -7,6 +7,7 @@ Upstream releases up to `v1.6.3` (plus 90 later upstream commits, through `6fc0e
 ## [Unreleased]
 
 ### Fixed
+- A module directory without `1.frag` is an error instead of an empty window, a stage file past a gap in the numbering gets a warning naming the missing stage, and stage files may be symlinks.
 - Shader directives match their whole name (`#req` was taken for `#request`), a lone `#` line is accepted as in GLSL, and errors in a directive name its own line instead of the next.
 - A request's number has to be a number: `setframerate sixty` (which meant unlimited) and `setbufsize 12abc` are errors that name the request and the value.
 - `setfullscreencheck` no longer silences every X error for the rest of the run: it ignores errors only from its own reads of the active window.

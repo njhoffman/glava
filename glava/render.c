@@ -1711,7 +1711,7 @@ struct glava_renderer* rd_new(const char**    paths,        const char* entry,
         
                 dir = opendir(shaders);
                 while ((d = readdir(dir)) != NULL) {
-                    if (d->d_type == DT_REG || d->d_type == DT_UNKNOWN) {
+                    if (d->d_type == DT_REG || d->d_type == DT_UNKNOWN || d->d_type == DT_LNK) {
                         snprintf(buf, sizeof(buf), "%d." SHADER_EXT_FRAG, (int) idx);
                         if (!strcmp(buf, d->d_name)) {
                             if (verbose) printf("found GLSL stage: '%s'\n", d->d_name);
@@ -1723,6 +1723,24 @@ struct glava_renderer* rd_new(const char**    paths,        const char* entry,
                 closedir(dir);
                 ++idx;
             } while (found);
+
+            if (count == 0) {
+                fprintf(stderr, "Error: module directory '%s' has no 1." SHADER_EXT_FRAG
+                        " (its stages are 1." SHADER_EXT_FRAG ", 2." SHADER_EXT_FRAG ", ...)\n", shaders);
+                glava_abort();
+            }
+            /* stages count up from 1 without a gap: one past it is never loaded */
+            dir = opendir(shaders);
+            while (dir && (d = readdir(dir)) != NULL) {
+                unsigned int n;
+                int end = 0;
+                if (sscanf(d->d_name, "%u." SHADER_EXT_FRAG "%n", &n, &end) == 1
+                    && d->d_name[end] == '\0' && end > 0 && n > count + 1)
+                    fprintf(stderr, "Warning: '%s/%s' is not loaded: there is no %zu." SHADER_EXT_FRAG
+                            " (stages count up from 1." SHADER_EXT_FRAG " without gaps)\n",
+                            shaders, d->d_name, count + 1);
+            }
+            if (dir) closedir(dir);
         
             stages = malloc(sizeof(struct gl_sfbo) * count);
 
@@ -1737,7 +1755,7 @@ struct glava_renderer* rd_new(const char**    paths,        const char* entry,
             
                 dir = opendir(shaders);
                 while ((d = readdir(dir)) != NULL) {
-                    if (d->d_type == DT_REG || d->d_type == DT_UNKNOWN) {
+                    if (d->d_type == DT_REG || d->d_type == DT_UNKNOWN || d->d_type == DT_LNK) {
                         snprintf(buf, sizeof(buf), "%d." SHADER_EXT_FRAG, (int) idx);
                         if (!strcmp(buf, d->d_name)) {
                             if (verbose) printf("compiling: '%s'\n", d->d_name);

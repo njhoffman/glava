@@ -1093,3 +1093,20 @@ SH
     run on_display timeout 30 "$GLAVA" "${AUDIO[@]}" --check --config-dir "$conf"
     [[ $output == *"rc.glsl:3] unknown request type 'nosuchrequest'"* ]] || { echo "$output"; return 1; }
 }
+
+@test "a module without 1.frag is an error; a stage past a gap is named in a warning" {
+    local conf=$SANDBOX/stages
+    mkdir -p "$conf/empty" "$conf/gap"
+    cp "$SRCDIR/shaders/glava/bars.glsl" "$conf/empty.glsl"
+    cp "$SRCDIR/shaders/glava/bars.glsl" "$conf/gap.glsl"
+    cp "$SRCDIR/shaders/glava/bars/1.frag" "$SRCDIR/shaders/glava/bars/2.frag" "$conf/gap/"
+    sed -i 's/:bars\.glsl/:gap.glsl/' "$conf/gap/1.frag"
+    cp "$conf/gap/2.frag" "$conf/gap/4.frag"
+    echo '#request mod empty' > "$conf/rc.glsl"
+    run on_display timeout 30 "$GLAVA" "${AUDIO[@]}" --check --config-dir "$conf"
+    [ "$status" -ne 0 ] && [[ $output == *"has no 1.frag"* ]] || { echo "$status: $output"; return 1; }
+    echo '#request mod gap' > "$conf/rc.glsl"
+    run on_display timeout 30 "$GLAVA" "${AUDIO[@]}" --check -v --config-dir "$conf"
+    [ "$status" -eq 0 ] && [[ $output == *"gap/4.frag' is not loaded: there is no 3.frag"* ]] \
+        || { echo "$status: $output"; return 1; }
+}

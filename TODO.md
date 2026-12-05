@@ -426,9 +426,10 @@ Reviewed: 2026-12-05
     `setbufsize abc` reports "Invalid buffer size: 0"; `setframerate sixty` silently becomes 0 (unlimited).
     Check the end pointer and report the raw text. Reproduced. (review 2026-12-05)
     1.16.7: integer and float arguments must parse whole (ints in int range); the error names the request and the value. cli.bats.
-- [ ] **A module without 1.frag passes --check and draws nothing.** (p3) [bug] (added 2026-12-05) `render.c:1680-1698`
+- [x] **A module without 1.frag passes --check and draws nothing.** (p3) [bug] (added 2026-12-05) (done 2026-12-05 03:31) `render.c:1680-1698`
     Stages are counted from 1.frag up: none gives 0 stages and "check: ok"; a gap drops the stages after it.
     Fail on 0, warn about stages past a gap. Reproduced. (review 2026-12-05)
+    1.16.7: no 1.frag is an error; a N.frag past a gap gets a warning naming the missing stage; stage files may be symlinks (DT_LNK). render.bats.
 - [ ] **circle's smoothing samples two neighbours twice.** (p3) [bug] (added 2026-12-05) `shaders/glava/circle/2.frag:16-23`
     a0 = a3 = (x+1, y), a4 = a7 = (x-1, y); the diagonals (x+1, y-1), (x-1, y+1) are never read, so the blur is
     lopsided. Inherited from upstream. (review 2026-12-05)
