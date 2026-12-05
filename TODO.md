@@ -131,10 +131,11 @@ Reviewed: 2026-12-05
     No soversion, no .pc, a generic `glava.h` in includedir: distributions flag this. Install it privately
     (libdir/glava, the RUNPATH already exists) or give it a soversion. (review 2026-12-05)
     1.19.0: private (decided 2026-12-05): libdir/glava, RUNPATH there for every prefix (the binary and the OBS plugin), no glava.h; just release links lib/<triplet>/glava/libglava.so and removes the old link; ci.sh install checks nothing lands in the public libdir or includedir; provision's recipe removes the old libdir/libglava.so.
-- [ ] **glava-config is built nowhere in CI and has stale code.** (p3) [chore] (added 2026-12-05) `meson.build`, `glava-config/`
+- [x] **glava-config is built nowhere in CI and has stale code.** (p3) [chore] (added 2026-12-05) (done 2026-12-05 06:39) `meson.build`, `glava-config/`
     `run_command('find'...)` without `check:`, hard-coded `-I/usr/include/<lua>` instead of `dependency('lua-5.3')`,
     placeholder requests in `mappings.lua:9-21` (fakeident, ...), `main.lua:40-42` falls back to /home/.config/glava
     and ignores --config-dir and XDG_CONFIG_DIRS. (review 2026-12-05)
+    1.21.0: dropped (decided 2026-12-05) instead of fixed: glava-config/, its four meson options (config-tool, lua_*), the Makefile's -Dconfig-tool=false, README/CONTRIBUTING/CLAUDE.md sections; the enable-handling feature item went with it.
 - [x] **Small build and CI hygiene.** (p3) [chore] (added 2026-12-05) (done 2026-12-05 05:15) `.gitignore`, `tools/ci.sh:16`, `Makefile`, `ci.yml`
     .gitignore lacks build-ci/, build-install/, build-extras/, ci-prefix/ (local tools/ci.sh runs); ci.sh's header
     says `cp -a` where CLAUDE.md says clone; the Makefile hard-codes --prefix=/usr and ignores PREFIX=; ci.yml has no
@@ -491,7 +492,6 @@ Reviewed: 2026-12-05
     the last path as the defaults). Needed the : include and util/ fallback to the defaults (glsl_ext.c, render.c).
 - [ ] **Shader ideas from upstream.** (p3) [feature] (added 2026-12-04) mirrored/split bars (#191, #178), axis rotation (#217),
     VU meter (#208), volume bloom (#204), auto color cycling (#169), alternate radial (#58)
-- [ ] **glava-config enable handling.** (p3) [feature] (added 2026-12-04) `glava-config/window.lua:684` leaves the enable toggle unhandled
 - [ ] **CPU FFT path still in render.c.** (p3) [refactor] (added 2026-12-04) `glava/render.c:2176` marked for replacement by GLSL FFT
     Keep it if it is the fallback for GL < 4.3; otherwise remove.
 - [ ] **Preset gallery: browse and preview example configurations.** (p2) [feature] (added 2026-12-04) requested 2026-12-04

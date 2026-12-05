@@ -1,6 +1,6 @@
 # CLAUDE.md
 
-GLava: an OpenGL audio spectrum visualizer for X11 (C, with a Lua config tool).
+GLava: an OpenGL audio spectrum visualizer for X11 (C).
 This checkout is a personal fork.
 
 ## Remotes
@@ -21,7 +21,6 @@ Sync with upstream: `git fetch upstream && git merge upstream/master`.
   - `pulse_input.c`, `fifo.c`: audio input (PulseAudio, MPD FIFO)
   - `glad.c`/`glad.h`/`khrplatform.h`: generated GL loader (do not hand-edit; regenerate via `glad_generate.sh`)
 - `glava-cli/cli.c`: the `glava` executable, a thin wrapper around `libglava`
-- `glava-config/`: GTK configuration tool in Lua (off by default, `-Dconfig-tool=true`)
 - `glava-obs/`: OBS Studio source plugin (built when `libobs` is installed: `-Dobs=auto`; `-Dobs=disabled` skips it)
 - `examples/`: driver scripts for `--pipe` and presets (tested by `tests/examples.bats` with fake mpc/pactl/pkill)
 - `dist/`: templates for the systemd user unit and the XDG autostart entry (meson fills in the binary's path)
@@ -33,7 +32,7 @@ Meson + Ninja. The version comes from `tools/version.sh`: `git describe --tags` 
 otherwise `v` + `VERSION` (tarballs, shallow clones). A release bumps `VERSION`, the CHANGELOG and `docs/glava.1`'s `.TH`
 together (`tests/man.bats` checks all three agree).
 Options (`meson_options.txt`, renamed in 1.12.0 after upstream PR #202): `glx` (default true), `glfw`, `obs` (feature,
-default auto), `config-tool`, `standalone`. Dependencies come from pkg-config. Build directories configured with the old
+default auto), `standalone`. Dependencies come from pkg-config. Build directories configured with the old
 names (`disable_obs`, ...) cannot regenerate; the Justfile's recipes delete them first (`migrate-builddirs`).
 
 ```sh
@@ -111,7 +110,6 @@ Details: `bench/README.md`.
 - C style is Linux kernel style with the changes in `CONTRIBUTING.md`: 4-space indentation (no tabs), opening brace always on the same line, `case` labels indented, preprocessor directives indented with the code, aligned repetitive lines.
 - Backend-specific code is guarded by `GLAVA_GLX`, `GLAVA_GLFW`, `GLAVA_UNIX`, `GLAVA_STANDALONE` defines set in `meson.build`.
 - Shader option names in `shaders/glava/*.glsl` are user-facing config: renaming one breaks existing user configs in `~/.config/glava`.
-- Lua (`glava-config/`) follows the compact-table style in `CONTRIBUTING.md`.
 - Keep changes upstreamable where practical (one concern per commit).
 
 ## Project files

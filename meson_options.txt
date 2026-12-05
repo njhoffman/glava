@@ -8,16 +8,8 @@ option('glad', type: 'boolean', value: false,
        description: 'Download and build GLAD headers (non-reproducable)')
 option('obs', type: 'feature', value: 'auto',
        description: 'Build the OBS Studio source plugin (auto: when libobs is installed)')
-option('config-tool', type: 'boolean', value: false,
-       description: 'Build the glava-config GTK+ configuration tool')
 option('shader_install_dir', type: 'string', value: '',
        description: 'GLSL config/module system install directory (default: sysconfdir/xdg, /etc/xdg for prefix /usr)')
-option('lua_install_dir', type: 'string', value: '',
-       description: 'Location to install Lua modules for glava-config (default: datadir)')
-option('lua_version', type: 'string', value: '5.3',
-       description: 'Lua version to use for glava-config')
-option('lua_implementation', type: 'string', value: 'lua',
-       description: 'Lua implementation to use (\'lua\' or \'luajit\')')
 option('resource_install_dir', type: 'string', value: '',
        description: 'Location to install generic GLava resources (default: datadir/glava)')
 option('obs_plugin_install_dir', type: 'string', value: '',

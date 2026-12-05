@@ -7,7 +7,7 @@
 
 BUILD_DIR  = build-make
 PREFIX    ?= /usr
-MESON_OPTS = -Dobs=disabled -Dconfig-tool=false --prefix=$(PREFIX)
+MESON_OPTS = -Dobs=disabled --prefix=$(PREFIX)
 
 ifeq ($(BUILD),debug)
     MESON_OPTS += --buildtype=debug

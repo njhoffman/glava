@@ -24,7 +24,6 @@ GLava builds with Meson. The `Makefile` is a thin wrapper for older packaging sc
 - Linux or BSD, X11 (libX11, Xext, Xrender), OpenGL 3.3, PulseAudio or PipeWire's pulse server
 - Meson, Ninja, pkg-config and a C compiler; Clang also needs libBlocksRuntime
 - Optional: GLFW 3.1+ (`-Dglfw=true`), OBS (`libobs`: the plugin is built when it is found, `-Dobs=disabled` skips it)
-- Configuration tool (`-Dconfig-tool=true`): Lua 5.3 (`-Dlua_version=...`), LGI, LuaFilesystem and GTK 3
 
 Packages for the default build (the lists CI installs, `tools/ci.sh deps`):
 
@@ -36,8 +35,7 @@ sudo apt-get install build-essential meson ninja-build pkg-config \
 sudo pacman -S --needed base-devel meson ninja pkgconf libpulse libx11 libxext libxrender mesa
 ```
 
-Optional packages (Debian names): `clang libblocksruntime-dev` for Clang, `libglfw3-dev`, `libobs-dev`, and
-`lua5.3 liblua5.3-dev liblua5.3-0 lua-lgi lua-filesystem` for the configuration tool. Tests (`just test`) also
+Optional packages (Debian names): `clang libblocksruntime-dev` for Clang, `libglfw3-dev` and `libobs-dev`. Tests (`just test`) also
 use `bats zsh groff xvfb xauth libgl1-mesa-dri imagemagick python3-pil`.
 
 Don't forget to run `sudo ldconfig` after installing.

@@ -6,6 +6,9 @@ Upstream releases up to `v1.6.3` (plus 90 later upstream commits, through `6fc0e
 
 ## [Unreleased]
 
+### Removed
+- glava-config, upstream's GTK configuration tool, which had been off by default and unbuilt since upstream disabled it, and its meson options (`config-tool`, `lua_install_dir`, `lua_version`, `lua_implementation`).
+
 ## [1.20.0] - 2026-12-05
 
 ### Added
