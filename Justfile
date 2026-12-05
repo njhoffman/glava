@@ -73,11 +73,7 @@ bench-build: migrate-builddirs
 
 # shellcheck the bash scripts, check the zsh script parses, and lint the man page
 lint:
-    shellcheck -x -s bash completions/glava.bash tests/bash_complete.bash tests/helpers.bash
-    zsh -n completions/_glava
-    zsh -n tests/zsh_complete.zsh
-    groff -man -ww -z docs/glava.1
-    ruff check --line-length 120 bench/glava_bench.py tools/embed_completions.py
+    tools/ci.sh lint
 
 # run glava from the checkout (standalone builds find shaders through ../shaders/glava)
 run *ARGS: build

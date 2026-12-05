@@ -7,7 +7,7 @@ on:
 
 jobs:
   test:
-    name: ${{ matrix.image }} ${{ matrix.cc }}${{ matrix.asan && ' asan' || '' }}${{ matrix.install && ' install' || '' }}
+    name: ${{ matrix.image }} ${{ matrix.cc }}${{ matrix.asan && ' asan' || '' }}${{ matrix.install && ' install' || '' }}${{ matrix.extras && ' extras' || '' }}
     runs-on: ubuntu-latest
     container: ${{ matrix.image }}
     strategy:
@@ -19,6 +19,7 @@ jobs:
           - { image: "archlinux:latest", cc: gcc }
           - { image: "ubuntu:24.04", cc: gcc, asan: true }
           - { image: "ubuntu:24.04", cc: gcc, install: true }
+          - { image: "archlinux:latest", cc: gcc, extras: true }
     env:
       CC: ${{ matrix.cc }}
       CXX: ${{ matrix.cc == 'clang' && 'clang++' || 'g++' }}
@@ -33,11 +34,14 @@ jobs:
           fetch-depth: 0
       - name: Dependencies
         run: tools/ci.sh deps
+      - name: Lint, build with GLFW and the OBS plugin
+        if: ${{ matrix.extras }}
+        run: tools/ci.sh extras-deps && tools/ci.sh lint && tools/ci.sh extras
       - name: Build
-        if: ${{ !matrix.install }}
+        if: ${{ !matrix.install && !matrix.extras }}
         run: tools/ci.sh build ${{ matrix.asan && 'asan' || '' }}
       - name: Test
-        if: ${{ !matrix.asan && !matrix.install }}
+        if: ${{ !matrix.asan && !matrix.install && !matrix.extras }}
         run: tools/ci.sh test
       - name: Install, test the installed glava, uninstall
         if: ${{ matrix.install }}

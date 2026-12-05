@@ -401,7 +401,8 @@ Reviewed: 2026-12-04
     glfw and obs jobs.
     Partly done in 1.16.2: `tools/ci.sh install` (a CI job) builds a release into a scratch prefix, checks nothing lands
     outside it and that it runs without LD_LIBRARY_PATH, runs cli/completion/man against it, and uninstalls. Still
-    open: glfw and obs build jobs, clang ASan, the full suite under ASan, `just lint` in CI.
+    open: clang ASan, the full suite under ASan. Also in 1.16.2: an Arch "extras" job runs the lint (`tools/ci.sh lint`,
+    which `just lint` now calls) and builds with -Dglfw=true -Dobs=enabled.
 - [ ] **No test sends a signal.** (p2) [test] (added 2026-12-04) SIGUSR1 reload and SIGTERM
     Reload destroys and recreates the renderer and window (`goto instantiate`), where use-after-free and leaks would
     show, and it is the path a live settings change would use. Under Xvfb with `--print-window`: SIGUSR1, expect a second

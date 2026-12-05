@@ -7,13 +7,16 @@
 #   tools/ci.sh asan           tests/asan.bats against build-ci/ (built with `build asan`)
 #   tools/ci.sh install        a release build installed to a scratch prefix: the suites that test an
 #                              installed glava run against it, then it is uninstalled
+#   tools/ci.sh extras-deps    what lint and the optional backends need (Arch: glfw, obs-studio, shellcheck, ruff)
+#   tools/ci.sh lint           shellcheck, zsh -n, groff warnings, ruff (also `just lint`)
+#   tools/ci.sh extras         build with the GLFW backend and the OBS plugin (-Dglfw=true -Dobs=enabled)
 #
 # CC picks the compiler (gcc or clang). Local check of a fresh checkout:
 #   docker run --rm -v "$PWD:/src:ro" ubuntu:24.04 bash -c \
 #     'cp -a /src /w && cd /w && tools/ci.sh deps && tools/ci.sh build && tools/ci.sh test'
 set -euo pipefail
 
-BUILD=build-ci
+BUILD="build-ci"
 
 deps() {
     if command -v apt-get >/dev/null; then
@@ -87,11 +90,41 @@ install_() {
     return $failed
 }
 
+extras_deps() {
+    if command -v pacman >/dev/null; then
+        pacman -S --noconfirm --needed glfw obs-studio simde shellcheck ruff >/dev/null
+    else
+        echo "ci.sh extras-deps: Arch only (ruff and libobs come from its repositories)" >&2
+        return 1
+    fi
+}
+
+lint() {
+    shellcheck -x -s bash completions/glava.bash tests/bash_complete.bash tests/helpers.bash tools/ci.sh
+    zsh -n completions/_glava
+    zsh -n tests/zsh_complete.zsh
+    groff -man -ww -z docs/glava.1
+    ruff check --line-length 120 bench/glava_bench.py tools/embed_completions.py
+}
+
+extras() {
+    local build=build-extras
+    git config --global --add safe.directory "$PWD"
+    rm -rf "$build"
+    meson setup "$build" -Dstandalone=true -Dglfw=true -Dobs=enabled --buildtype=debug
+    ninja -C "$build"
+    "$build"/glava --list=backends | grep -q '^glfw' || { echo "no glfw backend:"; "$build"/glava --list=backends; return 1; }
+    [[ -f $build/libglava-obs.so ]] || { echo "no OBS plugin built"; return 1; }
+}
+
 case ${1:-} in
     deps)  deps ;;
     build) build "${2:-}" ;;
     test)  test_ ;;
     asan)  asan ;;
     install) install_ ;;
-    *)     sed -n '2,14p' "$0"; exit 2 ;;
+    extras-deps) extras_deps ;;
+    lint)  lint ;;
+    extras) extras ;;
+    *)     sed -n '2,17p' "$0"; exit 2 ;;
 esac
