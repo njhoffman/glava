@@ -13,6 +13,8 @@ $ ninja -C build
 $ sudo ninja -C build install
 ```
 
+Each release on GitHub also has a source tarball, `glava-X.Y.Z.tar.gz` with its `.sha256`, that builds without git.
+
 To uninstall, run `sudo ninja -C build uninstall` from the same build directory: Meson removes every file the install wrote (it reads `build/meson-logs/install-log.txt`, so keep that directory).
 
 You can pass `-Dbuildtype=debug` to Meson for debug builds of glava, and `-Dstandalone=true` to run glava directly from the `build` directory.

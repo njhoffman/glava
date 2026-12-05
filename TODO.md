@@ -531,10 +531,11 @@ Reviewed: 2026-12-05
     pywal/wpgtk colors, MPD per-song colors, swapping presets with pkill -USR1; the docs show only one-liners. Small.
     (review 2026-12-05)
     1.20.0: pywal-colors.sh (fg/bg, polls mtime:size), mpd-album-colors.sh (hue from the album's checksum, mpc idle), volume-amplify.sh (amplify inversely to the default sink's volume, pactl subscribe; uses 1.19.0's pipeable amplify), presets.sh (moves a --config-dir link, pkill -USR1). tests/examples.bats with fake mpc/pactl/pkill; shellcheck in lint; README section.
-- [ ] **Release artifacts from CI.** (p3) [feature] (added 2026-12-05) `.github/workflows/`
+- [x] **Release artifacts from CI.** (p3) [feature] (added 2026-12-05) (done 2026-12-05 07:18) `.github/workflows/`
     On a tag, attach a source tarball (with VERSION, so no tags are needed) and a built binary; complements
     "Packaging for the fork". Medium. (review 2026-12-05)
 
+    1.22.0: source tarball only (decided 2026-12-05): tools/ci.sh dist / just dist (build-dist/glava-X.Y.Z.tar.gz + .sha256, deterministic, built outside git with --version checked, tag must match VERSION); ci.yml dist job on every push, release job on tags attaches both after all jobs pass.
 ## 4. Docs
 
 - [x] **README points to upstream and a dead image host.** (p3) [docs] (done 2026-12-04 22:23) `README.md` links jarcode-foss issues and wiki

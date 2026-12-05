@@ -9,5 +9,6 @@ build-asan/
 build-ci/
 build-install/
 build-extras/
+build-dist/
 ci-prefix/
 __pycache__/

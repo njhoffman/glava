@@ -75,6 +75,10 @@ bench-build: migrate-builddirs
 lint:
     tools/ci.sh lint
 
+# the release tarball of HEAD and its checksum in build-dist/, checked to build outside git
+dist:
+    tools/ci.sh dist
+
 # run glava from the checkout (standalone builds find shaders through ../shaders/glava)
 run *ARGS: build
     cd glava && ../{{ dev }}/glava "$@"

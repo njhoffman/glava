@@ -95,6 +95,10 @@ A compile with zero new warnings is the baseline check for C changes.
 `.github/workflows/ci.yml` runs `tools/ci.sh deps|build|test|asan` in containers (ubuntu:24.04 gcc/clang/ASan, archlinux gcc).
 Reproduce a job locally: `docker run --rm -v "$PWD:/src:ro" ubuntu:24.04 bash -c 'git clone -q /src /w && cd /w && tools/ci.sh deps && tools/ci.sh build && tools/ci.sh test'`
 (clone, not copy: the build needs the tags). New build or test dependencies go into `tools/ci.sh deps` for both distros.
+The `dist` job builds the source tarball (`tools/ci.sh dist`, `just dist`: `build-dist/glava-X.Y.Z.tar.gz` and its
+`.sha256`, built outside git, `--version` checked) on every push; on a `vX.Y.Z` tag, once every job passes, the `release`
+job attaches both to the GitHub release (creating it from the CHANGELOG section if it is missing). `dist/` is the
+session templates, not output.
 
 ## Benchmarks
 

@@ -11,6 +11,8 @@
 #   tools/ci.sh extras-deps    what lint and the optional backends need (Arch: glfw, obs-studio, shellcheck, ruff)
 #   tools/ci.sh lint           shellcheck, zsh -n, groff warnings, ruff (also `just lint`)
 #   tools/ci.sh extras         build with the GLFW backend and the OBS plugin (-Dglfw=true -Dobs=enabled)
+#   tools/ci.sh dist           build-dist/glava-VERSION.tar.gz (git archive of HEAD) and its .sha256, checked to build
+#                              outside any git checkout with the version VERSION names (on a tag, the tag's)
 #
 # CC picks the compiler (gcc or clang). Local check of the committed HEAD (a clone, not a copy: the version
 # comes from the tags, and a copy would carry the host's build directories):
@@ -162,6 +164,34 @@ extras() {
     [[ -f $build/libglava-obs.so ]] || { echo "no OBS plugin built"; return 1; }
 }
 
+# The release tarball: what a tag's GitHub release attaches (ci.yml's release job). It is the same each time for a
+# commit (git archive's mtimes are the commit's, gzip -n stores no name or time), so its checksum can be published.
+dist() {
+    local v name tag tmp out=build-dist
+    v=$(tr -d ' \n' < VERSION)
+    name=glava-$v
+    if tag=$(git describe --tags --exact-match 2>/dev/null) && [[ $tag != "v$v" ]]; then
+        echo "tag $tag does not match VERSION ($v)"; return 1
+    fi
+    rm -rf "$out"
+    mkdir -p "$out"
+    git archive --format=tar --prefix="$name/" HEAD | gzip -n -9 > "$out/$name.tar.gz"
+    (cd "$out" && sha256sum "$name.tar.gz" > "$name.tar.gz.sha256")
+    # it builds from the tarball alone, with no git around it (version.sh falls back to VERSION), and says so
+    tmp=$(mktemp -d)
+    tar -xzf "$out/$name.tar.gz" -C "$tmp"
+    (cd "$tmp/$name" && ! git rev-parse --git-dir >/dev/null 2>&1) || { echo "$tmp is inside a git checkout"; return 1; }
+    meson setup "$tmp/build" "$tmp/$name" -Dobs=disabled >/dev/null
+    ninja -C "$tmp/build" >/dev/null
+    local got
+    got=$("$tmp/build/glava" --version)
+    [[ $got == "GLava (glava) v$v "* ]] || { echo "the tarball's glava says: $got (expected v$v)"; return 1; }
+    meson test -C "$tmp/build" --print-errorlogs man units
+    rm -rf "$tmp"
+    ls -l "$out"
+    cat "$out/$name.tar.gz.sha256"
+}
+
 case ${1:-} in
     deps)  deps ;;
     build) build "${2:-}" ;;
@@ -171,5 +201,6 @@ case ${1:-} in
     extras-deps) extras_deps ;;
     lint)  lint ;;
     extras) extras ;;
-    *)     sed -n '2,17p' "$0"; exit 2 ;;
+    dist)  dist ;;
+    *)     sed -n '2,/^set -euo/{/^set -euo/d;p}' "$0"; exit 2 ;;
 esac

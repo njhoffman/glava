@@ -7,6 +7,7 @@ Upstream releases up to `v1.6.3` (plus 90 later upstream commits, through `6fc0e
 ## [Unreleased]
 
 ### Added
+- GitHub releases carry a source tarball, `glava-X.Y.Z.tar.gz`, and its `.sha256`: built by CI from the tag, checked to build without git and to report its version (`just dist` makes the same file locally).
 - `--strict`: with `--check`, a `--define` that matches no `#define` is an error (exit 2), not only a warning.
 
 ### Fixed
