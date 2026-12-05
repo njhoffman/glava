@@ -228,7 +228,7 @@ static void copy_cfg(const char* path, const char* dest, bool verbose) {
         glava_abort();
     }
 
-    umask(~(S_IRWXU | S_IRGRP | S_IROTH | S_IXGRP | S_IXOTH));
+    /* the user's umask applies: directories 0777 and files 0666 before it */
     if (mkdir_parents(dest, ACCESSPERMS)) {
         fprintf(stderr, "could not create directory '%s': %s\n", dest, strerror(errno));
         glava_abort();
@@ -270,7 +270,8 @@ static void copy_cfg(const char* path, const char* dest, bool verbose) {
                     fprintf(stderr, "failed to open (source) '%s': %s\n", p, strerror(errno));
                     goto cleanup;
                 }
-                if ((dest = open(f, O_TRUNC | O_WRONLY | O_CREAT, ACCESSPERMS)) < 0) {
+                if ((dest = open(f, O_TRUNC | O_WRONLY | O_CREAT,
+                                 S_IRUSR | S_IWUSR | S_IRGRP | S_IWGRP | S_IROTH | S_IWOTH)) < 0) {
                     fprintf(stderr, "failed to open (destination) '%s': %s\n", f, strerror(errno));
                     goto cleanup;
                 }

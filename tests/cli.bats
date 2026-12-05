@@ -332,3 +332,13 @@ make_xdg_module() {
     [ "$status" -eq 1 ] && [[ $output == *"XOpenDisplay(): could not establish connection"* ]] \
         || { echo "$status: $output"; return 1; }
 }
+
+@test "--copy-config honors the umask and copies files without the execute bit" {
+    run bash -c "umask 077 && '$GLAVA' --config-dir '$SANDBOX/c077' --copy-config"
+    [ "$status" -eq 0 ] || { echo "$output"; return 1; }
+    [ "$(stat -c %a "$SANDBOX/c077")" = 700 ] && [ "$(stat -c %a "$SANDBOX/c077/rc.glsl")" = 600 ] \
+        || { stat -c '%a %n' "$SANDBOX/c077" "$SANDBOX/c077/rc.glsl"; return 1; }
+    run bash -c "umask 022 && '$GLAVA' --config-dir '$SANDBOX/c022' --copy-config"
+    [ "$status" -eq 0 ] || { echo "$output"; return 1; }
+    [ "$(stat -c %a "$SANDBOX/c022/rc.glsl")" = 644 ] || { stat -c '%a %n' "$SANDBOX/c022/rc.glsl"; return 1; }
+}

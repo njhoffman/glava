@@ -7,6 +7,7 @@ Upstream releases up to `v1.6.3` (plus 90 later upstream commits, through `6fc0e
 ## [Unreleased]
 
 ### Fixed
+- `--copy-config` follows your umask and copies files without the execute bit (they were always 0755).
 - Without an X server, or when the window or GL context cannot be made, glava exits with status 1 instead of aborting with a core dump.
 - An empty `--config-dir` is an error instead of meaning the root directory.
 - `setsmoothratio` takes 1 or more: below 1 the `smooth` transform wrote past its buffer, and it no longer makes its first value NaN.
