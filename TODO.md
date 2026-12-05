@@ -141,8 +141,10 @@ Reviewed: 2026-12-04
     1.11.3: the outermost bar indexed past 1.0 and was culled; bars now index their centers, `(k - 0.5) / N`. What
     remains is the width that does not fill a whole bar section, split over both edges. #168 is window placement
     (fixed by `setforcegeometry`), not the shader.
-- [ ] **Alpha tied to color brightness.** (p3) [bug] upstream #198
+- [x] **Alpha tied to color brightness.** (p3) [bug] upstream #198
     Likely premultiplied-alpha handling in the final blend; check against `setopacity "native"`.
+    bars skipped its premultiply stage unless `USE_ALPHA` was set (default 0), so a compositor read straight colors
+    as premultiplied. bars now premultiplies like graph, circle and radial; `USE_ALPHA` is gone (tests/render.bats).
 - [ ] **Desktop mode invisible on some WMs.** (p3) [bug] upstream #258, #199, #201, #238, #157, #4
     `--desktop` window not visible or not transparent (KWin, Openbox xroot, Deepin). Collect per-WM fixes into `env_*.glsl`.
 - [ ] **Pulse capture side effects.** (p3) [bug] upstream #158, #63, #262

@@ -10,6 +10,9 @@ Upstream releases up to `v1.6.3` (plus 90 later upstream commits, through `6fc0e
 - **Breaking for build scripts:** meson options renamed as in upstream PR #202: `disable_glx` is now `glx` (default true), `enable_glfw` is `glfw`, `disable_config` is `config-tool` (default false), and `disable_obs` is the feature option `obs` (default `auto`: the plugin is built when libobs is installed; `-Dobs=disabled` skips it, `-Dobs=enabled` requires it). Existing build directories must be recreated (`rm -rf build && meson setup build ...`); the Justfile does this for its own.
 - Dependencies are found through pkg-config (`libpulse`, `x11`, `xext`, `xrender`, `glfw3`, `libobs`, `gl`), and `dl`/`m` are optional, which helps non-glibc systems (upstream #170, #252). libglava exports only its public API (hidden symbol visibility). meson 0.56 or newer is required.
 
+### Fixed
+- bars with `setopacity "native"`: colors are premultiplied by their alpha, as in graph, circle and radial, so a compositor shows transparent colors transparent instead of tying the alpha to the brightness (upstream #198). The `USE_ALPHA` option in bars.glsl is removed; copies of it in user configs are ignored.
+
 ## [1.11.3] - 2026-12-04
 
 ### Fixed

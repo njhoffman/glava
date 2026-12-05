@@ -10,10 +10,6 @@
 #define BAR_OUTLINE_WIDTH 1
 /* Amplify magnitude of the results each bar displays */
 #define AMPLIFY 300
-/* Whether the current settings use the alpha channel;
-   enabling this is required for alpha to function
-   correctly on X11 with `"native"` transparency */
-#define USE_ALPHA 0
 /* How quickly the gradient transitions, in pixels */
 #define GRADIENT 80
 /* Bar color. By default this provides a blue-white gradient. */

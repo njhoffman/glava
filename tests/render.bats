@@ -186,11 +186,14 @@ PY
     assert_rendered
 }
 
-@test "full-width bars reach both window edges (upstream #215, #200)" {
-    [ "$DISPLAY_MODE" = xvfb ] || skip "measures pixels on its own Xvfb display"
+# capture_bars WIDTH ARGS...: render bars WIDTH px wide on Xvfb with loud noise, screenshot to $SANDBOX/shot.png
+capture_bars() {
+    local width=$1
+    shift
     command -v xwd >/dev/null && command -v convert >/dev/null && python3 -c 'import PIL' 2>/dev/null \
         || skip "needs xwd, ImageMagick and python3 PIL"
-    # 1920 / 2 is a whole number of default bar sections (5 px bar + 1 px gap), so only half a gap may remain
+    local args
+    printf -v args '%q ' "$@"
     cat > "$SANDBOX/shot.sh" <<SH
 timeout 8 python3 -I -c '
 import os, random, time
@@ -200,20 +203,42 @@ while time.time() < end:
     os.write(fd, bytes(random.getrandbits(8) for _ in range(4096)))
     time.sleep(0.01)
 ' &
-GLAVA_WM_WAIT=0 timeout 6 "$GLAVA" -a fifo -s "$SANDBOX/audio.fifo" -r 'setgeometry 0 0 1920 200' -r 'setopacity none' -r 'setbg 000000ff' -m bars > "$SANDBOX/glava.log" 2>&1 &
+GLAVA_WM_WAIT=0 timeout 6 "$GLAVA" -a fifo -s "$SANDBOX/audio.fifo" -r 'setgeometry 0 0 $width 200' -m bars $args > "$SANDBOX/glava.log" 2>&1 &
 sleep 3.5
 xwd -root -silent | convert xwd:- "$SANDBOX/shot.png"
 wait
 SH
-    xvfb-run -a -s "-screen 0 1960x300x24" bash "$SANDBOX/shot.sh"
-    run python3 -I - "$SANDBOX/shot.png" <<'PY'
+    xvfb-run -a -s "-screen 0 $((width + 40))x300x24" bash "$SANDBOX/shot.sh"
+    [ -f "$SANDBOX/shot.png" ] || { cat "$SANDBOX/glava.log"; return 1; }
+}
+
+# lit_columns WIDTH: "FIRST_GAP LAST_GAP" of columns with any pixel brighter than black, or "none"
+lit_columns() {
+    python3 -I - "$SANDBOX/shot.png" "$1" <<'PY'
 import sys
 from PIL import Image
 im = Image.open(sys.argv[1]).convert("RGB")
-lit = [x for x in range(1920) if any(sum(im.getpixel((x, y))) > 60 for y in range(0, 200, 2))]
-print(f"{lit[0]} {1919 - lit[-1]}" if lit else "none")
+w = int(sys.argv[2])
+lit = [x for x in range(w) if any(sum(im.getpixel((x, y))) > 60 for y in range(0, 200, 2))]
+print(f"{lit[0]} {w - 1 - lit[-1]}" if lit else "none")
 PY
+}
+
+@test "full-width bars reach both window edges (upstream #215, #200)" {
+    [ "$DISPLAY_MODE" = xvfb ] || skip "measures pixels on its own Xvfb display"
+    # 1920 / 2 is a whole number of default bar sections (5 px bar + 1 px gap), so only half a gap may remain
+    capture_bars 1920 -r 'setopacity none' -r 'setbg 000000ff'
+    run lit_columns 1920
     [[ $output != none ]] || { cat "$SANDBOX/glava.log"; return 1; }
     read -r left right <<< "$output"
     (( left <= 1 && right <= 1 )) || { echo "gaps: left $left px, right $right px"; return 1; }
+}
+
+@test "bars premultiplies alpha with native transparency: a transparent color stays dark (upstream #198)" {
+    [ "$DISPLAY_MODE" = xvfb ] || skip "measures pixels on its own Xvfb display"
+    pipe_bars '#define COLOR vec4(1.0, 1.0, 1.0, 0.0)'
+    # without a compositor the capture shows the window's stored colors: premultiplied, transparent white is black
+    capture_bars 640 -r 'setopacity native' -r 'setbg 00000000'
+    run lit_columns 640
+    [ "$output" = none ] || { echo "lit columns (gaps $output): transparent white was drawn"; return 1; }
 }
