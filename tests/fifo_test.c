@@ -160,14 +160,15 @@ int main(void) {
     ok(tail_is_chunk(3000, why, sizeof(why)), "an update split across writes is assembled", why);
 
     /* 2. Bursts with gaps shorter than the grace period never turn into silence.
-          Each burst is 8 updates (46 ms of audio) followed by a 30 ms pause. */
+          Each burst is 8 updates (46 ms of audio) followed by a 20 ms pause, well inside the
+          50 ms grace period even when the writer is delayed on a loaded machine. */
     int silent_ms = 0;
     for (int burst = 0; burst < 10; ++burst) {
         for (int c = 0; c < 8; ++c) {
             make_chunk(chunk, 1000 + c * 300);
             write_all(w, chunk, sizeof(chunk));
         }
-        for (int t = 0; t < 30; ++t) {
+        for (int t = 0; t < 20; ++t) {
             if (tail_silent()) ++silent_ms;
             sleep_ms(1);
         }

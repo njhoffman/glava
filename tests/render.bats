@@ -19,6 +19,9 @@ setup() {
     fi
     glava_setup
     [ "$STANDALONE" = 1 ] || skip "needs a standalone build"
+    # Audio from a FIFO nobody writes to: silence, with no audio server (CI has none)
+    mkfifo "$SANDBOX/audio.fifo"
+    AUDIO=(-a fifo -r "setsource $SANDBOX/audio.fifo")
 }
 teardown() { if [[ -n ${SANDBOX:-} ]]; then glava_teardown; fi; }
 
@@ -41,7 +44,7 @@ on_display() {
 
 # Render 10 frames with the given glava arguments; GLAVA_BENCH ends the run
 render() {
-    GLAVA_BENCH_FRAMES=10 GLAVA_BENCH_WARMUP=2 run on_display timeout 60 "$GLAVA" \
+    GLAVA_BENCH_FRAMES=10 GLAVA_BENCH_WARMUP=2 run on_display timeout 60 "$GLAVA" "${AUDIO[@]}" \
         -r 'setgeometry 0 0 200 150' -r 'setswap 0' "$@"
 }
 
@@ -82,7 +85,7 @@ assert_rendered() {
 
 @test "without a window manager glava waits GLAVA_WM_WAIT seconds, then renders" {
     command -v xvfb-run >/dev/null 2>&1 || skip "needs xvfb-run"
-    GLAVA_WM_WAIT=1 GLAVA_BENCH_FRAMES=10 GLAVA_BENCH_WARMUP=2 run xvfb "" timeout 60 "$GLAVA" \
+    GLAVA_WM_WAIT=1 GLAVA_BENCH_FRAMES=10 GLAVA_BENCH_WARMUP=2 run xvfb "" timeout 60 "$GLAVA" "${AUDIO[@]}" \
         -r 'setgeometry 0 0 200 150' -r 'setswap 0'
     assert_rendered
     [[ $output == *"no EWMH window manager after 1s, continuing without one"* ]]
@@ -91,7 +94,7 @@ assert_rendered() {
 @test "native transparency without an alpha visual falls back to an opaque window" {
     command -v xvfb-run >/dev/null 2>&1 || skip "needs xvfb-run"
     # Without RENDER no visual reports an alpha channel
-    GLAVA_WM_WAIT=0 GLAVA_BENCH_FRAMES=10 GLAVA_BENCH_WARMUP=2 run xvfb "-extension RENDER" timeout 60 "$GLAVA" \
+    GLAVA_WM_WAIT=0 GLAVA_BENCH_FRAMES=10 GLAVA_BENCH_WARMUP=2 run xvfb "-extension RENDER" timeout 60 "$GLAVA" "${AUDIO[@]}" \
         -r 'setgeometry 0 0 200 150' -r 'setswap 0' -r 'setopacity native'
     assert_rendered
     [[ $output == *"native transparency is unavailable, using an opaque window"* ]]
@@ -99,7 +102,7 @@ assert_rendered() {
 
 @test "an opaque window needs no RENDER extension" {
     command -v xvfb-run >/dev/null 2>&1 || skip "needs xvfb-run"
-    GLAVA_WM_WAIT=0 GLAVA_BENCH_FRAMES=10 GLAVA_BENCH_WARMUP=2 run xvfb "-extension RENDER" timeout 60 "$GLAVA" \
+    GLAVA_WM_WAIT=0 GLAVA_BENCH_FRAMES=10 GLAVA_BENCH_WARMUP=2 run xvfb "-extension RENDER" timeout 60 "$GLAVA" "${AUDIO[@]}" \
         -r 'setgeometry 0 0 200 150' -r 'setswap 0' -r 'setopacity none'
     assert_rendered
     [[ $output != *"transparency is unavailable"* ]]
