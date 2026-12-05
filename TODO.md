@@ -418,9 +418,10 @@ Reviewed: 2026-12-05
 - [ ] **setswap does nothing with the GLFW backend.** (p3) [bug] (added 2026-12-05) `glfw_wcb.c:150`
     glfwSwapInterval runs while requests are parsed, before a context is current. Store it, apply it after
     glfwMakeContextCurrent. Found by reading. (review 2026-12-05)
-- [ ] **Directive names match by prefix; a bare # line is an error; errors name the next line.** (p3) [bug] (added 2026-12-05) `glsl_ext.c:724-726`, `:750`, `:497`
+- [x] **Directive names match by prefix; a bare # line is an error; errors name the next line.** (p3) [bug] (added 2026-12-05) (done 2026-12-05 03:30) `glsl_ext.c:724-726`, `:750`, `:497`
     `#req setbufsize 3` runs as #request; a lone `#` (a GLSL null directive) fails with a raw newline in the
     message; directive errors report line + 1. Reproduced. (review 2026-12-05)
+    1.16.7: names must match whole (a lone # then passes through as GLSL's null directive), and directive() gets the directive's own line. render.bats.
 - [x] **Request numbers are parsed without an end check.** (p3) [bug] (added 2026-12-05) (done 2026-12-05 03:29) `glsl_ext.c:287`, `:293`
     `setbufsize abc` reports "Invalid buffer size: 0"; `setframerate sixty` silently becomes 0 (unlimited).
     Check the end pointer and report the raw text. Reproduced. (review 2026-12-05)

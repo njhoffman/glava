@@ -749,9 +749,11 @@ void ext_process(struct glsl_ext* ext, const char* f) {
                     case '\t':
                     case '\0': { /* end parsing directive */
                         
+                        /* the whole name: `#req` is not #request, and a lone `#` (GLSL's null directive) is no directive */
                         #define DIRECTIVE_CMP(lower, upper)             \
-                            (!strncmp("#" lower, &ext->source[macro_start_idx], t - macro_start_idx) \
-                                || !strncmp("#" upper, &ext->source[macro_start_idx], t - macro_start_idx))
+                            (sizeof("#" lower) - 1 == t - macro_start_idx \
+                             && (!strncmp("#" lower, &ext->source[macro_start_idx], t - macro_start_idx) \
+                                 || !strncmp("#" upper, &ext->source[macro_start_idx], t - macro_start_idx)))
                         #define DIRECTIVE_CASE(lower, upper)            \
                             ({ if (state == MACRO && DIRECTIVE_CMP(#lower, #upper)) \
                                { state = upper; goto prepare_arg_parse; } })
@@ -814,7 +816,8 @@ void ext_process(struct glsl_ext* ext, const char* f) {
                         if (at == '\n' || at == '\0' || state == DEFINE) {
                             /* end directive */
                             size_t a;
-                            struct schar r = directive(ext, args, args_sz, state, line, f);
+                            /* `line` already counts the newline that ends the directive: report the directive's own */
+                            struct schar r = directive(ext, args, args_sz, state, at == '\n' ? line - 1 : line, f);
                             for (a = 0; a < args_sz; ++a) {
                                 free(args[a]);
                             }

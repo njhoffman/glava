@@ -1082,3 +1082,14 @@ SH
     run xvfb "" bash "$SANDBOX/fs.sh"
     [[ $output == *"FPS: "* && $output != *"X Error"* ]] || { echo "$output"; return 1; }
 }
+
+@test "directive names match whole (#req is no #request), a lone # passes, and directive errors name their own line" {
+    local conf=$SANDBOX/dir
+    mkdir -p "$conf"
+    printf '#request mod bars\n#\n#req setbufsize 3\n' > "$conf/rc.glsl"
+    run on_display timeout 30 "$GLAVA" "${AUDIO[@]}" --check -v --config-dir "$conf"
+    [ "$status" -eq 0 ] && [[ $output == *"check: ok"* ]] || { echo "$status: $output"; return 1; }
+    printf '#request mod bars\n// line 2\n#request nosuchrequest\n' > "$conf/rc.glsl"
+    run on_display timeout 30 "$GLAVA" "${AUDIO[@]}" --check --config-dir "$conf"
+    [[ $output == *"rc.glsl:3] unknown request type 'nosuchrequest'"* ]] || { echo "$output"; return 1; }
+}
