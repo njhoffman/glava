@@ -208,6 +208,7 @@ struct gl_data {
         p_utex;
     GLuint* av_utex;
     bool test_mode;
+    int  check_failures; /* --check: shaders that failed to compile (-1: not checking, abort instead) */
     struct gl_sfbo off_sfbo;
     #ifdef GLAVA_DEBUG
     struct {
@@ -217,6 +218,15 @@ struct gl_data {
     bool assigned_debug_cb;
     #endif
 };
+
+/* A shader failed to compile (the error is printed): abort, or count it for --check */
+static void shader_failed(struct gl_data* gl) {
+    if (gl->check_failures < 0)
+        glava_abort();
+    ++gl->check_failures;
+}
+
+int rd_check_failures(struct glava_renderer* r) { return r->gl->check_failures; }
 
 bool rd_get_test_mode(struct glava_renderer* r) {
     struct gl_data* gl = r->gl;
@@ -892,9 +902,10 @@ struct glava_renderer* rd_new(const char**    paths,        const char* entry,
                               const char**    requests,     const char* force_backend,
                               struct rd_bind* bindings,     int         stdin_type,
                               bool            auto_desktop, bool        verbose,
-                              bool            test_mode) {
+                              bool            test_mode,    bool        check) {
     
-    xwin_wait_for_wm();
+    if (!check) /* --check opens no visible window */
+        xwin_wait_for_wm();
     
     MUTABLE glava_renderer* r = malloc(sizeof(struct glava_renderer));
     *r = (struct glava_renderer) {
@@ -964,6 +975,7 @@ struct glava_renderer* rd_new(const char**    paths,        const char* entry,
         .binds             = bindings,
         .bg_setup          = false,
         .test_mode         = test_mode,
+        .check_failures    = check ? 0 : -1,
         .off_sfbo          = {
             .name       = "test",
             .shader     = 0,
@@ -1492,7 +1504,7 @@ struct glava_renderer* rd_new(const char**    paths,        const char* entry,
     gl->w = gl->wcb->create_and_bind(
         wintitle, "GLava", xwintype, (const char**) xwinstates, xwinstates_sz,
         gl->geometry[2], gl->geometry[3], gl->geometry[0], gl->geometry[1],
-        context_version_major, context_version_minor, gl->clickthrough, test_mode);
+        context_version_major, context_version_minor, gl->clickthrough, test_mode || check);
     if (!gl->w) abort();
 
     for (size_t t = 0; t < xwinstates_sz; ++t)
@@ -1618,7 +1630,7 @@ struct glava_renderer* rd_new(const char**    paths,        const char* entry,
                             if (skip && verbose) printf("disabled: '%s'\n", d->d_name);
                             /* check for compilation failure */
                             if (!id && !skip)
-                                glava_abort();
+                                shader_failed(gl);
 
                             s->shader = id;
 
@@ -1703,7 +1715,7 @@ struct glava_renderer* rd_new(const char**    paths,        const char* entry,
         loading_smooth_pass = true;
         if (!(gl->sm_prog = shaderbuild(gl, util, data, dd, handlers, shader_version,
                                         NULL, "smooth_pass.frag")))
-            glava_abort();
+            shader_failed(gl);
         gl->sm_utex = glGetUniformLocation(gl->sm_prog, "tex");
         gl->sm_usz  = glGetUniformLocation(gl->sm_prog, "sz");
         gl->sm_uw   = glGetUniformLocation(gl->sm_prog, "w");
@@ -1714,14 +1726,14 @@ struct glava_renderer* rd_new(const char**    paths,        const char* entry,
             /* Compile gravity pass shader */
             if (!(gl->gr_prog = shaderbuild(gl, util, data, dd, handlers, shader_version,
                                             NULL, "gravity_pass.frag")))
-                glava_abort();
+                shader_failed(gl);
             gl->gr_utex  = glGetUniformLocation(gl->gr_prog, "tex");
             gl->gr_udiff = glGetUniformLocation(gl->gr_prog, "diff");
         
             /* Compile averaging shader */
             if (!(gl->av_prog = shaderbuild(gl, util, data, dd, handlers, shader_version,
                                             NULL, "average_pass.frag")))
-                glava_abort();
+                shader_failed(gl);
             char buf[6];
             gl->av_utex = malloc(sizeof(GLuint) * gl->avg_frames);
             for (size_t t = 0; t < gl->avg_frames; ++t) {
@@ -1732,7 +1744,7 @@ struct glava_renderer* rd_new(const char**    paths,        const char* entry,
             /* Compile pass shader (straight 1D texture map) */
             if (!(gl->p_prog = shaderbuild(gl, util, data, dd, handlers, shader_version,
                                            NULL, "pass.frag")))
-                glava_abort();
+                shader_failed(gl);
             gl->p_utex  = glGetUniformLocation(gl->p_prog, "tex");
         }
     }
@@ -1768,7 +1780,8 @@ struct glava_renderer* rd_new(const char**    paths,        const char* entry,
     
     glClearColor(gl->clear_color.r, gl->clear_color.g, gl->clear_color.b, gl->clear_color.a);
     
-    gl->wcb->set_visible(gl->w, true);
+    if (!check)
+        gl->wcb->set_visible(gl->w, true);
     
     return r;
 }

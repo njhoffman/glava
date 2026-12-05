@@ -26,6 +26,10 @@ glava \- OpenGL audio spectrum visualizer for X11
 .br
 .B glava
 .BI \-\-completion= shell
+.br
+.B glava
+.B \-\-check
+.RI [ options ]
 .SH DESCRIPTION
 .B glava
 draws an audio visualizer in an OpenGL window. Audio comes from PulseAudio
@@ -220,6 +224,18 @@ glava \-\-completion=bash > ~/.local/share/bash\-completion/completions/glava
 glava \-\-completion=fish > ~/.config/fish/completions/glava.fish
 .fi
 .RE
+.TP
+.B \-\-check
+Resolve the configuration with the other options given, compile every shader
+of the module on an offscreen window (it is never shown, and GLava does not
+wait for a window manager), and exit: 0 when everything compiles, 1 otherwise.
+Each compile error is printed with its file and line, for every stage that
+fails, followed by the number of failed shaders. Needs an X display, like a
+normal run; no audio is opened. With
+.BR \-v ,
+prints
+.B check: ok
+on success.
 .SH REQUESTS
 Requests configure
 .B glava

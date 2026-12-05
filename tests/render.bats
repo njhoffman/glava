@@ -395,3 +395,24 @@ PY
     idle_run 2 '[(3, "silence")]' -r 'setchannel center'
     [[ $output == *"Invalid channel: 'center'"* ]] || { echo "$output"; return 1; }
 }
+
+@test "--check compiles the default config and exits 0 without a window manager wait" {
+    # no GLAVA_WM_WAIT=0: --check opens no visible window, so it never waits for one
+    SECONDS=0
+    run xvfb "" timeout 20 "$GLAVA" "${AUDIO[@]}" --check -r 'setopacity none'
+    [ "$status" -eq 0 ] || { echo "status $status: $output"; return 1; }
+    (( SECONDS < 5 )) || { echo "took ${SECONDS}s"; return 1; }
+    [[ $output != *"FPS"* && $output != *"compilation failed"* ]] || { echo "$output"; return 1; }
+}
+
+@test "--check reports every stage that fails to compile, then exits 1" {
+    "$GLAVA" --copy-config >/dev/null
+    mkdir -p "$USERDIR/broken"
+    printf 'out vec4 fragColor;\nvoid main() {\n    fragColor = vec4(1.0) + nosuch;\n}\n' > "$USERDIR/broken/1.frag"
+    printf 'out vec4 fragColor;\nvoid main() { fragColor = vec3(1.0); }\n' > "$USERDIR/broken/2.frag"
+    run xvfb "" timeout 20 "$GLAVA" "${AUDIO[@]}" --check -m broken
+    [ "$status" -eq 1 ] || { echo "status $status: $output"; return 1; }
+    [[ $output == *"compilation failed for"*"1.frag"* ]] || { echo "$output"; return 1; }
+    [[ $output == *"compilation failed for"*"2.frag"* ]] || { echo "$output"; return 1; }
+    [[ $output == *"2 shaders failed to compile"* ]] || { echo "$output"; return 1; }
+}

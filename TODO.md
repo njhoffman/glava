@@ -243,11 +243,12 @@ wallpaper and the windows, colors changed live from a menu). Checked against thi
     line without saying so.
     Fixed: whole-name match; a value-only line goes to `_` as documented (it set the first binding). The long-line
     warning came with the read rewrite.
-- [ ] **A check mode: compile and exit.** (p2) [feature] report a bad module, define or shader without opening a window for long
+- [x] **A check mode: compile and exit.** (p2) [feature] report a bad module, define or shader without opening a window for long
     GLava reports a bad raw define or shader only by exiting with code 1 (backdrop's `check.js` starts every instance of
     every preset as a 1x1 window for a while and counts early exits). `--check` (or `--dry-run`): resolve the config,
     preprocess and compile every shader of the module with the given requests and defines on an offscreen context, print
     each error with its file and line, and exit 0 or 1. Pairs with the machine-readable errors below.
+    1.13.0: `--check` (offscreen window, no WM wait, no audio); every failing stage is reported, then the count.
 - [ ] **Errors and state as machine-readable lines.** (p3) [feature] callers scrape stderr
     `--log-format=json` (or a `GLAVA_STATUS_FD`): one JSON object per event: `ready` (window id, geometry, once mapped
     and stacked), `error` (kind, file, line, message), `audio` (source opened, lost), `exit`. backdrop keeps the last

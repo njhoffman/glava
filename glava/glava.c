@@ -185,7 +185,7 @@ static void copy_cfg(const char* path, const char* dest, bool verbose) {
 #define GLAVA_VERSION_STRING "GLava (glava) " GLAVA_VERSION " (" GLAVA_RELEASE_TYPE ")"
 
 /* long-only options */
-enum { OPT_COLOR = 256, OPT_LIST, OPT_COMPLETION };
+enum { OPT_COLOR = 256, OPT_LIST, OPT_COMPLETION, OPT_CHECK };
 
 static const char* opt_str = "dhvVe:Cm:b:r:a:s:i::p::";
 static struct option p_opts[] = {
@@ -205,6 +205,7 @@ static struct option p_opts[] = {
     {"color",       required_argument, 0, OPT_COLOR},
     {"list",        required_argument, 0, OPT_LIST},
     {"completion",  required_argument, 0, OPT_COMPLETION},
+    {"check",       no_argument,       0, OPT_CHECK},
     #ifdef GLAVA_DEBUG
     {"run-tests",   no_argument,       0, 'T'},
     #endif
@@ -287,7 +288,7 @@ void glava_entry(int argc, char** argv, glava_handle* ret) {
     struct rd_bind* binds       = malloc(1);
     size_t          binds_sz    = 0;
     
-    bool verbose = false, copy_mode = false, desktop = false, test = false, show_help = false;
+    bool verbose = false, copy_mode = false, desktop = false, test = false, show_help = false, check = false;
     enum cli_color color_mode = CLI_COLOR_AUTO;
     const char* list_kind = NULL, * completion_shell = NULL;
     
@@ -328,6 +329,7 @@ void glava_entry(int argc, char** argv, glava_handle* ret) {
                 break;
             case OPT_LIST:       list_kind       = optarg; break;
             case OPT_COMPLETION: completion_shell = optarg; break;
+            case OPT_CHECK:      check = true;              break;
             default:
             case 'h': show_help = true; break;
             case 'p': {
@@ -501,7 +503,24 @@ void glava_entry(int argc, char** argv, glava_handle* ret) {
 
 instantiate: {}
     glava_renderer* rd = rd_new(system_shader_paths, entry, (const char**) requests,
-                    backend, binds, stdin_type, desktop, verbose, test);
+                    backend, binds, stdin_type, desktop, verbose, test, check);
+
+    if (check) {
+        /* --check: the config resolved and every shader was compiled offscreen; each error is printed */
+        int failures = rd_check_failures(rd);
+        rd_destroy(rd);
+        for (t = 0; t < owned_sz; ++t)
+            free(owned[t]);
+        free(owned);
+        free(requests);
+        free(binds);
+        if (failures > 0) {
+            fprintf(stderr, "Error: %d shader%s failed to compile\n", failures, failures == 1 ? "" : "s");
+            exit(EXIT_FAILURE);
+        }
+        if (verbose) printf("check: ok\n");
+        exit(EXIT_SUCCESS);
+    }
     if (ret)
         __atomic_store_n(ret, rd, __ATOMIC_SEQ_CST);
     

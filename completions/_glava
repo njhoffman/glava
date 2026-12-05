@@ -98,6 +98,7 @@ _glava() {
     '--color=[color help output]:when:(auto always never)' \
     '(- *)--list=[list names for completion]:kind:(modules requests backends audio types entries options)' \
     '(- *)--completion=[print a completion script]:shell:(zsh bash fish)' \
+    '--check[compile the shaders offscreen; exit 1 on errors]' \
     && return 0
   case $state in
     stdin_type)

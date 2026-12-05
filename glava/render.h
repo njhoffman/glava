@@ -62,7 +62,9 @@ struct glava_renderer* rd_new            (const char**    paths,        const ch
                                     const char**    requests,     const char* force_backend,
                                     struct rd_bind* bindings,     int         stdin_type,
                                     bool            auto_desktop, bool        verbose,
-                                    bool            test_mode);
+                                    bool            test_mode,    bool        check);
+/* --check: the number of shaders that failed to compile in rd_new */
+int              rd_check_failures (struct glava_renderer*);
 bool             rd_update         (struct glava_renderer*, float* lb, float* rb,
                                     size_t bsz, bool modified);
 void             rd_destroy        (struct glava_renderer*);
