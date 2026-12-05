@@ -56,8 +56,9 @@ Reviewed: 2026-12-04
 - [x] **Release type always says "stable".** (p3) [bug] `glava/glava.c:23` tests `GLAD_DEBUG` instead of `GLAVA_DEBUG`
     Debug builds print "(stable, standalone)" in `--version`. Upstream typo; one-word fix. Fixed in 1.9.2.
     (`render.c:598` also tests `GLAD_DEBUG`, correctly: that is glad's own debug-loader macro.)
-- [ ] **Sources found by find at configure time.** (p3) [chore] adding a `.c` file needs `meson setup --reconfigure`
+- [x] **Sources found by find at configure time.** (p3) [chore] adding a `.c` file needs `meson setup --reconfigure`
     Hit while adding `glava/bench.c` (undefined references until reconfigure). Part of the meson modernization item.
+    1.12.0: explicit source lists in `meson.build`.
 - [x] **Static analysis findings.** (p2) [bug] upstream #149 (scan-build)
     Leaks of `buf` and `bind_header` around `glava/render.c:325-329`; `realloc` at `render.c:1254` sized with the wrong type.
     Re-run `scan-build` and `-fsanitize=address,undefined` once the build is fixed; line numbers have moved.
@@ -227,13 +228,15 @@ What backdrop (github.com/njhoffman/backdrop, `src/visualizer/GlavaVisualizer.js
 around today, and what would let it drive GLava as one layer of several (up to four instances per monitor between the
 wallpaper and the windows, colors changed live from a menu). Checked against this tree 2026-12-04.
 
-- [ ] **--pipe leaves lines that arrive together unread.** (p1) [bug] `glava/render.c:1862` mixes `select()` on the fd with stdio
+- [x] **--pipe leaves lines that arrive together unread.** (p1) [bug] `glava/render.c:1862` mixes `select()` on the fd with stdio
     Each frame `select()` on `STDIN_FILENO` decides whether to read, then `getchar()` reads from stdio's buffer. Lines
     written together land in that buffer at once: after the first is parsed, the fd has nothing new, `select()` says so,
     and the rest wait in the buffer until more data arrives, or forever. Lines sent before GLava's first frame are the
     same. backdrop writes one line per 100 ms (`PIPE_GAP_MS`) and sends its first colors again once the window is up.
     Fix: read the fd non-blocking with `read()` into an own line buffer and parse every complete line each frame (the
     last value per name wins), or drain stdio until it is empty. Add a bats test piping two lines in one write.
+    Fixed: own `read()` buffer, every complete line parsed each frame; values kept per binding and uploaded
+    to every stage (only the first stage got them before); a line over 127 characters is reported (tests/render.bats).
 - [ ] **--pipe binds names by prefix.** (p2) [bug] `glava/render.c` matches with `strncmp(bd->name, name, name_len)`
     `fg = ...` selects the first binding that starts with `fg`, so with `--pipe=fg2:vec4 --pipe=fg:vec4` (in that order)
     `fg` sets `fg2`. Compare the whole name (`strlen(bd->name) == name_len`). Also, a 128-byte line buffer cuts a longer

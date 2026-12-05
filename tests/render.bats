@@ -296,3 +296,58 @@ assert_no_frames_while_paused() {
     [[ $output == *"rendering paused"* ]] || { echo "$output"; return 1; }
     assert_no_frames_while_paused
 }
+
+# pipe_module: a user module "pipe2" whose second stage fills the window with the --pipe binding fg (black by default)
+pipe_module() {
+    "$GLAVA" --copy-config >/dev/null
+    mkdir -p "$USERDIR/pipe2"
+    printf 'out vec4 fragColor;\nvoid main() { fragColor = vec4(0.0, 0.0, 0.0, 1.0); }\n' > "$USERDIR/pipe2/1.frag"
+    printf 'out vec4 fragColor;\nvoid main() { fragColor = (@fg:#000000); }\n' > "$USERDIR/pipe2/2.frag"
+}
+
+# pipe_brightness INPUT: run pipe2 with --pipe=bg --pipe=fg on Xvfb, write INPUT to its stdin in one write after
+# a second, screenshot two seconds later and print the window's mean brightness (0-255)
+pipe_brightness() {
+    command -v xwd >/dev/null && command -v convert >/dev/null && python3 -c 'import PIL' 2>/dev/null \
+        || skip "needs xwd, ImageMagick and python3 PIL"
+    mkfifo "$SANDBOX/stdin.fifo"
+    printf '%s' "$1" > "$SANDBOX/input"
+    cat > "$SANDBOX/pipe.sh" <<SH
+(sleep 1; python3 -I -c 'import os, sys; os.write(1, open(sys.argv[1], "rb").read())' "$SANDBOX/input"; sleep 4) \
+    > "$SANDBOX/stdin.fifo" &
+GLAVA_WM_WAIT=0 timeout 4 "$GLAVA" -a fifo -s "$SANDBOX/audio.fifo" -r 'setgeometry 0 0 200 150' -r 'setidle 0' \
+    -m pipe2 --pipe=bg --pipe=fg < "$SANDBOX/stdin.fifo" > "$SANDBOX/glava.log" 2>&1 &
+sleep 3
+xwd -root -silent | convert xwd:- "$SANDBOX/shot.png"
+wait
+SH
+    xvfb-run -a -s "-screen 0 320x240x24" bash "$SANDBOX/pipe.sh"
+    [ -f "$SANDBOX/shot.png" ] || { cat "$SANDBOX/glava.log"; return 1; }
+    python3 -I - "$SANDBOX/shot.png" <<'PY'
+import sys
+from PIL import Image
+im = Image.open(sys.argv[1]).convert("L").crop((10, 10, 190, 140))
+print(sum(im.tobytes()) // (im.width * im.height))
+PY
+}
+
+@test "--pipe parses every line of one write, not only the first" {
+    [ "$DISPLAY_MODE" = xvfb ] || skip "measures pixels on its own Xvfb display"
+    pipe_module
+    run pipe_brightness $'bg = #000000\nfg = #ffffff\n'
+    (( output > 200 )) || { echo "brightness $output; glava: $(cat "$SANDBOX/glava.log")"; return 1; }
+}
+
+@test "--pipe values reach every shader stage, not only the first" {
+    [ "$DISPLAY_MODE" = xvfb ] || skip "measures pixels on its own Xvfb display"
+    pipe_module
+    run pipe_brightness $'fg = #ffffff\n'
+    (( output > 200 )) || { echo "brightness $output; glava: $(cat "$SANDBOX/glava.log")"; return 1; }
+}
+
+@test "--pipe warns about a line longer than its buffer" {
+    [ "$DISPLAY_MODE" = xvfb ] || skip "measures pixels on its own Xvfb display"
+    pipe_module
+    run pipe_brightness "fg = #$(printf 'f%.0s' {1..200})"$'\n'
+    grep -q "longer than 127 characters" "$SANDBOX/glava.log" || { cat "$SANDBOX/glava.log"; return 1; }
+}

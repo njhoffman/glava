@@ -190,6 +190,17 @@ struct gl_data {
     int geometry[4];
     int stdin_type;
     struct rd_bind* binds;
+    /* the newest --pipe value per binding (the last slot is STDIN), uploaded to every stage */
+    struct pipe_value {
+        bool dirty;
+        int  type;
+        union {
+            bool  b;
+            int   i;
+            float f[4];
+        } v;
+    }* pipe_values;
+    size_t pipe_values_sz;
     GLuint bg_prog, bg_utex, bg_screen;
     bool bg_setup;
     GLuint sm_utex, sm_usz, sm_uw,
@@ -966,6 +977,8 @@ struct glava_renderer* rd_new(const char**    paths,        const char* entry,
         .assigned_debug_cb = false,
         #endif
     };
+    for (gl->pipe_values_sz = 1; bindings && bindings[gl->pipe_values_sz - 1].name; ++gl->pipe_values_sz);
+    gl->pipe_values = calloc(gl->pipe_values_sz, sizeof(struct pipe_value));
 
     bool forced = force_backend != NULL;
     const char* backend = force_backend;
@@ -1781,6 +1794,39 @@ void rd_time(struct glava_renderer* r) {
     gl->wcb->set_time(gl->w, 0.0); /* reset time for measuring this frame */
 }
 
+/* --pipe input: read() into an own buffer, so every complete line is parsed in the frame it arrives
+   (stdio's buffer hid lines that arrived together from select()). The fd stays blocking: select()
+   says when read() has data, and a terminal's stdin is not left non-blocking after GLava exits. */
+#define PIPE_WAIT (-2)
+static char   pipe_rbuf[4096];
+static size_t pipe_rlen = 0, pipe_rpos = 0;
+
+static bool pipe_readable(void) {
+    if (pipe_rpos < pipe_rlen)
+        return true;
+    fd_set fds;
+    FD_ZERO(&fds);
+    FD_SET(STDIN_FILENO, &fds);
+    struct timeval timeout = { 0, 0 };
+    return select(STDIN_FILENO + 1, &fds, NULL, NULL, &timeout) > 0;
+}
+
+/* the next character of stdin, EOF at its end, or PIPE_WAIT until more arrives */
+static int pipe_getc(void) {
+    if (pipe_rpos == pipe_rlen) {
+        if (!pipe_readable())
+            return PIPE_WAIT;
+        ssize_t n = read(STDIN_FILENO, pipe_rbuf, sizeof(pipe_rbuf));
+        if (n < 0 && (errno == EINTR || errno == EAGAIN))
+            return PIPE_WAIT;
+        if (n <= 0)
+            return EOF;
+        pipe_rlen = (size_t) n;
+        pipe_rpos = 0;
+    }
+    return (unsigned char) pipe_rbuf[pipe_rpos++];
+}
+
 bool rd_update(struct glava_renderer* r, float* lb, float* rb, size_t bsz, bool modified) {
     struct gl_data* gl = r->gl;
     size_t t, a, fbsz = bsz * sizeof(float);
@@ -1794,6 +1840,7 @@ bool rd_update(struct glava_renderer* r, float* lb, float* rb, size_t bsz, bool 
     static char*    stdin_name           = NULL;
     static size_t   stdin_name_len       = 0;
     static bool     pipe_eof             = false;
+    static bool     stdin_long           = false;
     static union {
         bool     b;
         int      i;
@@ -1823,13 +1870,8 @@ bool rd_update(struct glava_renderer* r, float* lb, float* rb, size_t bsz, bool 
         gl->wcb->get_pos(gl->w, &ix, &iy);
         bool redraw = gl->wcb->damaged(gl->w) || bg_new
             || iw != gl->lww || ih != gl->lwh || ix != gl->lwx || iy != gl->lwy;
-        if (!redraw && !pipe_eof && (gl->stdin_type != STDIN_TYPE_NONE || gl->binds[0].name != NULL)) {
-            fd_set fds;
-            FD_ZERO(&fds);
-            FD_SET(STDIN_FILENO, &fds);
-            struct timeval timeout = { 0, 0 };
-            redraw = select(1, &fds, NULL, NULL, &timeout) > 0; /* --pipe input changes uniforms */
-        }
+        if (!redraw && !pipe_eof && (gl->stdin_type != STDIN_TYPE_NONE || gl->binds[0].name != NULL))
+            redraw = pipe_readable(); /* --pipe input changes uniforms */
         if (!redraw)
             return false;
     }
@@ -1923,22 +1965,21 @@ bool rd_update(struct glava_renderer* r, float* lb, float* rb, size_t bsz, bool 
     
     /* Parse stdin data, if nessecary */
     if (!pipe_eof && (gl->stdin_type != STDIN_TYPE_NONE || gl->binds[0].name != NULL)) {
-        int c, n;
-        setvbuf(stdin, NULL, _IOLBF, 64);
+        int c;
         
-        fd_set fds;
-        FD_ZERO(&fds);
-        FD_SET(STDIN_FILENO, &fds);
-        struct timeval timeout = { 0, 0 };
-        n = select(1, &fds, NULL, NULL, &timeout);
+        for (size_t p = 0; p < gl->pipe_values_sz; ++p)
+            gl->pipe_values[p].dirty = false; /* uploaded to every stage last frame */
         
-        while (n > 0) {
-            c = getchar();
-            if (stdin_idx >= (sizeof(stdin_buf_store) / sizeof(*stdin_buf_store)) - 1)
-                break;
-            if (c != EOF && c != '\n')
-                stdin_buf[stdin_idx++] = c;
-            else {
+        while ((c = pipe_getc()) != PIPE_WAIT) {
+            if (c != EOF && c != '\n') {
+                if (stdin_idx < (sizeof(stdin_buf_store) / sizeof(*stdin_buf_store)) - 1)
+                    stdin_buf[stdin_idx++] = c;
+                else if (!stdin_long) {
+                    fprintf(stderr, "--pipe line longer than %zu characters, cut: \"%.*s...\"\n",
+                            sizeof(stdin_buf_store) - 1, (int) stdin_idx, stdin_buf_store);
+                    stdin_long = true;
+                }
+            } else {
                 if (stdin_idx == 0)
                     goto reset;
                 stdin_buf[stdin_idx] = '\0';
@@ -2053,13 +2094,24 @@ bool rd_update(struct glava_renderer* r, float* lb, float* rb, size_t bsz, bool 
                         break;
                     default: break;
                 }
+                if (stdin_uniform_ready) {
+                    /* keep the newest value per binding; the stages upload it below */
+                    struct pipe_value* pv = &gl->pipe_values[gl->stdin_type != STDIN_TYPE_NONE
+                                                             ? gl->pipe_values_sz - 1 : stdin_bind_off];
+                    pv->dirty = true;
+                    pv->type  = stdin_select;
+                    memcpy(&pv->v, &stdin_parsed, sizeof(pv->v));
+                    stdin_uniform_ready = false;
+                }
             reset:
                 stdin_buf    = stdin_buf_store;
                 stdin_buf[0] = '\0';
                 stdin_idx    = 0;
-                if (c == EOF)
+                stdin_long   = false;
+                if (c == EOF) {
                     pipe_eof = true; /* stop polling a closed stdin */
-                break;
+                    break;
+                }
             };
         }
     }
@@ -2127,37 +2179,21 @@ bool rd_update(struct glava_renderer* r, float* lb, float* rb, size_t bsz, bool 
         /* Select the program associated with this pass */
         glUseProgram(current->shader);
 
-        /* Pass uniform if one has been parsed */
-        if (stdin_uniform_ready) {
-            GLuint handle = gl->stdin_type != STDIN_TYPE_NONE ? current->stdin_uniform :
-                current->pipe_uniforms[stdin_bind_off];
-            switch (stdin_select) {
-                case STDIN_TYPE_BOOL:
-                    glUniform1i(handle, (int) stdin_parsed.b);
-                    break;
-                case STDIN_TYPE_INT:
-                    glUniform1i(handle, stdin_parsed.i);
-                    break;
-                case STDIN_TYPE_FLOAT:
-                    glUniform1f(handle, stdin_parsed.f[0]);
-                    break;
-                case STDIN_TYPE_VEC2:
-                    glUniform2f(handle,
-                                stdin_parsed.f[0], stdin_parsed.f[1]);
-                    break;
-                case STDIN_TYPE_VEC3:
-                    glUniform3f(handle,
-                                stdin_parsed.f[0], stdin_parsed.f[1],
-                                stdin_parsed.f[2]);
-                    break;
-                case STDIN_TYPE_VEC4:
-                    glUniform4f(handle,
-                                stdin_parsed.f[0], stdin_parsed.f[1],
-                                stdin_parsed.f[2], stdin_parsed.f[3]);
-                    break;
+        /* Pass the --pipe values parsed this frame; uniforms belong to each stage's program */
+        for (size_t p = 0; p < gl->pipe_values_sz; ++p) {
+            struct pipe_value* pv = &gl->pipe_values[p];
+            if (!pv->dirty)
+                continue;
+            GLuint handle = p == gl->pipe_values_sz - 1 ? current->stdin_uniform : current->pipe_uniforms[p];
+            switch (pv->type) {
+                case STDIN_TYPE_BOOL:  glUniform1i(handle, (int) pv->v.b);                                break;
+                case STDIN_TYPE_INT:   glUniform1i(handle, pv->v.i);                                      break;
+                case STDIN_TYPE_FLOAT: glUniform1f(handle, pv->v.f[0]);                                   break;
+                case STDIN_TYPE_VEC2:  glUniform2f(handle, pv->v.f[0], pv->v.f[1]);                       break;
+                case STDIN_TYPE_VEC3:  glUniform3f(handle, pv->v.f[0], pv->v.f[1], pv->v.f[2]);           break;
+                case STDIN_TYPE_VEC4:  glUniform4f(handle, pv->v.f[0], pv->v.f[1], pv->v.f[2], pv->v.f[3]); break;
                 default: break;
             }
-            stdin_uniform_ready = false;
         }
         
         bool prev_bound = false;
@@ -2531,6 +2567,7 @@ struct gl_wcb* rd_get_wcb         (struct glava_renderer* r)  { return r->gl->wc
 
 void rd_destroy(struct glava_renderer* r) {
     r->gl->wcb->destroy(r->gl->w);
+    free(r->gl->pipe_values);
     if (r->gl->interpolate_buf[0]) free(r->gl->interpolate_buf[0]);
     size_t t, b;
     if (r->gl->t_data) {
