@@ -645,6 +645,13 @@ static void overlay(struct overlay_data* d) {
     glBindVertexArray(0);
 }
 
+/* The background (setbg, --pipe=background) as the clear color. With native transparency the window's pixels are
+   premultiplied, and the last stage is drawn over it (see the stage loop), so it is premultiplied too */
+static void apply_clear_color(struct gl_data* gl) {
+    float a = gl->clear_color.a, m = gl->premultiply_alpha ? a : 1.0F;
+    glClearColor(gl->clear_color.r * m, gl->clear_color.g * m, gl->clear_color.b * m, a);
+}
+
 static void drawoverlay(const struct overlay_data* d) {
     glBindVertexArray(d->vao);
     glEnableVertexAttribArray(0);
@@ -1956,7 +1963,7 @@ struct glava_renderer* rd_new(const char**    paths,        const char* entry,
 
     overlay(&gl->overlay);
     
-    glClearColor(gl->clear_color.r, gl->clear_color.g, gl->clear_color.b, gl->clear_color.a);
+    apply_clear_color(gl);
     
     if (!check)
         gl->wcb->set_visible(gl->w, true);
@@ -2215,7 +2222,7 @@ static void pipe_poll(struct gl_data* gl) {
                     gl->clear_color.g = stdin_parsed.f[1];
                     gl->clear_color.b = stdin_parsed.f[2];
                     gl->clear_color.a = stdin_parsed.f[3];
-                    glClearColor(gl->clear_color.r, gl->clear_color.g, gl->clear_color.b, gl->clear_color.a);
+                    apply_clear_color(gl);
                     gl->idle_cleared = false; /* an idle-hidden window shows the new color */
                 } else if (parsed) {
                     /* keep the newest value per binding; the stages upload it below */
@@ -2280,7 +2287,7 @@ bool rd_update(struct glava_renderer* r, float* lb, float* rb, size_t bsz, bool 
             if (!gl->idle_cleared || moved || damaged || bg_new) {
                 glBindFramebuffer(GL_FRAMEBUFFER, 0);
                 glViewport(0, 0, iw, ih);
-                glClearColor(gl->clear_color.r, gl->clear_color.g, gl->clear_color.b, gl->clear_color.a);
+                apply_clear_color(gl);
                 glClear(GL_COLOR_BUFFER_BIT);
                 gl->wcb->swap_buffers(gl->w);
                 gl->idle_cleared = true;
@@ -2710,7 +2717,17 @@ bool rd_update(struct glava_renderer* r, float* lb, float* rb, size_t bsz, bool 
             }
         }
         
+        /* The window pass with native transparency, where blending is otherwise off: draw the premultiplied result
+           over the background it was cleared to instead of replacing it, so setbg and --pipe=background show where
+           the module leaves the window transparent. Over a transparent background this changes nothing. */
+        bool over_bg = !current->indirect && gl->premultiply_alpha && gl->clear_color.a > 0.0F;
+        if (over_bg) {
+            glEnable(GL_BLEND);
+            glBlendFunc(GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
+        }
         drawoverlay(&gl->overlay); /* Fullscreen quad (actually just two triangles) */
+        if (over_bg)
+            glDisable(GL_BLEND);
 
         /* Reset some state */
         if (current->indirect) {

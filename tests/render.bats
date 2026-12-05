@@ -369,8 +369,9 @@ PY
 @test "--pipe=background sets the background color, and only for vec4" {
     [ "$DISPLAY_MODE" = xvfb ] || skip "measures pixels on its own Xvfb display"
     pipe_module
-    # the last stage draws nothing, so the window shows the clear color
-    printf 'out vec4 fragColor;\nvoid main() { discard; }\n' > "$USERDIR/pipe2/2.frag"
+    # the last stage leaves the window transparent, as the stock modules do where they draw nothing (they write
+    # transparent black rather than discard), so the background shows only when the stage is drawn over it
+    printf 'out vec4 fragColor;\nvoid main() { fragColor = vec4(0.0); }\n' > "$USERDIR/pipe2/2.frag"
     PIPE_ARGS="--pipe=background --pipe=fg" run pipe_brightness $'background = #ffffff\n'
     (( output > 200 )) || { echo "white: brightness $output; glava: $(cat "$SANDBOX/glava.log")"; return 1; }
     command rm -f "$SANDBOX/stdin.fifo" "$SANDBOX/shot.png"
