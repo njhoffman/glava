@@ -946,3 +946,10 @@ C
     run grep -c "FPS: " <<< "$output"
     (( output >= 4 )) || { echo "$output FPS lines in 6 s"; return 1; }
 }
+
+@test "a display without GLX is reported as such, not as a version mismatch with garbage numbers" {
+    command -v xvfb-run >/dev/null 2>&1 || skip "needs xvfb-run"
+    GLAVA_WM_WAIT=0 run xvfb "-extension GLX" timeout 30 "$GLAVA" "${AUDIO[@]}" --check
+    [ "$status" -ne 0 ] && [[ $output == *"has no GLX extension"* ]] || { echo "$status: $output"; return 1; }
+    [[ $output != *"version mismatch"* ]] || { echo "$output"; return 1; }
+}

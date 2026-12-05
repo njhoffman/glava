@@ -442,13 +442,18 @@ static void* create_and_bind(const char* name, const char* class,
     GLXFBConfig* fbc;
     int fb_sz, best = -1;
     
-    int glx_minor, glx_major;
-    glXQueryVersion(display, &glx_minor, &glx_major);
-    if (glx_major <= 1 && glx_minor < 4) {
+    int glx_major = 0, glx_minor = 0;
+    if (!glXQueryVersion(display, &glx_major, &glx_minor)) {
+        fprintf(stderr,
+                "\nThe current display has no GLX extension (GLX 1.4+ required)\n"
+                "The X server needs GLX: check its graphics drivers, or that it was not started without GLX.\n\n");
+        glava_abort();
+    }
+    if (glx_major < 1 || (glx_major == 1 && glx_minor < 4)) {
         fprintf(stderr,
                 "\nGLX extension version mismatch on the current display (1.4+ required, %d.%d available)\n"
                 "This is usually due to an outdated X server or graphics drivers.\n\n",
-                glx_minor, glx_major);
+                glx_major, glx_minor);
         glava_abort();
     }
 

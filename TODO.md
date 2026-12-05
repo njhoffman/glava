@@ -376,9 +376,10 @@ Reviewed: 2026-12-05
     A shader directory of symlinks (stow, Nix) copies nothing, exit 0 (DT_LNK). A dangling module link from an older
     install survives -C while -v prints it as created. stat() DT_LNK/DT_UNKNOWN entries; readlink and replace a
     differing link. Both reproduced. (review 2026-12-05)
-- [ ] **The GLX version check swaps major and minor and ignores failure.** (p2) [bug] (added 2026-12-05) `glx_wcb.c:446`
+- [x] **The GLX version check swaps major and minor and ignores failure.** (p2) [bug] (added 2026-12-05) (done 2026-12-05 02:36) `glx_wcb.c:446`
     GLX 1.2/1.3 pass the 1.4 check; without GLX it prints uninitialized numbers ("0.-1916231424 available",
     reproduced with -extension GLX). Pass (major, minor), report a missing GLX extension. (review 2026-12-05)
+    1.16.6: glXQueryVersion gets (major, minor); a False return reports a display without GLX. render.bats runs Xvfb -extension GLX.
 - [ ] **Positional arguments are silently ignored.** (p2) [bug] (added 2026-12-05) `glava.c:436`
     `glava radial --pipe fg` loads bars and binds `_` (an optional argument must be attached: --pipe=fg). Error on
     leftover arguments, with a hint for `--pipe NAME`. Reproduced. (review 2026-12-05)
