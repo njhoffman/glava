@@ -78,7 +78,10 @@ Reviewed: 2026-12-04
     kept for old packaging scripts. `tests/make.bats` guards it.
 - [ ] **Verify swap control on Mesa.** (p3) [test] the v1.7.1 `glXSwapIntervalMESA` fallback is untested
     Only the `GLX_EXT_swap_control` path was exercised (NVIDIA). Check `setswap 0`/`1` on an AMD or Intel Mesa machine.
-- [ ] **Verify OBS plugin build with libobs installed.** (p3) [test] only the "libobs not found" path of the v1.7.1 meson change was built
+- [x] **Verify OBS plugin build with libobs installed.** (p3) [test] only the "libobs not found" path of the v1.7.1 meson change was built
+    Verified 2026-12-04 in the ubuntu:24.04 CI image with libobs-dev 30.0.2: `-Dobs=enabled` builds libglava-obs.so with
+    no warnings of its own, and it dlopens. That image's GCC 13 still marks libglava.so exec-stack (glibc 2.39 allows
+    it); GCC 14+ builds are RW since 1.16.0.
 - [x] **Uninstall target.** (p3) [chore] no way to uninstall (upstream #239, PR #246 added a script)
     Document `ninja -C build uninstall` (meson provides it) instead of a custom script.
     Done: README documents it, `just uninstall` runs it for the ~/.local install; checked against a scratch prefix
