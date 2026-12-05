@@ -58,3 +58,23 @@ refute_asan() {
         [ "$status" -eq 0 ] || { echo "module $mod, status $status: $output"; return 1; }
     done
 }
+
+@test "a SIGUSR1 reload (renderer and window destroyed and made again) leaks nothing, and TERM ends it" {
+    command -v xvfb-run >/dev/null 2>&1 || skip "needs xvfb-run"
+    mkfifo "$SANDBOX/audio.fifo"
+    cat > "$SANDBOX/reload.sh" <<'SH'
+GLAVA_WM_WAIT=0 "$1" -a fifo -s "$2/audio.fifo" -r 'setgeometry 0 0 200 150' -r 'setidle 0' &
+pid=$!
+sleep 6
+kill -USR1 $pid; sleep 5
+kill -USR1 $pid; sleep 5
+kill -TERM $pid
+wait $pid
+echo "status $?"
+SH
+    run xvfb-run -a -s "-screen 0 640x480x24" timeout 120 bash "$SANDBOX/reload.sh" "$GLAVA_ASAN" "$SANDBOX"
+    [[ $output != *AddressSanitizer* ]] || { echo "$output"; return 1; }
+    [[ $output == *"status 0"* ]] || { echo "$output"; return 1; }
+    run grep -c "reloading" <<< "$output"
+    [ "$output" = 2 ] || { echo "$output reloads"; return 1; }
+}

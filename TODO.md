@@ -403,13 +403,14 @@ Reviewed: 2026-12-04
     outside it and that it runs without LD_LIBRARY_PATH, runs cli/completion/man against it, and uninstalls. Still
     open: clang ASan, the full suite under ASan. Also in 1.16.2: an Arch "extras" job runs the lint (`tools/ci.sh lint`,
     which `just lint` now calls) and builds with -Dglfw=true -Dobs=enabled.
-- [ ] **No test sends a signal.** (p2) [test] (added 2026-12-04) SIGUSR1 reload and SIGTERM
+- [x] **No test sends a signal.** (p2) [test] (added 2026-12-04) (done 2026-12-05 01:04) SIGUSR1 reload and SIGTERM
     Reload destroys and recreates the renderer and window (`goto instantiate`), where use-after-free and leaks would
     show, and it is the path a live settings change would use. Under Xvfb with `--print-window`: SIGUSR1, expect a second
     id and still rendering; SIGTERM, expect exit 0; the same under ASan. Also untested: the time uniform, the texture
     barrier fallbacks, a continuous pipe writer, bad or partial vec values.
     Partly done in 1.16.2: render.bats sends TERM during the WM wait and USR1 then TERM to a running glava (exit status,
-    messages); still open: the reload under ASan, a second window id, and the rest listed above.
+    messages). 1.16.2: --print-window's second id after a reload (render.bats), two reloads then TERM under ASan
+    (asan.bats). The other untested areas listed above have their own items or tests now.
 - [ ] **Completion option lists are not checked against the option table.** (p3) [test] (added 2026-12-04) `completions/_glava:85-104`, `glava.fish:47-66`, `glava.bash:96`
     zsh, fish and bash's fallback list options by hand; they match today, but only --help and the man page are compared
     with p_opts. A completion.bats test grepping each `--list=options` name in all three needs no shell installed.
