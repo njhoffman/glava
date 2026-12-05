@@ -10,8 +10,9 @@ GLava loads its configuration from the first of these directories that has an `r
 
 1. the user directory: `~/.config/glava` (`$XDG_CONFIG_HOME/glava`, or `--config-dir DIR`);
 2. `glava/` in each `$XDG_CONFIG_DIRS` entry (default `/etc/xdg`), in order;
-3. the installed shaders, usually `/etc/xdg/glava` (`/usr/local/etc/xdg/glava` or `~/.local/etc/xdg/glava` for other
-   install prefixes).
+3. the installed shaders: `<prefix>/etc/xdg/glava`, so `/etc/xdg/glava` for packages, `/usr/local/etc/xdg/glava` or
+   `~/.local/etc/xdg/glava` for builds installed elsewhere. The last line of `glava -h` (`defaults:`) shows this
+   build's directory; the paths in the table below are for `/etc/xdg/glava`.
 
 The installed shaders are also the defaults for everything a configuration directory leaves out: module settings
 files, `smooth_parameters.glsl`, `util/` and the modules themselves. A configuration directory only needs the files it

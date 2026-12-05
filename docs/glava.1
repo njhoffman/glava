@@ -517,8 +517,17 @@ Created by
 Searched first, so user modules and configs shadow the installed ones.
 .TP
 .I /etc/xdg/glava/
-Installed shaders and default configuration (set at build time with
-.BR \-Dshader_install_dir ).
+Installed shaders and default configuration: the install prefix's
+.IR etc/xdg/glava ,
+so
+.I /usr/local/etc/xdg/glava
+or
+.I ~/.local/etc/xdg/glava
+for other prefixes
+.RB ( \-Dshader_install_dir
+sets another). The installed manual names this build's directory, and the last line of
+.B glava \-h
+shows it.
 GLava loads from the first of the user directory, each
 .B XDG_CONFIG_DIRS
 entry's

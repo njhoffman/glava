@@ -260,7 +260,13 @@ if not get_option('standalone')
   install_data('completions/glava.bash',  install_dir: datadir / 'bash-completion' / 'completions',
                rename: 'glava')
   install_data('completions/glava.fish',  install_dir: datadir / 'fish' / 'vendor_completions.d')
-  install_man('docs/glava.1')
+  # the installed manual's FILES entries name this build's shader directory; the source says /etc/xdg/glava
+  # (a /usr install)
+  man_page = configure_file(input: 'docs/glava.1', output: 'glava.1',
+    command: [find_program('python3'), '-c',
+              'import re, sys; open(sys.argv[2], "w").write(re.sub(r"^(\\.IB? )/etc/xdg/glava", lambda m: m.group(1) + sys.argv[3], open(sys.argv[1]).read(), flags=re.M))',
+              '@INPUT@', '@OUTPUT@', shader_dir / 'glava'])
+  install_man(man_page)
 endif
 install_subdir('resources', install_dir: resource_dir)
 install_headers('glava/glava.h')

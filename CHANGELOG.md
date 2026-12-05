@@ -13,6 +13,7 @@ Upstream releases up to `v1.6.3` (plus 90 later upstream commits, through `6fc0e
 - `GLAVA_BENCH` stopped before its warmup ended reports a wall time and CPU of 0, instead of the system uptime and lifetime CPU.
 - A SIGUSR1 reload keeps the `--pipe` values sent before it, instead of showing the defaults until the writer sends again.
 - A reload without an EWMH window manager no longer waits `GLAVA_WM_WAIT` (5 s) again: only the first window waits for one.
+- The installed man page names the build's shader directory (such as `~/.local/etc/xdg/glava`) instead of always `/etc/xdg/glava`, which does not exist for installs outside `/usr`; `docs/configuration.md` says the directory follows the prefix and that `glava -h` shows it.
 - `-Dglx=false` without `-Dglfw=true` stops at configure time, instead of building a glava that cannot open a window.
 
 ## [1.16.2] - 2026-12-05
