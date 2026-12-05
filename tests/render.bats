@@ -185,3 +185,35 @@ PY
     render -m bars --pipe=fg < /dev/null
     assert_rendered
 }
+
+@test "full-width bars reach both window edges (upstream #215, #200)" {
+    [ "$DISPLAY_MODE" = xvfb ] || skip "measures pixels on its own Xvfb display"
+    command -v xwd >/dev/null && command -v convert >/dev/null && python3 -c 'import PIL' 2>/dev/null \
+        || skip "needs xwd, ImageMagick and python3 PIL"
+    # 1920 / 2 is a whole number of default bar sections (5 px bar + 1 px gap), so only half a gap may remain
+    cat > "$SANDBOX/shot.sh" <<SH
+timeout 8 python3 -I -c '
+import os, random, time
+fd = os.open("$SANDBOX/audio.fifo", os.O_WRONLY)
+end = time.time() + 6
+while time.time() < end:
+    os.write(fd, bytes(random.getrandbits(8) for _ in range(4096)))
+    time.sleep(0.01)
+' &
+GLAVA_WM_WAIT=0 timeout 6 "$GLAVA" -a fifo -s "$SANDBOX/audio.fifo" -r 'setgeometry 0 0 1920 200' -r 'setopacity none' -r 'setbg 000000ff' -m bars > "$SANDBOX/glava.log" 2>&1 &
+sleep 3.5
+xwd -root -silent | convert xwd:- "$SANDBOX/shot.png"
+wait
+SH
+    xvfb-run -a -s "-screen 0 1960x300x24" bash "$SANDBOX/shot.sh"
+    run python3 -I - "$SANDBOX/shot.png" <<'PY'
+import sys
+from PIL import Image
+im = Image.open(sys.argv[1]).convert("RGB")
+lit = [x for x in range(1920) if any(sum(im.getpixel((x, y))) > 60 for y in range(0, 200, 2))]
+print(f"{lit[0]} {1919 - lit[-1]}" if lit else "none")
+PY
+    [[ $output != none ]] || { cat "$SANDBOX/glava.log"; return 1; }
+    read -r left right <<< "$output"
+    (( left <= 1 && right <= 1 )) || { echo "gaps: left $left px, right $right px"; return 1; }
+}

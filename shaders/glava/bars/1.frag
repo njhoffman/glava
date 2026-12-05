@@ -69,13 +69,15 @@ void main() {
     float p, s;
     if (md < ceil(float(BAR_WIDTH) / 2) && md >= -floor(float(BAR_WIDTH) / 2)) {  /* if not in gap */
         s = dx / section;
-        p = (sign(s) == 1.0 ? ceil(s) : floor(s));
+        p = (sign(s) == 1.0 ? ceil(s) : floor(s));                    /* bar number: 1..N, or -1..-N */
+        /* index the center of the bar: (k - 0.5) / N keeps the outermost bar inside [-1, 1]; adding an
+           offset to k / N pushed it past 1, so it was culled and left a gap at the edges (upstream #215) */
+        p -= sign(p) * 0.5F;
         #if _CHANNELS == 2
         p /= float(nbars / 2);
         #else
         p /= float(nbars);
         #endif
-        p += sign(p) * ((0.5F + center) / AREA_WIDTH);                /* index center of bar position */
         /* Apply smooth function and index texture */
         #define smooth_f(tex, p) smooth_audio(tex, audio_sz, p)
         float v;

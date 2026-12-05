@@ -132,8 +132,11 @@ Reviewed: 2026-12-04
     `--pipe=fg --pipe=bg` with a gradient fails; reproduce and document the supported way, or fix the binding.
     1.11.3: a matched `@bind` dropped the character that ended it (`)` in `(@fg:#3366b2)`, or the newline);
     `glsl_ext.c` now parses that character again.
-- [ ] **Edge padding with bars.** (p3) [bug] upstream #215, #200, #168
+- [x] **Edge padding with bars.** (p3) [bug] upstream #215, #200, #168
     Full-width geometry leaves a gap at the left/right screen edges; bar count/width rounding in the bars shader.
+    1.11.3: the outermost bar indexed past 1.0 and was culled; bars now index their centers, `(k - 0.5) / N`. What
+    remains is the width that does not fill a whole bar section, split over both edges. #168 is window placement
+    (fixed by `setforcegeometry`), not the shader.
 - [ ] **Alpha tied to color brightness.** (p3) [bug] upstream #198
     Likely premultiplied-alpha handling in the final blend; check against `setopacity "native"`.
 - [ ] **Desktop mode invisible on some WMs.** (p3) [bug] upstream #258, #199, #201, #238, #157, #4
