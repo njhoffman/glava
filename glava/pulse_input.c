@@ -213,7 +213,7 @@ static void* entry(void* data) {
     /* The server sizes its period (PipeWire: the graph's quantum, for every stream) by the smallest
        fragment a client asks for. By default that is one read size, a few milliseconds; setlatency
        asks for a longer fragment: ms of interleaved stereo float frames. */
-    uint32_t frag = (uint32_t) (ssz / 2 * sizeof(float));
+    uint32_t frag = (uint32_t) ssz; /* bytes, as with pa_simple: half an update; PipeWire derives its quantum from it */
     if (audio->latency_ms > 0)
         frag = (uint32_t) ((uint64_t) audio->latency_ms * audio->rate / 1000) * 2 * sizeof(float);
     const pa_buffer_attr pb = {
