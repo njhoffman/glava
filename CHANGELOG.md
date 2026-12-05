@@ -6,6 +6,8 @@ Upstream releases up to `v1.6.3` (plus 90 later upstream commits, through `6fc0e
 
 ## [Unreleased]
 
+## [1.23.0] - 2026-12-05
+
 ### Added
 - Commands on the `--pipe` input: `#request NAME ARGS` applies `setgeometry` (moving and resizing the window), `setbg`, `setidle`, `setidlehide`, `setchannel`, `setprintframes`, `setfullscreencheck`, `setforcegeometry` or `setforceraised` to the running GLava, and a reload keeps it. A bad command is reported and ignored.
 - `#define NAME VALUE` on the `--pipe` input sets a `#define` from the next reload on (like `-D`), and `#reload` reloads like `SIGUSR1`.
