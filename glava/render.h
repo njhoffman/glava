@@ -9,6 +9,7 @@
 
 typedef struct glava_renderer {
     volatile bool alive;
+    volatile bool reload_request; /* a --pipe `#reload`: end the loop (alive false) and reload */
     bool    mirror_input;
     size_t  bufsize_request, rate_request, samplesize_request;
     int     latency_request; /* setlatency: capture fragment in ms, 0 for the read size */
@@ -67,7 +68,11 @@ struct glava_renderer* rd_new            (const char**    paths,        const ch
                                     struct rd_bind* bindings,     int         stdin_type,
                                     bool            auto_desktop, bool        verbose,
                                     bool            test_mode,    bool        check,
-                                    struct glsl_define* defines);
+                                    struct glsl_define* defines,  struct glava_renderer* reuse);
+/* rd_new with `reuse`, the running renderer, keeps its window and GL context when the new configuration would
+   create the same window (backend, opacity, type, states, title, GL version, hints; the geometry may differ):
+   reuse gives the window up, and rd_destroy(reuse) then frees only its GL objects. NULL, with nothing changed,
+   when the window would differ: destroy reuse and call rd_new without it. */
 /* --check: the number of shaders that failed to compile in rd_new */
 int              rd_check_failures (struct glava_renderer*);
 bool             rd_update         (struct glava_renderer*, float* lb, float* rb,
@@ -82,6 +87,10 @@ struct rd_pipe_state;
 struct rd_overrides {
     char** requests;
     size_t requests_sz;
+    /* `#define NAME VALUE` commands, for the next reload: they replace the -D value of NAME, or add one */
+    char** define_names;
+    char** define_values;
+    size_t defines_sz;
 };
 /* Where the renderer records the commands it applies; NULL (the default) applies them without keeping them */
 void rd_set_overrides(struct glava_renderer*, struct rd_overrides*);

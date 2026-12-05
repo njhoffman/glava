@@ -320,9 +320,9 @@ it leaves other programs' files (PulseAudio's cookie) where they are.
 .B \-\-print\-window
 Print the window's X id
 .RB ( 0x \fIhex\fP)
-on standard output as soon as the window is mapped, and again for the new window after a
-.B SIGUSR1
-reload. Standard output then carries only window ids: everything else GLava would print there
+on standard output as soon as the window is mapped, and again after a reload
+.RB ( SIGUSR1 " or " #reload ;
+the same id when the reload kept the window). Standard output then carries only window ids: everything else GLava would print there
 (\fB\-v\fP, \fBsetprintframes\fP) goes to standard error. GLava's own stacking
 .RB ( "setxwintype \(dq!\-\(dq" )
 is done by then, so a caller can restack or embed the window without
@@ -629,6 +629,25 @@ applies a request to the running glava, as in
 A reload keeps it, as if it had been given with
 .BR \-r .
 The other requests set up the window, the audio or the shaders, and only a reload applies them.
+.PP
+A line
+.BI "#define " "NAME VALUE"
+sets the value of
+.I NAME
+from the next reload on, as
+.BI \-D " NAME" = VALUE
+would (it replaces a
+.B \-D
+of the same name); several can be sent before one reload.
+.B #reload
+reloads like
+.BR SIGUSR1 .
+A reload re-reads
+.I rc.glsl
+and the module, and keeps the window and its OpenGL context unless the settings that make the window changed
+(\fBsetopacity\fP, \fBsetxwintype\fP, \fBaddxwinstate\fP, \fBsettitle\fP, \fBsetversion\fP, \fBsetswap\fP,
+\fBsetclickthrough\fP and the window hints); it keeps the audio input unless the audio settings changed.
+.PP
 A bad command is reported on standard error and ignored; glava keeps running.
 Lines that start with
 .B #
@@ -747,7 +766,9 @@ Bluetooth outputs.
 .SH SIGNALS
 .TP
 .B SIGUSR1
-Reload the configuration and shaders.
+Reload the configuration and shaders, in the same window when the window settings did not change
+(see
+.BR "Commands on the pipe" ).
 .TP
 .BR SIGINT ", " SIGTERM
 Close the window and exit.

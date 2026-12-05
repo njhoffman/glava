@@ -1343,7 +1343,7 @@ SH
 }
 
 # command_run LINES...: glava on Xvfb with --pipe=fg, --status-fd=7 and -v, each LINE written to its stdin a second
-# apart once the window is up (a LINE "USR1" sends a reload instead), then SIGTERM
+# apart once the window is up (a LINE "USR1" sends a reload instead, "SH:command" runs the command), then SIGTERM
 command_run() {
     mkfifo "$SANDBOX/stdin.fifo"
     local lines
@@ -1356,7 +1356,11 @@ pid=\$!
 exec 5> "$SANDBOX/stdin.fifo"
 for _ in \$(seq 150); do grep -q '"event":"ready"' "$SANDBOX/status.jsonl" && break; sleep 0.1; done
 for line in $lines; do
-    if [ "\$line" = USR1 ]; then kill -USR1 \$pid; else printf '%s\n' "\$line" >&5; fi
+    case "\$line" in
+        USR1) kill -USR1 \$pid ;;
+        SH:*) eval "\${line#SH:}" ;;
+        *)    printf '%s\n' "\$line" >&5 ;;
+    esac
     sleep 1
 done
 xwininfo -id \$(sed -n 's/.*"window":"\([^"]*\)".*/\1/p' "$SANDBOX/status.jsonl" | tail -n 1) > "$SANDBOX/xwininfo" 2>&1
@@ -1411,4 +1415,42 @@ PY
     # `#requestsetidle 1` is no command: a line without `=` is a value for the default binding, unbound here
     grep -q 'Variable name not bound: "_"' "$SANDBOX/glava.log" || { cat "$SANDBOX/glava.log"; return 1; }
     grep -q "Width: 120" "$SANDBOX/xwininfo" || { cat "$SANDBOX/xwininfo"; return 1; }
+}
+
+# a stage whose brightness is the #define LEVEL
+level_module() {
+    pipe_module
+    printf '#define LEVEL 0.0\nout vec4 fragColor;\nvoid main() { fragColor = vec4(vec3(LEVEL), 1.0); }\n' \
+        > "$USERDIR/pipe2/2.frag"
+}
+
+@test "--pipe #define changes a #define at the next #reload, which keeps the window and the audio" {
+    [ "$DISPLAY_MODE" = xvfb ] || skip "measures pixels on its own Xvfb display"
+    level_module
+    PIPE_ARGS="--pipe=fg -v" run pipe_brightness $'#define LEVEL 1.0\n'
+    (( output < 30 )) || { echo "changed without a reload: brightness $output"; cat "$SANDBOX/glava.log"; return 1; }
+    rm -f "$SANDBOX/stdin.fifo" "$SANDBOX/shot.png"
+    PIPE_ARGS="--pipe=fg -v" run pipe_brightness $'#define  LEVEL   1.0  \n#reload\n'
+    (( output > 200 )) || { echo "brightness $output after #reload"; cat "$SANDBOX/glava.log"; return 1; }
+    grep -q "Keeping the window" "$SANDBOX/glava.log" || { cat "$SANDBOX/glava.log"; return 1; }
+    [ "$(grep -c "Using audio source" "$SANDBOX/glava.log")" = 1 ] || { echo "audio restarted:"; cat "$SANDBOX/glava.log"; return 1; }
+    ! grep -q "restarting the audio\|window settings changed" "$SANDBOX/glava.log" || { cat "$SANDBOX/glava.log"; return 1; }
+}
+
+@test "a reload makes a new window only when the window settings changed, and restarts audio only for its own" {
+    [ "$DISPLAY_MODE" = xvfb ] || skip "needs its own Xvfb display, without a window manager"
+    "$GLAVA" --copy-config >/dev/null
+    local rc=$USERDIR/rc.glsl
+    command_run USR1 "SH:echo '#request settitle \"Other\"' >> '$rc'" '#reload' \
+        "SH:echo '#request setsamplerate 44100' >> '$rc'" '#reload' '#reload extra' '#define 1X 2' '#define' \
+        '#define X'
+    [ -f "$SANDBOX/alive" ] || { cat "$SANDBOX/glava.log"; return 1; }
+    # USR1: same settings; the title: a new window; the sample rate: the same window, audio restarted
+    [ "$(grep -c "Keeping the window" "$SANDBOX/glava.log")" = 2 ] || { cat "$SANDBOX/glava.log"; return 1; }
+    [ "$(grep -c "The window settings changed" "$SANDBOX/glava.log")" = 1 ] || { cat "$SANDBOX/glava.log"; return 1; }
+    [ "$(grep -c "restarting the audio input" "$SANDBOX/glava.log")" = 1 ] || { cat "$SANDBOX/glava.log"; return 1; }
+    grep -q "Other" "$SANDBOX/xwininfo" || { cat "$SANDBOX/xwininfo"; return 1; }
+    [ "$(grep -c '"event":"reload"' "$SANDBOX/status.jsonl")" = 3 ] || { cat "$SANDBOX/status.jsonl"; return 1; }
+    grep -qF -- '--pipe: #reload takes no arguments: "#reload extra"' "$SANDBOX/glava.log" || { cat "$SANDBOX/glava.log"; return 1; }
+    [ "$(grep -c -- '--pipe: #define needs a NAME' "$SANDBOX/glava.log")" = 2 ] || { cat "$SANDBOX/glava.log"; return 1; }
 }

@@ -118,6 +118,16 @@ on standard error and ignored.
 $ { echo '#request setgeometry 0 0 1920 300'; sleep 5; echo '#request setbg 202020ff'; cat; } | glava --pipe=fg
 ```
 
+`#define NAME VALUE` sets a `#define` from the next reload on, like `-D NAME=VALUE` (it replaces a `-D` of the same
+name), and `#reload` reloads like `SIGUSR1`. A reload re-reads `rc.glsl` and the module in the same window and OpenGL
+context, so it takes a few frames, unless a setting that makes the window changed (`setopacity`, `setxwintype`,
+`addxwinstate`, `settitle`, `setversion`, `setswap`, `setclickthrough`, the window hints): then GLava makes a new
+window. The audio input keeps running unless its own settings changed.
+
+```bash
+$ { sleep 5; echo '#define INVERT 1'; echo '#define BAR_OUTLINE_WIDTH 2'; echo '#reload'; cat; } | glava -m bars --pipe=fg
+```
+
 ## Writing your own module
 
 GLava sets up OpenGL and the window for a chain of 2D fragment shaders, run per pixel, and processes `#request`

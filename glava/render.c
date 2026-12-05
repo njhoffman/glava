@@ -1,4 +1,6 @@
 #include <stdlib.h>
+#include <ctype.h>
+#include <stdarg.h>
 #include <stdio.h>
 #include <stdbool.h>
 #include <string.h>
@@ -197,6 +199,10 @@ struct gl_data {
     struct glsl_define* defines; /* --define overrides, NULL-terminated, or NULL */
     char** pinned;               /* names of the set* requests given with -r, NULL-terminated, or NULL */
     struct rd_overrides* overrides; /* where --pipe commands are kept across reloads (glava.c's), or NULL */
+    char* wincfg;      /* the window-defining settings it was made with (rd_new's reuse compares them) */
+    size_t wincfg_len;
+    bool wincfg_done;  /* the window exists: requests no longer shape it */
+    bool given_away;   /* the window and context went to the next renderer (a soft reload) */
     bool idle_hide;     /* setidlehide: while idle show only the background color */
     int  ref_height;    /* setreference: the window height module sizes are written for; 0 for pixels */
     bool idle_cleared;  /* the window shows the cleared frame */
@@ -553,6 +559,9 @@ static GLuint shaderlink_f(const char* name, GLuint* arr) {
         }
     }
     glLinkProgram(p);
+    /* the program keeps its shaders: deleting it (a soft reload) frees them too */
+    for (i = 0; arr[i] != 0; ++i)
+        glDeleteShader(arr[i]);
     GLint ret, ilen;
     glGetProgramiv(p, GL_LINK_STATUS, &ret);
     if (ret == GL_FALSE) {
@@ -563,10 +572,12 @@ static GLuint shaderlink_f(const char* name, GLuint* arr) {
             fprintf(stderr, "Shader linking failed for '%s':\n", name);
             fwrite(buf, sizeof(GLchar), ilen - 1, stderr);
             status_error("shader", name, 0, "linking failed: %.*s", (int) ilen - 1, buf);
+            glDeleteProgram(p);
             return 0;
         } else {
             fprintf(stderr, "Shader linking failed for '%s', but no info was available\n", name);
             status_error("shader", name, 0, "linking failed");
+            glDeleteProgram(p);
             return 0;
         }
     }
@@ -984,14 +995,31 @@ static struct gl_bind_src* lookup_bind_src(const char* str) {
     return NULL;
 }
 
+/* Append a line to the window-defining settings, until the window exists */
+static void wincfg_addf(struct gl_data* gl, const char* fmt, ...) {
+    if (gl->wincfg_done) return;
+    va_list ap;
+    va_start(ap, fmt);
+    int n = vsnprintf(NULL, 0, fmt, ap);
+    va_end(ap);
+    if (n < 0) return;
+    gl->wincfg = realloc(gl->wincfg, gl->wincfg_len + (size_t) n + 2);
+    va_start(ap, fmt);
+    vsnprintf(gl->wincfg + gl->wincfg_len, (size_t) n + 1, fmt, ap);
+    va_end(ap);
+    gl->wincfg_len += (size_t) n;
+    gl->wincfg[gl->wincfg_len++] = '\n';
+    gl->wincfg[gl->wincfg_len]   = '\0';
+}
+
 struct glava_renderer* rd_new(const char**    paths,        const char* entry,
                               const char**    requests,     const char* force_backend,
                               struct rd_bind* bindings,     int         stdin_type,
                               bool            auto_desktop, bool        verbose,
                               bool            test_mode,    bool        check,
-                              struct glsl_define* defines) {
+                              struct glsl_define* defines,  struct glava_renderer* reuse) {
     
-    if (!check) /* --check opens no visible window */
+    if (!check && !reuse) /* --check opens no visible window; a reused one is up */
         xwin_wait_for_wm();
     
     MUTABLE glava_renderer* r = malloc(sizeof(struct glava_renderer));
@@ -1144,7 +1172,8 @@ struct glava_renderer* rd_new(const char**    paths,        const char* entry,
     }
     #endif
     
-    gl->wcb->init();
+    if (!reuse) /* a reused window's backend is open (its display) */
+        gl->wcb->init();
     xwin_end_wm_wait();
 
     MUTABLE int
@@ -1162,12 +1191,15 @@ struct glava_renderer* rd_new(const char**    paths,        const char* entry,
     
     #define WINDOW_HINT(request)                                        \
         { .name = "set" #request, .fmt = "b",                           \
-                .handler = RHANDLER(name, args, { gl->wcb->set_##request(*(bool*) args[0]); }) }
+                .handler = RHANDLER(name, args, {                       \
+                        wincfg_addf(gl, "set" #request " %d", (int) *(bool*) args[0]); \
+                        gl->wcb->set_##request(*(bool*) args[0]); }) }
     
     struct request_handler handlers[] = {
         { .name = "setopacity", .fmt = "s",
           .handler = RHANDLER(name, args, {
                   bool native_opacity = !strcmp("native", (char*) args[0]);
+                  wincfg_addf(gl, "setopacity %s", (char*) args[0]);
                     
                   gl->premultiply_alpha = native_opacity;
 
@@ -1312,7 +1344,9 @@ struct glava_renderer* rd_new(const char**    paths,        const char* entry,
         { .name = "setshaderversion", .fmt = "i",
           .handler = RHANDLER(name, args, { shader_version = *(int*) args[0]; })           },
         { .name = "setswap", .fmt = "i",
-          .handler = RHANDLER(name, args, { gl->wcb->set_swap(*(int*) args[0]); })         },
+          .handler = RHANDLER(name, args, {
+                  wincfg_addf(gl, "setswap %d", *(int*) args[0]);
+                  gl->wcb->set_swap(*(int*) args[0]); })                                    },
         { .name = "setreference", .fmt = "i",
           .handler = RHANDLER(name, args, {
                   int h = *(int*) args[0];
@@ -1690,11 +1724,51 @@ struct glava_renderer* rd_new(const char**    paths,        const char* entry,
         glava_config_abort();
     }
     
-    gl->w = gl->wcb->create_and_bind(
-        wintitle, "GLava", xwintype, (const char**) xwinstates, xwinstates_sz,
-        gl->geometry[2], gl->geometry[3], gl->geometry[0], gl->geometry[1],
-        context_version_major, context_version_minor, gl->clickthrough, test_mode || check);
-    if (!gl->w) glava_config_abort(); /* the backend said why */
+    /* what the window is made with, besides what the handlers above recorded (and its geometry) */
+    wincfg_addf(gl, "title %s", wintitle ? wintitle : "");
+    wincfg_addf(gl, "xwintype %s", xwintype ? xwintype : "");
+    for (size_t t = 0; t < xwinstates_sz; ++t)
+        wincfg_addf(gl, "xwinstate %s", xwinstates[t]);
+    wincfg_addf(gl, "version %d.%d", context_version_major, context_version_minor);
+    wincfg_addf(gl, "clickthrough %d offscreen %d", (int) gl->clickthrough, (int) (test_mode || check));
+    gl->wincfg_done = true;
+
+    if (reuse) {
+        struct gl_data* rg = reuse->gl;
+        if (!rg->w || rg->wcb != gl->wcb || !gl->wincfg || !rg->wincfg || strcmp(gl->wincfg, rg->wincfg)) {
+            /* a different window: give up, as if rd_new had not been called (the caller reloads in full) */
+            if (verbose) printf("The window settings changed: reloading with a new window\n");
+            for (size_t t = 0; t < xwinstates_sz; ++t)
+                free(xwinstates[t]);
+            free(xwinstates);
+            if (xwintype) free(xwintype);
+            if (wintitle && wintitle != wintitle_default) free(wintitle);
+            free((void*) module);
+            if (gl->pinned) {
+                for (char** p = gl->pinned; *p != NULL; ++p)
+                    free(*p);
+                free(gl->pinned);
+            }
+            free(gl->wincfg);
+            free(gl->pipe_values);
+            free(gl);
+            if (r->audio_source_request) free(r->audio_source_request);
+            free(r);
+            return NULL;
+        }
+        if (verbose) printf("Keeping the window\n");
+        gl->w = rg->w;
+        rg->w = NULL;
+        rg->given_away = true;
+        if (memcmp(gl->geometry, rg->geometry, sizeof(gl->geometry)))
+            gl->wcb->set_geometry(gl->w, gl->geometry[0], gl->geometry[1], gl->geometry[2], gl->geometry[3]);
+    } else {
+        gl->w = gl->wcb->create_and_bind(
+            wintitle, "GLava", xwintype, (const char**) xwinstates, xwinstates_sz,
+            gl->geometry[2], gl->geometry[3], gl->geometry[0], gl->geometry[1],
+            context_version_major, context_version_minor, gl->clickthrough, test_mode || check);
+        if (!gl->w) glava_config_abort(); /* the backend said why */
+    }
 
     for (size_t t = 0; t < xwinstates_sz; ++t)
         free(xwinstates[t]);
@@ -2022,7 +2096,6 @@ struct glava_renderer* rd_new(const char**    paths,        const char* entry,
     
     if (!check)
         gl->wcb->set_visible(gl->w, true);
-    
     return r;
 }
 
@@ -2339,9 +2412,60 @@ done:
 
 /* A --pipe line starting with `#`: a command when the word after it is one; false leaves the line to be
    read as a value (a color such as `#ff0000` for the default binding) */
+/* `#define NAME VALUE`: NAME's value from the next reload on, like -D NAME=VALUE (VALUE may be empty) */
+static void pipe_define(struct glava_renderer* r, char* text) {
+    while (*text == ' ') ++text;
+    size_t nlen = strcspn(text, " ");
+    bool ok = nlen > 0 && !(text[0] >= '0' && text[0] <= '9');
+    for (size_t c = 0; ok && c < nlen; ++c)
+        ok = isalnum((unsigned char) text[c]) || text[c] == '_';
+    if (!ok) {
+        fprintf(stderr, "--pipe: #define needs a NAME (an identifier) and a VALUE: \"#define %s\"\n", text);
+        return;
+    }
+    char* value = text + nlen;
+    while (*value == ' ') ++value;
+    for (size_t e = strlen(value); e > 0 && value[e - 1] == ' '; --e) value[e - 1] = '\0';
+    struct rd_overrides* o = r->gl->overrides;
+    if (!o) return;
+    for (size_t t = 0; t < o->defines_sz; ++t) {
+        if (strlen(o->define_names[t]) == nlen && !strncmp(o->define_names[t], text, nlen)) {
+            free(o->define_values[t]);
+            o->define_values[t] = strdup(value);
+            return;
+        }
+    }
+    o->define_names  = realloc(o->define_names,  sizeof(char*) * (o->defines_sz + 1));
+    o->define_values = realloc(o->define_values, sizeof(char*) * (o->defines_sz + 1));
+    o->define_names[o->defines_sz]  = strndup(text, nlen);
+    o->define_values[o->defines_sz] = strdup(value);
+    ++o->defines_sz;
+}
+
+static bool command_word(const char* line, const char* word) {
+    size_t n = strlen(word);
+    return !strncmp(line, word, n) && (line[n] == ' ' || line[n] == '\0');
+}
+
 static bool pipe_command(struct glava_renderer* r, char* line) {
-    if (!strncmp(line, "#request", 8) && (line[8] == ' ' || line[8] == '\0')) {
+    if (command_word(line, "#request")) {
         pipe_request(r, line + 8);
+        return true;
+    }
+    if (command_word(line, "#define")) {
+        pipe_define(r, line + 7);
+        return true;
+    }
+    if (command_word(line, "#reload")) {
+        for (const char* p = line + 7; *p; ++p) {
+            if (*p != ' ') {
+                fprintf(stderr, "--pipe: #reload takes no arguments: \"%s\"\n", line);
+                return true;
+            }
+        }
+        /* glava.c reloads when the loop ends: the window and audio stay when the new settings allow it */
+        __atomic_store_n(&r->reload_request, true,  __ATOMIC_SEQ_CST);
+        __atomic_store_n(&r->alive,          false, __ATOMIC_SEQ_CST);
         return true;
     }
     return false;
@@ -3101,13 +3225,52 @@ end_test:
 void*          rd_get_impl_window (struct glava_renderer* r)  { return r->gl->w;   }
 struct gl_wcb* rd_get_wcb         (struct glava_renderer* r)  { return r->gl->wcb; }
 
+static void delete_sm_fb(struct sm_fb* f) {
+    if (f->tex) glDeleteTextures(1, &f->tex);
+    if (f->fbo) glDeleteFramebuffers(1, &f->fbo);
+}
+
+/* A renderer whose window and context went on to the next one (a soft reload): its GL objects would outlive
+   it, since destroying the context is what frees them otherwise */
+static void delete_gl_objects(struct gl_data* gl) {
+    for (size_t t = 0; t < gl->stages_sz; ++t) {
+        struct gl_sfbo* s = &gl->stages[t];
+        if (s->shader) glDeleteProgram(s->shader);
+        /* an indirect stage's framebuffer (setup_sfbo); the final one draws to the window and has none */
+        if (s->tex) glDeleteTextures(1, &s->tex);
+        if (s->fbo) glDeleteFramebuffers(1, &s->fbo);
+        for (size_t b = 0; b < s->binds_sz; ++b) {
+            struct gl_bind* bind = &s->binds[b];
+            delete_sm_fb(&bind->sm);
+            delete_sm_fb(&bind->av);
+            delete_sm_fb(&bind->gr_store);
+            for (size_t o = 0; bind->gr.out && o < bind->gr.out_sz; ++o)
+                delete_sm_fb(&bind->gr.out[o]);
+        }
+    }
+    if (gl->off_sfbo.tex) glDeleteTextures(1, &gl->off_sfbo.tex);
+    if (gl->off_sfbo.fbo) glDeleteFramebuffers(1, &gl->off_sfbo.fbo);
+    GLuint progs[] = { gl->sm_prog, gl->av_prog, gl->gr_prog, gl->p_prog, gl->bg_prog };
+    for (size_t t = 0; t < sizeof(progs) / sizeof(*progs); ++t)
+        if (progs[t]) glDeleteProgram(progs[t]);
+    GLuint texs[] = { gl->audio_tex_r, gl->audio_tex_l, gl->bg_tex };
+    for (size_t t = 0; t < sizeof(texs) / sizeof(*texs); ++t)
+        if (texs[t]) glDeleteTextures(1, &texs[t]);
+    if (gl->overlay.vbuf) glDeleteBuffers(1, &gl->overlay.vbuf);
+    if (gl->overlay.vao)  glDeleteVertexArrays(1, &gl->overlay.vao);
+}
+
 void rd_destroy(struct glava_renderer* r) {
     if (r->gl->pinned) {
         for (char** p = r->gl->pinned; *p != NULL; ++p)
             free(*p);
         free(r->gl->pinned);
     }
-    r->gl->wcb->destroy(r->gl->w);
+    if (r->gl->given_away)
+        delete_gl_objects(r->gl);
+    else
+        r->gl->wcb->destroy(r->gl->w);
+    free(r->gl->wincfg);
     free(r->gl->pipe_values);
     if (r->gl->interpolate_buf[0]) free(r->gl->interpolate_buf[0]);
     size_t t, b;
@@ -3135,7 +3298,8 @@ void rd_destroy(struct glava_renderer* r) {
     if (r->gl->av_utex)
         free(r->gl->av_utex);
     free(r->gl->stages);
-    r->gl->wcb->terminate();
+    if (!r->gl->given_away)
+        r->gl->wcb->terminate();
     free(r->gl);
     if (r->audio_source_request)
         free(r->audio_source_request);

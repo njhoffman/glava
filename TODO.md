@@ -681,7 +681,7 @@ wallpaper and the windows, colors changed live from a menu). Checked against thi
     PulseAudio's cookie (backdrop sets `PULSE_COOKIE` back). `--define NAME=VALUE` (repeatable, scoped to the module's
     settings, overriding its `#define`) and `--config-dir DIR` (instead of `XDG_CONFIG_HOME`) would remove both.
     1.14.0: `-D/--define NAME=VALUE` and `--config-dir DIR` (shader lookup, `--copy-config`, `--list`).
-- [~] **Change settings without a restart.** (p2) [feature] (added 2026-12-04) every change is a restart and a second of nothing
+- [x] **Change settings without a restart.** (p2) [feature] (added 2026-12-04) (done 2026-12-05 08:06) every change is a restart and a second of nothing
     GLava reads its settings when it starts, so backdrop restarts an instance for any change but opacity (set on the
     X window) and piped colors: about a second blank, longer on a busy machine. Live paths, cheapest first: let modules
     take their numeric options (amplify, bar width, gap, radius) as piped uniforms with their `#define` as the default
@@ -692,6 +692,9 @@ wallpaper and the windows, colors changed live from a menu). Checked against thi
     the live requests (setgeometry moves/resizes), kept across reloads like -r. Next: `#define`, `#reload` and a soft
     reload that keeps the window, GL context and audio. A SIGUSR1 reload takes 60-90 ms (Xvfb): the second of
     nothing is backdrop restarting the process.
+    1.23.0: `#define NAME VALUE` (kept like -D, for the next reload) and `#reload`; every reload is soft when the
+    window settings match (rd_new's reuse compares a record of them; the old renderer frees its GL objects, not the
+    context) and keeps the audio thread when its settings match. Xvfb: 57-60 ms to ready; RSS flat over 40 reloads.
 - [x] **A piped binding starts at its default, not 0.** (p3) [feature] (added 2026-12-05) (done 2026-12-05 07:03) `glsl_ext.c` (BIND state)
     `--pipe=amplify:float` reads 0 until the first value arrives, so a driver that pipes a setting must write it at
     once or the module draws nothing (colors start transparent black). The default is a GLSL expression, often

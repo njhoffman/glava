@@ -198,6 +198,55 @@ static void free_search_path(const char** search) {
     free(search);
 }
 
+/* The -r requests (`requests_sz` counts their NULL) followed by the --pipe `#request` commands, NULL-terminated.
+   The strings stay their owners'; free only the array. */
+static char** merge_requests(char** requests, size_t requests_sz, const struct rd_overrides* o) {
+    char** run = malloc(sizeof(char*) * (requests_sz + o->requests_sz));
+    memcpy(run, requests, sizeof(char*) * (requests_sz - 1));
+    memcpy(run + requests_sz - 1, o->requests, sizeof(char*) * o->requests_sz);
+    run[requests_sz - 1 + o->requests_sz] = NULL;
+    return run;
+}
+
+/* The -D values (`defines_sz` counts the NULL entry), each replaced by a --pipe `#define` of the same name, then
+   the `#define`s that name others, NULL-terminated, with no hits counted. Free only the array. */
+static struct glsl_define* merge_defines(const struct glsl_define* defines, size_t defines_sz,
+                                         const struct rd_overrides* o) {
+    struct glsl_define* run = malloc(sizeof(*run) * (defines_sz + o->defines_sz));
+    size_t n = 0;
+    for (size_t d = 0; d + 1 < defines_sz; ++d)
+        run[n++] = (struct glsl_define) { .name = defines[d].name, .value = defines[d].value };
+    for (size_t t = 0; t < o->defines_sz; ++t) {
+        size_t d;
+        for (d = 0; d < n && strcmp(run[d].name, o->define_names[t]); ++d);
+        if (d == n) ++n;
+        run[d] = (struct glsl_define) { .name = o->define_names[t], .value = o->define_values[t] };
+    }
+    run[n] = (struct glsl_define) { .name = NULL };
+    return run;
+}
+
+/* Whether `b` captures audio as `a` does, so a soft reload can keep the audio thread */
+static bool same_audio(const glava_renderer* a, const glava_renderer* b) {
+    const char* sa = a->audio_source_request ? a->audio_source_request : "";
+    const char* sb = b->audio_source_request ? b->audio_source_request : "";
+    return a->bufsize_request == b->bufsize_request && a->rate_request == b->rate_request
+        && a->samplesize_request == b->samplesize_request && a->latency_request == b->latency_request
+        && a->mirror_input == b->mirror_input && !strcmp(sa, sb);
+}
+
+static void stop_audio(struct audio_data* audio, pthread_t thread, float* b0, float* b1, float* lb, float* rb) {
+    int status;
+    audio->terminate = 1;
+    if ((status = pthread_join(thread, NULL)))
+        fprintf(stderr, "Failed to join with audio thread: %s\n", strerror(status));
+    free(audio->source);
+    free(b0);
+    free(b1);
+    free(lb);
+    free(rb);
+}
+
 /* The first system directory (after the user's) that has an rc.glsl, or the install path (last) */
 static const char* config_source(const char** search) {
     size_t t;
@@ -737,7 +786,6 @@ void glava_entry(int argc, char** argv, glava_handle* ret) {
     struct audio_data audio;
     struct audio_impl* impl = NULL;
     pthread_t thread;
-    int return_status;
     
     for (t = 0; t < audio_impls_idx; ++t) {
         if (!strcmp(audio_impls[t]->name, audio_impl_name)) {
@@ -765,17 +813,18 @@ void glava_entry(int argc, char** argv, glava_handle* ret) {
     }
 
     struct rd_pipe_state* pipe_state = NULL; /* --pipe values carried over a reload */
-    /* --pipe `#request` commands: given to each renderer after the -r requests, so a reload keeps them */
-    struct rd_overrides overrides = { .requests = NULL, .requests_sz = 0 };
+    /* --pipe commands (`#request`, `#define`): given to each renderer after the -r requests and -D values, so a
+       reload keeps them. Each renderer gets its own merged arrays, freed once it is destroyed. */
+    struct rd_overrides overrides = { 0 };
     char** run_requests = NULL;
+    struct glsl_define* run_defines = NULL;
+    bool audio_running = false;
+    glava_renderer* rd;
 instantiate: {}
-    free(run_requests);
-    run_requests = malloc(sizeof(char*) * (requests_sz + overrides.requests_sz));
-    memcpy(run_requests, requests, sizeof(char*) * (requests_sz - 1)); /* without the NULL */
-    memcpy(run_requests + requests_sz - 1, overrides.requests, sizeof(char*) * overrides.requests_sz);
-    run_requests[requests_sz - 1 + overrides.requests_sz] = NULL;
-    glava_renderer* rd = rd_new(system_shader_paths, entry, (const char**) run_requests,
-                    backend, binds, stdin_type, desktop, verbose, test, check, defines);
+    run_requests = merge_requests(requests, requests_sz, &overrides);
+    run_defines  = merge_defines(defines, defines_sz, &overrides);
+    rd = rd_new(system_shader_paths, entry, (const char**) run_requests,
+                backend, binds, stdin_type, desktop, verbose, test, check, run_defines, NULL);
     rd_restore_pipe(rd, pipe_state);
     rd_set_overrides(rd, &overrides);
     pipe_state = NULL;
@@ -783,7 +832,7 @@ instantiate: {}
     if (check) {
         /* --check: the config resolved and every shader was compiled offscreen; each error is printed */
         int failures = rd_check_failures(rd), unmatched = 0;
-        for (struct glsl_define* d = defines; strict && d && d->name; ++d) {
+        for (struct glsl_define* d = run_defines; strict && d && d->name; ++d) {
             if (d->hits == 0) { /* rd_new warned of each */
                 ++unmatched;
                 status_error("config", NULL, 0, "--define %s: the module and its settings have no #define %s",
@@ -798,6 +847,7 @@ instantiate: {}
         free(run_requests);
         free(binds);
         free(defines);
+        free(run_defines);
         free_search_path(system_shader_paths);
         if (failures > 0)
             fprintf(stderr, "Error: %d shader%s failed to compile\n", failures, failures == 1 ? "" : "s");
@@ -809,6 +859,7 @@ instantiate: {}
         if (verbose) printf("check: ok\n");
         glava_exit(EXIT_SUCCESS);
     }
+renderer_ready: {}
     if (ret)
         __atomic_store_n(ret, rd, __ATOMIC_SEQ_CST);
     switch (__atomic_exchange_n(&pending, PENDING_NONE, __ATOMIC_SEQ_CST)) {
@@ -821,42 +872,45 @@ instantiate: {}
             __atomic_store_n(&rd->alive, false, __ATOMIC_SEQ_CST);
             break;
     }
-    
-    b0 = malloc(rd->bufsize_request * sizeof(float));
-    b1 = malloc(rd->bufsize_request * sizeof(float));
-    lb = malloc(rd->bufsize_request * sizeof(float));
-    rb = malloc(rd->bufsize_request * sizeof(float));
-    for (t = 0; t < rd->bufsize_request; ++t) {
-        b0[t] = 0.0F;
-        b1[t] = 0.0F;
+
+    if (!audio_running) {
+        b0 = malloc(rd->bufsize_request * sizeof(float));
+        b1 = malloc(rd->bufsize_request * sizeof(float));
+        lb = malloc(rd->bufsize_request * sizeof(float));
+        rb = malloc(rd->bufsize_request * sizeof(float));
+        for (t = 0; t < rd->bufsize_request; ++t) {
+            b0[t] = 0.0F;
+            b1[t] = 0.0F;
+        }
+
+        audio = (struct audio_data) {
+            .source = ({
+                    char* src = NULL;
+                    if (rd->audio_source_request && strcmp(rd->audio_source_request, "auto") != 0) {
+                        src = strdup(rd->audio_source_request);
+                    }
+                    src;
+                }),
+            .rate         = (unsigned int) rd->rate_request,
+            .format       = -1,
+            .terminate    = 0,
+            .channels     = rd->mirror_input ? 1 : 2,
+            .audio_out_r  = b0,
+            .audio_out_l  = b1,
+            .mutex        = PTHREAD_MUTEX_INITIALIZER,
+            .audio_buf_sz = rd->bufsize_request,
+            .sample_sz    = rd->samplesize_request,
+            .latency_ms   = (unsigned int) rd->latency_request,
+            .modified     = false
+        };
+
+        impl->init(&audio);
+
+        if (verbose) printf("Using audio source: %s\n", audio.source);
+
+        pthread_create(&thread, NULL, impl->entry, (void*) &audio);
+        audio_running = true;
     }
-    
-    audio = (struct audio_data) {
-        .source = ({
-                char* src = NULL;
-                if (rd->audio_source_request && strcmp(rd->audio_source_request, "auto") != 0) {
-                    src = strdup(rd->audio_source_request);
-                }
-                src;
-            }),
-        .rate         = (unsigned int) rd->rate_request,
-        .format       = -1,
-        .terminate    = 0,
-        .channels     = rd->mirror_input ? 1 : 2,
-        .audio_out_r  = b0,
-        .audio_out_l  = b1,
-        .mutex        = PTHREAD_MUTEX_INITIALIZER,
-        .audio_buf_sz = rd->bufsize_request,
-        .sample_sz    = rd->samplesize_request,
-        .latency_ms   = (unsigned int) rd->latency_request,
-        .modified     = false
-    };
-    
-    impl->init(&audio);
-    
-    if (verbose) printf("Using audio source: %s\n", audio.source);
-    
-    pthread_create(&thread, NULL, impl->entry, (void*) &audio);
     struct bench bench;
     bench_init(&bench, bench_t_entry);
     /* Idle: after rd->idle_delay seconds without a sample above IDLE_LEVEL (about -80 dBFS) the
@@ -980,24 +1034,49 @@ instantiate: {}
         bench_report(&bench, stderr); /* interrupted: report what was measured */
     bench_free(&bench);
 
-    audio.terminate = 1;
-    if ((return_status = pthread_join(thread, NULL))) {
-        fprintf(stderr, "Failed to join with audio thread: %s\n", strerror(return_status));
+    bool reloading = __atomic_exchange_n(&reload, false, __ATOMIC_SEQ_CST)
+        | __atomic_exchange_n(&rd->reload_request, false, __ATOMIC_SEQ_CST);
+    if (reloading) {
+        /* A soft reload first: the new renderer takes the window and GL context when it would make the same
+           window, and the audio keeps running when its settings did not change */
+        char** next_requests = merge_requests(requests, requests_sz, &overrides);
+        struct glsl_define* next_defines = merge_defines(defines, defines_sz, &overrides);
+        glava_renderer* next = rd_new(system_shader_paths, entry, (const char**) next_requests,
+                                      backend, binds, stdin_type, desktop, verbose, test, check, next_defines, rd);
+        if (next) {
+            if (!same_audio(rd, next)) {
+                if (verbose) printf("The audio settings changed: restarting the audio input\n");
+                stop_audio(&audio, thread, b0, b1, lb, rb);
+                audio_running = false;
+            }
+            rd_restore_pipe(next, rd_save_pipe(rd));
+            rd_set_overrides(next, &overrides);
+            rd_destroy(rd); /* its GL objects; the window and context are next's */
+            free(run_requests);
+            free(run_defines);
+            run_requests = next_requests;
+            run_defines  = next_defines;
+            rd = next;
+            status_event("reload", "");
+            goto renderer_ready;
+        }
+        free(next_requests);
+        free(next_defines);
     }
 
-    free(audio.source);
-    free(b0);
-    free(b1);
-    free(lb);
-    free(rb);
+    stop_audio(&audio, thread, b0, b1, lb, rb);
+    audio_running = false;
     /* Destroying the renderer closes GLava's last X connection, and a server that resets when its last
        client leaves (Xvfb, a bare Xorg) would be resetting when the new renderer connects */
-    bool reloading = __atomic_exchange_n(&reload, false, __ATOMIC_SEQ_CST);
     if (reloading) {
         xwin_hold_display();
         pipe_state = rd_save_pipe(rd);
     }
     rd_destroy(rd);
+    free(run_requests);
+    free(run_defines);
+    run_requests = NULL;
+    run_defines  = NULL;
     if (reloading) {
         status_event("reload", "");
         goto instantiate;
@@ -1007,10 +1086,15 @@ instantiate: {}
         free(owned[t]);
     free(owned);
     free(requests);
-    free(run_requests);
     for (t = 0; t < overrides.requests_sz; ++t)
         free(overrides.requests[t]);
     free(overrides.requests);
+    for (t = 0; t < overrides.defines_sz; ++t) {
+        free(overrides.define_names[t]);
+        free(overrides.define_values[t]);
+    }
+    free(overrides.define_names);
+    free(overrides.define_values);
     free(binds);
     free(defines);
     free_search_path(system_shader_paths);
