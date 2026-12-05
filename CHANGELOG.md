@@ -6,6 +6,9 @@ Upstream releases up to `v1.6.3` (plus 90 later upstream commits, through `6fc0e
 
 ## [Unreleased]
 
+### Added
+- `setchannel left|right|mono|both`: show one captured channel (or their average) on both sides, for a visualizer that follows one speaker, without a PulseAudio remap source per channel. Modules keep their two-channel layout, unlike `setmirror`.
+
 ## [1.12.1] - 2026-12-04
 
 ### Fixed

@@ -569,6 +569,19 @@ instantiate: {}
         }
         pthread_mutex_unlock(&audio.mutex);
 
+        /* setchannel: show one captured channel (or their average) on both sides */
+        if (modified && rd->channel_request != CHANNEL_BOTH) {
+            size_t sz = rd->bufsize_request * sizeof(float);
+            switch (rd->channel_request) {
+                case CHANNEL_LEFT:  memcpy(rb, lb, sz); break;
+                case CHANNEL_RIGHT: memcpy(lb, rb, sz); break;
+                case CHANNEL_MONO:
+                    for (t = 0; t < rd->bufsize_request; ++t)
+                        lb[t] = rb[t] = (lb[t] + rb[t]) * 0.5F;
+                    break;
+            }
+        }
+
         if (can_idle) {
             clock_gettime(CLOCK_MONOTONIC, &now);
             if (modified) {

@@ -13,6 +13,7 @@ typedef struct glava_renderer {
     size_t  bufsize_request, rate_request, samplesize_request;
     float   idle_delay; /* seconds of silent input before rendering pauses; 0 never pauses */
     bool    idle;       /* set by the main loop: input silent for idle_delay, redraw only when needed */
+    int     channel_request; /* setchannel: which captured channel both sides show */
     char*   audio_source_request;
     unsigned int    off_tex; /* final GL texture for offscreen rendering */
     pthread_mutex_t lock; /* lock for reading from offscreen texture  */
@@ -30,6 +31,11 @@ extern const struct {
     int i;
 } bind_types[];
 extern bool glad_instantiated;
+
+#define CHANNEL_BOTH  0
+#define CHANNEL_LEFT  1
+#define CHANNEL_RIGHT 2
+#define CHANNEL_MONO  3
 
 #define STDIN_TYPE_NONE  0
 #define STDIN_TYPE_INT   1

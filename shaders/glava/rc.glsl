@@ -40,6 +40,11 @@
    This may cause some modules to only render a single channel. */
 #request setmirror false
 
+/* Which captured channel to show: "both", or "left" or "right"
+   on both sides (one speaker), or "mono" for their average.
+   Unlike setmirror, modules keep their two-channel layout. */
+#request setchannel "both"
+
 /* OpenGL context and GLSL shader versions, do not change unless
    you *absolutely* know what you are doing. */
 #request setversion 3 3

@@ -904,6 +904,7 @@ struct glava_renderer* rd_new(const char**    paths,        const char* entry,
         .bufsize_request      = 8192,
         .idle_delay           = 3.0F,
         .idle                 = false,
+        .channel_request      = CHANNEL_BOTH,
         .rate_request         = 22000,
         .samplesize_request   = 1024,
         .audio_source_request = NULL,
@@ -1077,6 +1078,20 @@ struct glava_renderer* rd_new(const char**    paths,        const char* entry,
                       fprintf(stderr, "Invalid opacity option: '%s'\n", (char*) args[0]);
                       glava_abort();
                   }
+              })
+        },
+        { .name = "setchannel", .fmt = "s",
+          .handler = RHANDLER(name, args, {
+                  static const char* names[] = {
+                      [CHANNEL_BOTH] = "both", [CHANNEL_LEFT] = "left",
+                      [CHANNEL_RIGHT] = "right", [CHANNEL_MONO] = "mono" };
+                  int c;
+                  for (c = 0; c < 4 && strcmp(names[c], (char*) args[0]); ++c);
+                  if (c == 4) {
+                      fprintf(stderr, "Invalid channel: '%s' (left, right, mono or both)\n", (char*) args[0]);
+                      glava_abort();
+                  }
+                  r->channel_request = c;
               })
         },
         { .name = "setmirror", .fmt = "b",

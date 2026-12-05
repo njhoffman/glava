@@ -351,6 +351,14 @@ Deprecated: shrink the buffer before processing.
 .TP
 .BR setmirror " \fIBOOL\fP"
 Average and mirror the left and right channels.
+.TP
+.BI "setchannel " channel
+.BR both " (the default), " left " or " right
+(that channel on both sides, for a visualizer that follows one speaker), or
+.B mono
+(the average of the two). Unlike
+.BR setmirror ,
+modules keep their two-channel layout.
 .SS Processing
 .TP
 .BI "setaccelfft " BOOL

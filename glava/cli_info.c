@@ -29,6 +29,8 @@ static const struct cli_request cli_requests[] = {
     { "setopacity",         "MODE",             "native xroot none",
       "window opacity: compositor transparency, root pixmap copy, or none" },
     { "setmirror",          "BOOL",             BOOL_CHOICES,   "average and mirror the left and right channels" },
+    { "setchannel",         "CHANNEL",          "both left right mono",
+      "captured channel both sides show (mono: their average); the layout stays stereo" },
     { "setfullscreencheck", "BOOL",             BOOL_CHOICES,   "pause rendering while a fullscreen window is focused" },
     { "setbg",              "RRGGBBAA",         NULL,           "window background color (hex)" },
     { "setbgf",             "R G B A",          NULL,           "window background color (floats 0-1)" },

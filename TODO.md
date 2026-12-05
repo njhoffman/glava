@@ -268,11 +268,13 @@ wallpaper and the windows, colors changed live from a menu). Checked against thi
     take their numeric options (amplify, bar width, gap, radius) as piped uniforms with their `#define` as the default
     (the upstream `shaders-accept-stdin-if-available` branch does this for colors, see 3.); `setgeometry` over the pipe
     (move and resize the window); reload the module's shaders on SIGHUP or a pipe command, keeping the window and audio.
-- [ ] **Pick a channel.** (p2) [feature] modules read both channels; one speaker needs a remap source today
+- [x] **Pick a channel.** (p2) [feature] modules read both channels; one speaker needs a remap source today
     For a visualizer that follows one speaker (left half and right half of the screen), backdrop creates a PulseAudio
     remap source per channel (`src/visualizer/channels.js`), mono from one channel of the monitor; through PipeWire's
     pulse server a stereo remap copying one channel to both sides left the other silent. A request
     `setchannel left|right|mono|both` applied to the captured buffers would drop the remap sources.
+    1.13.0: `setchannel` remaps the captured buffers in the main loop (before idle detection); modules keep their
+    stereo layout, unlike `setmirror`.
 - [ ] **Capture latency as a request.** (p3) [feature] GLava's small fragment size shrinks the sound server's quantum
     backdrop sets `PULSE_LATENCY_MSEC` because GLava's capture asks for a fragment so small that PipeWire lowers the
     graph's quantum for every stream. A `setlatency <ms>` request (pa_buffer_attr fragsize) with a sane default.

@@ -244,7 +244,8 @@ PY
 }
 
 # idle_run SECONDS SCHEDULE GLAVA_ARGS...: run glava verbose for SECONDS with FIFO audio written by SCHEDULE,
-# a python list of (seconds, "silence" | "noise") phases; output in $output
+# a python list of (seconds, "silence" | "noise" | "left") phases ("left": noise in the left channel only);
+# output in $output
 idle_run() {
     local secs=$1 schedule=$2
     shift 2
@@ -255,7 +256,12 @@ fd = os.open("$SANDBOX/audio.fifo", os.O_WRONLY)
 for length, kind in $schedule:
     end = time.time() + length
     while time.time() < end:
-        data = bytes(random.getrandbits(8) for _ in range(4096)) if kind == "noise" else bytes(4096)
+        if kind == "noise":
+            data = bytes(random.getrandbits(8) for _ in range(4096))
+        elif kind == "left":  # s16 stereo frames: noise in the left sample, silence in the right
+            data = b"".join(bytes((random.getrandbits(8), random.getrandbits(8), 0, 0)) for _ in range(1024))
+        else:
+            data = bytes(4096)
         try:
             os.write(fd, data)
         except BrokenPipeError:
@@ -366,4 +372,26 @@ PY
     PIPE_ARGS='--pipe=fg' run pipe_brightness $'#ffffff\n'
     (( output < 50 )) || { echo "brightness $output: the value set fg"; return 1; }
     grep -q 'Variable name not bound: "_"' "$SANDBOX/glava.log" || { cat "$SANDBOX/glava.log"; return 1; }
+}
+
+@test "setchannel right shows the right channel on both sides: left-only sound is silence" {
+    idle_run 4 '[(5, "left")]' -r 'setidle 0.5' -r 'setchannel right'
+    [[ $output == *"rendering paused"* ]] || { echo "$output"; return 1; }
+}
+
+@test "setchannel left and both keep left-only sound" {
+    idle_run 3 '[(4, "left")]' -r 'setidle 0.5' -r 'setchannel left'
+    [[ $output == *"FPS:"* && $output != *"rendering paused"* ]] || { echo "left: $output"; return 1; }
+    idle_run 3 '[(4, "left")]' -r 'setidle 0.5' -r 'setchannel both'
+    [[ $output == *"FPS:"* && $output != *"rendering paused"* ]] || { echo "both: $output"; return 1; }
+}
+
+@test "setchannel mono averages: left-only sound still plays" {
+    idle_run 3 '[(4, "left")]' -r 'setidle 0.5' -r 'setchannel mono'
+    [[ $output == *"FPS:"* && $output != *"rendering paused"* ]] || { echo "$output"; return 1; }
+}
+
+@test "setchannel rejects an unknown channel" {
+    idle_run 2 '[(3, "silence")]' -r 'setchannel center'
+    [[ $output == *"Invalid channel: 'center'"* ]] || { echo "$output"; return 1; }
 }
