@@ -69,7 +69,8 @@ hosts only once its tag is pushed. Running it here replaces the `just release` l
 ## Testing
 
 `just test` (or `meson test -C build-dev`) runs the bats suites in `tests/`: `cli.bats`, `completion.bats` (bash via
-`tests/bash_complete.bash`, zsh in a zpty via `tests/zsh_complete.zsh`, no history written), `man.bats`.
+`tests/bash_complete.bash`, zsh in a zpty via `tests/zsh_complete.zsh`, no history written; fish via `complete -C`,
+skipped where fish is not installed, as on the dev machine, but run in CI), `man.bats`.
 Each test runs in a sandbox with its own shader paths, so they never touch `~/.config/glava`.
 `just test-asan` builds `build-asan/` (AddressSanitizer) and runs `tests/asan.bats`, which drives shader and request
 processing without a window. Run it after changes to `glsl_ext.c` or the request code in `render.c`. ASan needs
