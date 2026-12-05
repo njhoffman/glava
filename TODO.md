@@ -693,6 +693,13 @@ wallpaper and the windows, colors changed live from a menu). Checked against thi
     take their numeric options (amplify, bar width, gap, radius) as piped uniforms with their `#define` as the default
     (the upstream `shaders-accept-stdin-if-available` branch does this for colors, see 3.); `setgeometry` over the pipe
     (move and resize the window); reload the module's shaders on SIGHUP or a pipe command, keeping the window and audio.
+    1.19.0: the first path is done (the modules' numeric settings are pipeable, `--pipe=amplify:float`).
+- [ ] **A piped binding starts at its default, not 0.** (p3) [feature] (added 2026-12-05) `glsl_ext.c` (BIND state)
+    `--pipe=amplify:float` reads 0 until the first value arrives, so a driver that pipes a setting must write it at
+    once or the module draws nothing (colors start transparent black). The default is a GLSL expression, often
+    per pixel (`mix(..., d / GRADIENT)`), so glava cannot compute it: the shader would choose, e.g. `(_SET_amplify ?
+    _IN_amplify : (default))` with a flag uniform set on the first value, which means emitting the default through
+    the normal parse and closing the brace after it. Decide whether it is worth that over documenting the rule.
 - [x] **Pick a channel.** (p2) [feature] (done 2026-12-04 21:40) modules read both channels; one speaker needs a remap source today
     For a visualizer that follows one speaker (left half and right half of the screen), backdrop creates a PulseAudio
     remap source per channel (`src/visualizer/channels.js`), mono from one channel of the monitor; through PipeWire's
