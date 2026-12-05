@@ -197,16 +197,11 @@ Reviewed: 2026-12-04
 - [x] **Hide when silent.** (p3) [feature] upstream #177; pairs with idle CPU work above
     1.15.0: `setidlehide true` clears the window to the background color while idle (transparent with native
     opacity); clearing instead of unmapping keeps tiling WMs from re-tiling.
-- [ ] **Respect XDG_CONFIG_DIRS.** (p3) [feature] upstream #140
+- [x] **Respect XDG_CONFIG_DIRS.** (p3) [feature] upstream #140
     System shaders path is fixed at build time (`SHADER_INSTALL_PATH`, `glava/glava.c:58`); search `$XDG_CONFIG_DIRS`
     entries for `glava/` before the compiled-in default.
-    Tried in 1.15.0 work and reverted (4df8571, then its revert): render.c (`rd_new`, ~1400) only has two levels. The first path with
-    the entry `rc.glsl` becomes `data` (modules and util/ load from it), and the *last* path is `dd`, the fallback for
-    `:` includes, `env_*.glsl` and modules missing from `data`. Appending XDG dirs made one of them `dd` and broke util/
-    (`:smooth_parameters.glsl` not found); after the install path they are never the entry dir, so only `--list`
-    changed. Choices: (a) XDG dirs before the install path for the entry, `dd` pinned to the install path (spec order,
-    but a stale /etc/xdg/glava shadows a /usr/local build, as a stale user copy already does); (b) real path-list
-    lookup for modules and includes in render.c and glsl_ext.c (bigger). Needs a decision.
+    1.15.0, choice (a): search order user, $XDG_CONFIG_DIRS/glava..., install path (kept last, since rd_new takes
+    the last path as the defaults). Needed the : include and util/ fallback to the defaults (glsl_ext.c, render.c).
 - [ ] **Shader ideas from upstream.** (p3) [feature] mirrored/split bars (#191, #178), axis rotation (#217),
     VU meter (#208), volume bloom (#204), auto color cycling (#169), alternate radial (#58)
 - [ ] **glava-config enable handling.** (p3) [feature] `glava-config/window.lua:684` leaves the enable toggle unhandled

@@ -245,3 +245,30 @@ ESC=$'\033'
     [ -f "$dir/rc.glsl" ]
     [ ! -e "$USERDIR/rc.glsl" ]
 }
+
+# make_xdg_module DIR NAME: a module NAME in $SANDBOX/DIR/glava
+make_xdg_module() {
+    mkdir -p "$SANDBOX/$1/glava/$2"
+    printf 'out vec4 fragment;\nvoid main() { fragment = vec4(1.0); }\n' > "$SANDBOX/$1/glava/$2/1.frag"
+}
+
+@test "XDG_CONFIG_DIRS: --list shows the modules of entries with an rc.glsl (upstream #140)" {
+    [ "$STANDALONE" = 0 ] || skip "standalone builds only search the source tree"
+    make_xdg_module xdg1 onemod
+    echo '#request mod onemod' > "$SANDBOX/xdg1/glava/rc.glsl"
+    make_xdg_module xdg2 twomod  # no rc.glsl: never the entry directory, so never loaded from
+    XDG_CONFIG_DIRS="relative/dir:$SANDBOX/missing:$SANDBOX/xdg2:$SANDBOX/xdg1" run "$GLAVA" --list=modules
+    [ "$status" -eq 0 ]
+    assert_line_in_output "onemod	system"
+    assert_line_in_output "bars	system"
+    [[ $output != *twomod* ]]
+}
+
+@test "XDG_CONFIG_DIRS: --copy-config copies the first entry with an rc.glsl, before the install path" {
+    [ "$STANDALONE" = 0 ] || skip "standalone builds only search the source tree"
+    mkdir -p "$SANDBOX/xdg1/glava" "$SANDBOX/xdg2/glava"
+    echo '// from xdg1' > "$SANDBOX/xdg1/glava/rc.glsl"
+    echo '// from xdg2' > "$SANDBOX/xdg2/glava/rc.glsl"
+    XDG_CONFIG_DIRS="$SANDBOX/nothing:$SANDBOX/xdg1:$SANDBOX/xdg2" run "$GLAVA" --copy-config
+    [ "$status" -eq 0 ] && grep -q 'from xdg1' "$USERDIR/rc.glsl"
+}

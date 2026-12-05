@@ -90,6 +90,83 @@ __attribute__((noreturn, visibility("default"))) void (*glava_abort)      (void)
 /* Copy installed shaders/configuration from the installed location
    (usually /etc/xdg). Modules (folders) will be linked instead of
    copied. */
+#if !defined(GLAVA_STANDALONE) && (defined(__unix__) || defined(GLAVA_UNIX))
+/* The shader search path: the user directory, then each $XDG_CONFIG_DIRS entry's glava/ that
+   exists (default /etc/xdg, in the spec's order), then the compiled-in install path, skipping
+   duplicates. rd_new loads from the first directory with the entry file and falls back to the
+   last one for includes, env_*.glsl and modules, so the install path, whose shaders match this
+   binary, must stay last. Free with free_search_path. */
+static const char** shader_search_path(const char* user, const char* install) {
+    const char* env = getenv("XDG_CONFIG_DIRS");
+    if (!env || !*env)
+        env = "/etc/xdg";
+    size_t cap = 3;
+    for (const char* p = env; *p; ++p)
+        if (*p == ':') ++cap;
+    const char** out = calloc(cap + 1, sizeof(*out));
+    char* resolved[cap + 1];
+    size_t n = 0;
+    char* install_real = realpath(install, NULL);
+    out[n] = user; resolved[n] = NULL; ++n;
+    for (const char* p = env; *p; ) {
+        size_t len = strcspn(p, ":");
+        if (len > 0 && p[0] == '/') { /* the spec ignores relative entries */
+            size_t sz = len + sizeof("/glava");
+            char* dir = malloc(sz);
+            snprintf(dir, sz, "%.*s/glava", (int) len, p);
+            char* real = realpath(dir, NULL);
+            struct stat st;
+            bool keep = real && !stat(real, &st) && S_ISDIR(st.st_mode)
+                && !(install_real && !strcmp(install_real, real));
+            for (size_t t = 1; keep && t < n; ++t)
+                if (resolved[t] && !strcmp(resolved[t], real)) keep = false;
+            if (keep) {
+                out[n] = dir; resolved[n] = real; ++n;
+            } else {
+                free(dir);
+                free(real);
+            }
+        }
+        p += len;
+        if (*p == ':') ++p;
+    }
+    for (size_t t = 1; t < n; ++t)
+        free(resolved[t]);
+    free(install_real);
+    out[n++] = install;
+    out[n] = NULL;
+    return out;
+}
+#else
+static const char** shader_search_path(const char* user, const char* install) {
+    const char** out = calloc(3, sizeof(*out));
+    out[0] = user;
+    out[1] = install;
+    return out;
+}
+#endif
+
+/* Free a shader_search_path result: the array and the XDG_CONFIG_DIRS entries it allocated
+   (it borrows the user path and the install path, the last entry) */
+static void free_search_path(const char** search) {
+    for (size_t t = 1; search[t] && search[t + 1]; ++t)
+        free((char*) search[t]);
+    free(search);
+}
+
+/* The first system directory (after the user's) that has an rc.glsl, or the install path (last) */
+static const char* config_source(const char** search) {
+    size_t t;
+    for (t = 1; search[t + 1]; ++t) {
+        size_t sz = strlen(search[t]) + sizeof("/rc.glsl");
+        char rc[sz];
+        snprintf(rc, sz, "%s/rc.glsl", search[t]);
+        if (!access(rc, R_OK))
+            return search[t];
+    }
+    return search[t];
+}
+
 static void copy_cfg(const char* path, const char* dest, bool verbose) {
     size_t
         sl   = strlen(path),
@@ -283,7 +360,6 @@ void glava_entry(int argc, char** argv, glava_handle* ret) {
         * force           = NULL,
         * backend         = NULL,
         * audio_impl_name = "pulseaudio";
-    const char* system_shader_paths[] = { user_path, install_path, NULL };
     int stdin_type = STDIN_TYPE_NONE;
     
     char**          requests    = malloc(1);
@@ -367,7 +443,7 @@ void glava_entry(int argc, char** argv, glava_handle* ret) {
             case OPT_PRINT_WINDOW: print_window = true;     break;
             case OPT_CONFIG_DIR:
                 /* the user configuration directory, instead of $XDG_CONFIG_HOME/glava */
-                user_path = system_shader_paths[0] = optarg;
+                user_path = optarg;
                 break;
             default:
             case 'h': show_help = true; break;
@@ -479,7 +555,9 @@ void glava_entry(int argc, char** argv, glava_handle* ret) {
     }
 
     /* Informational options run after parsing, so --color applies wherever it appears */
-    const struct cli_paths cli_paths = { .user = user_path, .system = install_path };
+    const char** system_shader_paths = shader_search_path(user_path, install_path);
+    const struct cli_paths cli_paths = {
+        .user = user_path, .system = install_path, .system_dirs = &system_shader_paths[1] };
     if (show_help) {
         cli_print_help(stdout, cli_use_color(color_mode, stdout), audio_impl_name, &cli_paths);
         glava_return();
@@ -504,7 +582,7 @@ void glava_entry(int argc, char** argv, glava_handle* ret) {
     }
 
     if (copy_mode) {
-        copy_cfg(install_path, user_path, verbose);
+        copy_cfg(config_source(system_shader_paths), user_path, verbose);
         glava_return();
     }
 
@@ -555,6 +633,7 @@ instantiate: {}
         free(requests);
         free(binds);
         free(defines);
+        free_search_path(system_shader_paths);
         if (failures > 0) {
             fprintf(stderr, "Error: %d shader%s failed to compile\n", failures, failures == 1 ? "" : "s");
             exit(EXIT_FAILURE);
@@ -732,4 +811,5 @@ instantiate: {}
     free(requests);
     free(binds);
     free(defines);
+    free_search_path(system_shader_paths);
 }

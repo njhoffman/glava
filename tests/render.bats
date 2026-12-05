@@ -579,3 +579,18 @@ SH
     run xvfb "" timeout 30 "$GLAVA" "${AUDIO[@]}" --check
     [ "$status" -eq 1 ] || { echo "user bars.glsl ignored: $status: $output"; return 1; }
 }
+
+@test "XDG_CONFIG_DIRS: an entry with an rc.glsl loads its module; the stock util/ still comes from the install path" {
+    # render.bats needs a standalone build, so this runs only with GLAVA pointing at an installed build
+    [ "$STANDALONE" = 0 ] || skip "standalone builds only search the source tree"
+    local xdg=$SANDBOX/xdg1/glava
+    mkdir -p "$xdg/xdgmod"
+    echo '#request mod xdgmod' > "$xdg/rc.glsl"
+    printf 'out vec4 fragColor;\nvoid main() { fragColor = vec4(1.0); }\n' > "$xdg/xdgmod/1.frag"
+    XDG_CONFIG_DIRS=$SANDBOX/xdg1 run xvfb "" timeout 30 "$GLAVA" "${AUDIO[@]}" --check -v
+    [ "$status" -eq 0 ] && [[ $output == *"check: ok"* ]] || { echo "xdg entry: $status: $output"; return 1; }
+    # a glava/ directory without rc.glsl is not the entry directory and changes nothing
+    rm "$xdg/rc.glsl"
+    XDG_CONFIG_DIRS=$SANDBOX/xdg1 run xvfb "" timeout 30 "$GLAVA" "${AUDIO[@]}" --check -m bars
+    [ "$status" -eq 0 ] || { echo "no rc.glsl: $status: $output"; return 1; }
+}

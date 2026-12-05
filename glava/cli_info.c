@@ -195,11 +195,36 @@ static int module_cmp(const void* a, const void* b) {
     return strcmp(((const struct module_entry*) a)->name, ((const struct module_entry*) b)->name);
 }
 
-static size_t find_modules(const struct cli_paths* paths, struct module_entry* out) {
-    const char* dirs[]    = { paths->user, paths->system };
-    const char* origins[] = { "user", "system" };
+#define MAX_SEARCH_DIRS 32
+
+/* The user directory, then the system directories GLava can load from, in search order;
+   returns the count. A system directory before the last (the install path, the fallback for
+   everything) is only used as the entry directory, so it counts only with an rc.glsl. */
+static size_t search_dirs(const struct cli_paths* paths, const char* dirs[MAX_SEARCH_DIRS]) {
     size_t n = 0;
-    for (size_t d = 0; d < 2; ++d) {
+    dirs[n++] = paths->user;
+    if (paths->system_dirs) {
+        for (size_t t = 0; paths->system_dirs[t] && n < MAX_SEARCH_DIRS; ++t) {
+            const char* d = paths->system_dirs[t];
+            if (paths->system_dirs[t + 1]) {
+                size_t sz = strlen(d) + sizeof("/rc.glsl");
+                char rc[sz];
+                snprintf(rc, sz, "%s/rc.glsl", d);
+                if (access(rc, R_OK))
+                    continue;
+            }
+            dirs[n++] = d;
+        }
+    } else
+        dirs[n++] = paths->system;
+    return n;
+}
+
+static size_t find_modules(const struct cli_paths* paths, struct module_entry* out) {
+    const char* dirs[MAX_SEARCH_DIRS];
+    size_t ndirs = search_dirs(paths, dirs);
+    size_t n = 0;
+    for (size_t d = 0; d < ndirs; ++d) {
         if (!dirs[d]) continue;
         DIR* dir = opendir(dirs[d]);
         if (!dir) continue;
@@ -218,7 +243,7 @@ static size_t find_modules(const struct cli_paths* paths, struct module_entry* o
                 if (!strcmp(out[t].name, e->d_name)) { dup = true; break; }
             if (dup) continue;
             strcpy(out[n].name, e->d_name);
-            out[n].origin = origins[d];
+            out[n].origin = d == 0 ? "user" : "system";
             ++n;
         }
         closedir(dir);
@@ -249,10 +274,11 @@ static bool selects_module(const char* path) {
 /* Entry files: *.glsl at the top of the shader paths that select a module,
    except module configs (NAME.glsl next to a NAME/ module) and env_*.glsl. */
 static void list_entries(FILE* f, const struct cli_paths* paths) {
-    const char* dirs[] = { paths->user, paths->system };
+    const char* dirs[MAX_SEARCH_DIRS];
+    size_t ndirs = search_dirs(paths, dirs);
     char seen[64][256];
     size_t n = 0;
-    for (size_t d = 0; d < 2; ++d) {
+    for (size_t d = 0; d < ndirs; ++d) {
         if (!dirs[d]) continue;
         DIR* dir = opendir(dirs[d]);
         if (!dir) continue;
