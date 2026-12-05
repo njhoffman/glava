@@ -385,11 +385,14 @@ Reviewed: 2026-12-04
     again as a suite meson runs in parallel with render.bats (Xvfb and llvmpipe), undoing the flake fix. Skip it in
     units.bats under meson (MESON_TEST_ITERATION) or make that suite serial.
     1.16.2: units.bats skips it when MESON_TEST_ITERATION is set; bats run directly still runs it.
-- [ ] **Tests that cannot run, or always skip in CI.** (p2) [test] (added 2026-12-04)
+- [x] **Tests that cannot run, or always skip in CI.** (p2) [test] (added 2026-12-04) (done 2026-12-05 01:01)
     render.bats:583 (XDG_CONFIG_DIRS module) can never run: setup() skips unless standalone and the test skips when
     standalone. units.bats:25-27 (exec stack) always skips for clang builds (crt `.comment` says GCC, and
     `clang -Q --help=common` fails). bench.bats:104 needs GLAVA_TEST_RENDER=1, never set in CI. asan.bats skips under
     meson test (GLAVA_ASAN unset) and counts as passed.
+    1.16.2: the XDG render test moved to cli.bats (the install CI job runs it); the exec-stack test runs for clang
+    builds (.comment says "clang version"); asan.bats left meson's suite list. bench.bats's render test stays opt-in
+    (GLAVA_TEST_RENDER=1, a real GPU), on purpose.
 - [ ] **CI builds only standalone debug binaries.** (p2) [test] (added 2026-12-04) `.github/workflows/ci.yml:16-20`, `tools/ci.sh:38`
     Never covered: an installed build (cli.bats:255 and :267 then never run), `meson install`/uninstall (would have
     caught the RUNPATH and prefix items above), a release build, `-Dglfw=true`, `-Dobs=enabled` (libobs-dev 30 is in

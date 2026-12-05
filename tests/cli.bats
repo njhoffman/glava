@@ -287,3 +287,21 @@ make_xdg_module() {
     run env -u HOME -u XDG_CONFIG_HOME "$GLAVA" -h
     [[ $output == *"config:   $pwhome/.config/glava/rc.glsl"* ]] || { echo "no HOME (expected $pwhome): $output"; return 1; }
 }
+
+@test "XDG_CONFIG_DIRS: an entry with an rc.glsl loads its module; the stock util/ still comes from the install path" {
+    # an installed build (tools/ci.sh install): standalone builds only search the source tree
+    [ "$STANDALONE" = 0 ] || skip "standalone builds only search the source tree"
+    command -v xvfb-run >/dev/null || skip "needs xvfb-run (--check compiles shaders on a display)"
+    mkfifo "$SANDBOX/audio.fifo"
+    local audio=(-a fifo -r "setsource $SANDBOX/audio.fifo")
+    local xdg=$SANDBOX/xdg1/glava
+    mkdir -p "$xdg/xdgmod"
+    echo '#request mod xdgmod' > "$xdg/rc.glsl"
+    printf 'out vec4 fragColor;\nvoid main() { fragColor = vec4(1.0); }\n' > "$xdg/xdgmod/1.frag"
+    XDG_CONFIG_DIRS=$SANDBOX/xdg1 run xvfb-run -a timeout 30 "$GLAVA" "${audio[@]}" --check -v
+    [ "$status" -eq 0 ] && [[ $output == *"check: ok"* ]] || { echo "xdg entry: $status: $output"; return 1; }
+    # a glava/ directory without rc.glsl is not the entry directory and changes nothing
+    rm "$xdg/rc.glsl"
+    XDG_CONFIG_DIRS=$SANDBOX/xdg1 run xvfb-run -a timeout 30 "$GLAVA" "${audio[@]}" --check -m bars
+    [ "$status" -eq 0 ] || { echo "no rc.glsl: $status: $output"; return 1; }
+}

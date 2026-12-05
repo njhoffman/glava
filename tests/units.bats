@@ -26,7 +26,10 @@ run_unit() {
     local lib
     lib=$(dirname "$GLAVA")/libglava.so
     [ -f "$lib" ] || skip "no libglava.so next to $GLAVA"
-    if [[ $(readelf -p .comment "$lib" 2>/dev/null) == *GCC* ]] && ! "${CC:-gcc}" -Q --help=common 2>/dev/null \
+    # clang builds use blocks, not trampolines; the C runtime's .comment says GCC in them too
+    local comment
+    comment=$(readelf -p .comment "$lib" 2>/dev/null)
+    if [[ $comment != *"clang version"* && $comment == *GCC* ]] && ! "${CC:-gcc}" -Q --help=common 2>/dev/null \
             | grep -q -- '-ftrampoline-impl='; then
         skip "GCC before 14 puts trampolines on the stack"
     fi

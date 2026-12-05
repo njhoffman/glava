@@ -280,7 +280,8 @@ test('glsl_version', glsl_version_test, protocol: 'tap')
 # CLI, completion and man page tests (bats); `meson test -C BUILD`
 bats = find_program('bats', required: false)
 if bats.found()
-  foreach suite : ['cli', 'completion', 'man', 'bench', 'asan', 'render', 'units', 'make']
+  # asan.bats is not here: it needs an AddressSanitizer build (just test-asan, tools/ci.sh asan)
+  foreach suite : ['cli', 'completion', 'man', 'bench', 'render', 'units', 'make']
     test(suite, bats,
          args:    ['--tap', meson.current_source_dir() / 'tests' / suite + '.bats'],
          env:     ['GLAVA=' + glava_exe.full_path(), 'SRCDIR=' + meson.current_source_dir()],
