@@ -18,13 +18,14 @@ load-module module-null-sink sink_name=sinkb
 set-default-sink sinka
 PA
     HOME=$SANDBOX pulseaudio -n -F "$SANDBOX/pulse.pa" --daemonize=no --exit-idle-time=-1 --use-pid-file=no \
-        --disallow-exit --log-target=file:"$SANDBOX/pulse.log" &
+        --disallow-exit --log-target=file:"$SANDBOX/pulse.log" 3>&- &
     PULSE_PID=$!
     for _ in $(seq 50); do pactl info >/dev/null 2>&1 && break; sleep 0.1; done
     pactl info >/dev/null 2>&1 || { cat "$SANDBOX/pulse.log"; return 1; }
 }
 
 teardown() {
+    [[ -n ${GLAVA_PID:-} ]] && stop_glava
     [[ -n ${PULSE_PID:-} ]] && kill "$PULSE_PID" 2>/dev/null && wait "$PULSE_PID" 2>/dev/null
     if [[ -n ${SANDBOX:-} ]]; then glava_teardown; fi
 }
@@ -46,15 +47,23 @@ wait_source() {
 # start_glava SOURCE: glava on its own Xvfb display, recording SOURCE; GLAVA_PID is xvfb-run's
 start_glava() {
     GLAVA_WM_WAIT=0 xvfb-run -a -s "-screen 0 320x240x24" "$GLAVA" -r 'setgeometry 0 0 200 150' \
-        -r "setsource $1" > "$SANDBOX/glava.log" 2>&1 &
+        -r "setsource $1" > "$SANDBOX/glava.log" 2>&1 3>&- &
     GLAVA_PID=$!
 }
 
+# stop_glava: TERM this test's glava (xvfb-run's child, not another suite's glava from the same binary)
 stop_glava() {
-    pkill -TERM -f "^$GLAVA " 2>/dev/null
-    for _ in $(seq 50); do kill -0 "$GLAVA_PID" 2>/dev/null || break; sleep 0.1; done
-    kill -0 "$GLAVA_PID" 2>/dev/null && { pkill -KILL -f "^$GLAVA "; return 1; }
-    wait "$GLAVA_PID"
+    local pid=$GLAVA_PID
+    GLAVA_PID=
+    pkill -TERM -P "$pid" 2>/dev/null
+    for _ in $(seq 50); do kill -0 "$pid" 2>/dev/null || break; sleep 0.1; done
+    if kill -0 "$pid" 2>/dev/null; then
+        pkill -KILL -P "$pid" 2>/dev/null
+        wait "$pid" 2>/dev/null
+        return 1
+    fi
+    wait "$pid" 2>/dev/null
+    return 0
 }
 
 @test "a named source stays when the default sink changes, waits with silence while gone, and comes back" {
@@ -90,7 +99,7 @@ stop_glava() {
     sleep 1
     kill -0 "$GLAVA_PID" || { echo "glava exited with the server"; cat "$SANDBOX/glava.log"; return 1; }
     HOME=$SANDBOX pulseaudio -n -F "$SANDBOX/pulse.pa" --daemonize=no --exit-idle-time=-1 --use-pid-file=no \
-        --disallow-exit --log-target=file:"$SANDBOX/pulse.log" &
+        --disallow-exit --log-target=file:"$SANDBOX/pulse.log" 3>&- &
     PULSE_PID=$!
     wait_source sinka.monitor
     stop_glava || { echo "no exit on TERM"; cat "$SANDBOX/glava.log"; return 1; }
