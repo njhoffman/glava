@@ -12,6 +12,9 @@ Upstream releases up to `v1.6.3` (plus 90 later upstream commits, through `6fc0e
 ### Changed
 - libglava.so is private to GLava: it installs into `lib/<triplet>/glava/`, found through RUNPATH, and `glava.h` is no longer installed. A `libglava.so` left in the library directory by an earlier install is unused and can be deleted (`just release` and provision's recipe remove it).
 
+### Fixed
+- A `--pipe` binding whose default is a bare decimal (`#define W @w:4.5`) works when piped: the `.` ended the binding and left `.5` behind as GLSL, a compile error.
+
 ## [1.18.1] - 2026-12-05
 
 ### Fixed

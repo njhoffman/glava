@@ -659,6 +659,11 @@ void ext_process(struct glsl_ext* ext, const char* f) {
                         if (b_sep && !b_spc) {
                             ++b_br; goto handle_bind; /* inc. brace level */
                         } else      goto emit_bind;   /* emit if wrong context: `@sym(`, `@(` (no ':') */
+                    case '.':
+                        /* part of a default (`@w:4.5`); without one it starts a swizzle or a member (`@fg.rgb`),
+                           and after a closed brace it ends the binding (`@c:vec4(1).rgb`, see handle_bind) */
+                        if (b_sep) goto handle_bind;
+                        else       goto emit_bind;
                     case ')':
                         /* start emitting on unexpected ')': `@sym:v)`, `@s)` */
                         if (b_br <= 0 || !b_sep) goto emit_bind;

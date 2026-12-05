@@ -1170,3 +1170,17 @@ CHECK_MATRIX=(
     run xvfb_run 640x480x24 bash "$SANDBOX/matrix.sh" "$SRCDIR/glava" "$GLAVA" "${AUDIO[@]}"
     [ "$status" -eq 0 ] || { echo "$output"; return 1; }
 }
+
+@test "--pipe sets a float binding whose default is a bare decimal (@level:0.25), which once broke the GLSL" {
+    [ "$DISPLAY_MODE" = xvfb ] || skip "measures pixels on its own Xvfb display"
+    pipe_module
+    # the binding ends the line here, so its default's '.' is outside any braces
+    printf '#define LEVEL @level:0.25\nout vec4 fragColor;\nvoid main() { fragColor = vec4(vec3(LEVEL), 1.0); }\n' \
+        > "$USERDIR/pipe2/2.frag"
+    PIPE_ARGS=--pipe=level:float run pipe_brightness $'level = 1.0\n'
+    (( output > 200 )) || { echo "piped: brightness $output; glava: $(cat "$SANDBOX/glava.log")"; return 1; }
+    # not piped, the default applies (a piped binding reads 0 until its first value)
+    rm -f "$SANDBOX/stdin.fifo" "$SANDBOX/shot.png" "$SANDBOX/glava.log" # pipe_brightness's files, for a second run
+    PIPE_ARGS=--pipe=fg run pipe_brightness ''
+    (( output > 40 && output < 100 )) || { echo "default: brightness $output; glava: $(cat "$SANDBOX/glava.log")"; return 1; }
+}
