@@ -232,7 +232,7 @@ install_headers('glava/glava.h')
 # CLI, completion and man page tests (bats); `meson test -C BUILD`
 bats = find_program('bats', required: false)
 if bats.found()
-  foreach suite : ['cli', 'completion', 'man', 'bench']
+  foreach suite : ['cli', 'completion', 'man', 'bench', 'asan']
     test(suite, bats,
          args:    ['--tap', meson.current_source_dir() / 'tests' / suite + '.bats'],
          env:     ['GLAVA=' + glava_exe.full_path(), 'SRCDIR=' + meson.current_source_dir()],

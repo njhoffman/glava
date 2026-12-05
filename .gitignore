@@ -1,3 +1,4 @@
 build/build-dev/
 build-bench/
+build-asan/
 __pycache__/

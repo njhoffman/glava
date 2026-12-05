@@ -1,0 +1,49 @@
+#!/usr/bin/env bats
+# Memory errors in shader and request processing, under AddressSanitizer.
+# Needs a standalone ASan build: `just test-asan` builds build-asan/ and sets
+# GLAVA_ASAN; without it every test skips.
+#
+# Requests are processed before the window is created, so ending the list with
+# an unknown request makes glava exit right after the others were handled:
+# no window, no GL context needed.
+
+load helpers
+
+setup() {
+    [[ -n ${GLAVA_ASAN:-} && -x $GLAVA_ASAN ]] || skip "set GLAVA_ASAN to an ASan build (just test-asan)"
+    GLAVA=$GLAVA_ASAN glava_setup
+    [ "$STANDALONE" = 1 ] || skip "needs a standalone build"
+    # Leaks are reported separately (TODO.md); the request handlers are nested
+    # functions whose trampolines need an executable stack, which ASan's fake
+    # stack is not.
+    export ASAN_OPTIONS=detect_leaks=0:detect_stack_use_after_return=0:exitcode=86
+}
+teardown() { if [[ -n ${SANDBOX:-} ]]; then glava_teardown; fi; }
+
+refute_asan() {
+    [[ $output != *AddressSanitizer* ]] || { echo "$output"; return 1; }
+    [ "$status" -ne 86 ]
+}
+
+@test "several requests reuse one glsl_ext without a double free (upstream #150)" {
+    run timeout 30 "$GLAVA_ASAN" -r 'setmirror false' -r 'setmirror true' -r 'setopacity none' -r 'nosuchrequest'
+    refute_asan
+    [ "$status" -eq 1 ]
+    [[ $output == *"unknown request type 'nosuchrequest'"* ]]
+}
+
+@test "-m with further requests does not crash (upstream #147)" {
+    run timeout 30 "$GLAVA_ASAN" -m bars -r 'setmirror false' -r 'nosuchrequest'
+    refute_asan
+    [ "$status" -eq 1 ]
+    [[ $output == *"unknown request type 'nosuchrequest'"* ]]
+}
+
+@test "a user entry with includes, then requests" {
+    printf '#request setmirror true\n' > "$USERDIR/extra.glsl"
+    printf '#request mod wave\n#include "extra.glsl"\n#request setopacity none\n' > "$USERDIR/mine.glsl"
+    run timeout 30 "$GLAVA_ASAN" -e mine.glsl -r 'setmirror false' -r 'nosuchrequest'
+    refute_asan
+    [ "$status" -eq 1 ]
+    [[ $output == *"unknown request type 'nosuchrequest'"* ]]
+}

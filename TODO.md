@@ -62,10 +62,15 @@ Reviewed: 2026-12-04
 
 ## 2. Runtime bugs
 
-- [ ] **Use after free in rd_new / glsl_ext.** (p1) [bug] upstream #150, causes upstream #147 (`-m <module>` segfaults)
+- [x] **Use after free in rd_new / glsl_ext.** (p1) [bug] upstream #150, causes upstream #147 (`-m <module>` segfaults)
     `struct glsl_ext` in `rd_new` (`glava/render.c`) is reused after `ext_free` (`glava/glsl_ext.c`) frees its buffers;
     valgrind reports it. Fix the ownership, or at least NULL the freed pointers in `ext_free`.
     Workaround upstream suggested: `--request="mod bars"` instead of `-m bars`.
+    Fixed in 1.9.2: `ext_free` resets what it frees; any run with two or more requests (`-m` is one) realloc'd the
+    freed source-string table. Covered by `tests/asan.bats` (`just test-asan`).
+- [ ] **Memory leaks in shader preprocessing.** (p3) [bug] ASan (`just test-asan` with `detect_leaks=1`) reports leaks
+    from `#include` processing (`glsl_ext.c` `directive` -> `ext_process` source-string table, `expand_for` buffers).
+    Small and one-time at startup, but they hide new leaks; `tests/asan.bats` runs with `detect_leaks=0` until fixed.
 - [x] **time uniform cannot be bound.** (p2) [bug] upstream #139
     `glava/render.c:657` declares `{ .name = "time", ..., .src_type = SRC_SCREEN }`; it should be `SRC_TIME`, which the
     switch at `render.c:2329` already handles. One-line fix; enables animated shaders.

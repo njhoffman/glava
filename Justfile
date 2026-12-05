@@ -2,11 +2,13 @@
 #   build-dev/    standalone debug build for running from the checkout and for tests
 #   build-bench/  standalone release build that the benchmark measures
 #   build/        release build that `just install` installs into ~/.local
+#   build-asan/   standalone debug build with AddressSanitizer for `just test-asan`
 set positional-arguments := true
 
 dev := "build-dev"
 bench := "build-bench"
 rel := "build"
+asan := "build-asan"
 
 default:
     @just --list
@@ -27,6 +29,12 @@ test *ARGS: build
         exec test-progress run -- bats "$@" tests/
     fi
     exec bats "$@" tests/
+
+# run tests/asan.bats (memory errors in shader and request processing) against an AddressSanitizer build
+test-asan:
+    @test -f {{ asan }}/build.ninja || meson setup {{ asan }} -Dstandalone=true -Ddisable_obs=true --buildtype=debug -Db_sanitize=address -Db_lundef=false
+    ninja -C {{ asan }}
+    GLAVA_ASAN="$(pwd -P)/{{ asan }}/glava" bats tests/asan.bats
 
 # benchmark every module (opens a window per run; keep it visible) and append to bench/results/
 bench *ARGS: bench-build
@@ -127,4 +135,4 @@ completions: build
 
 # remove the dev and bench builds (build/ is left alone: it holds the ~/.local install configuration)
 clean:
-    rm -rf {{ dev }} {{ bench }}
+    rm -rf {{ dev }} {{ bench }} {{ asan }}

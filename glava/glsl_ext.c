@@ -724,15 +724,25 @@ void ext_process(struct glsl_ext* ext, const char* f) {
     }
 }
 
+/* Frees what ext_process allocated and resets those fields, so the same struct
+   can be passed to ext_process again (rd_new reuses one for every request). */
 void ext_free(struct glsl_ext* ext) {
     size_t t;
     free(ext->processed);
+    ext->processed = NULL;
+    ext->p_len     = 0;
     if (ext->ss_own) {
         for (t = 0; t < ext->ss_len_s; ++t)
             free(ext->ss_lookup[t]);
         free(ext->ss_lookup);
+        ext->ss_lookup = NULL;
+        ext->ss_len    = NULL;
+        ext->ss_len_s  = 0;
+        ext->ss_own    = false;
     }
     for (t = 0; t < ext->destruct_sz; ++t)
         free(ext->destruct[t]);
     free(ext->destruct);
+    ext->destruct    = NULL;
+    ext->destruct_sz = 0;
 }
