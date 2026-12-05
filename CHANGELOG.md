@@ -11,6 +11,7 @@ Upstream releases up to `v1.6.3` (plus 90 later upstream commits, through `6fc0e
 - `setidlehide BOOL`: while rendering is paused on silence (`setidle`), show only the background color, transparent with native opacity, so a desktop visualizer disappears when nothing plays and comes back with the sound (upstream #177). The window is cleared, not unmapped, so tiling window managers do not re-tile.
 
 ### Changed
+- README: a fork note with this fork's issue tracker, the window manager table in words instead of images from a host that no longer resolves, qtile and dwm rows (upstream #241, #212), and the NVIDIA hybrid-graphics workaround (upstream #165).
 - README lists build dependencies by distribution, taken from the package lists CI installs on Debian/Ubuntu and Arch; the Debian Lua runtime is `liblua5.3-0` (upstream PR #259) and the unused Xcomposite is gone.
 - README documents `ninja -C build uninstall` (upstream #239), and `just uninstall` removes the `~/.local` install.
 

@@ -1,12 +1,12 @@
 
-<img align="left" width="200" height="200" src="https://thumbs.gfycat.com/DefiantInformalIndianspinyloach-size_restricted.gif" />
 
-**GLava** is a general-purpose, highly configurable OpenGL audio spectrum visualizer for X11. Displayed to the left is the `radial` shader module, or for a more extensive demonstration [see this demo](https://streamable.com/dgpj8). Development is active, and reporting issues is encouranged.
+**GLava** is a general-purpose, highly configurable OpenGL audio spectrum visualizer for X11. Displayed to the left is the `radial` shader module, or for a more extensive demonstration [see this demo](https://streamable.com/dgpj8). 
+This is a maintained fork of [jarcode-foss/glava](https://github.com/jarcode-foss/glava) (no commits since 2021): it builds with current compilers, fixes upstream bugs, and adds options for driving GLava from other programs (see `CHANGELOG.md`). Report issues [here](https://github.com/njhoffman/glava/issues); the upstream issues and wiki are still linked below for reference.
 
 **Compiling:**
 
 ```bash
-$ git clone https://github.com/jarcode-foss/glava
+$ git clone https://github.com/njhoffman/glava
 $ cd glava
 $ meson build --prefix /usr
 $ ninja -C build
@@ -49,7 +49,7 @@ Some distributions have a package for `glava`. If your distribution is not liste
 - NixOS [package](https://github.com/NixOS/nixpkgs/blob/release-18.09/pkgs/applications/misc/glava/default.nix)
 - openSUSE [package](https://build.opensuse.org/package/show/X11:Utilities/glava)
 
-## [Configuration](https://github.com/jarcode-foss/glava/wiki)
+## Configuration
 
 GLava will start by looking for an entry point in the user configuration folder (`~/.config/glava/rc.glsl`), and will fall back to loading from the shader installation folder (`/etc/xdg/glava`), then the `glava/` folder of each `$XDG_CONFIG_DIRS` entry. The entry point will specify a module to load and should set global configuration variables. Configuration for specific modules can be done in their respective `.glsl` files, which the module itself will include.
 
@@ -57,31 +57,32 @@ You should start by running `glava --copy-config`. This will copy over default c
 
 To embed GLava in your desktop (for EWMH compliant window managers), run it with the `--desktop` flag and then position it accordingly with `#request setgeometry x y width height` in your `rc.glsl`.
 
-For more information, see the [main configuration page](https://github.com/jarcode-foss/glava/wiki).
+For more information, see `man glava`, the comments in `rc.glsl`, and the upstream [configuration wiki](https://github.com/jarcode-foss/glava/wiki).
 
 ## Desktop window compatibility
 
 GLava aims to be compatible with _most_ EWMH compliant window managers. Below is a list of common window managers and issues specific to them for trying to get GLava to behave as a desktop window or widget:
 
-| WM | ! | Details
+| WM | Works | Details
 | :---: | --- | --- |
-| Mutter (GNOME, Budgie) | ![-](https://placehold.it/15/118932/000000?text=+) | `"native"` (default) opacity should be used
-| KWin (KDE) | ![-](https://placehold.it/15/118932/000000?text=+) | "Show Desktop" [temporarily hides GLava](https://github.com/jarcode-foss/glava/issues/4#issuecomment-419729184)
-| Openbox (LXDE or standalone) | ![-](https://placehold.it/15/118932/000000?text=+) | No issues
-| Xfwm (XFCE) | ![-](https://placehold.it/15/118932/000000?text=+) | No issues
-| Fluxbox | ![-](https://placehold.it/15/118932/000000?text=+) | No issues
-| IceWM | ![-](https://placehold.it/15/118932/000000?text=+) | No issues
-| Bspwm | ![-](https://placehold.it/15/118932/000000?text=+) | No issues
-| SpectrWM |
-| Herbstluftwm | ![-](https://placehold.it/15/118932/000000?text=+) | `hc rule windowtype~'_NET_WM_WINDOW_TYPE_DESKTOP' manage=off` can be used to unmanage desktop windows
-| Unity | ![-](https://placehold.it/15/118932/000000?text=+) | No issues
-| AwesomeWM | ![-](https://placehold.it/15/118932/000000?text=+) | Defaults to unmanaged
-| i3 (and i3-gaps) | ![-](https://placehold.it/15/118932/000000?text=+) | Defaults to unmanaged
-| spectrwm | ![-](https://placehold.it/15/118932/000000?text=+) | Defaults to unmanaged
-| EXWM | ![-](https://placehold.it/15/f03c15/000000?text=+) | EXWM does not have a desktop, and forces window decorations
-| Enlightenment | ![-](https://placehold.it/15/1589F0/000000?text=+) | Needs testing
-| Xmonad | ![-](https://placehold.it/15/118932/000000?text=+) | No issues after enabling ewmh hints via `XMonad.Hooks.EwmhDesktops.ewmh`
-| Any non EWMH-compliant WM | ![-](https://placehold.it/15/f03c15/000000?text=+) | Window types and hints will not work if the window manager does not support the EWMH standards.
+| Mutter (GNOME, Budgie) | yes | `"native"` (default) opacity should be used
+| KWin (KDE) | yes | "Show Desktop" [temporarily hides GLava](https://github.com/jarcode-foss/glava/issues/4#issuecomment-419729184)
+| Openbox (LXDE or standalone) | yes | No issues
+| Xfwm (XFCE) | yes | No issues
+| Fluxbox | yes | No issues
+| IceWM | yes | No issues
+| Bspwm | yes | No issues
+| Herbstluftwm | yes | `hc rule windowtype~'_NET_WM_WINDOW_TYPE_DESKTOP' manage=off` can be used to unmanage desktop windows
+| Unity | yes | No issues
+| AwesomeWM | yes | Defaults to unmanaged
+| i3 (and i3-gaps) | yes | Defaults to unmanaged
+| spectrwm | yes | Defaults to unmanaged
+| EXWM | no | EXWM does not have a desktop, and forces window decorations
+| Enlightenment | untested | Needs testing
+| qtile | untested | No `--desktop` preset ([upstream #241](https://github.com/jarcode-foss/glava/issues/241)); `#request setxwintype "!"` leaves the window unmanaged
+| dwm | with a patch | Tiles desktop windows ([upstream #212](https://github.com/jarcode-foss/glava/issues/212)): use a desktop-window patch, or `#request setxwintype "!"`, which dwm does not manage
+| Xmonad | yes | No issues after enabling ewmh hints via `XMonad.Hooks.EwmhDesktops.ewmh`
+| Any non EWMH-compliant WM | no | Window types and hints will not work if the window manager does not support the EWMH standards.
 
 Note that some WMs listed without issues have specific overrides when using the `--desktop` flag. See `shaders/env_*.glsl` files for details.
 
@@ -113,6 +114,14 @@ Note that this only works for the default GLX builds of both OBS and GLava. This
 GLava will have a notable performance impact by default due to reletively high update rates, interpolation, and smoothing. Because FFT computations are (at the moment) performed on the CPU, you may wish to _lower_ `setsamplesize` and `setbufsize` on old hardware.
 
 However, there is functionality to prevent GLava from unessecarily eating resources. GLava will always halt completely when obscured, so a fullscreen application covering the visualizer should enounter no issues (ie. games). If you wish for GLava to halt rendering when _any_ fullscreen application is in focus regardless of visibility, you can set `setfullscreencheck` to `true` in `rc.glsl`.
+
+GLava pauses rendering once the input has been silent for `setidle` seconds (3 by default), so a silent visualizer costs almost nothing; `setidlehide` also clears it.
+
+**NVIDIA on hybrid-graphics laptops:** if each GLava window makes Xorg use hundreds of megabytes of GPU memory, turn off the driver's application-controlled antialiasing ([upstream #165](https://github.com/jarcode-foss/glava/issues/165)), and add the command to your autostart:
+
+```bash
+nvidia-settings -a "FSAAAppControlled=0"
+```
 
 Any serious performance and/or updating issues (low FPS/UPS) should be reported. At a minimum, modules should be expected to run smoothly on Intel HD graphics and software rasterizers like `llvmpipe`.
 
