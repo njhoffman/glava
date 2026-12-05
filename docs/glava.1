@@ -129,6 +129,7 @@ is the default sink's monitor (or
 .B /tmp/mpd.fifo
 for
 .BR fifo ).
+A FIFO that does not exist yet is waited for (the visualizer shows silence); a path that is not a FIFO is refused.
 .TP
 .BR \-D ", " \-\-define =\fIname\fP=\fIvalue\fP
 Override a setting: every

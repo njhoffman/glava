@@ -248,11 +248,13 @@ Reviewed: 2026-12-04
     fstat, skip mmap for size 0. Reproduced.
     1.16.1: ext_map_file (regular file or EISDIR/EINVAL, "" for empty, MAP_FAILED checked) for #include, the entry,
     env presets and shader stages; -e DIR and an rc.glsl directory crashed the same way. shader_load also leaked its fd.
-- [ ] **A FIFO source that is a regular file or /dev/null pins a core.** (p2) [bug] `fifo.c:103-111`
+- [x] **A FIFO source that is a regular file or /dev/null pins a core.** (p2) [bug] `fifo.c:103-111`
     poll always says readable and read returns 0; the EOF branch reopens with no sleep and pushes no silence (frozen
     visuals): `-a fifo -s /dev/null` runs a thread at 105% CPU. A FIFO path that does not exist yet (MPD not started)
     calls exit() from the audio thread while the GL thread renders. Require S_ISFIFO or back off on repeated EOF, and wait
     for the path to appear instead of exiting. Reproduced.
+    1.16.1: init refuses a path that exists and is not a FIFO (main thread, exit 1); an open failure is reported once,
+    silence is pushed and the open retried each period (fifo_test 7 and 8).
 - [ ] **XDG_CONFIG_HOME empty or relative, or HOME unset, gives wrong user paths.** (p2) [bug] `glava.c:68`
     `XDG_CONFIG_HOME=` reads /glava (and `-C` writes there), a relative one resolves against the cwd, and without HOME
     it is /home/.config/glava. The XDG spec says ignore an empty or relative value; fall back to getpwuid() for HOME.

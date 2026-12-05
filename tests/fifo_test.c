@@ -15,6 +15,7 @@
 #include <string.h>
 #include <sys/resource.h>
 #include <sys/stat.h>
+#include <sys/wait.h>
 #include <time.h>
 #include <unistd.h>
 
@@ -142,7 +143,7 @@ int main(void) {
     };
     impl->init(&audio);
 
-    printf("1..6\n");
+    printf("1..8\n");
 
     pthread_t thread;
     pthread_create(&thread, NULL, impl->entry, &audio);
@@ -221,7 +222,53 @@ int main(void) {
 
     close(w);
     unlink(path);
-    rmdir(dir);
     free(audio.source);
+
+    /* 7. A FIFO that does not exist yet (MPD not started) is waited for, with silence and no busy
+          loop, and read once it appears */
+    audio.source    = strdup(path);
+    audio.terminate = 0;
+    pthread_create(&thread, NULL, impl->entry, &audio);
+    sleep_ms(50);
+    cpu0 = cpu_seconds();
+    sleep_ms(300);
+    cpu = cpu_seconds() - cpu0;
+    bool waited_silent = tail_silent();
+    if (mkfifo(path, 0600) == -1) { perror("mkfifo"); return 2; }
+    w = open(path, O_WRONLY); /* blocks until the reader opens it */
+    make_chunk(chunk, 7000);
+    write_all(w, chunk, sizeof(chunk));
+    sleep_ms(30);
+    char got[96];
+    bool read_late = tail_is_chunk(7000, got, sizeof(got));
+    snprintf(why, sizeof(why), "%.0f ms of CPU in 300 ms waiting, silent %d, %s",
+             cpu * 1000, waited_silent, got);
+    ok(cpu < 0.05 && waited_silent && read_late, "a FIFO that appears later is waited for, then read", why);
+    audio.terminate = 1;
+    pthread_join(thread, NULL);
+    close(w);
+    unlink(path);
+    free(audio.source);
+
+    /* 8. A source that is not a FIFO is refused at init, instead of being read through and then
+          returning EOF in a busy loop */
+    snprintf(path, sizeof(path), "%s/regular", dir);
+    int reg = open(path, O_WRONLY | O_CREAT, 0600);
+    write_all(reg, chunk, sizeof(chunk));
+    close(reg);
+    pid_t child = fork();
+    if (child == 0) {
+        audio.source = strdup(path);
+        freopen("/dev/null", "w", stderr);
+        impl->init(&audio);
+        _exit(0);
+    }
+    int wst = 0;
+    waitpid(child, &wst, 0);
+    snprintf(why, sizeof(why), "init exit status %d", WIFEXITED(wst) ? WEXITSTATUS(wst) : -1);
+    ok(WIFEXITED(wst) && WEXITSTATUS(wst) == EXIT_FAILURE, "a regular file is refused as a FIFO source", why);
+    unlink(path);
+
+    rmdir(dir);
     return failures ? 1 : 0;
 }

@@ -22,16 +22,37 @@ static void init(struct audio_data* audio) {
     if (!audio->source) {
         audio->source = strdup("/tmp/mpd.fifo");
     }
-}
-
-/* Non-blocking, so the thread never waits in open() for a writer and still sees `terminate` */
-static int open_fifo(const char* path) {
-    int fd = open(path, O_RDONLY | O_NONBLOCK);
-    if (fd == -1) {
-        fprintf(stderr, "failed to open FIFO audio source \"%s\": %s\n", path, strerror(errno));
+    /* A regular file or a device is always readable: it would be read through at once and then
+       return EOF forever. Refuse it here, on the main thread; a path that does not exist yet (MPD
+       not started) is waited for. */
+    struct stat st;
+    if (!stat(audio->source, &st) && !S_ISFIFO(st.st_mode)) {
+        fprintf(stderr, "FIFO audio source \"%s\" is not a FIFO (create one with mkfifo)\n", audio->source);
         exit(EXIT_FAILURE);
     }
-    return fd;
+}
+
+/* Non-blocking, so the thread never waits in open() for a writer and still sees `terminate`.
+   -1 when the FIFO cannot be opened (yet), or is not a FIFO; the caller retries, and the problem is
+   reported once until an open succeeds. */
+static int open_fifo(const char* path, bool* reported) {
+    const char* why;
+    int fd = open(path, O_RDONLY | O_NONBLOCK);
+    if (fd != -1) {
+        struct stat st;
+        if (!fstat(fd, &st) && S_ISFIFO(st.st_mode)) {
+            if (*reported)
+                fprintf(stderr, "FIFO audio source \"%s\" opened\n", path);
+            *reported = false;
+            return fd;
+        }
+        close(fd);
+        why = "not a FIFO";
+    } else why = strerror(errno);
+    if (!*reported)
+        fprintf(stderr, "waiting for FIFO audio source \"%s\": %s\n", path, why);
+    *reported = true;
+    return -1;
 }
 
 /* Shift the buffers left by `frames` and append either the samples in `buf` or silence */
@@ -83,9 +104,14 @@ static void* entry(void* data) {
     int grace = period * 8 > 50 ? period * 8 : 50;
     bool silent = false;
 
-    struct pollfd pfd = { .fd = open_fifo(audio->source), .events = POLLIN };
+    bool reported = false;
+    struct pollfd pfd = { .fd = open_fifo(audio->source, &reported), .events = POLLIN };
 
     while (!audio->terminate) {
+        /* poll() ignores a negative fd, so without a FIFO this waits out the timeout and pushes
+           silence, then tries to open it again */
+        if (pfd.fd < 0)
+            pfd.fd = open_fifo(audio->source, &reported);
         switch (poll(&pfd, 1, silent ? period : grace)) {
             case -1:
                 if (errno == EINTR) break;
@@ -108,7 +134,7 @@ static void* entry(void* data) {
                     /* Every writer closed it. Reading would return EOF at once forever, so reopen:
                        poll() then waits for the next writer instead of spinning. */
                     close(pfd.fd);
-                    pfd.fd = open_fifo(audio->source);
+                    pfd.fd = open_fifo(audio->source, &reported);
                     have = 0;
                 } else if (errno != EAGAIN && errno != EINTR) {
                     fprintf(stderr, "FIFO backend: read() failed (%s)\n", strerror(errno));
@@ -119,7 +145,8 @@ static void* entry(void* data) {
         }
     }
 
-    close(pfd.fd);
+    if (pfd.fd >= 0)
+        close(pfd.fd);
     return 0;
 }
 
