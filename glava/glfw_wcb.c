@@ -44,7 +44,7 @@
 static void init(void) {
     if (!glfwInit()) {
         fprintf(stderr, "glfwInit(): failed\n");
-        abort();
+        glava_abort();
     }
 
     glfwWindowHint(GLFW_CONTEXT_VERSION_MAJOR, 3);

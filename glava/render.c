@@ -1621,7 +1621,7 @@ struct glava_renderer* rd_new(const char**    paths,        const char* entry,
         wintitle, "GLava", xwintype, (const char**) xwinstates, xwinstates_sz,
         gl->geometry[2], gl->geometry[3], gl->geometry[0], gl->geometry[1],
         context_version_major, context_version_minor, gl->clickthrough, test_mode || check);
-    if (!gl->w) abort();
+    if (!gl->w) glava_abort(); /* the backend said why */
 
     for (size_t t = 0; t < xwinstates_sz; ++t)
         free(xwinstates[t]);

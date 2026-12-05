@@ -423,7 +423,7 @@ Reviewed: 2026-12-05
     create_and_bind failures abort() with a core dump; transform_smooth makes b[0] NaN and accepts setsmoothratio 0;
     "Failed to detect the desktop environment!" lacks its newline (render.c:1559). (review 2026-12-05)
     Done: the newline; transform_smooth keeps b[0] and setsmoothratio is 1 or more (below 1 it ran past the
-    buffer); an empty --config-dir is an error (1.16.6).
+    buffer); an empty --config-dir is an error; backend failures exit 1 instead of abort() (1.16.6).
 
 ## 3. Features
 

@@ -326,3 +326,9 @@ make_xdg_module() {
     run "$GLAVA" --config-dir "" --copy-config
     [ "$status" -eq 1 ] && [[ $output == *"--config-dir needs a directory"* ]] || { echo "$status: $output"; return 1; }
 }
+
+@test "no X server: an error and exit 1, not an abort with a core dump" {
+    DISPLAY=:9876 run "$GLAVA" -a fifo -s "$SANDBOX/none.fifo" --check
+    [ "$status" -eq 1 ] && [[ $output == *"XOpenDisplay(): could not establish connection"* ]] \
+        || { echo "$status: $output"; return 1; }
+}

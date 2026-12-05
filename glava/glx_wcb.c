@@ -222,7 +222,7 @@ static void init(void) {
     display = XOpenDisplay(NULL);
     if (!display) {
         fprintf(stderr, "XOpenDisplay(): could not establish connection to X11 server\n");
-        abort();
+        glava_abort();
     }
     floating    = false;
     decorated   = true;
@@ -530,7 +530,7 @@ static void* create_and_bind(const char* name, const char* class,
                                vi->depth, InputOutput, vi->visual,
                                vmask, &attr))) {
         fprintf(stderr, "XCreateWindow(): failed\n");
-        abort();
+        glava_abort();
     }
 
     bool desktop = false;
@@ -565,7 +565,7 @@ static void* create_and_bind(const char* name, const char* class,
     
     if (!glXCreateContextAttribsARB) {
         fprintf(stderr, "glXGetProcAddressARB(\"glXCreateContextAttribsARB\"): failed\n");
-        abort();
+        glava_abort();
     }
     
     if (!(w->context = glXCreateContextAttribsARB(display, config, sharelist_assigned ? sharelist_ctx : 0, True, context_attrs))) {
