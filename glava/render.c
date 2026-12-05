@@ -1565,7 +1565,7 @@ struct glava_renderer* rd_new(const char**    paths,        const char* entry,
                 close(fd);
             } else {
                 fprintf(stderr, "Failed to detect the desktop environment! "
-                        "Is the window manager EWMH compliant?");
+                        "Is the window manager EWMH compliant?\n");
             }
         }
         
