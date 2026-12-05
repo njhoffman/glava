@@ -496,6 +496,9 @@ define_module() {
     [[ $output == *"--define NOSUCH: the module and its settings have no #define NOSUCH"* ]] || { echo "$output"; return 1; }
     run "$GLAVA" -D '1X=1' --check
     [ "$status" -eq 1 ] && [[ $output == *"NAME an identifier"* ]] || { echo "$status: $output"; return 1; }
+    # a repeated name takes its last value (here one that cannot compile), without a warning for the first
+    run xvfb "" timeout 20 "$GLAVA" "${AUDIO[@]}" --check -m defmod -D 'FILL=#ffffff' -D 'FILL=vec4('
+    [ "$status" -eq 1 ] && [[ $output != *"Warning: --define"* ]] || { echo "repeat: $status: $output"; return 1; }
     run "$GLAVA" -D 'NOEQUALS' --check
     [ "$status" -eq 1 ] && [[ $output == *"NAME an identifier"* ]] || { echo "$status: $output"; return 1; }
 }

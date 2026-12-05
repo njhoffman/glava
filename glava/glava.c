@@ -334,6 +334,16 @@ void glava_entry(int argc, char** argv, glava_handle* ret) {
                     fprintf(stderr, "Error: --define needs NAME=VALUE with NAME an identifier: \"%s\"\n", optarg);
                     glava_abort();
                 }
+                /* a repeated NAME takes the last value, like the rest of the command line */
+                size_t d;
+                for (d = 0; d < defines_sz; ++d) {
+                    if (strlen(defines[d].name) == nlen && !strncmp(defines[d].name, optarg, nlen)) {
+                        defines[d].value = eq + 1;
+                        break;
+                    }
+                }
+                if (d < defines_sz)
+                    break;
                 char* name = strndup(optarg, nlen);
                 append_buf(owned, &owned_sz, name);
                 append_buf(defines, &defines_sz, ((struct glsl_define) { .name = name, .value = eq + 1 }));
