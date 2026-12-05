@@ -6,6 +6,8 @@ Upstream releases up to `v1.6.3` (plus 90 later upstream commits, through `6fc0e
 
 ## [Unreleased]
 
+## [1.16.5] - 2026-12-05
+
 ### Changed
 - PulseAudio capture uses the asynchronous API. A source named with `setsource` stays when the default output changes (`auto` still follows it). When the source or the sound server goes away (unplugged, renamed, a PulseAudio or PipeWire restart), glava shows silence and reads it again once it is back, instead of exiting.
 
