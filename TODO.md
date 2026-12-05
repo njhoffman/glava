@@ -408,9 +408,10 @@ Reviewed: 2026-12-05
     Never munmapped (1 -> 6 mappings after 5 reloads, reproduced); mmap/fstat unchecked; a short glava.bmp reads out
     of bounds. munmap, check MAP_FAILED, validate the header against the size. (review 2026-12-05)
     1.16.6: munmap after use; fstat/mmap checked; the header's offset and size are checked against the file (width and height up to 4096). render.bats counts the mappings after 5 reloads and tries a truncated icon.
-- [ ] **setfullscreencheck installs an X error handler that silences every later error.** (p3) [bug] (added 2026-12-05) `xwin.c:289`
+- [x] **setfullscreencheck installs an X error handler that silences every later error.** (p3) [bug] (added 2026-12-05) (done 2026-12-05 03:28) `xwin.c:289`
     stub_handler is never restored, so X error behaviour depends on an unrelated request. One deliberate handler at
     backend init (log, ignore BadWindow/BadMatch), or save and restore around the call. (review 2026-12-05)
+    1.16.7: the trap handler is installed around the check's two property reads (XSync before and after) and the old one restored. render.bats points _NET_ACTIVE_WINDOW at a gone window (xprop, now in CI deps).
 - [ ] **Click-through shapes only glava's own window while walking its parents.** (p3) [bug] (added 2026-12-05) `glx_wcb.c:305`
     Passes `w->w` instead of `win` on every iteration; `parent` is uninitialized when find_parent fails. Decide
     whether frames should be shaped; initialize parent = None. (review 2026-12-05)

@@ -1070,3 +1070,15 @@ C
     run on_display timeout 30 "$GLAVA" "${AUDIO[@]}" --check -v --config-dir "$conf"
     [ "$status" -eq 0 ] && [[ $output == *"check: ok"* ]] || { echo "$status: $output"; return 1; }
 }
+
+@test "setfullscreencheck with an active window that is gone keeps drawing (its X errors are trapped)" {
+    [ "$DISPLAY_MODE" = xvfb ] || skip "sets root properties on its own Xvfb display"
+    command -v xprop >/dev/null || skip "needs xprop"
+    cat > "$SANDBOX/fs.sh" <<SH
+xprop -root -f _NET_ACTIVE_WINDOW 32x -set _NET_ACTIVE_WINDOW 0x3ffff1
+GLAVA_WM_WAIT=0 timeout 5 "$GLAVA" ${AUDIO[*]@Q} -r 'setgeometry 0 0 200 150' -r 'setfullscreencheck true' \
+    -r 'setprintframes true' -r 'setidle 0'
+SH
+    run xvfb "" bash "$SANDBOX/fs.sh"
+    [[ $output == *"FPS: "* && $output != *"X Error"* ]] || { echo "$output"; return 1; }
+}

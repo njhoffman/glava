@@ -298,7 +298,6 @@ const char* xwin_detect_wm(struct gl_wcb* wcb) {
     
 }
 
-static int stub_handler(Display* d, XErrorEvent* e) { return 0; }
 
 /* The X window id once the window is viewable (mapped, and its parents too), else 0 */
 unsigned long xwin_viewable_id(struct gl_wcb* wcb, void* impl) {
@@ -326,7 +325,10 @@ bool xwin_should_render(struct gl_wcb* wcb, void* impl) {
     unsigned long nitems, bytes_after;
     unsigned char* data = NULL;
     
-    XSetErrorHandler(stub_handler); /* dummy error handler */
+    /* the active window can be gone by the time it is read (BadWindow): ignore errors from these reads only,
+       and put the handler back for everything else */
+    XSync(d, false);
+    int (*old_handler)(Display*, XErrorEvent*) = XSetErrorHandler(trap_handler);
           
     if (Success != XGetWindowProperty(d, DefaultRootWindow(d), prop, 0, 1, false, AnyPropertyType,
                                       &actual_type, &actual_format, &nitems, &bytes_after, &data)) {
@@ -357,6 +359,8 @@ bool xwin_should_render(struct gl_wcb* wcb, void* impl) {
 close:
     if (data)
         XFree(data);
+    XSync(d, false); /* deliver this check's errors to the trap before restoring */
+    XSetErrorHandler(old_handler);
     if (should_close)
         XCloseDisplay(d);
     return ret;
