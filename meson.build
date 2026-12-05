@@ -2,15 +2,16 @@ project(
   'glava',
   ['c', 'cpp'],
   version: run_command('tools/version.sh', check: true).stdout().strip(),
-  default_options:['buildtype=release', 'strip=true', 'optimization=2'])
+  meson_version: '>= 0.56',
+  default_options:['buildtype=release', 'strip=true', 'optimization=2', 'cpp_std=c++11'])
 
 cc = meson.get_compiler('c')
 
 if get_option('glad')
   if get_option('buildtype').startswith('debug')
-	run_command('./glad_generate.sh', 'c-debug')
+    run_command('./glad_generate.sh', 'c-debug', check: true)
   else
-    run_command('./glad_generate.sh')
+    run_command('./glad_generate.sh', check: true)
   endif
 endif
 
@@ -18,14 +19,16 @@ if get_option('buildtype').startswith('debug')
   add_project_arguments('-DGLAVA_DEBUG', language: 'c')
 endif
 
+# dl and m are separate libraries only on glibc
+dl_dep = cc.find_library('dl', required: false)
 glava_dependencies = [
   dependency('threads'),
-  cc.find_library('pulse'),
-  cc.find_library('pulse-simple'),
-  cc.find_library('dl'),
-  cc.find_library('m'),
-  cc.find_library('X11'),
-  cc.find_library('Xext')
+  dependency('libpulse'),
+  dependency('libpulse-simple'),
+  dl_dep,
+  cc.find_library('m', required: false),
+  dependency('x11'),
+  dependency('xext')
 ]
 
 if cc.get_id() == 'clang'
@@ -50,14 +53,14 @@ if host_machine.system() == 'darwin'
   # shader_dir = '/Library/glava/'
 endif
 
-if get_option('enable_glfw')
+if get_option('glfw')
   add_project_arguments('-DGLAVA_GLFW', language: ['cpp', 'c'])
-  glava_dependencies += cc.find_library('glfw')
+  glava_dependencies += dependency('glfw3')
 endif
 
-if not get_option('disable_glx')
+if get_option('glx')
   add_project_arguments('-DGLAVA_GLX', language: ['cpp', 'c'])
-  glava_dependencies += cc.find_library('Xrender')
+  glava_dependencies += dependency('xrender')
 endif
 
 if get_option('standalone')
@@ -73,15 +76,13 @@ add_project_arguments(
   '-DGLAVA_VERSION="' + glava_version + '"',
   '-DSHADER_INSTALL_PATH="' + shader_dir + '/glava"',
   '-DGLAVA_RESOURCE_PATH="' + resource_dir + '/resources"',
-  # todo: add back
-  # '-fvisibility=hidden',
   language: ['cpp', 'c'])
 
 glfft = static_library(
   'glfft',
-  sources: run_command('find', 'glfft', '-type', 'f', '-name', '*.cpp', '-print')
-           .stdout().strip().split('\n'),
-  dependencies: [ cc.find_library('dl') ])
+  sources: files('glfft/glfft.cpp', 'glfft/glfft_gl_interface.cpp', 'glfft/glfft_wisdom.cpp'),
+  dependencies: [ dl_dep ],
+  gnu_symbol_visibility: 'hidden')
 
 # Shell completion scripts, embedded for `glava --completion=SHELL` and installed
 completion_files = files('completions/_glava', 'completions/glava.bash', 'completions/glava.fish')
@@ -93,19 +94,23 @@ completions_h = custom_target(
 
 libglava = shared_library(
   'glava',
-  sources: run_command('find', 'glava', '-type', 'f', '-name', '*.c', '-print')
-           .stdout().strip().split('\n') + [completions_h],
+  sources: files(
+    'glava/bench.c', 'glava/cli_info.c', 'glava/fifo.c', 'glava/glad.c', 'glava/glava.c',
+    'glava/glfw_wcb.c', 'glava/glsl_ext.c', 'glava/glsl_version.c', 'glava/glx_wcb.c',
+    'glava/pulse_input.c', 'glava/render.c', 'glava/xwin.c') + [completions_h],
   dependencies: glava_dependencies,
-  install:      true)
+  install:      true,
+  gnu_symbol_visibility: 'hidden')
 
 glava_exe = executable(
   'glava',
   sources:   'glava-cli/cli.c',
   link_with: libglava,
-  c_args:    ['-I' + meson.source_root() + '/glava'],
-  install:   true)
+  include_directories: include_directories('glava'),
+  install:   true,
+  gnu_symbol_visibility: 'hidden')
 
-if not get_option('disable_config')
+if get_option('config-tool')
   
   # Generator and target for lua objects used by `glava-config`.
   # This has been written such that ninja can detect when sources
@@ -187,32 +192,26 @@ if not get_option('disable_config')
   endif
 endif
 
-# The OBS plugin is built only when libobs is installed, so a plain `meson setup`
-# works without OBS. -Ddisable_obs=true skips it even when libobs is present.
-build_obs = false
-if not get_option('disable_obs')
-  obs_lib = cc.find_library('obs', required: false)
-  build_obs = obs_lib.found() and cc.has_header('obs/obs-module.h')
-  if not build_obs
-    message('libobs not found, not building the OBS plugin (glava-obs)')
-  endif
-endif
-
-if build_obs
+# The OBS plugin: -Dobs=auto (the default) builds it when libobs is installed, enabled requires it,
+# disabled skips it
+obs_dep = dependency('libobs', required: get_option('obs'))
+if obs_dep.found()
   shared_library(
     'glava-obs',
-	install:     true,
+    install:     true,
     install_dir: get_option('obs_plugin_install_dir'),
     sources:     'glava-obs/entry.c',
     link_with:   libglava,
-    c_args:      '-I/usr/include/obs',
     dependencies: [
-	  dependency('threads'),
-	  cc.find_library('GL'),
-	  cc.find_library('X11'),
-      obs_lib,
-	  cc.find_library('dl')
-	])
+      dependency('threads'),
+      dependency('gl'),
+      dependency('x11'),
+      obs_dep,
+      dl_dep
+    ],
+    gnu_symbol_visibility: 'hidden')
+elif get_option('obs').auto()
+  message('libobs not found, not building the OBS plugin (glava-obs)')
 endif
 
 install_subdir('shaders/glava', install_dir: shader_dir)

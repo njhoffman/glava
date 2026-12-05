@@ -22,12 +22,16 @@ Reviewed: 2026-12-04
 - [x] **Default meson setup fails without libobs.** (p2) [bug] `disable_obs` defaults to false
     A plain `meson setup build` errors with "C shared or static library 'obs' not found" (upstream #205).
     Make it a `feature` option defaulting to `auto`, or default `disable_obs` to true.
-- [ ] **Modernize meson.build.** (p2) [refactor] port upstream PR #202 (QuLogic, also merged in the GitLab fork)
+- [x] **Modernize meson.build.** (p2) [refactor] port upstream PR #202 (QuLogic, also merged in the GitLab fork)
     Uses `dependency('libpulse')`/`glfw3` (pkg-config, fixes FreeBSD and non-standard prefixes: upstream #170, #252),
     positive option names (`obs`, `glx`, `glfw`, `config-tool`), `cpp_std=c++11` (the stray `-std=c++11` in `c_args` is gone since 1.10.1), `include_directories` instead of `meson.source_root()`,
     and `gnu_symbol_visibility: 'hidden'`. Renaming options breaks existing build scripts; keep the old names as
     deprecated aliases or note it in the CHANGELOG. Also add `check:` to `run_command`, set `meson_version`, and replace
     the `run_command('find', ...)` source globs (`meson.build:82`, `:89`) with explicit lists.
+    1.12.0: options renamed without aliases (`glx`, `glfw`, `obs` as a feature defaulting to auto, `config-tool`);
+    pkg-config dependencies, optional dl/m, hidden symbol visibility (exports are the `glava.h` API), explicit
+    source lists, `meson_version: '>= 0.56'`. The Justfile removes build directories with the old options; provision's
+    recipe picks the option name per checkout.
 - [x] **Version string for fork builds.** (p2) [chore] version comes from `git describe --tags`
     Decided: continue upstream numbering, first fix release is `v1.7.0`. `meson.build:4` returns an empty string
     outside a git clone (tarballs, AUR `makepkg` with shallow clones); fall back to a literal version.

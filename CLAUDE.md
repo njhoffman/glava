@@ -22,8 +22,8 @@ Sync with upstream: `git fetch upstream && git merge upstream/master`.
   - `glad.c`/`glad.h`/`khrplatform.h`: generated GL loader (do not hand-edit; regenerate via `glad_generate.sh`)
 - `glava-cli/cli.c`: the `glava` executable, a thin wrapper around `libglava`
 - `glfft/`: vendored GLFFT (C++ compute-shader FFT), built as a static lib
-- `glava-config/`: GTK configuration tool in Lua (off by default, `-Ddisable_config=false`)
-- `glava-obs/`: OBS Studio source plugin (needs `libobs`; disable with `-Ddisable_obs=true`)
+- `glava-config/`: GTK configuration tool in Lua (off by default, `-Dconfig-tool=true`)
+- `glava-obs/`: OBS Studio source plugin (built when `libobs` is installed: `-Dobs=auto`; `-Dobs=disabled` skips it)
 - `shaders/glava/`: GLSL modules (`bars`, `circle`, `graph`, `radial`, `wave`), `rc.glsl` (main config), `env_*.glsl` (per-WM defaults), `test/` and `test_rc.glsl` (test mode)
 
 ## Build
@@ -31,9 +31,12 @@ Sync with upstream: `git fetch upstream && git merge upstream/master`.
 Meson + Ninja. The version comes from `tools/version.sh`: `git describe --tags` in a git checkout with tags,
 otherwise `v` + `VERSION` (tarballs, shallow clones). A release bumps `VERSION`, the CHANGELOG and `docs/glava.1`'s `.TH`
 together (`tests/man.bats` checks all three agree).
+Options (`meson_options.txt`, renamed in 1.12.0 after upstream PR #202): `glx` (default true), `glfw`, `obs` (feature,
+default auto), `config-tool`, `standalone`. Dependencies come from pkg-config. Build directories configured with the old
+names (`disable_obs`, ...) cannot regenerate; the Justfile's recipes delete them first (`migrate-builddirs`).
 
 ```sh
-meson setup build -Ddisable_obs=true          # add -Dstandalone=true to run from the build dir without installing
+meson setup build -Dobs=disabled             # add -Dstandalone=true to run from the build dir without installing
 ninja -C build
 ./build/glava -h                              # standalone builds only find shaders in-tree
 ```

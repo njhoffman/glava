@@ -13,9 +13,21 @@ asan := "build-asan"
 default:
     @just --list
 
+# delete build directories configured with the option names before 1.12.0 (disable_obs, ...): meson cannot
+# regenerate them, and `meson setup --wipe` would reuse the old options
+[private]
+migrate-builddirs:
+    #!/usr/bin/env bash
+    for d in {{ dev }} {{ bench }} {{ rel }} {{ asan }}; do
+        if grep -qs '"name": "disable_obs"' "$d/meson-info/intro-buildoptions.json"; then
+            echo "removing $d (configured with pre-1.12 option names)"
+            rm -rf "$d"
+        fi
+    done
+
 # configure build-dev (standalone, debug: adds --run-tests) if it is not configured yet
-setup:
-    @test -f {{ dev }}/build.ninja || meson setup {{ dev }} -Dstandalone=true -Ddisable_obs=true --buildtype=debug
+setup: migrate-builddirs
+    @test -f {{ dev }}/build.ninja || meson setup {{ dev }} -Dstandalone=true -Dobs=disabled --buildtype=debug
 
 # compile build-dev
 build: setup
@@ -31,8 +43,8 @@ test *ARGS: build
     exec bats "$@" tests/
 
 # run tests/asan.bats (memory errors in shader and request processing) against an AddressSanitizer build
-test-asan:
-    @test -f {{ asan }}/build.ninja || meson setup {{ asan }} -Dstandalone=true -Ddisable_obs=true --buildtype=debug -Db_sanitize=address -Db_lundef=false
+test-asan: migrate-builddirs
+    @test -f {{ asan }}/build.ninja || meson setup {{ asan }} -Dstandalone=true -Dobs=disabled --buildtype=debug -Db_sanitize=address -Db_lundef=false
     ninja -C {{ asan }}
     GLAVA_ASAN="$(pwd -P)/{{ asan }}/glava" bats tests/asan.bats
 
@@ -53,8 +65,8 @@ bench-history *ARGS:
     python3 bench/glava_bench.py history "$@"
 
 # configure and compile build-bench (standalone, release)
-bench-build:
-    @test -f {{ bench }}/build.ninja || meson setup {{ bench }} -Dstandalone=true -Ddisable_obs=true --buildtype=release
+bench-build: migrate-builddirs
+    @test -f {{ bench }}/build.ninja || meson setup {{ bench }} -Dstandalone=true -Dobs=disabled --buildtype=release
     @# the version string comes from git describe at configure time
     @meson setup --reconfigure {{ bench }} >/dev/null
     ninja -C {{ bench }}
@@ -71,7 +83,7 @@ lint:
 run *ARGS: build
     cd glava && ../{{ dev }}/glava "$@"
 
-# GLava's render test (debug builds; fails on NVIDIA, see TODO.md)
+# GLava's built-in pixel test (debug builds; tests/render.bats runs it too)
 render-test: build
     cd glava && ../{{ dev }}/glava --run-tests
 
@@ -85,11 +97,11 @@ help: build
 
 # configure build/ for ~/.local (applied every time: the version string comes from git describe at configure time)
 [private]
-rel-setup:
+rel-setup: migrate-builddirs
     #!/usr/bin/env bash
     set -euo pipefail
     prefix="$HOME/.local"
-    opts=(--prefix "$prefix" --buildtype=release -Ddisable_obs=true
+    opts=(--prefix "$prefix" --buildtype=release -Dobs=disabled
           -Dshader_install_dir="$prefix/etc/xdg" -Dresource_install_dir="$prefix/share/glava")
     if [[ -f {{ rel }}/build.ninja ]]; then
         meson setup --reconfigure {{ rel }} "${opts[@]}" >/dev/null

@@ -1,15 +1,15 @@
-option('enable_glfw', type: 'boolean', value: false,
-       description: 'Enable legacy GLFW backend')
-option('disable_glx', type: 'boolean', value: false,
-       description: 'Disable GLX backend')
+option('glfw', type: 'boolean', value: false,
+       description: 'Build the legacy GLFW window backend')
+option('glx', type: 'boolean', value: true,
+       description: 'Build the GLX window backend')
 option('standalone', type: 'boolean', value: false,
        description: 'Configure build to run without installation')
 option('glad', type: 'boolean', value: false,
        description: 'Download and build GLAD headers (non-reproducable)')
-option('disable_obs', type: 'boolean', value: false,
-       description: 'Disable OBS Studio plugin support')
-option('disable_config', type: 'boolean', value: true,
-       description: 'Skip building GLava GTK+ configuration tool')
+option('obs', type: 'feature', value: 'auto',
+       description: 'Build the OBS Studio source plugin (auto: when libobs is installed)')
+option('config-tool', type: 'boolean', value: false,
+       description: 'Build the glava-config GTK+ configuration tool')
 option('shader_install_dir', type: 'string', value: '/etc/xdg',
        description: 'GLSL config/module system install directory')
 option('lua_install_dir', type: 'string', value: '/usr/share',

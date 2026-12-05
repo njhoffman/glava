@@ -35,7 +35,7 @@ deps() {
 }
 
 build() {
-    local opts=(-Dstandalone=true -Ddisable_obs=true --buildtype=debug)
+    local opts=(-Dstandalone=true -Dobs=disabled --buildtype=debug)
     [[ ${1:-} == asan ]] && opts+=(-Db_sanitize=address -Db_lundef=false)
     # Containers check the source out as another user than the one building
     git config --global --add safe.directory "$PWD"
