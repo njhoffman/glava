@@ -355,16 +355,16 @@ static struct schar directive(struct glsl_ext* ext, char** args,
                 if (!match)
                     parse_error(line, f, "#expand directive specified invalid input \"%s\"", arg);
 
-                /* (2 {paren} + 1 {semicolon} + 1 {newline} + 4 {input buf} + macro) * expand + 1 */
-                size_t bsz = ((8 + fmacro_sz) * expand_n) + 1;
+                /* (macro + 2 {parens} + 1 {semicolon} + 1 {newline} + the largest index's digits) * expand + 1 */
+                int digits = snprintf(NULL, 0, "%zu", expand_n);
+                size_t bsz = ((4 + fmacro_sz + (size_t) digits) * expand_n) + 1;
                 struct schar ret = { .buf = malloc(bsz) };
-                int r = 0;
+                size_t r = 0;
                 for (size_t t = 0; t < expand_n; ++t) {
-                    int sr = snprintf(ret.buf + r, bsz - r, "%s(%d);\n", args[0], (int) t);
-                    if (sr >= 0)
-                        r += sr;
-                    else
+                    int sr = snprintf(ret.buf + r, bsz - r, "%s(%zu);\n", args[0], t);
+                    if (sr < 0 || (size_t) sr >= bsz - r)
                         parse_error(line, f, "internal formatting error (snprintf returned %d)", sr);
+                    r += (size_t) sr;
                 }
                 ret.sz = r;
                 free_after(ext, ret.buf);

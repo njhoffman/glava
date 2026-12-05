@@ -331,10 +331,11 @@ Reviewed: 2026-12-05
     0 or null when the warmup did not end. Reproduced.
 
     1.16.3: wall_s and cpu_pct are 0 when the warmup did not end; test in render.bats.
-- [ ] **Heap overflow in #expand with a large setavgframes.** (p1) [bug] (added 2026-12-05) `glsl_ext.c:359-368`, `render.c:1851`, `:2564`
+- [x] **Heap overflow in #expand with a large setavgframes.** (p1) [bug] (added 2026-12-05) (done 2026-12-05 02:30) `glsl_ext.c:359-368`, `render.c:1851`, `:2564`
     The buffer allows 4 digits per index; `setavgframes 12000` overflows it (ASan, reproduced). From 40 the program
     exceeds the texture unit limit and fails to link; `av_utex` names (`char buf[6]`) collide from 10000. Build with
     sbuf, cap setavgframes in its handler (GL_MAX_TEXTURE_IMAGE_UNITS - 3). (review 2026-12-05)
+    1.16.6: #expand sizes its buffer from the largest index's digits and checks each write; setavgframes is 1 to 16 (GL 3.3's sampler minimum), so av_utex names cannot collide. asan.bats compiles 16 frames.
 - [x] **setopacity xroot kills glava when the window reaches past the screen edge.** (p1) [bug] (added 2026-12-05) (done 2026-12-05 02:29) `xwin.c:431`
     XShmGetImage of a rectangle outside the root raises BadMatch with no handler: Xlib exits. Reproduced with
     `setgeometry 500 300 300 300` on 640x480. Clip to the drawable and fill the rest; check XShmCreateImage/shmat;

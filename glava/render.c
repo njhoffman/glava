@@ -1317,8 +1317,9 @@ struct glava_renderer* rd_new(const char**    paths,        const char* entry,
         { .name = "setavgframes", .fmt = "i",
           .handler = RHANDLER(name, args, {
                   int v = *(int*) args[0];
-                  if (v < 1) {
-                      fprintf(stderr, "Invalid averaging frames: %d (1 or more)\n", v);
+                  /* each frame is a sampler in the averaging pass: GL 3.3 guarantees 16 per fragment shader */
+                  if (v < 1 || v > 16) {
+                      fprintf(stderr, "Invalid averaging frames: %d (1 to 16)\n", v);
                       glava_abort();
                   }
                   if (!loading_smooth_pass) gl->avg_frames = (size_t) v; })                 },

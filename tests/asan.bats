@@ -78,3 +78,17 @@ SH
     run grep -c "reloading" <<< "$output"
     [ "$output" = 2 ] || { echo "$output reloads"; return 1; }
 }
+
+@test "#expand at the most averaging frames (16) stays inside its buffer" {
+    command -v xvfb-run >/dev/null 2>&1 || skip "needs xvfb-run"
+    mkfifo "$SANDBOX/audio.fifo"
+    local conf=$SANDBOX/avg16
+    mkdir -p "$conf"
+    sed 's/^#request setavgframes .*/#request setavgframes 16/' "$SRCDIR/shaders/glava/smooth_parameters.glsl" \
+        > "$conf/smooth_parameters.glsl"
+    echo '#request mod bars' > "$conf/rc.glsl"
+    GLAVA_WM_WAIT=0 run xvfb-run -a timeout 120 "$GLAVA_ASAN" -a fifo -s "$SANDBOX/audio.fifo" --check -v \
+        --config-dir "$conf"
+    refute_asan
+    [ "$status" -eq 0 ] && [[ $output == *"check: ok"* ]] || { echo "$status: $output"; return 1; }
+}
