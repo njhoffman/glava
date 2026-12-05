@@ -158,6 +158,11 @@ Window* __attribute__ ((unused)) xwin_get_desktop_layer(struct gl_wcb* wcb) {
    when its last client disconnects (Xvfb, a bare Xorg) would otherwise be resetting when the backend connects */
 static Display* wm_wait_display = NULL;
 
+void xwin_hold_display(void) {
+    if (!wm_wait_display)
+        wm_wait_display = XOpenDisplay(NULL);
+}
+
 void xwin_end_wm_wait(void) {
     if (wm_wait_display) {
         XCloseDisplay(wm_wait_display);
@@ -207,6 +212,8 @@ void xwin_wait_for_wm(void) {
         fprintf(stderr, "no EWMH window manager after %gs, continuing without one "
                 "(GLAVA_WM_WAIT sets the wait)\n", limit);
 
+    if (wm_wait_display) /* held across a reload; d keeps the server up now */
+        XCloseDisplay(wm_wait_display);
     wm_wait_display = d;
 }
 

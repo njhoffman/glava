@@ -16,6 +16,9 @@ void xwin_wait_for_wm(void);
 /* true once glava_terminate was called before the renderer existed (glava.c); the WM wait stops */
 bool glava_terminate_pending(void);
 void xwin_end_wm_wait(void);
+/* Keep an X connection open until the next window backend has its own (xwin_end_wm_wait): across a
+   reload, which closes the old one first */
+void xwin_hold_display(void);
 bool xwin_settype(struct gl_wcb* wcb, void* impl, const char* type);
 void xwin_setdesktop(struct gl_wcb* wcb, void* impl, unsigned long desktop);
 void xwin_addstate(struct gl_wcb* wcb, void* impl, const char* state);

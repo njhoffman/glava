@@ -839,8 +839,13 @@ instantiate: {}
     free(b1);
     free(lb);
     free(rb);
+    /* Destroying the renderer closes GLava's last X connection, and a server that resets when its last
+       client leaves (Xvfb, a bare Xorg) would be resetting when the new renderer connects */
+    bool reloading = __atomic_exchange_n(&reload, false, __ATOMIC_SEQ_CST);
+    if (reloading)
+        xwin_hold_display();
     rd_destroy(rd);
-    if (__atomic_exchange_n(&reload, false, __ATOMIC_SEQ_CST))
+    if (reloading)
         goto instantiate;
 
     for (t = 0; t < owned_sz; ++t)
