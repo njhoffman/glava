@@ -5,6 +5,8 @@
 #   tools/ci.sh build [ASAN]   configure and build build-ci/ (standalone, debug); ASAN=asan adds AddressSanitizer
 #   tools/ci.sh test           meson test (bats suites, C unit tests, render tests on Xvfb)
 #   tools/ci.sh asan           tests/asan.bats against build-ci/ (built with `build asan`)
+#   tools/ci.sh install        a release build installed to a scratch prefix: the suites that test an
+#                              installed glava run against it, then it is uninstalled
 #
 # CC picks the compiler (gcc or clang). Local check of a fresh checkout:
 #   docker run --rm -v "$PWD:/src:ro" ubuntu:24.04 bash -c \
@@ -59,10 +61,37 @@ asan() {
     fi
 }
 
+install_() {
+    local build=build-install prefix=$PWD/ci-prefix
+    git config --global --add safe.directory "$PWD"
+    rm -rf "$build" "$prefix"
+    # every install directory follows --prefix: nothing may land outside it
+    meson setup "$build" --prefix="$prefix" --buildtype=release -Dobs=disabled
+    ninja -C "$build"
+    meson install -C "$build" --quiet
+    local outside
+    outside=$(meson introspect "$build" --installed | python3 -c \
+        'import json, sys; print("\n".join(d for d in json.load(sys.stdin).values() if not d.startswith(sys.argv[1] + "/")))' "$prefix")
+    [[ -z $outside ]] || { echo "installed outside $prefix:"; echo "$outside"; return 1; }
+    # it finds its libglava.so (RUNPATH) and its shaders without help
+    local bin=$prefix/bin/glava
+    env -u LD_LIBRARY_PATH "$bin" --version
+    local suite failed=0
+    for suite in cli completion man; do
+        GLAVA=$bin SRCDIR=$PWD bats "tests/$suite.bats" || failed=1
+    done
+    ninja -C "$build" uninstall >/dev/null
+    local left
+    left=$( [[ ! -d $prefix ]] || find "$prefix" -type f) # uninstall removes the emptied prefix
+    [[ -z $left ]] || { echo "left after uninstall:"; echo "$left"; return 1; }
+    return $failed
+}
+
 case ${1:-} in
     deps)  deps ;;
     build) build "${2:-}" ;;
     test)  test_ ;;
     asan)  asan ;;
-    *)     sed -n '2,12p' "$0"; exit 2 ;;
+    install) install_ ;;
+    *)     sed -n '2,14p' "$0"; exit 2 ;;
 esac

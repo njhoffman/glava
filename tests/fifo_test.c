@@ -259,7 +259,8 @@ int main(void) {
     pid_t child = fork();
     if (child == 0) {
         audio.source = strdup(path);
-        freopen("/dev/null", "w", stderr);
+        if (!freopen("/dev/null", "w", stderr))
+            _exit(2);
         impl->init(&audio);
         _exit(0);
     }
