@@ -90,6 +90,31 @@ Reviewed: 2026-12-04
     Document `ninja -C build uninstall` (meson provides it) instead of a custom script.
     Done: README documents it, `just uninstall` runs it for the ~/.local install; checked against a scratch prefix
     (54 files in 26 directories installed, none left).
+- [ ] **An installed glava outside /usr and /usr/local cannot start.** (p1) [bug] no runtime path to libglava.so
+    The installed binary has no RUNPATH and libglava.so goes to `<prefix>/lib/x86_64-linux-gnu`, which the loader
+    searches only under /usr and /usr/local: `just install` into ~/.local (or any own prefix) fails with "libglava.so:
+    cannot open shared object file". `just release` hides it (a symlink into the build tree, RUNPATH `$ORIGIN`).
+    Set `install_rpath` to prefix/libdir on the executable and the OBS plugin when libdir is not a system one, or link
+    the CLI statically. Verified with `meson install` to a scratch prefix (`readelf -d`: no RUNPATH).
+    Found by a review of the fork's changes at 2146189 (2026-12-04); line numbers are that commit's.
+- [ ] **Install directories ignore --prefix.** (p2) [bug] `meson_options.txt` defaults are absolute paths
+    `shader_install_dir` '/etc/xdg', `resource_install_dir` '/usr/share/glava', `lua_install_dir` '/usr/share' and
+    `obs_plugin_install_dir` '/usr/lib/obs-plugins': `--prefix=/usr/local` still writes shaders to /etc/xdg/glava and
+    resources to /usr/share/glava (package manager territory), and compiles those paths in. charon's /usr/local install
+    (2026-12-04) needed `-Dshader_install_dir=/usr/local/etc/xdg -Dresource_install_dir=/usr/local/share/glava` by hand.
+    Default them to empty and derive from sysconfdir/xdg, datadir/glava, datadir, libdir/obs-plugins (prefix /usr keeps
+    today's paths); generate the man page's paths with configure_file. Debian/Ubuntu OBS loads plugins from
+    /usr/lib/x86_64-linux-gnu/obs-plugins, so that default may be wrong even for /usr (not checked).
+- [ ] **-Dglx=false without glfw builds a glava that cannot run.** (p3) [chore] `meson.build:63-71`
+    Configure succeeds; every run (`--check` too) prints "No backend available" and exits 1. error() at configure time
+    when neither backend is enabled.
+- [ ] **The internal test module is installed for every user.** (p3) [chore] `shaders/glava/test/`, `test_rc.glsl`
+    The pixel-test module (debug `--run-tests` only) lands in the system config: `--list=modules`, `--list=entries`, the
+    completions, `--copy-config` and backdrop's module menus offer `test`. Install it only for debug/standalone builds.
+- [ ] **Packaging for the fork.** (p3) [feature] README's Installation points at Arch, AUR glava-git, NixOS and openSUSE
+    packages, which build upstream 1.6.3. A PKGBUILD (AUR glava-njhoffman-git) and a tag-triggered workflow publishing a
+    `meson dist` tarball. Check packager defaults: `strip=true` empties makepkg's -debug split, and `obs` as an auto
+    feature becomes required under arch-meson's `--auto-features=enabled` (both suspected, not run).
 
 ## 2. Runtime bugs
 
@@ -180,6 +205,78 @@ Reviewed: 2026-12-04
     1.12.0: `setidle SECONDS` (default 3) pauses rendering once the samples stay below -80 dBFS; redraws only on
     resize, move, expose, wallpaper change or `--pipe` input. Silent FIFO on NVIDIA: 14% -> 0% CPU (bars, radial).
     The sample rate is left alone: it sets the frequency range shown, not idle cost.
+- [ ] **setbufsize and setsamplesize are not range checked.** (p1) [bug] `render.c:1265`, `:1279`; `fifo.c:41`; `pulse_input.c:158`
+    `-r 'setsamplesize 65536'` (16384 frames over a 4096 buffer) segfaults once FIFO data flows (`size_t keep =
+    audio_buf_sz - frames` underflows); `-r 'setbufsize 128'` segfaults in rd_update. A samplesize of 0 is a zero-length
+    VLA and a read of 0 taken as EOF (spins); one not a multiple of 4 likely swaps L/R every update. Validate in the
+    handlers (samplesize > 0, multiple of 4, samplesize/4 <= bufsize); better, give the request table min, max and
+    multiple-of rules and check every integer request against it in one place (setframerate, setavgframes, setbufscale).
+    Both segfaults reproduced (exit 139). Found by a review of the fork's changes at 2146189 (2026-12-04); line numbers are that commit's.
+- [ ] **A fast --pipe writer hangs the render loop.** (p2) [bug] `render.c:2071`
+    The drain loop runs until the fd is empty; a writer that keeps the pipe full (`yes 'fg = #ffffff' | glava --pipe=fg`)
+    means no frame is ever drawn and `alive` never checked: a black window at 99% CPU that SIGTERM does not stop. Give a
+    frame a budget (what one read() returned, or N lines) and leave the rest for the next frame. Reproduced.
+- [ ] **Bad --pipe values set the uniform anyway.** (p2) [bug] `render.c:2155-2192`
+    vec2/3/4 accept any sscanf result but EOF, and `stdin_parsed` is one static union for every binding, so missing
+    components come from the last value parsed, another binding's included (`bg = 1,1,1,1` then `fg = red`: fg turns
+    white, no message). int/float use strtol/strtof with no endptr check (garbage is 0; 3000000000 wraps). A line cut at
+    127 characters is still applied (the warning says cut, the first 127 are parsed). `\r` stays in the value, so CRLF
+    input rejects colors with an invisible-character message and bools fail; tabs around `=` are not skipped. Require
+    every field, check endptr, range-check ints, drop cut lines, strip `\r` and tabs, and report each rejected line.
+    Probes reproduced; a `name = default` line to reset a binding would fit the same change.
+- [ ] **The time uniform counts frames, not seconds.** (p2) [bug] `render.c:2584`
+    `++gl->time` once per rendered frame, wrapping at timecycle (60): at 60 FPS it wraps every second, it runs at a
+    different speed with setframerate or vsync, and it stops with setidle. docs/glava.1:404 says "timecycle seconds".
+    Make it wall-clock seconds; stages that bind `time` would keep drawing during idle at a low rate (a setidlefps)
+    rather than freeze. Needed by 6. "Colors that change in the shader". No test covers it.
+- [ ] **SIGTERM, SIGINT and SIGUSR1 are lost while there is no renderer.** (p2) [bug] `glava-cli/cli.c:8-15`, `glava.c:333`, `:341`
+    The handlers act only through `handle`, NULL until rd_new returns (the WM wait of up to GLAVA_WM_WAIT, shader
+    compiling, every reload, all of `--check`): `glava_terminate` swaps NULL and returns, so a TERM then is swallowed and
+    the process runs on; it also leaves NULL behind, so a second Ctrl-C during a hung shutdown does nothing. Reproduced:
+    no WM, GLAVA_WM_WAIT=6, TERM after 1 s, still running at 12 s. A caller stopping glava early leaks it. Record a
+    pending terminate and check it after rd_new and in the WM wait (or restore SIG_DFL after the first signal). The
+    handlers also printf, which is not async-signal-safe.
+- [ ] **#include of a directory segfaults.** (p2) [bug] `glsl_ext.c:206-207`
+    open() succeeds on a directory, mmap fails, and the check is `!map` instead of MAP_FAILED, so ext_process reads
+    (void*)-1: `#include "subdir"` (or `":bars"` naming the module directory) exits 139 under `--check`. An empty
+    include gets MAP_FAILED too and works only because its length is 0. Check MAP_FAILED, require a regular file after
+    fstat, skip mmap for size 0. Reproduced.
+- [ ] **A FIFO source that is a regular file or /dev/null pins a core.** (p2) [bug] `fifo.c:103-111`
+    poll always says readable and read returns 0; the EOF branch reopens with no sleep and pushes no silence (frozen
+    visuals): `-a fifo -s /dev/null` runs a thread at 105% CPU. A FIFO path that does not exist yet (MPD not started)
+    calls exit() from the audio thread while the GL thread renders. Require S_ISFIFO or back off on repeated EOF, and wait
+    for the path to appear instead of exiting. Reproduced.
+- [ ] **XDG_CONFIG_HOME empty or relative, or HOME unset, gives wrong user paths.** (p2) [bug] `glava.c:68`
+    `XDG_CONFIG_HOME=` reads /glava (and `-C` writes there), a relative one resolves against the cwd, and without HOME
+    it is /home/.config/glava. The XDG spec says ignore an empty or relative value; fall back to getpwuid() for HOME.
+    Reproduced through `--help`'s config line.
+- [ ] **--pipe is not read while setidlehide hides the window.** (p3) [bug] `render.c:1953-1971`, check_fullscreen at ~1939
+    The hide branch (and the fullscreen pause before it) returns before the stdin parse, so the writer's pipe fills
+    (backdrop's `palette.source: cycle` writes every 250 ms: about 64 KB in a few minutes, then its writes block) and
+    every stale line is applied in one frame when sound returns. Drain and parse without drawing on those paths.
+- [ ] **A reload drops the piped values.** (p3) [bug] `render.c:2669`, `glava.c:805` (`goto instantiate`)
+    rd_destroy frees `pipe_values`, so after SIGUSR1 the stages show their `@fg:default` until the writer sends again
+    (backdrop sends only on change), while the parser's static state carries over. Keep the last value per binding
+    across rd_new. Each reload also waits for the WM again (`xwin_wait_for_wm` in rd_new): 5 s per reload without an
+    EWMH WM (suspected).
+- [ ] **env_*.glsl path buffer sized for the wrong directory.** (p3) [bug] `render.c:1428-1431`, `:1467`, `:1480`
+    `bsz` comes from the entry directory's length, but :1467 writes the defaults directory: a short `--config-dir`
+    truncates "/etc/xdg/glava/env_i3.glsl", the open fails, and the env_default fallback (:1480) looks only in the entry
+    directory, aborting with "Failed to load default presets" for a user or XDG_CONFIG_DIRS directory made without
+    `--copy-config`, under `-d` on any WM. Size from the longer path and fall back to the defaults for env_default too
+    (as `:` includes and util/ do). Suspected from reading (Xvfb has no WM to report an environment).
+- [ ] **A missing entry file says no module was selected.** (p3) [bug] `render.c:1536`
+    `glava --check -e nope.glsl` prints "No module was selected, edit 'nope.glsl'..." and exits 1. Say that no search
+    path has the file, and list the directories searched. Reproduced.
+- [ ] **-C cannot create a missing parent directory.** (p3) [bug] `glava.c:182`
+    mkdir is not recursive: a new account without ~/.config, or `-C --config-dir=a/b/c`, aborts with "No such file or
+    directory". Reproduced. Also docs/glava.1:183 says env_* files are skipped, but env_default.glsl is copied on purpose.
+- [ ] **FIFO input is half the amplitude of PulseAudio's.** (p3) [bug] `fifo.c:52-55` (inherited from upstream)
+    s16 samples divided by 65535 give +-0.5 where pulse gives +-1.0: a module draws half as tall on MPD's FIFO and sits
+    nearer the idle threshold. Divide by 32768. Suspected from reading.
+- [ ] **GLAVA_BENCH reports nonsense when stopped during warmup.** (p3) [bug] `bench.c:79`
+    t_start and ru_start stay zero, so wall_s is the uptime (44175 s seen) and cpu_pct lifetime CPU over uptime. Report
+    0 or null when the warmup did not end. Reproduced.
 
 ## 3. Features
 
@@ -250,6 +347,32 @@ Reviewed: 2026-12-04
     Copy the relevant pages into `docs/` so the fork does not depend on upstream staying online.
     1.16.1: the wiki is one page (Home, 2019); `docs/configuration.md` adapts it: config dirs and fallback, PX/setreference,
     piping (`_` for value-only lines), and a module example using only the fft transform that `--check` compiles.
+- [ ] **fifo_test runs twice, once alongside the render tests.** (p2) [test] `meson.build:244` vs `:256`, `tests/units.bats:15`
+    fifo_test is registered `is_parallel: false` so load cannot delay its reader, but units.bats runs the same binary
+    again as a suite meson runs in parallel with render.bats (Xvfb and llvmpipe), undoing the flake fix. Skip it in
+    units.bats under meson (MESON_TEST_ITERATION) or make that suite serial.
+- [ ] **Tests that cannot run, or always skip in CI.** (p2) [test]
+    render.bats:583 (XDG_CONFIG_DIRS module) can never run: setup() skips unless standalone and the test skips when
+    standalone. units.bats:25-27 (exec stack) always skips for clang builds (crt `.comment` says GCC, and
+    `clang -Q --help=common` fails). bench.bats:104 needs GLAVA_TEST_RENDER=1, never set in CI. asan.bats skips under
+    meson test (GLAVA_ASAN unset) and counts as passed.
+- [ ] **CI builds only standalone debug binaries.** (p2) [test] `.github/workflows/ci.yml:16-20`, `tools/ci.sh:38`
+    Never covered: an installed build (cli.bats:255 and :267 then never run), `meson install`/uninstall (would have
+    caught the RUNPATH and prefix items above), a release build, `-Dglfw=true`, `-Dobs=enabled` (libobs-dev 30 is in
+    ubuntu:24.04), clang with ASan, the full suite under ASan (only asan.bats's 4 tests), `just lint`. One job building
+    a release, installing to a scratch prefix, running the bats suites against it and uninstalling, plus build-only
+    glfw and obs jobs.
+- [ ] **No test sends a signal.** (p2) [test] SIGUSR1 reload and SIGTERM
+    Reload destroys and recreates the renderer and window (`goto instantiate`), where use-after-free and leaks would
+    show, and it is the path a live settings change would use. Under Xvfb with `--print-window`: SIGUSR1, expect a second
+    id and still rendering; SIGTERM, expect exit 0; the same under ASan. Also untested: the time uniform, the texture
+    barrier fallbacks, a continuous pipe writer, bad or partial vec values.
+- [ ] **Completion option lists are not checked against the option table.** (p3) [test] `completions/_glava:85-104`, `glava.fish:47-66`, `glava.bash:96`
+    zsh, fish and bash's fallback list options by hand; they match today, but only --help and the man page are compared
+    with p_opts. A completion.bats test grepping each `--list=options` name in all three needs no shell installed.
+- [ ] **setidle's docs omit what wakes it.** (p3) [docs] `docs/glava.1:355`
+    Says redraws happen only on resize, move or expose; the code also redraws on --pipe input and wallpaper changes, and
+    time-driven animation freezes meanwhile (see the time uniform item).
 
 ## 5. Other forks (reference)
 
@@ -357,3 +480,14 @@ wallpaper and the windows, colors changed live from a menu). Checked against thi
     (`xwin_wait_for_wm`, now bounded by `GLAVA_WM_WAIT`, default 5 s), then died on BadAtom setting `_NET_WM_ICON`
     (looked up only-if-exists, which no WM had created). With llvmpipe it renders under Xvfb: run it with
     `GLAVA_WM_WAIT=0`. `tests/render.bats` runs that way.
+- [ ] **--print-window's stdout carries other lines.** (p2) [bug] `glava-cli/cli.c:9`, `:13`; `render.c:2598`; `glava.c:679`, `:695`
+    The man page promises the id "once, as its first line", but `-v` puts "Using backend" and "Loading module" first, the
+    shipped rc.glsl's `setprintframes true` adds "FPS: ..." every second, pulse init errors and the signal handlers'
+    messages go to stdout, and a SIGUSR1 reload prints a second id (`window_printed` is reset after `instantiate:`).
+    With `--print-window` keep stdout to machine lines (`window 0x...` on every creation) and everything else on stderr,
+    and document the reprint. Reproduced under Xvfb.
+- [ ] **--check output for a caller.** (p3) [feature] what backdrop would parse
+    Under Xvfb/llvmpipe every `--check` prints "WARNING: no GLX swap control extension" (the offscreen context never
+    swaps: skip the swap interval there). Link failures say "Shader linking failed for program N" without the stage
+    file. A `--define` that matches nothing only warns and `--check` exits 0, though this section's check item lists a
+    bad define among what it should report: a `--check --strict` failing on it would let backdrop drop its 1x1 probe.
