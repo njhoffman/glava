@@ -430,9 +430,10 @@ Reviewed: 2026-12-05
     Stages are counted from 1.frag up: none gives 0 stages and "check: ok"; a gap drops the stages after it.
     Fail on 0, warn about stages past a gap. Reproduced. (review 2026-12-05)
     1.16.7: no 1.frag is an error; a N.frag past a gap gets a warning naming the missing stage; stage files may be symlinks (DT_LNK). render.bats.
-- [ ] **circle's smoothing samples two neighbours twice.** (p3) [bug] (added 2026-12-05) `shaders/glava/circle/2.frag:16-23`
+- [x] **circle's smoothing samples two neighbours twice.** (p3) [bug] (added 2026-12-05) (done 2026-12-05 03:31) `shaders/glava/circle/2.frag:16-23`
     a0 = a3 = (x+1, y), a4 = a7 = (x-1, y); the diagonals (x+1, y-1), (x-1, y+1) are never read, so the blur is
     lopsided. Inherited from upstream. (review 2026-12-05)
+    1.16.7: graph and wave had the same copy; a3 and a7 now read (x+1, y-1) and (x-1, y+1). cli.bats checks the 8 offsets are distinct.
 - [x] **Smaller runtime cleanups from the review.** (p3) [chore] (added 2026-12-05) (done 2026-12-05 02:43) `fifo.c`, `glava.c`, `render.c:757-773`, `glx_wcb.c`
     fifo.c exits from the audio thread on poll/read errors (kills OBS); audio.terminate is a plain int; copy_cfg
     forces umask 022 (copies are 0755); `--config-dir=` (empty) resolves at /; glx XOpenDisplay and glfw

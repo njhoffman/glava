@@ -385,3 +385,18 @@ make_xdg_module() {
     run "$GLAVA" -r 'setframerate 0x3c' -r 'setsmoothfactor 1e-2' -r nosuchrequest
     [[ $output == *"unknown request type 'nosuchrequest'"* && $output != *expects* ]] || { echo "$output"; return 1; }
 }
+
+@test "the modules' 8-neighbour smoothing reads 8 different neighbours" {
+    run python3 -I - "$SRCDIR/shaders/glava" <<'PY'
+import glob, re, sys
+bad = []
+for path in sorted(glob.glob(sys.argv[1] + "/*/*.frag")):
+    offs = re.findall(r"a\d = texelFetch\(tex, ivec2\(\(gl_FragCoord\.x ([+-] \d)\), \(gl_FragCoord\.y ([+-] \d)\)\)",
+                      open(path).read())
+    norm = [(int(x.replace(" ", "")), int(y.replace(" ", ""))) for x, y in offs]
+    if offs and len(set(norm)) != len(norm):
+        bad.append(f"{path}: {norm}")
+print("\n".join(bad) if bad else "ok")
+PY
+    [ "$output" = ok ] || { echo "$output"; return 1; }
+}
