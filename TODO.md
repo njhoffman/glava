@@ -329,6 +329,18 @@ Reviewed: 2026-12-04
 - [ ] **glava-config enable handling.** (p3) [feature] `glava-config/window.lua:684` leaves the enable toggle unhandled
 - [ ] **CPU FFT path still in render.c.** (p3) [refactor] `glava/render.c:2176` marked for replacement by GLSL FFT
     Keep it if it is the fallback for GL < 4.3; otherwise remove.
+- [ ] **Preset gallery: browse and preview example configurations.** (p2) [feature] requested 2026-12-04
+    A set of example presets that show the breadth of GLava's settings (each module; gradients and GLSL colors; PX and
+    setreference; smoothing and gravity; --pipe-driven colors; desktop/transparent windows; multi-pass user modules),
+    each one small and focused on what it demonstrates. Each preset records, besides its files, which settings make the
+    effect it shows (the requests, -D overrides or changed lines against the installed defaults), so the preview can
+    say exactly what to change to get it. A browser: a persistent fzf window listing the presets, the preview pane shows
+    the description, the highlighted settings and the diff against the defaults; Enter runs the preset in its own
+    GLava window (its own --config-dir, so presets never touch ~/.config/glava) and the list stays open, replacing or
+    adding windows. Open choices: where presets live (`presets/` in the repo, installed with the shaders?), a manifest
+    format (a header comment in each preset's rc.glsl vs a separate file), how the runner is shipped (a script in
+    tools/, a `glava --list=presets`, a just recipe), test audio for a silent machine (a FIFO fed with a generated
+    signal), and a check that every preset still compiles (`--check` in the test suite).
 
 ## 4. Docs
 
