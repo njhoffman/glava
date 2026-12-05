@@ -1,9 +1,9 @@
 project(
   'glava',
-  ['c', 'cpp'],
+  'c',
   version: run_command('tools/version.sh', check: true).stdout().strip(),
   meson_version: '>= 0.56',
-  default_options:['buildtype=release', 'strip=true', 'optimization=2', 'cpp_std=c++11'])
+  default_options:['buildtype=release', 'strip=true', 'optimization=2'])
 
 cc = meson.get_compiler('c')
 
@@ -55,12 +55,12 @@ if glava_version == ''
 endif
 
 if host_machine.system() == 'linux' or host_machine.system() == 'bsd'
-  add_project_arguments('-DGLAVA_UNIX', language: ['cpp', 'c'])
+  add_project_arguments('-DGLAVA_UNIX', language: 'c')
 endif
 
 # Note: the OSX install directives only exist for future platform support
 if host_machine.system() == 'darwin'
-  add_project_arguments('-DGLAVA_OSX', language: ['cpp', 'c'])
+  add_project_arguments('-DGLAVA_OSX', language: 'c')
   error('OSX targets are not supported, see issue #86.')
   # shader_dir = '/Library/glava/'
 endif
@@ -70,17 +70,17 @@ if not get_option('glx') and not get_option('glfw')
 endif
 
 if get_option('glfw')
-  add_project_arguments('-DGLAVA_GLFW', language: ['cpp', 'c'])
+  add_project_arguments('-DGLAVA_GLFW', language: 'c')
   glava_dependencies += dependency('glfw3')
 endif
 
 if get_option('glx')
-  add_project_arguments('-DGLAVA_GLX', language: ['cpp', 'c'])
+  add_project_arguments('-DGLAVA_GLX', language: 'c')
   glava_dependencies += dependency('xrender')
 endif
 
 if get_option('standalone')
-  add_project_arguments('-DGLAVA_STANDALONE', language: ['cpp', 'c'])
+  add_project_arguments('-DGLAVA_STANDALONE', language: 'c')
 endif
 
 resource_dir = get_option('resource_install_dir')
@@ -95,13 +95,7 @@ add_project_arguments(
   '-DGLAVA_VERSION="' + glava_version + '"',
   '-DSHADER_INSTALL_PATH="' + shader_dir + '/glava"',
   '-DGLAVA_RESOURCE_PATH="' + resource_dir + '/resources"',
-  language: ['cpp', 'c'])
-
-glfft = static_library(
-  'glfft',
-  sources: files('glfft/glfft.cpp', 'glfft/glfft_gl_interface.cpp', 'glfft/glfft_wisdom.cpp'),
-  dependencies: [ dl_dep ],
-  gnu_symbol_visibility: 'hidden')
+  language: 'c')
 
 # Shell completion scripts, embedded for `glava --completion=SHELL` and installed
 completion_files = files('completions/_glava', 'completions/glava.bash', 'completions/glava.fish')

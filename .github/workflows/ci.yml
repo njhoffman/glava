@@ -34,7 +34,6 @@ jobs:
           - { image: "archlinux:latest", cc: gcc, extras: true }
     env:
       CC: ${{ matrix.cc }}
-      CXX: ${{ matrix.cc == 'clang' && 'clang++' || 'g++' }}
     steps:
       - name: Install git
         # actions/checkout needs git in the container for full history (the version comes from git describe)

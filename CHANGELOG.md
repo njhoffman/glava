@@ -6,6 +6,9 @@ Upstream releases up to `v1.6.3` (plus 90 later upstream commits, through `6fc0e
 
 ## [Unreleased]
 
+### Removed
+- GLFFT, a GPU FFT library that was built but never used (the FFT runs on the CPU), and its compute shaders in `util/`. Building GLava no longer needs a C++ compiler.
+
 ## [1.18.1] - 2026-12-05
 
 ### Fixed

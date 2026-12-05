@@ -1,6 +1,6 @@
 # CLAUDE.md
 
-GLava: an OpenGL audio spectrum visualizer for X11 (C, with a C++ FFT library and Lua config tool).
+GLava: an OpenGL audio spectrum visualizer for X11 (C, with a Lua config tool).
 This checkout is a personal fork.
 
 ## Remotes
@@ -21,7 +21,6 @@ Sync with upstream: `git fetch upstream && git merge upstream/master`.
   - `pulse_input.c`, `fifo.c`: audio input (PulseAudio, MPD FIFO)
   - `glad.c`/`glad.h`/`khrplatform.h`: generated GL loader (do not hand-edit; regenerate via `glad_generate.sh`)
 - `glava-cli/cli.c`: the `glava` executable, a thin wrapper around `libglava`
-- `glfft/`: vendored GLFFT (C++ compute-shader FFT), built as a static lib
 - `glava-config/`: GTK configuration tool in Lua (off by default, `-Dconfig-tool=true`)
 - `glava-obs/`: OBS Studio source plugin (built when `libobs` is installed: `-Dobs=auto`; `-Dobs=disabled` skips it)
 - `shaders/glava/`: GLSL modules (`bars`, `circle`, `graph`, `radial`, `wave`), `rc.glsl` (main config), `env_*.glsl` (per-WM defaults), `test/` and `test_rc.glsl` (test mode)
@@ -86,7 +85,7 @@ Under Xvfb, `cd glava && GLAVA_WM_WAIT=0 xvfb-run -a ../build-dev/glava` reprodu
 GLava's own pixel test, compiled in only for debug builds, renders `shaders/glava/test` with `test_rc.glsl` into an
 offscreen framebuffer and checks pixels: `cd glava && ../build-dev/glava --run-tests` (standalone looks for shaders at
 `../shaders/glava` relative to the cwd). `tests/render.bats` runs it (Xvfb, or the GPU with `GLAVA_TEST_RENDER=1`), so
-`just test` and CI cover it. GLFFT's compute shaders need GL 4.3, which llvmpipe provides.
+`just test` and CI cover it.
 A compile with zero new warnings is the baseline check for C changes.
 
 ## CI
