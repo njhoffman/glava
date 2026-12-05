@@ -178,7 +178,8 @@ fish_complete() {
     make_user_module mymod
     make_user_settings mymod
     run fish_complete 'glava -m mymod -D '
-    assert_line_in_output -DWIDTH=
+    assert_line_in_output WIDTH=
+    assert_line_in_output GAP=
 }
 
 @test "fish: -r completes request names, a request's values, and modules after mod" {
