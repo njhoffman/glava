@@ -6,6 +6,8 @@ Upstream releases up to `v1.6.3` (plus 90 later upstream commits, through `6fc0e
 
 ## [Unreleased]
 
+## [1.12.0] - 2026-12-04
+
 ### Added
 - `setidle SECONDS` (default 3): once the input has been silent (below about -80 dBFS) that long, GLava stops rendering until sound returns (within 50 ms), redrawing only when its window is resized, moved, exposed or the wallpaper changes. A paused MPD or no playing audio dropped from about 14% CPU to 0% (upstream #189, #180; the closed PRs #48 and #49 polled `pacmd` for this). `setidle 0` keeps rendering. With `-v`, GLava prints when it pauses and resumes.
 
