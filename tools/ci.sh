@@ -79,6 +79,9 @@ install_() {
     # the installed manual's FILES section names this prefix's shader directory
     grep -q "^\.I $prefix/etc/xdg/glava/\$" "$prefix/share/man/man1/glava.1" \
         || { echo "the installed glava.1 does not name $prefix/etc/xdg/glava/"; return 1; }
+    # the pixel-test module is for debug builds' --run-tests only
+    [[ ! -e $prefix/etc/xdg/glava/test && ! -e $prefix/etc/xdg/glava/test_rc.glsl ]] \
+        || { echo "a release install has the test module"; return 1; }
     # it finds its libglava.so (RUNPATH) and its shaders without help
     local bin=$prefix/bin/glava
     env -u LD_LIBRARY_PATH "$bin" --version

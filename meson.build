@@ -252,7 +252,13 @@ elif get_option('obs').auto()
   message('libobs not found, not building the OBS plugin (glava-obs)')
 endif
 
-install_subdir('shaders/glava', install_dir: shader_dir)
+# the pixel-test module is for --run-tests, which only debug builds have: release installs leave it out
+if get_option('buildtype').startswith('debug')
+  install_subdir('shaders/glava', install_dir: shader_dir)
+else
+  install_subdir('shaders/glava', install_dir: shader_dir,
+                 exclude_directories: ['test'], exclude_files: ['test_rc.glsl'])
+endif
 
 if not get_option('standalone')
   datadir = get_option('datadir')

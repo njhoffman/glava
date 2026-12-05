@@ -6,6 +6,9 @@ Upstream releases up to `v1.6.3` (plus 90 later upstream commits, through `6fc0e
 
 ## [Unreleased]
 
+### Changed
+- Release builds no longer install the internal `test` module and `test_rc.glsl` (used only by debug builds' `--run-tests`), so `--list=modules`, completions and `--copy-config` stop offering `test`. An older install keeps its copy: remove `<shader dir>/test` and `test_rc.glsl` by hand.
+
 ## [1.16.3] - 2026-12-05
 
 ### Fixed

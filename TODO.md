@@ -114,9 +114,10 @@ Reviewed: 2026-12-04
     Configure succeeds; every run (`--check` too) prints "No backend available" and exits 1. error() at configure time
     when neither backend is enabled.
     1.16.3: meson errors at configure time when neither glx nor glfw is enabled.
-- [ ] **The internal test module is installed for every user.** (p3) [chore] (added 2026-12-04) `shaders/glava/test/`, `test_rc.glsl`
+- [x] **The internal test module is installed for every user.** (p3) [chore] (added 2026-12-04) (done 2026-12-05 01:38) `shaders/glava/test/`, `test_rc.glsl`
     The pixel-test module (debug `--run-tests` only) lands in the system config: `--list=modules`, `--list=entries`, the
     completions, `--copy-config` and backdrop's module menus offer `test`. Install it only for debug/standalone builds.
+    1.16.4: release builds' installs leave out test/ and test_rc.glsl (meson exclude); the install CI job checks it. An existing install keeps its old copy until removed.
 - [ ] **Packaging for the fork.** (p3) [feature] (added 2026-12-04) README's Installation points at Arch, AUR glava-git, NixOS and openSUSE
     packages, which build upstream 1.6.3. A PKGBUILD (AUR glava-njhoffman-git) and a tag-triggered workflow publishing a
     `meson dist` tarball. Check packager defaults: `strip=true` empties makepkg's -debug split, and `obs` as an auto
