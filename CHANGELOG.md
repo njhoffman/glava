@@ -6,6 +6,8 @@ Upstream releases up to `v1.6.3` (plus 90 later upstream commits, through `6fc0e
 
 ## [Unreleased]
 
+## [1.10.0] - 2026-12-04
+
 ### Fixed
 - glava hung forever at startup without an EWMH window manager (a bare X session, Xvfb); it now waits at most `GLAVA_WM_WAIT` seconds (default 5) and continues with a warning.
 - Without a window manager, setting the window icon failed with an X error (BadAtom) and glava exited.
