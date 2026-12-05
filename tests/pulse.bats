@@ -20,7 +20,7 @@ PA
     HOME=$SANDBOX pulseaudio -n -F "$SANDBOX/pulse.pa" --daemonize=no --exit-idle-time=-1 --use-pid-file=no \
         --disallow-exit --log-target=file:"$SANDBOX/pulse.log" 3>&- &
     PULSE_PID=$!
-    for _ in $(seq 50); do pactl info >/dev/null 2>&1 && break; sleep 0.1; done
+    for _ in $(seq 200); do pactl info >/dev/null 2>&1 && break; sleep 0.1; done
     pactl info >/dev/null 2>&1 || { cat "$SANDBOX/pulse.log"; return 1; }
 }
 
@@ -38,10 +38,17 @@ glava_source() {
     pactl list sources short | awk -v i="$idx" '$1 == i { print $2 }'
 }
 
-# wait_source NAME: up to 5 s for glava's stream to be on NAME
+# wait_source NAME: up to 20 s for glava's stream to be on NAME (glava starting on a loaded runner, with
+# the other suites' Xvfb displays compiling shaders in parallel, took more than 5)
 wait_source() {
-    for _ in $(seq 50); do [ "$(glava_source)" = "$1" ] && return 0; sleep 0.1; done
+    for _ in $(seq 200); do [ "$(glava_source)" = "$1" ] && return 0; sleep 0.1; done
     echo "stream on $(glava_source), not $1"; cat "$SANDBOX/glava.log"; return 1
+}
+
+# wait_log TEXT: up to 20 s for glava's log to have a line with TEXT
+wait_log() {
+    for _ in $(seq 200); do grep -qF "$1" "$SANDBOX/glava.log" && return 0; sleep 0.1; done
+    echo "no '$1' in the log"; cat "$SANDBOX/glava.log"; return 1
 }
 
 # start_glava SOURCE: glava on its own Xvfb display, recording SOURCE; GLAVA_PID is xvfb-run's
@@ -74,9 +81,8 @@ stop_glava() {
     wait_source sinka.monitor
     # the source goes away: glava keeps running and says it waits
     pactl unload-module "$(pactl list modules short | awk '$2 == "module-null-sink" && /sink_name=sinka/ { print $1 }')"
-    sleep 1
+    wait_log 'waiting for PulseAudio source "sinka.monitor"'
     kill -0 "$GLAVA_PID" || { cat "$SANDBOX/glava.log"; return 1; }
-    grep -q 'waiting for PulseAudio source "sinka.monitor"' "$SANDBOX/glava.log" || { cat "$SANDBOX/glava.log"; return 1; }
     # and it is read again once it is back, not the default sink's monitor
     pactl load-module module-null-sink sink_name=sinka >/dev/null
     wait_source sinka.monitor
