@@ -182,10 +182,12 @@ Reviewed: 2026-12-04
     avoid the latency issues in #262.
 - [x] **Select audio device on the command line.** (p2) [feature] upstream #210, #211
     Expose the `setsource` request as a CLI flag. 1.11.0: `-s, --source`.
-- [ ] **Follow default-sink changes.** (p3) [feature] upstream #21 (has a script)
-    With `setsource auto`, glava captures the monitor of the default sink at startup and keeps it when the default
-    changes (headphones plugged in, a Bluetooth device). Subscribe to PulseAudio server events in `pulse_input.c` and
-    reconnect to the new default's monitor.
+- [ ] **An explicit setsource is not pinned.** (p3) [bug] the server moves it when the default sink changes
+    Checked 2026-12-04 on private servers (PulseAudio 17, and PipeWire 1.6 with WirePlumber 0.5, device monitors off):
+    with `setsource sinka.monitor`, `pactl set-default-sink sinkb` moved glava's record stream to sinkb.monitor. A
+    device named at stream creation is not kept as a preference. Needs `PA_STREAM_DONT_MOVE`, which `pa_simple`
+    cannot pass: port the capture to the async API (pa_stream). The same check showed `setsource auto` already follows
+    the default sink on both servers, so upstream #21 (2018, PulseAudio 11) needs no code; that item was dropped.
 - [ ] **JACK input.** (p3) [feature] upstream branch `jack_support_revision` (2018), fork deonspengler/glava
     Both stalled; revisit only after a PipeWire input, which covers JACK clients too.
 - [ ] **Pick the monitor.** (p3) [feature] upstream #243; geometry percentages, upstream #146
