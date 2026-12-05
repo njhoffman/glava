@@ -121,9 +121,9 @@ release: rel-setup
     ninja -C {{ rel }}
     libdir="$prefix/$(meson introspect {{ rel }} --buildoptions | python3 -c \
         'import json,sys; print(next(o["value"] for o in json.load(sys.stdin) if o["name"] == "libdir"))')"
-    # drop the links first so meson install writes real files instead of through them; libdir/libglava.so is
-    # where releases before 1.19.0 put the library (it is private, in libdir/glava, since)
-    rm -f "$prefix/bin/glava" "$libdir/glava/libglava.so" "$libdir/libglava.so"
+    # drop the links first so meson install writes real files instead of through them; libdir/libglava.so and
+    # include/glava.h are what releases before 1.19.0 installed (the library is private, in libdir/glava, since)
+    rm -f "$prefix/bin/glava" "$libdir/glava/libglava.so" "$libdir/libglava.so" "$prefix/include/glava.h"
     meson install -C {{ rel }} --skip-subprojects --quiet
     ln -sfn "$root/{{ rel }}/glava" "$prefix/bin/glava"
     ln -sfn "$root/{{ rel }}/libglava.so" "$libdir/glava/libglava.so"
