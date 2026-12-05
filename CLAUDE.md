@@ -49,6 +49,9 @@ The top-level `Makefile` is a legacy wrapper that wipes and reconfigures `build/
 to `build/`: the user's glava runs from this checkout, so `ninja -C build` updates it (shaders still need `just release`).
 Both links are needed: `build/glava`'s RUNPATH lists `~/.local/lib` before `$ORIGIN`.
 Do not reconfigure `build/` for experiments; it holds the `~/.local` install configuration.
+Other hosts install the fork with provision's recipe (`recipe install glava`, `~/git/provision/recipes/glava.sh`): it builds
+the newest release tag on GitHub (`GLAVA_REF=master` for the branch) in ghq's `njhoffman/glava` clone, so a release reaches
+hosts only once its tag is pushed. Running it here replaces the `just release` links with an ordinary install.
 
 ## CLI pieces
 
