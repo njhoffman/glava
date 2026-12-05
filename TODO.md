@@ -195,9 +195,11 @@ Reviewed: 2026-12-04
 - [x] **Hide when silent.** (p3) [feature] upstream #177; pairs with idle CPU work above
     1.15.0: `setidlehide true` clears the window to the background color while idle (transparent with native
     opacity); clearing instead of unmapping keeps tiling WMs from re-tiling.
-- [ ] **Respect XDG_CONFIG_DIRS.** (p3) [feature] upstream #140
+- [x] **Respect XDG_CONFIG_DIRS.** (p3) [feature] upstream #140
     System shaders path is fixed at build time (`SHADER_INSTALL_PATH`, `glava/glava.c:58`); search `$XDG_CONFIG_DIRS`
-    entries for `glava/` before the compiled-in default.
+    entries for `glava/`.
+    1.15.0: searched *after* the compiled-in path, not before: those shaders match the binary, and a stale
+    distro `/etc/xdg/glava` must not shadow a `/usr/local` or `~/.local` build. `-C` copies the first with rc.glsl.
 - [ ] **Shader ideas from upstream.** (p3) [feature] mirrored/split bars (#191, #178), axis rotation (#217),
     VU meter (#208), volume bloom (#204), auto color cycling (#169), alternate radial (#58)
 - [ ] **glava-config enable handling.** (p3) [feature] `glava-config/window.lua:684` leaves the enable toggle unhandled

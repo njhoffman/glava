@@ -16,6 +16,8 @@ enum cli_color {
 struct cli_paths {
     const char* user;    /* user shader directory, e.g. ~/.config/glava */
     const char* system;  /* installed shader directory, e.g. /etc/xdg/glava */
+    const char* const* system_dirs; /* every system directory in search order, NULL-terminated;
+                                       NULL: only `system` */
 };
 
 /* Parse a `--color` argument; false if it is not auto, always or never. */

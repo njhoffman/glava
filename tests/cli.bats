@@ -245,3 +245,38 @@ ESC=$'\033'
     [ -f "$dir/rc.glsl" ]
     [ ! -e "$USERDIR/rc.glsl" ]
 }
+
+# make_xdg_module DIR NAME: a module NAME in $SANDBOX/DIR/glava
+make_xdg_module() {
+    mkdir -p "$SANDBOX/$1/glava/$2"
+    printf 'out vec4 fragment;\nvoid main() { fragment = vec4(1.0); }\n' > "$SANDBOX/$1/glava/$2/1.frag"
+}
+
+@test "XDG_CONFIG_DIRS: each entry's glava/ is searched after the install path (upstream #140)" {
+    [ "$STANDALONE" = 0 ] || skip "standalone builds only search the source tree"
+    make_xdg_module xdg1 onemod
+    make_xdg_module xdg2 twomod
+    XDG_CONFIG_DIRS="$SANDBOX/xdg1:relative/dir:$SANDBOX/missing:$SANDBOX/xdg2" run "$GLAVA" --list=modules
+    [ "$status" -eq 0 ]
+    assert_line_in_output "onemod	system"
+    assert_line_in_output "twomod	system"
+    XDG_CONFIG_DIRS="$SANDBOX/xdg2" run "$GLAVA" --list=modules
+    [[ $output != *onemod* ]]
+}
+
+@test "XDG_CONFIG_DIRS: --copy-config copies from the first system directory with an rc.glsl" {
+    [ "$STANDALONE" = 0 ] || skip "standalone builds only search the source tree"
+    local install
+    install=$(HOME=/nonexistent "$GLAVA" --help | sed -n 's/^defaults: //p')
+    [[ $install == "$SANDBOX"* ]] && skip "the install path is in the sandbox"
+    if [ -f "$install/rc.glsl" ]; then
+        # the installed rc.glsl wins over an XDG_CONFIG_DIRS one
+        mkdir -p "$SANDBOX/xdg1/glava" && echo '// from xdg1' > "$SANDBOX/xdg1/glava/rc.glsl"
+        XDG_CONFIG_DIRS="$SANDBOX/xdg1" run "$GLAVA" --copy-config
+        [ "$status" -eq 0 ] && ! grep -q 'from xdg1' "$USERDIR/rc.glsl"
+    else
+        mkdir -p "$SANDBOX/xdg1/glava" && echo '// from xdg1' > "$SANDBOX/xdg1/glava/rc.glsl"
+        XDG_CONFIG_DIRS="$SANDBOX/xdg1" run "$GLAVA" --copy-config
+        [ "$status" -eq 0 ] && grep -q 'from xdg1' "$USERDIR/rc.glsl"
+    fi
+}
