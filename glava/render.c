@@ -156,6 +156,7 @@ struct gl_sfbo {
     const char* name;
     struct gl_bind* binds;
     GLuint* pipe_uniforms;
+    GLuint* pipe_set_uniforms; /* _SET_name: true once the binding has a value (until then its default applies) */
     size_t binds_sz;
 };
 
@@ -289,13 +290,14 @@ static GLuint shaderload(const char*             rpath,
     bind_header[0] = '\0';
     size_t bh_idx = 0;
 
-    const char* fmt = "uniform %s _IN_%s;\n";
+    /* _SET_name selects between the piped value and the binding's default (glsl_ext.c) */
+    const char* fmt = "uniform %s _IN_%s;\nuniform bool _SET_%s;\n";
 
     /* Construct pipe binding header (containing uniforms) */
     for (struct rd_bind* bd = gl->binds; bd->name != NULL; ++bd) {
-        size_t inc = snprintf(NULL, 0, fmt, bd->stype, bd->name);
+        size_t inc = snprintf(NULL, 0, fmt, bd->stype, bd->name, bd->name);
         bind_header = realloc(bind_header, bh_idx + inc + 1);
-        snprintf(bind_header + bh_idx, inc + 1, fmt, bd->stype, bd->name);
+        snprintf(bind_header + bh_idx, inc + 1, fmt, bd->stype, bd->name, bd->name);
         bh_idx += inc;
     }
     
@@ -1775,7 +1777,8 @@ struct glava_renderer* rd_new(const char**    paths,        const char* entry,
                                 .nativeonly    = false,
                                 .binds         = malloc(1),
                                 .binds_sz      = 0,
-                                .pipe_uniforms = malloc(sizeof(GLuint) * pipe_binds_len)
+                                .pipe_uniforms = malloc(sizeof(GLuint) * pipe_binds_len),
+                                .pipe_set_uniforms = malloc(sizeof(GLuint) * pipe_binds_len)
                             };
 
                             current = s;
@@ -1813,6 +1816,8 @@ struct glava_renderer* rd_new(const char**    paths,        const char* entry,
                                     char buf[128];
                                     if (snprintf(buf, 128, "_IN_%s", bd->name) > 0) {
                                         s->pipe_uniforms[u] = glGetUniformLocation(id, buf);
+                                        snprintf(buf, 128, "_SET_%s", bd->name);
+                                        s->pipe_set_uniforms[u] = glGetUniformLocation(id, buf);
                                     } else {
                                         fprintf(stderr, "failed to format binding: \"%s\"\n", bd->name);
                                         glava_abort();
@@ -2471,6 +2476,8 @@ bool rd_update(struct glava_renderer* r, float* lb, float* rb, size_t bsz, bool 
                 case STDIN_TYPE_VEC4:  glUniform4f(handle, pv->v.f[0], pv->v.f[1], pv->v.f[2], pv->v.f[3]); break;
                 default: break;
             }
+            if (p != gl->pipe_values_sz - 1)
+                glUniform1i(current->pipe_set_uniforms[p], 1); /* the value replaces the binding's default */
         }
         
         bool prev_bound = false;
@@ -2890,6 +2897,7 @@ void rd_destroy(struct glava_renderer* r) {
         }
         free(stage->binds);
         free(stage->pipe_uniforms);
+        free(stage->pipe_set_uniforms);
         free((char*) stage->name); /* strdup */
     }
     if (r->gl->av_utex)

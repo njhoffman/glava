@@ -507,6 +507,11 @@ void ext_process(struct glsl_ext* ext, const char* f) {
     int b_br = 0;
     char cbuf[9];
     char bbuf[256];
+    /* Piped bindings with a default compile to `(_SET_name ? _IN_name : (default))`: the default is parsed again
+       as GLSL, and these are the source positions where the open defaults end (the character that ended each
+       binding), innermost last, where `))` closes them */
+    size_t b_close[8];
+    size_t b_close_n = 0;
     char** args = malloc(sizeof(char*));
     size_t args_sz = 0;
 
@@ -519,6 +524,13 @@ void ext_process(struct glsl_ext* ext, const char* f) {
         at = source_len == t ? '\0' : ext->source[t];
         if (at == '\n')
             ++line;
+        /* a piped binding's default ends before this character; a hex color still open at it closes it after its
+           vec4 (COLOR), and a binding still being read gives this character back to be read again (BIND) */
+        /* (nested defaults, `@a:@b:1)`, can end at the same character) */
+        while (b_close_n && t == b_close[b_close_n - 1] && state != COLOR && state != BIND) {
+            n_append(&sbuf, 2, "))");
+            --b_close_n;
+        }
         switch (state) {
             case LINE_START: { /* processing start of line */
                 switch (at) {
@@ -644,6 +656,10 @@ void ext_process(struct glsl_ext* ext, const char* f) {
                             parse_error(line, f, "Invalid color format '#%s' while "
                                         "parsing GLSL color syntax extension", cbuf);
                         }
+                        while (b_close_n && t == b_close[b_close_n - 1]) { /* the default ended with the color */
+                            n_append(&sbuf, 2, "))");
+                            --b_close_n;
+                        }
                         state = at == '\n' ? LINE_START : GLSL;
                         if (cbuf_idx >= 8)
                             continue;
@@ -713,12 +729,24 @@ void ext_process(struct glsl_ext* ext, const char* f) {
                         bool m = false;
                         for (struct rd_bind* bd = ext->binds; bd->name != NULL; ++bd) {
                             if (!strcmp(parsed_name, bd->name)) {
-                                se_append(&sbuf, 128, " _IN_%s ", parsed_name);
                                 m = true;
                                 break;
                             }
                         }
+                        if (m && parsed_default && b_restart > 0 && b_close_n < sizeof(b_close) / sizeof(*b_close)) {
+                            /* Piped, with a default: the default applies until the first value arrives
+                               (_SET_name, set by the renderer). Parse the default again as GLSL, inside the
+                               parentheses this opens; they close where the binding ended. */
+                            se_append(&sbuf, 2 * strlen(parsed_name), " (_SET_%s ? _IN_%s : (",
+                                      parsed_name, parsed_name);
+                            if (at == '\n') --line;
+                            b_close[b_close_n++] = t;
+                            t = b_restart;
+                            state = GLSL;
+                            continue;
+                        }
                         if (m) {
+                            se_append(&sbuf, strlen(parsed_name), " _IN_%s ", parsed_name);
                             /* The character that ended the binding is not part of it: parse it again as GLSL
                                (it was dropped before, so `(@fg:#3366b2)` lost its ')', upstream #227) */
                             if (at == '\n') --line;

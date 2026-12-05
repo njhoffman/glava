@@ -1203,3 +1203,28 @@ CHECK_MATRIX=(
     run xvfb_run 640x480x24 bash "$script" "$SRCDIR/glava" "$GLAVA" "${AUDIO[@]}"
     [ "$status" -eq 0 ] || { echo "$output"; return 1; }
 }
+
+@test "a piped binding draws with its default until its first value arrives, then with the value" {
+    [ "$DISPLAY_MODE" = xvfb ] || skip "measures pixels on its own Xvfb display"
+    pipe_module
+    local again='rm -f "$SANDBOX/stdin.fifo" "$SANDBOX/shot.png" "$SANDBOX/glava.log"'
+    # a float whose default ends its line
+    printf '#define LEVEL @level:0.25\nout vec4 fragColor;\nvoid main() { fragColor = vec4(vec3(LEVEL), 1.0); }\n' \
+        > "$USERDIR/pipe2/2.frag"
+    PIPE_ARGS=--pipe=level:float run pipe_brightness ''
+    (( output > 40 && output < 100 )) || { echo "float, no value: brightness $output; $(cat "$SANDBOX/glava.log")"; return 1; }
+    # a hex color default that ends at the ';' (the color is still being read when the default ends)
+    printf 'out vec4 fragColor;\nvoid main() { fragColor = @fg:#ffffff; }\n' > "$USERDIR/pipe2/2.frag"
+    eval "$again"
+    PIPE_ARGS=--pipe=fg run pipe_brightness ''
+    (( output > 200 )) || { echo "color, no value: brightness $output; $(cat "$SANDBOX/glava.log")"; return 1; }
+    eval "$again"
+    PIPE_ARGS=--pipe=fg run pipe_brightness $'fg = #000000\n'
+    (( output < 30 )) || { echo "color, piped black: brightness $output; $(cat "$SANDBOX/glava.log")"; return 1; }
+    # a piped binding in a piped binding's default: the inner default (white) until a value
+    printf 'out vec4 fragColor;\nvoid main() { fragColor = vec4(vec3(@level:(@amp:1.0)), 1.0); }\n' \
+        > "$USERDIR/pipe2/2.frag"
+    eval "$again"
+    PIPE_ARGS='--pipe=level:float --pipe=amp:float' run pipe_brightness ''
+    (( output > 200 )) || { echo "nested, no value: brightness $output; $(cat "$SANDBOX/glava.log")"; return 1; }
+}

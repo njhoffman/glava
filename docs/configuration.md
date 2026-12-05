@@ -89,7 +89,7 @@ Bindings work in most `#define`s, for example in `bars.glsl`:
 #define COLOR @fg:#3C3CA8
 ```
 
-This is a uniform when `--pipe=fg` is given and `#3C3CA8` otherwise. A default is a single symbol after the colon;
+This is `#3C3CA8` without `--pipe=fg`; with it, `#3C3CA8` until the first `fg` value arrives, then that value. A default is a single symbol after the colon;
 brackets take an expression, and bindings nest:
 
 ```glsl
