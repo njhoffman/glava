@@ -78,7 +78,8 @@ same on monitors of different heights. A size overridden with a plain number sta
 
 `--pipe[=BIND[:TYPE]]` binds a value read from standard input. Shaders read it with `@BIND` or `@BIND:default`; the
 type defaults to `vec4`, a color. Each input line is `BIND = VALUE`; a line with only a value sets the binding `_`
-(what a bare `--pipe` declares). Every line that arrives is applied in the same frame.
+(what a bare `--pipe` declares). Each frame reads what has arrived, up to 4 KiB, and applies every complete line
+in it; a faster writer is read over the following frames.
 
 Bindings work in most `#define`s, for example in `bars.glsl`:
 

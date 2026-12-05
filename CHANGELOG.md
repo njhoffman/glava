@@ -11,6 +11,7 @@ Upstream releases up to `v1.6.3` (plus 90 later upstream commits, through `6fc0e
 - `setsamplesize`, `setbufsize`, `setsamplerate`, `setavgframes` and `setbufscale` are range checked: a read larger than the buffer (`setsamplesize 65536`, `setbufsize 128`) segfaulted, and zero divided by zero or spun; they now stop with an error naming the limit.
 - A directory where a shader source belongs (`#include "dir"`, `-e dir`, an `rc.glsl` that is a directory) stops with "Is a directory" instead of a segfault, and loading a module's shaders no longer leaks a file descriptor per stage.
 - FIFO input: a FIFO that does not exist yet (MPD not started) is waited for, showing silence, instead of glava exiting; a source that is not a FIFO (`-s /dev/null`, a regular file) is refused at startup instead of running a core at 100%.
+- `--pipe`: a writer that keeps the pipe full (`yes 'fg = #fff' | glava --pipe=fg`) no longer stops frames from drawing and SIGTERM from working; each frame reads at most 4 KiB and leaves the rest for the next.
 
 ### Added
 - `docs/configuration.md`: the upstream wiki's configuration guide, updated for this fork (configuration directories and their fallback to the installed shaders, sizes that follow the window, piping values, and a module example that compiles with the current shaders); the README links it instead of the upstream wiki.

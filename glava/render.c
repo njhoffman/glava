@@ -1944,11 +1944,14 @@ static bool pipe_readable(void) {
     return select(STDIN_FILENO + 1, &fds, NULL, NULL, &timeout) > 0;
 }
 
-/* the next character of stdin, EOF at its end, or PIPE_WAIT until more arrives */
-static int pipe_getc(void) {
+/* the next character of stdin, EOF at its end, or PIPE_WAIT until more arrives. A frame reads at
+   most once (`*may_read` is cleared by the read): a writer that keeps the pipe full would otherwise
+   keep the render loop parsing forever, never drawing or seeing a terminate. */
+static int pipe_getc(bool* may_read) {
     if (pipe_rpos == pipe_rlen) {
-        if (!pipe_readable())
+        if (!*may_read || !pipe_readable())
             return PIPE_WAIT;
+        *may_read = false;
         ssize_t n = read(STDIN_FILENO, pipe_rbuf, sizeof(pipe_rbuf));
         if (n < 0 && (errno == EINTR || errno == EAGAIN))
             return PIPE_WAIT;
@@ -2122,7 +2125,8 @@ bool rd_update(struct glava_renderer* r, float* lb, float* rb, size_t bsz, bool 
         for (size_t p = 0; p < gl->pipe_values_sz; ++p)
             gl->pipe_values[p].dirty = false; /* uploaded to every stage last frame */
         
-        while ((c = pipe_getc()) != PIPE_WAIT) {
+        bool may_read = true;
+        while ((c = pipe_getc(&may_read)) != PIPE_WAIT) {
             if (c != EOF && c != '\n') {
                 if (stdin_idx < (sizeof(stdin_buf_store) / sizeof(*stdin_buf_store)) - 1)
                     stdin_buf[stdin_idx++] = c;

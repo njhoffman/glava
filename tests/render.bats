@@ -44,7 +44,7 @@ on_display() {
 
 # Render 10 frames with the given glava arguments; GLAVA_BENCH ends the run
 render() {
-    GLAVA_BENCH_FRAMES=10 GLAVA_BENCH_WARMUP=2 run on_display timeout 60 "$GLAVA" "${AUDIO[@]}" \
+    GLAVA_BENCH_FRAMES=10 GLAVA_BENCH_WARMUP=2 run on_display timeout -k 10 60 "$GLAVA" "${AUDIO[@]}" \
         -r 'setgeometry 0 0 200 150' -r 'setswap 0' "$@"
 }
 
@@ -647,4 +647,10 @@ REQ
     printf '#include "empty.glsl"\n#request mod bars\n' > "$conf/rc.glsl"
     run xvfb "" timeout 20 "$GLAVA" "${AUDIO[@]}" --check --config-dir="$conf"
     [ "$status" -eq 0 ] || { echo "empty include: $status: $output"; return 1; }
+}
+
+@test "--pipe: a writer that keeps the pipe full does not stop frames from drawing" {
+    # each frame reads at most once; parsing until the pipe was empty never ended with `yes`
+    render --pipe=fg < <(yes 'fg = #ffffff')
+    assert_rendered
 }

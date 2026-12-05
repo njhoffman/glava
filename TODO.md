@@ -217,10 +217,11 @@ Reviewed: 2026-12-04
     1.16.1: checked in the handlers (bufsize 16..2^20, samplesize a positive multiple of 4, samplerate 1000..384000,
     avgframes and bufscale >= 1) and, after the config, samplesize/4 <= bufsize and bufscale <= bufsize. Not yet a
     table-driven check for every integer request.
-- [ ] **A fast --pipe writer hangs the render loop.** (p2) [bug] `render.c:2071`
+- [x] **A fast --pipe writer hangs the render loop.** (p2) [bug] `render.c:2071`
     The drain loop runs until the fd is empty; a writer that keeps the pipe full (`yes 'fg = #ffffff' | glava --pipe=fg`)
     means no frame is ever drawn and `alive` never checked: a black window at 99% CPU that SIGTERM does not stop. Give a
     frame a budget (what one read() returned, or N lines) and leave the rest for the next frame. Reproduced.
+    1.16.1: one read() (4 KiB) per frame; the rest is parsed in later frames (render.bats, `yes` as the writer).
 - [ ] **Bad --pipe values set the uniform anyway.** (p2) [bug] `render.c:2155-2192`
     vec2/3/4 accept any sscanf result but EOF, and `stdin_parsed` is one static union for every binding, so missing
     components come from the last value parsed, another binding's included (`bg = 1,1,1,1` then `fg = red`: fg turns
