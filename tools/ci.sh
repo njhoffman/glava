@@ -136,6 +136,14 @@ extras() {
     meson setup "$build" -Dstandalone=true -Dglfw=true -Dobs=enabled --buildtype=debug
     ninja -C "$build"
     "$build"/glava --list=backends | grep -q '^glfw' || { echo "no glfw backend:"; "$build"/glava --list=backends; return 1; }
+    # it draws on Xvfb for a few seconds without a GLFW error (setswap ran before the context existed until 1.18.1)
+    local fifo=$PWD/$build/audio.fifo err=$PWD/$build/glfw.err status=0
+    [[ -p $fifo ]] || mkfifo "$fifo"
+    (cd glava && GLAVA_WM_WAIT=0 timeout 5 xvfb-run -a "../$build/glava" -b glfw -a fifo -r "setsource $fifo" \
+        -r 'setgeometry 0 0 200 150' >/dev/null 2>"$err") || status=$?
+    if (( status != 124 )) || grep -q 'GLFW error' "$err"; then
+        echo "the GLFW backend (exit $status, 124 expected from timeout):"; cat "$err"; return 1
+    fi
     [[ -f $build/libglava-obs.so ]] || { echo "no OBS plugin built"; return 1; }
 }
 

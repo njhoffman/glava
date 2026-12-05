@@ -41,7 +41,15 @@
 #define DECL_WINDOW_HINT_STUB(F) \
     static void F(bool _) { fprintf(stderr, "Warning: " #F " not implemented for GLFW backend\n"); }
 
+/* GLFW reports errors only through this callback: without it they pass silently */
+static void on_error(int code, const char* desc) { fprintf(stderr, "GLFW error 0x%X: %s\n", (unsigned) code, desc); }
+
+/* setswap runs while rc.glsl is read, before the window and its context exist: the interval is
+   applied once the context is current */
+static int swap = 0;
+
 static void init(void) {
+    glfwSetErrorCallback(on_error);
     if (!glfwInit()) {
         fprintf(stderr, "glfwInit(): failed\n");
         glava_abort();
@@ -98,6 +106,7 @@ static void* create_and_bind(const char* name, const char* class,
     
     glfwSetWindowPos(w, x, y);
     glfwMakeContextCurrent(w);
+    glfwSwapInterval(swap);
     glfwSetWindowRefreshCallback(w, on_refresh);
     
     if (!glad_instantiated) {
@@ -147,7 +156,7 @@ static void     get_fbsize     (GLFWwindow* w, int* d, int* h) { glfwGetFramebuf
 static void     get_pos        (GLFWwindow* w, int* x, int* y) { glfwGetWindowPos(w, x, y);       }
 static double   get_time       (GLFWwindow* w)                 { return glfwGetTime();            }
 static void     set_time       (GLFWwindow* w, double time)    { glfwSetTime(time);               }
-static void     set_swap       (int i)                         { glfwSwapInterval(i); }
+static void     set_swap       (int i)                         { swap = i;                        }
 static void     raise          (GLFWwindow* w)                 { glfwShowWindow(w); }
 static void     destroy        (GLFWwindow* w)                 { glfwDestroyWindow(w); }
 static void     terminate      (void)                          { glfwTerminate(); }

@@ -419,9 +419,10 @@ Reviewed: 2026-12-05
     Done (1.17.0): parent starts as None, so a failed XQueryTree ends the walk. Shaping the WM's frame windows is
     dropped: the user has no use for click-through (2026-12-05).
     
-- [ ] **setswap does nothing with the GLFW backend.** (p3) [bug] (added 2026-12-05) `glfw_wcb.c:150`
+- [x] **setswap does nothing with the GLFW backend.** (p3) [bug] (added 2026-12-05) (done 2026-12-05 05:30) `glfw_wcb.c:150`
     glfwSwapInterval runs while requests are parsed, before a context is current. Store it, apply it after
     glfwMakeContextCurrent. Found by reading. (review 2026-12-05)
+    1.18.1: set_swap stores the interval, create_and_bind applies it after glfwMakeContextCurrent; an error callback prints GLFW's errors (it had none, so this one was silent: 'Cannot set swap interval without a current OpenGL or OpenGL ES context'); the extras CI job runs the GLFW backend on Xvfb and fails on any GLFW error (checked: fails with the old setswap, passes with the fix).
 - [x] **Directive names match by prefix; a bare # line is an error; errors name the next line.** (p3) [bug] (added 2026-12-05) (done 2026-12-05 03:30) `glsl_ext.c:724-726`, `:750`, `:497`
     `#req setbufsize 3` runs as #request; a lone `#` (a GLSL null directive) fails with a raw newline in the
     message; directive errors report line + 1. Reproduced. (review 2026-12-05)

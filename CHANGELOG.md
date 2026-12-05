@@ -6,6 +6,9 @@ Upstream releases up to `v1.6.3` (plus 90 later upstream commits, through `6fc0e
 
 ## [Unreleased]
 
+### Fixed
+- `setswap` works with the GLFW backend (`-b glfw`): it was applied before the window's context existed, and GLFW ignored it. GLFW's errors are now printed instead of passing silently.
+
 ## [1.18.0] - 2026-12-05
 
 ### Added
