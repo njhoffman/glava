@@ -6,6 +6,8 @@ Upstream releases up to `v1.6.3` (plus 90 later upstream commits, through `6fc0e
 
 ## [Unreleased]
 
+## [1.9.4] - 2026-12-04
+
 ### Fixed
 - Segfault at startup when the configuration never sets `setxwintype` (the default `rc.glsl` does; a custom entry may not).
 - The window icon was read with the wrong row stride, out of bounds for any non-square icon.
