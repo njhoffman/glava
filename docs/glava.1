@@ -485,14 +485,6 @@ Searched first, so user modules and configs shadow the installed ones.
 .I /etc/xdg/glava/
 Installed shaders and default configuration (set at build time with
 .BR \-Dshader_install_dir ).
-Searched after the user directory, then the
-.I glava/
-directory of each
-.B XDG_CONFIG_DIRS
-entry that has one.
-.B \-C
-copies the first of these with an
-.IR rc.glsl .
 .TP
 .IB /etc/xdg/glava/env_ wm .glsl
 Per window manager settings used by
@@ -501,14 +493,6 @@ Per window manager settings used by
 .TP
 .B XDG_CONFIG_HOME
 Base of the user configuration directory.
-.TP
-.B XDG_CONFIG_DIRS
-Colon-separated system configuration directories (default
-.IR /etc/xdg );
-their
-.I glava/
-directories are searched after the installed shaders, which match this
-version of GLava. Relative entries are ignored. Not used by standalone builds.
 .TP
 .B DISPLAY
 X display; the

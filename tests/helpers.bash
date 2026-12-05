@@ -21,7 +21,6 @@ glava_setup() {
     ln -s "$SRCDIR/shaders/glava" "$SANDBOX/shaders/glava"
     ln -s "$GLAVA" "$SANDBOX/bin/glava"
     export XDG_CONFIG_HOME=$SANDBOX/config
-    export XDG_CONFIG_DIRS=$SANDBOX/xdg  # never the host's /etc/xdg
     export PATH=$SANDBOX/bin:$PATH
     export HISTFILE='' SHELL_HISTORY=off
     unset NO_COLOR FORCE_COLOR
