@@ -415,6 +415,8 @@ Reviewed: 2026-12-05
 - [ ] **Click-through shapes only glava's own window while walking its parents.** (p3) [bug] (added 2026-12-05) `glx_wcb.c:305`
     Passes `w->w` instead of `win` on every iteration; `parent` is uninitialized when find_parent fails. Decide
     whether frames should be shaped; initialize parent = None. (review 2026-12-05)
+    Done (1.16.7): parent starts as None, so a failed XQueryTree ends the walk. Open: whether the WM's frame windows
+    should be shaped (the loop's intent; it shapes w->w each time) — needs testing on real WMs.
 - [ ] **setswap does nothing with the GLFW backend.** (p3) [bug] (added 2026-12-05) `glfw_wcb.c:150`
     glfwSwapInterval runs while requests are parsed, before a context is current. Store it, apply it after
     glfwMakeContextCurrent. Found by reading. (review 2026-12-05)

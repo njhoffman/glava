@@ -284,6 +284,7 @@ static bool find_parent(Window w, Window* parent) {
     Window root, *children = NULL;
     unsigned int num_children;
 
+    *parent = None; /* on failure too: the caller's walk ends there */
     if(!XQueryTree(display, w, &root, parent, &children, &num_children))
         return false;
 
@@ -305,7 +306,7 @@ static void apply_clickthrough(struct glxwin* w) {
                     XShapeCombineRegion(display, w->w, ShapeInput, 0, 0, region, ShapeSet);
                     XDestroyRegion(region);
                 }
-                Window parent;
+                Window parent = None;
                 find_parent(win, &parent);
                 win = (parent == root ? None : parent);
             }
