@@ -6,6 +6,8 @@ Upstream releases up to `v1.6.3` (plus 90 later upstream commits, through `6fc0e
 
 ## [Unreleased]
 
+## [1.16.1] - 2026-12-04
+
 ### Fixed
 - An installed glava outside `/usr` starts: the binary and the OBS plugin carry a RUNPATH to the install's library directory, so `just install` into `~/.local` (or any other prefix) no longer fails with "libglava.so: cannot open shared object file".
 - `setsamplesize`, `setbufsize`, `setsamplerate`, `setavgframes` and `setbufscale` are range checked: a read larger than the buffer (`setsamplesize 65536`, `setbufsize 128`) segfaulted, and zero divided by zero or spun; they now stop with an error naming the limit.
