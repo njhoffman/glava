@@ -303,9 +303,10 @@ Reviewed: 2026-12-04
     mkdir is not recursive: a new account without ~/.config, or `-C --config-dir=a/b/c`, aborts with "No such file or
     directory". Reproduced. Also docs/glava.1:183 says env_* files are skipped, but env_default.glsl is copied on purpose.
     1.16.3: copy_cfg creates missing parents (mkdir -p); the man page says env_default.glsl is copied. Test in cli.bats.
-- [ ] **FIFO input is half the amplitude of PulseAudio's.** (p3) [bug] (added 2026-12-04) `fifo.c:52-55` (inherited from upstream)
+- [x] **FIFO input is half the amplitude of PulseAudio's.** (p3) [bug] (added 2026-12-04) (done 2026-12-05 01:41) `fifo.c:52-55` (inherited from upstream)
     s16 samples divided by 65535 give +-0.5 where pulse gives +-1.0: a module draws half as tall on MPD's FIFO and sits
     nearer the idle threshold. Divide by 32768. Suspected from reading.
+    1.16.4: s16 / 32768 (full scale +-1.0, as pulse's floats); fifo_test checks full scale.
 - [x] **GLAVA_BENCH reports nonsense when stopped during warmup.** (p3) [bug] (added 2026-12-04) (done 2026-12-05 01:08) `bench.c:79`
     t_start and ru_start stay zero, so wall_s is the uptime (44175 s seen) and cpu_pct lifetime CPU over uptime. Report
     0 or null when the warmup did not end. Reproduced.

@@ -100,7 +100,7 @@ static bool tail_is_chunk(int base, char* why, size_t why_sz) {
     float l[FRAMES], r[FRAMES];
     tail(l, r);
     for (int f = 0; f < FRAMES; ++f) {
-        float wl = (float) (base + f) / 65535, wr = (float) -(base + f) / 65535;
+        float wl = (float) (base + f) / 32768.0F, wr = (float) -(base + f) / 32768.0F;
         if (l[f] != wl || r[f] != wr) {
             snprintf(why, why_sz, "frame %d: got %g/%g, want %g/%g", f, l[f], r[f], wl, wr);
             return false;
@@ -143,7 +143,7 @@ int main(void) {
     };
     impl->init(&audio);
 
-    printf("1..8\n");
+    printf("1..9\n");
 
     pthread_t thread;
     pthread_create(&thread, NULL, impl->entry, &audio);
@@ -165,6 +165,21 @@ int main(void) {
     write_all(w, (char*) chunk + sizeof(chunk) / 2, sizeof(chunk) / 2);
     sleep_ms(20);
     ok(tail_is_chunk(3000, why, sizeof(why)), "an update split across writes is assembled", why);
+
+    /* 1b. Full scale is +-1.0, the range PulseAudio's float samples have (s16 / 65535 gave +-0.5) */
+    for (int f = 0; f < FRAMES; ++f) {
+        chunk[f * 2]     = INT16_MAX;
+        chunk[f * 2 + 1] = INT16_MIN;
+    }
+    write_all(w, chunk, sizeof(chunk));
+    sleep_ms(20);
+    {
+        float l[FRAMES], r[FRAMES];
+        tail(l, r);
+        snprintf(why, sizeof(why), "got %g/%g", l[FRAMES - 1], r[FRAMES - 1]);
+        ok(l[FRAMES - 1] > 0.999F && l[FRAMES - 1] <= 1.0F && r[FRAMES - 1] == -1.0F,
+           "full-scale samples map to +-1.0, as PulseAudio's do", why);
+    }
 
     /* 2. Bursts with gaps shorter than the grace period never turn into silence.
           Each burst is 8 updates (46 ms of audio) followed by a 20 ms pause. Silence only

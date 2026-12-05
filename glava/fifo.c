@@ -69,11 +69,12 @@ static void push(struct audio_data* audio, const int16_t* buf, size_t frames) {
     for (size_t n = 0; n < frames; ++n) {
         float l = 0, r = 0;
         if (buf) {
+            /* s16 full scale to [-1, 1], as PulseAudio's float samples are */
             if (audio->channels == 1) {
-                l = r = ((buf[n * 2] + buf[n * 2 + 1]) / 2) / (float) 65535;
+                l = r = ((float) buf[n * 2] + (float) buf[n * 2 + 1]) / 2 / 32768.0F;
             } else {
-                l = buf[n * 2]     / (float) 65535;
-                r = buf[n * 2 + 1] / (float) 65535;
+                l = buf[n * 2]     / 32768.0F;
+                r = buf[n * 2 + 1] / 32768.0F;
             }
         }
         bl[keep + n] = l;
