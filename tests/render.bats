@@ -837,3 +837,21 @@ print(sum(im.tobytes()) // (im.width * im.height))
 PY
     (( output > 200 )) || { echo "brightness $output after the reload; glava: $(cat "$SANDBOX/glava.log")"; return 1; }
 }
+
+@test "a reload does not wait for a window manager again" {
+    [ "$DISPLAY_MODE" = xvfb ] || skip "needs its own Xvfb display, without a window manager"
+    # signalled directly, not through timeout(1), which dies on SIGUSR1
+    cat > "$SANDBOX/wm_wait.sh" <<SH
+GLAVA_WM_WAIT=1 "$GLAVA" -a fifo -s "$SANDBOX/audio.fifo" -r 'setgeometry 0 0 200 150' > "$SANDBOX/glava.log" 2>&1 &
+pid=\$!
+sleep 3; kill -USR1 \$pid
+sleep 3; kill -TERM \$pid
+for _ in \$(seq 50); do kill -0 \$pid 2>/dev/null || break; sleep 0.1; done
+kill -KILL \$pid 2>/dev/null
+wait \$pid
+SH
+    xvfb "" bash "$SANDBOX/wm_wait.sh"
+    grep -q "reloading" "$SANDBOX/glava.log" || { cat "$SANDBOX/glava.log"; return 1; }
+    run grep -c "no EWMH window manager after" "$SANDBOX/glava.log"
+    [ "$output" = 1 ] || { echo "$output waits:"; cat "$SANDBOX/glava.log"; return 1; }
+}

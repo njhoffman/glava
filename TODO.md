@@ -282,9 +282,10 @@ Reviewed: 2026-12-04
     across rd_new. Each reload also waits for the WM again (`xwin_wait_for_wm` in rd_new): 5 s per reload without an
     EWMH WM (suspected).
     1.16.3: rd_save_pipe/rd_restore_pipe carry the values over rd_new; render.bats checks the color after a reload. The WM wait per reload is its own item now.
-- [ ] **Each reload may wait for the window manager again.** (p3) [bug] (added 2026-12-05) `xwin_wait_for_wm` in rd_new
+- [x] **Each reload may wait for the window manager again.** (p3) [bug] (added 2026-12-05) (done 2026-12-05 01:24) `xwin_wait_for_wm` in rd_new
     Suspected from the reload path: without an EWMH WM, every SIGUSR1 reload would wait GLAVA_WM_WAIT (5 s) again.
-    Not verified. Check on Xvfb with GLAVA_WM_WAIT unset; if so, wait only before the first renderer.
+    Verified on Xvfb: the 5 s wait ran again on each reload.
+    1.16.3: xwin_wait_for_wm waits only once per process; render.bats counts the wait messages across a reload.
 - [x] **env_*.glsl path buffer sized for the wrong directory.** (p3) [bug] (added 2026-12-04) (done 2026-12-05 01:07) `render.c:1428-1431`, `:1467`, `:1480`
     `bsz` comes from the entry directory's length, but :1467 writes the defaults directory: a short `--config-dir`
     truncates "/etc/xdg/glava/env_i3.glsl", the open fails, and the env_default fallback (:1480) looks only in the entry

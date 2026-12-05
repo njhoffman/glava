@@ -171,6 +171,10 @@ void xwin_end_wm_wait(void) {
 }
 
 void xwin_wait_for_wm(void) {
+    /* only before the first window: by a reload the WM is up, or none is coming */
+    static bool done = false;
+    if (done) return;
+    done = true;
     double limit = 5;
     const char* env = getenv("GLAVA_WM_WAIT");
     if (env && *env) {
