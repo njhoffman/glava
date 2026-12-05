@@ -14,6 +14,7 @@ Upstream releases up to `v1.6.3` (plus 90 later upstream commits, through `6fc0e
 - Dependencies are found through pkg-config (`libpulse`, `x11`, `xext`, `xrender`, `glfw3`, `libobs`, `gl`), and `dl`/`m` are optional, which helps non-glibc systems (upstream #170, #252). libglava exports only its public API (hidden symbol visibility). meson 0.56 or newer is required.
 
 ### Fixed
+- `-Dglfw=true` builds again: the GLFW backend included `glad/glad.h`, which exists only after `-Dglad=true` regenerates GLAD.
 - `--pipe` stops reading stdin once it is closed instead of polling it every frame.
 - `xroot` transparency copied the desktop background on every frame after the first wallpaper change; it copies it once per change.
 - bars with `setopacity "native"`: colors are premultiplied by their alpha, as in graph, circle and radial, so a compositor shows transparent colors transparent instead of tying the alpha to the brightness (upstream #198). The `USE_ALPHA` option in bars.glsl is removed; copies of it in user configs are ignored.
