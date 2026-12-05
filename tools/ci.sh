@@ -52,7 +52,15 @@ build() {
 }
 
 test_() {
-    meson test -C "$BUILD" --print-errorlogs
+    local rc=0
+    meson test -C "$BUILD" --print-errorlogs || rc=$?
+    # the bats suites speak TAP: meson prints only their stderr, while a failed test's details
+    # (its "# " lines) are on stdout, in the test log
+    if (( rc != 0 )); then
+        echo "--- failed subtests (from $BUILD/meson-logs/testlog.txt) ---"
+        grep -A25 '^not ok' "$BUILD/meson-logs/testlog.txt" | grep -E '^(not ok|# )' | cut -c1-300 || true
+    fi
+    return $rc
 }
 
 asan() {
