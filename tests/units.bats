@@ -32,3 +32,20 @@ run_unit() {
     run python3 -I -c 'import ctypes, sys; ctypes.CDLL(sys.argv[1])' "$lib"
     [ "$status" -eq 0 ] || { echo "$output"; return 1; }
 }
+
+@test "an install outside /usr finds its libglava.so (RUNPATH to the install's libdir)" {
+    command -v readelf >/dev/null && command -v meson >/dev/null || skip "needs readelf and meson"
+    local build stage prefix libdir bin
+    build=$(dirname "$GLAVA")
+    [ -f "$build/build.ninja" ] || skip "$GLAVA is not in a meson build directory"
+    prefix=$(meson introspect "$build" --buildoptions | python3 -c 'import json,sys; print(next(o["value"] for o in json.load(sys.stdin) if o["name"] == "prefix"))')
+    libdir=$(meson introspect "$build" --buildoptions | python3 -c 'import json,sys; print(next(o["value"] for o in json.load(sys.stdin) if o["name"] == "libdir"))')
+    [ "$prefix" != /usr ] || skip "a /usr install needs no RUNPATH"
+    stage=$(mktemp -d)
+    run meson install -C "$build" --destdir "$stage" --no-rebuild --quiet
+    bin=$stage$prefix/bin/glava
+    [ -x "$bin" ] || { rm -rf "$stage"; echo "$output"; skip "this build does not install a glava binary"; }
+    run readelf -d "$bin"
+    rm -rf "$stage"
+    [[ $output == *"runpath: [$prefix/$libdir]"* ]] || { echo "$output"; return 1; }
+}

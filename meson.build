@@ -99,6 +99,14 @@ completions_h = custom_target(
   input:   ['tools/embed_completions.py'] + completion_files,
   command: [find_program('python3'), '@INPUT0@', '@OUTPUT@', '@INPUT1@', '@INPUT2@', '@INPUT3@'])
 
+# The loader only searches the system library directories, so a glava installed under another prefix
+# (~/.local, /opt/glava) finds its libglava.so through RUNPATH. Not under /usr: distributions reject an
+# RPATH that names a system directory, and it needs none.
+glava_rpath = ''
+if get_option('prefix') != '/usr'
+  glava_rpath = get_option('prefix') / get_option('libdir')
+endif
+
 libglava = shared_library(
   'glava',
   sources: files(
@@ -115,6 +123,7 @@ glava_exe = executable(
   link_with: libglava,
   include_directories: include_directories('glava'),
   install:   true,
+  install_rpath: glava_rpath,
   gnu_symbol_visibility: 'hidden')
 
 if get_option('config-tool')
@@ -207,6 +216,7 @@ if obs_dep.found()
     'glava-obs',
     install:     true,
     install_dir: get_option('obs_plugin_install_dir'),
+    install_rpath: glava_rpath,
     sources:     'glava-obs/entry.c',
     link_with:   libglava,
     dependencies: [
