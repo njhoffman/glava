@@ -123,8 +123,11 @@ Reviewed: 2026-12-04
     `env_*.glsl` are read before the system ones.
     1.11.0: `rd_new` reads `env_<WM>.glsl` only from the system directory (upstream a38f79e, "prefer system defaults"),
     but `env_default.glsl` from the user's. `--copy-config` now skips the WM presets and still copies env_default.
-- [ ] **setmirror has no effect in bars.** (p3) [bug] upstream #207
+- [x] **setmirror has no effect in bars.** (p3) [bug] upstream #207
     `#request setmirror true` still renders both channels in `bars`. Check `shaders/glava/bars*` for the mirror path.
+    Not reproducible here: `setmirror true` gives modules `_CHANNELS 1` and bars then draws one averaged spectrum
+    across the width. Only `#define DISABLE_MONO 1` in a (copied) `bars.glsl` keeps two channels. `tests/render.bats`
+    checks the define reaches modules.
 - [ ] **Gradient colors via --pipe.** (p3) [bug] upstream #227
     `--pipe=fg --pipe=bg` with a gradient fails; reproduce and document the supported way, or fix the binding.
 - [ ] **Edge padding with bars.** (p3) [bug] upstream #215, #200, #168

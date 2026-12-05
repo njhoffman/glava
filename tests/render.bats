@@ -147,3 +147,15 @@ assert_rendered() {
     [[ $output == *"Loading module: 'solomod' ("*"/solomod')"* ]] || { echo "$output"; return 1; }
     [[ $output != *"shaders/glava/solomod"* ]]
 }
+
+@test "setmirror reaches modules as _CHANNELS (upstream #207)" {
+    # A module that refuses to compile in mono: setmirror false renders, setmirror true fails on its #error
+    mkdir -p "$USERDIR/monoprobe"
+    printf 'out vec4 fragColor;\n#if _CHANNELS == 1\n#error mono_seen\n#endif\nvoid main() { fragColor = vec4(1.0); }\n' \
+        > "$USERDIR/monoprobe/1.frag"
+    render -r 'setmirror false' -m monoprobe
+    assert_rendered
+    render -r 'setmirror true' -m monoprobe
+    [ "$status" -ne 0 ]
+    [[ $output == *"mono_seen"* ]] || { echo "$output"; return 1; }
+}
