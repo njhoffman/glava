@@ -105,6 +105,7 @@ static const struct cli_option cli_options[] = {
     { 'b',  "backend",     "BACKEND",      false, "window backend (see backends)" },
     { 'a',  "audio",       "AUDIO",        false, "audio input backend (see backends)" },
     { 's',  "source",      "SOURCE",       false, "audio source: PulseAudio source or FIFO path" },
+    { 'D',  "define",      "NAME=VALUE",   false, "override the module's #define NAME (repeatable)" },
     { 'p',  "pipe",        "BIND[:TYPE]",  true,  "read @BIND from stdin as 'BIND = value'" },
     { 'i',  "stdin",       "TYPE",         true,  "deprecated, use --pipe" },
     { 'C',  "copy-config", NULL,           false, "copy the installed config to edit it" },
@@ -354,9 +355,17 @@ void cli_print_help(FILE* f, bool color, const char* audio_default,
     const struct palette* c = color ? &palette_color : &palette_plain;
 
     fprintf(f, "%susage: %s%sglava%s", c->heading, c->reset, c->prog, c->reset);
+    int ucol = (int) sizeof("usage: glava") - 1;
     for (size_t t = 0; t < ARRAY_LEN(cli_options); ++t) {
         const struct cli_option* o = &cli_options[t];
         if (!o->short_name || o->short_name == 'i') continue;
+        /* wrap before an option that would pass column 79, aligned under the first option */
+        int len = 5 + (o->arg ? (int) strlen(o->arg) + (o->opt_arg ? 2 : 1) : 0); /* " [-x" ... "]" */
+        if (ucol + len > 79) {
+            fprintf(f, "\n            ");
+            ucol = 12;
+        }
+        ucol += len;
         if (o->arg && o->opt_arg)
             fprintf(f, " [%s-%c%s[%s%s%s]]", c->short_opt, o->short_name, c->reset,
                     c->metavar, o->arg, c->reset);
@@ -365,9 +374,6 @@ void cli_print_help(FILE* f, bool color, const char* audio_default,
                     c->metavar, o->arg, c->reset);
         else
             fprintf(f, " [%s-%c%s]", c->short_opt, o->short_name, c->reset);
-        /* wrap the usage line after -e, aligned under the first option */
-        if (o->short_name == 'e')
-            fprintf(f, "\n            ");
     }
     fprintf(f, "\n\n"
             "Audio spectrum visualizer for X11: draws PulseAudio or MPD FIFO input with\n"

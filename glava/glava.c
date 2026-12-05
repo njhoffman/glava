@@ -10,6 +10,7 @@
 #include <limits.h>
 #include <getopt.h>
 #include <errno.h>
+#include <ctype.h>
 #include <math.h>
 #include <time.h>
 #include <sys/stat.h>
@@ -21,6 +22,7 @@
 #include "xwin.h"
 #include "cli_info.h"
 #include "bench.h"
+#include "glsl_ext.h"
 
 #ifdef GLAVA_DEBUG
 #define GLAVA_RELEASE_TYPE_PREFIX "debug, "
@@ -187,13 +189,14 @@ static void copy_cfg(const char* path, const char* dest, bool verbose) {
 /* long-only options */
 enum { OPT_COLOR = 256, OPT_LIST, OPT_COMPLETION, OPT_CHECK, OPT_PRINT_WINDOW };
 
-static const char* opt_str = "dhvVe:Cm:b:r:a:s:i::p::";
+static const char* opt_str = "dhvVe:Cm:b:r:a:s:D:i::p::";
 static struct option p_opts[] = {
     {"help",        no_argument,       0, 'h'},
     {"verbose",     no_argument,       0, 'v'},
     {"desktop",     no_argument,       0, 'd'},
     {"audio",       required_argument, 0, 'a'},
     {"source",      required_argument, 0, 's'},
+    {"define",      required_argument, 0, 'D'},
     {"request",     required_argument, 0, 'r'},
     {"entry",       required_argument, 0, 'e'},
     {"force-mod",   required_argument, 0, 'm'},
@@ -284,7 +287,9 @@ void glava_entry(int argc, char** argv, glava_handle* ret) {
     
     char**          requests    = malloc(1);
     size_t          requests_sz = 0;
-    char**          owned       = malloc(1); /* requests glava allocated itself (-s, -m), freed at the end */
+    char**          owned       = malloc(1); /* strings glava allocated itself (-s, -m, -D), freed at the end */
+    struct glsl_define* defines = malloc(1);
+    size_t          defines_sz  = 0;
     size_t          owned_sz    = 0;
     struct rd_bind* binds       = malloc(1);
     size_t          binds_sz    = 0;
@@ -316,6 +321,22 @@ void glava_entry(int argc, char** argv, glava_handle* ret) {
                 snprintf(req, sz, "setsource \"%s\"", optarg);
                 append_buf(requests, &requests_sz, req);
                 append_buf(owned, &owned_sz, req);
+                break;
+            }
+            case 'D': {
+                /* NAME=VALUE: NAME is an identifier; the value is the rest, as in the shader */
+                const char* eq = strchr(optarg, '=');
+                size_t nlen = eq ? (size_t) (eq - optarg) : 0;
+                bool ok = nlen > 0 && !(optarg[0] >= '0' && optarg[0] <= '9') && !strchr(eq, '\n');
+                for (size_t c = 0; ok && c < nlen; ++c)
+                    ok = isalnum((unsigned char) optarg[c]) || optarg[c] == '_';
+                if (!ok) {
+                    fprintf(stderr, "Error: --define needs NAME=VALUE with NAME an identifier: \"%s\"\n", optarg);
+                    glava_abort();
+                }
+                char* name = strndup(optarg, nlen);
+                append_buf(owned, &owned_sz, name);
+                append_buf(defines, &defines_sz, ((struct glsl_define) { .name = name, .value = eq + 1 }));
                 break;
             }
             case '?': glava_abort(); break;
@@ -484,6 +505,7 @@ void glava_entry(int argc, char** argv, glava_handle* ret) {
     /* Null terminate array arguments */
     append_buf(requests, &requests_sz, NULL);
     append_buf(binds,    &binds_sz,    (struct rd_bind) { .name = NULL });
+    append_buf(defines,  &defines_sz,  ((struct glsl_define) { .name = NULL }));
     
     float* b0, * b1, * lb, * rb;
     size_t t;
@@ -506,7 +528,7 @@ void glava_entry(int argc, char** argv, glava_handle* ret) {
 
 instantiate: {}
     glava_renderer* rd = rd_new(system_shader_paths, entry, (const char**) requests,
-                    backend, binds, stdin_type, desktop, verbose, test, check);
+                    backend, binds, stdin_type, desktop, verbose, test, check, defines);
 
     if (check) {
         /* --check: the config resolved and every shader was compiled offscreen; each error is printed */
@@ -517,6 +539,7 @@ instantiate: {}
         free(owned);
         free(requests);
         free(binds);
+        free(defines);
         if (failures > 0) {
             fprintf(stderr, "Error: %d shader%s failed to compile\n", failures, failures == 1 ? "" : "s");
             exit(EXIT_FAILURE);
@@ -692,4 +715,5 @@ instantiate: {}
     free(owned);
     free(requests);
     free(binds);
+    free(defines);
 }

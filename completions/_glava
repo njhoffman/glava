@@ -92,6 +92,7 @@ _glava() {
     '(-b --backend)'{-b+,--backend=}'[window backend]:backend:_glava_backends' \
     '(-a --audio)'{-a+,--audio=}'[audio input backend]:audio backend:_glava_audio' \
     '(-s --source)'{-s+,--source=}'[audio source]:audio source:_glava_sources' \
+    '*'{-D+,--define=}"[override the module's #define NAME]:NAME=VALUE:" \
     '(-i --stdin)*'{-p-,--pipe=-}'[read @BIND values from stdin]::bind:_glava_pipe' \
     '(-p --pipe -i --stdin)'{-i-,--stdin=-}'[read one value from stdin (deprecated)]::type:->stdin_type' \
     '(- *)'{-C,--copy-config}'[copy the installed config to the user directory]' \

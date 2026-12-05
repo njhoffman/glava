@@ -444,3 +444,70 @@ SH
     [ "$output" = 1 ] || { cat "$SANDBOX/out"; return 1; }
 }
 
+
+# module_brightness MODULE ARGS...: render MODULE on Xvfb with ARGS, print the window's mean brightness (0-255)
+module_brightness() {
+    command -v xwd >/dev/null && command -v convert >/dev/null && python3 -c 'import PIL' 2>/dev/null \
+        || skip "needs xwd, ImageMagick and python3 PIL"
+    local m=$1 args
+    shift
+    printf -v args '%q ' "$@"
+    cat > "$SANDBOX/mod.sh" <<SH
+GLAVA_WM_WAIT=0 timeout 3 "$GLAVA" -a fifo -s "$SANDBOX/audio.fifo" -r 'setgeometry 0 0 200 150' -r 'setidle 0' \
+    -m $m $args > "$SANDBOX/glava.log" 2>&1 &
+sleep 2
+xwd -root -silent | convert xwd:- "$SANDBOX/shot.png"
+wait
+SH
+    xvfb-run -a -s "-screen 0 320x240x24" bash "$SANDBOX/mod.sh" > /dev/null 2>&1
+    [ -f "$SANDBOX/shot.png" ] || { cat "$SANDBOX/glava.log"; return 1; }
+    python3 -I - "$SANDBOX/shot.png" <<'PY'
+import sys
+from PIL import Image
+im = Image.open(sys.argv[1]).convert("L").crop((10, 10, 190, 140))
+print(sum(im.tobytes()) // (im.width * im.height))
+PY
+}
+
+# define_module: a user module "defmod" filling the window with FILL, defined black in an included settings file
+define_module() {
+    "$GLAVA" --copy-config >/dev/null
+    mkdir -p "$USERDIR/defmod"
+    printf '#define FILL #000000\n' > "$USERDIR/defmod/settings.glsl"
+    printf '#include "settings.glsl"\nout vec4 fragColor;\nvoid main() { fragColor = FILL; }\n' > "$USERDIR/defmod/1.frag"
+}
+
+@test "--define replaces a module setting, in an included file, and its value is parsed like the shader's" {
+    [ "$DISPLAY_MODE" = xvfb ] || skip "measures pixels on its own Xvfb display"
+    define_module
+    run module_brightness defmod
+    (( output < 30 )) || { echo "without --define: brightness $output"; return 1; }
+    grep -q "compilation failed" "$SANDBOX/glava.log" && { echo "without --define:"; cat "$SANDBOX/glava.log"; return 1; }
+    run module_brightness defmod -D 'FILL=#ffffff'
+    (( output > 200 )) || { echo "with --define: brightness $output; $(cat "$SANDBOX/glava.log")"; return 1; }
+    grep -q "Warning: --define" "$SANDBOX/glava.log" && { cat "$SANDBOX/glava.log"; return 1; }
+    true
+}
+
+@test "--define of a name nothing defines warns, a bad name is an error" {
+    define_module
+    run xvfb "" timeout 20 "$GLAVA" "${AUDIO[@]}" --check -m defmod -D 'NOSUCH=1'
+    [ "$status" -eq 0 ] || { echo "status $status: $output"; return 1; }
+    [[ $output == *"--define NOSUCH: the module and its settings have no #define NOSUCH"* ]] || { echo "$output"; return 1; }
+    run "$GLAVA" -D '1X=1' --check
+    [ "$status" -eq 1 ] && [[ $output == *"NAME an identifier"* ]] || { echo "$status: $output"; return 1; }
+    run "$GLAVA" -D 'NOEQUALS' --check
+    [ "$status" -eq 1 ] && [[ $output == *"NAME an identifier"* ]] || { echo "$status: $output"; return 1; }
+}
+
+@test "--define keeps line numbers: an error after a replaced continued #define points at its own line" {
+    define_module
+    # a definition continued over two lines; --define replaces both (this one alone would not compile)
+    printf '#define FILL \\\n    #000000\n' > "$USERDIR/defmod/settings.glsl"
+    printf '#include "settings.glsl"\nout vec4 fragColor;\nvoid main() { fragColor = FILL; }\nvoid broken() { nosuch(); }\n' \
+        > "$USERDIR/defmod/1.frag"
+    run xvfb "" timeout 20 "$GLAVA" "${AUDIO[@]}" --check -m defmod -D 'FILL=#ffffff'
+    [ "$status" -eq 1 ] || { echo "status $status: $output"; return 1; }
+    # drivers write the line as "1.frag":4(17) (Mesa), 0(4) or 1.frag:4: (others)
+    [[ $output == *'1.frag":4('* || $output == *"(4)"* || $output == *"1.frag:4:"* ]] || { echo "$output"; return 1; }
+}

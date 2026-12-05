@@ -186,8 +186,10 @@ Reviewed: 2026-12-04
     Both stalled; revisit only after a PipeWire input, which covers JACK clients too.
 - [ ] **Pick the monitor.** (p3) [feature] upstream #243; geometry percentages, upstream #146
     Allow `setgeometry` relative to a named output (XRandR) and in percent.
-- [ ] **--define on the command line.** (p3) [feature] upstream #254
+- [x] **--define on the command line.** (p3) [feature] upstream #254
     Like `--request`, but for `#define` overrides (colors etc.) without copying shader files.
+    1.14.0: `-D/--define NAME=VALUE` rewrites every object-like `#define NAME` before parsing (colors and binds
+    in the value work); a name nothing defines warns.
 - [ ] **Shaders use STDIN color when piped.** (p3) [feature] upstream branch `shaders-accept-stdin-if-available` (4 commits)
     `bars`, `circle`, `radial`, `wave` use piped color input when present. Small, self-contained; rebase onto master.
 - [ ] **Hide when silent.** (p3) [feature] upstream #177; pairs with idle CPU work above
@@ -265,6 +267,7 @@ wallpaper and the windows, colors changed live from a menu). Checked against thi
     copied with its `#define` lines replaced (`applyDefines`), and `XDG_CONFIG_HOME` pointed there, which also moves
     PulseAudio's cookie (backdrop sets `PULSE_COOKIE` back). `--define NAME=VALUE` (repeatable, scoped to the module's
     settings, overriding its `#define`) and `--config-dir DIR` (instead of `XDG_CONFIG_HOME`) would remove both.
+    `--define` is done (1.14.0); `--config-dir DIR` remains.
 - [ ] **Change settings without a restart.** (p2) [feature] every change is a restart and a second of nothing
     GLava reads its settings when it starts, so backdrop restarts an instance for any change but opacity (set on the
     X window) and piped colors: about a second blank, longer on a busy machine. Live paths, cheapest first: let modules

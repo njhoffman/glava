@@ -58,11 +58,13 @@ bool rd_get_test_mode   (struct glava_renderer*);
 bool rd_test_evaluate   (struct glava_renderer*);
 #endif
 
+struct glsl_define;
 struct glava_renderer* rd_new            (const char**    paths,        const char* entry,
                                     const char**    requests,     const char* force_backend,
                                     struct rd_bind* bindings,     int         stdin_type,
                                     bool            auto_desktop, bool        verbose,
-                                    bool            test_mode,    bool        check);
+                                    bool            test_mode,    bool        check,
+                                    struct glsl_define* defines);
 /* --check: the number of shaders that failed to compile in rd_new */
 int              rd_check_failures (struct glava_renderer*);
 bool             rd_update         (struct glava_renderer*, float* lb, float* rb,

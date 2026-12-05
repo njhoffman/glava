@@ -6,6 +6,7 @@
 #include <stdarg.h>
 #include <errno.h>
 #include <string.h>
+#include <ctype.h>
 #include <dirent.h>
 #include <sys/mman.h>
 #include <sys/types.h>
@@ -207,7 +208,8 @@ static struct schar directive(struct glsl_ext* ext, char** args,
                 .binds       = ext->binds,
                 .ss_lookup   = ext->ss_lookup,
                 .ss_len      = ext->ss_len,
-                .efuncs      = ext->efuncs
+                .efuncs      = ext->efuncs,
+                .defines     = ext->defines
             };
 
             /* recursively process */
@@ -343,6 +345,68 @@ static struct schar directive(struct glsl_ext* ext, char** args,
 }
 
 /* state machine parser */
+/* --define: a copy of SRC with each object-like `#define NAME ...` of an override rewritten to
+   `#define NAME VALUE` (counted in its hits), or NULL when nothing matched. The value is parsed
+   like the rest of the source (colors, @binds). Line numbers are kept: lines a replaced definition
+   continued onto (trailing backslash) become empty lines. */
+static char* apply_defines(const char* src, size_t len, struct glsl_define* defines, size_t* out_len) {
+    struct sbuf out = { .buf = malloc(256), .at = 0, .bsize = 256 };
+    bool changed = false;
+    size_t i = 0;
+    while (i < len) {
+        size_t start = i, p = i, end = i;
+        while (end < len && src[end] != '\n') ++end;  /* the line is [start, end) */
+        while (p < end && (src[p] == ' ' || src[p] == '\t')) ++p;
+        struct glsl_define* hit = NULL;
+        size_t name_end = p;
+        if (p < end && src[p] == '#') {
+            ++p;
+            while (p < end && (src[p] == ' ' || src[p] == '\t')) ++p;
+            if (end - p > 6 && !strncmp(&src[p], "define", 6) && (src[p + 6] == ' ' || src[p + 6] == '\t')) {
+                p += 6;
+                while (p < end && (src[p] == ' ' || src[p] == '\t')) ++p;
+                name_end = p;
+                while (name_end < end && (isalnum((unsigned char) src[name_end]) || src[name_end] == '_'))
+                    ++name_end;
+                /* object-like only: `NAME(` defines a function macro */
+                if (name_end > p && (name_end == end || src[name_end] != '(')) {
+                    for (struct glsl_define* d = defines; d->name; ++d) {
+                        if (strlen(d->name) == name_end - p && !strncmp(d->name, &src[p], name_end - p)) {
+                            hit = d;
+                            break;
+                        }
+                    }
+                }
+            }
+        }
+        if (!hit) {
+            n_append(&out, (end < len ? end + 1 : end) - start, &src[start]);
+            i = end + 1;
+            continue;
+        }
+        ++hit->hits;
+        changed = true;
+        n_append(&out, name_end - start, &src[start]);
+        append(&out, " ");
+        append(&out, hit->value);
+        /* drop the old value, keeping a newline for each line it continued onto */
+        while (end < len && end > start && src[end - 1] == '\\') {
+            append(&out, "\n");
+            start = end + 1;
+            end = start;
+            while (end < len && src[end] != '\n') ++end;
+        }
+        if (end < len) append(&out, "\n");
+        i = end + 1;
+    }
+    if (!changed) {
+        free(out.buf);
+        return NULL;
+    }
+    *out_len = out.at;
+    return out.buf;
+}
+
 void ext_process(struct glsl_ext* ext, const char* f) {
     
     ext->destruct    = malloc(1);
@@ -364,6 +428,16 @@ void ext_process(struct glsl_ext* ext, const char* f) {
         .at    = 0,
         .bsize = 256
     };
+
+    if (ext->defines) {
+        size_t rewritten_len;
+        char* rewritten = apply_defines(ext->source, ext->source_len, ext->defines, &rewritten_len);
+        if (rewritten) {
+            free_after(ext, rewritten);
+            ext->source     = rewritten;
+            ext->source_len = rewritten_len;
+        }
+    }
 
     size_t source_len = ext->source_len;
     size_t t;

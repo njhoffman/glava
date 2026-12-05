@@ -190,6 +190,7 @@ struct gl_data {
     int geometry[4];
     int stdin_type;
     struct rd_bind* binds;
+    struct glsl_define* defines; /* --define overrides, NULL-terminated, or NULL */
     /* the newest --pipe value per binding (the last slot is STDIN), uploaded to every stage */
     struct pipe_value {
         bool dirty;
@@ -327,7 +328,8 @@ static GLuint shaderload(const char*             rpath,
         .processed  = (char*) (raw ? shader : NULL),
         .p_len      = raw ? s_len : 0,
         .binds      = gl->binds,
-        .efuncs     = efuncs
+        .efuncs     = efuncs,
+        .defines    = gl->defines
     };
 
     /* If this is raw input, skip processing */
@@ -902,7 +904,8 @@ struct glava_renderer* rd_new(const char**    paths,        const char* entry,
                               const char**    requests,     const char* force_backend,
                               struct rd_bind* bindings,     int         stdin_type,
                               bool            auto_desktop, bool        verbose,
-                              bool            test_mode,    bool        check) {
+                              bool            test_mode,    bool        check,
+                              struct glsl_define* defines) {
     
     if (!check) /* --check opens no visible window */
         xwin_wait_for_wm();
@@ -973,6 +976,7 @@ struct glava_renderer* rd_new(const char**    paths,        const char* entry,
         .clickthrough      = false,
         .stdin_type        = stdin_type,
         .binds             = bindings,
+        .defines           = defines,
         .bg_setup          = false,
         .test_mode         = test_mode,
         .check_failures    = check ? 0 : -1,
@@ -1680,6 +1684,13 @@ struct glava_renderer* rd_new(const char**    paths,        const char* entry,
     
     gl->stages = stages;
     gl->stages_sz = count;
+
+    /* a --define that replaced nothing is most likely a typo */
+    for (struct glsl_define* d = defines; d && d->name; ++d) {
+        if (d->hits == 0)
+            fprintf(stderr, "Warning: --define %s: the module and its settings have no #define %s\n",
+                    d->name, d->name);
+    }
     
     if (gl->test_mode || gl->wcb->offscreen()) {
         int w, h;

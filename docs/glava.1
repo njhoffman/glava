@@ -15,6 +15,8 @@ glava \- OpenGL audio spectrum visualizer for X11
 .IR backend ]
 .RB [ \-a
 .IR audio ]
+.RB [ \-D
+.IR name = value ]...
 .RB [ \-p [\c
 .IR bind [: type ]]]...
 .br
@@ -127,6 +129,19 @@ is the default sink's monitor (or
 .B /tmp/mpd.fifo
 for
 .BR fifo ).
+.TP
+.BR \-D ", " \-\-define =\fIname\fP=\fIvalue\fP
+Override a setting: every
+.BI "#define " name
+in the module, its settings files (the installed ones and the user's copies)
+and what they include takes
+.I value
+instead, written as it would be in the file
+.RB ( \-D\ 'COLOR=#3366b2' ,
+.BR "\-D BAR_WIDTH=8" ).
+Repeatable; no shader files need copying. A
+.I name
+that nothing defines prints a warning; function-like macros are not replaced.
 .TP
 .BR \-p ", " \-\-pipe [=\fIbind\fP[: \fItype\fP]]
 Read values for

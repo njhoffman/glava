@@ -39,6 +39,13 @@ struct glsl_ext_efunc {
     #endif
 };
 
+/* --define NAME=VALUE: replaces the value of every object-like `#define NAME` in processed shaders */
+struct glsl_define {
+    const char* name;  /* NULL ends the array */
+    const char* value;
+    size_t      hits;  /* OUT: how many `#define NAME` lines were replaced */
+};
+
 struct glsl_ext {
     char*        processed;        /* OUT: null terminated processed source                */
     size_t       p_len;            /* OUT: length of processed buffer, excluding null char */
@@ -49,6 +56,7 @@ struct glsl_ext {
     const char*  dd;               /* IN: default directory                                */
     struct rd_bind* binds;         /* OPT IN: --pipe binds                                 */
     struct glsl_ext_efunc* efuncs; /* OPT IN: `#expand` binds                              */
+    struct glsl_define* defines;   /* OPT IN: --define overrides                           */
     void**       destruct;         /* internal                                             */
     size_t       destruct_sz;      /* internal                                             */
     char**       ss_lookup;        /* source-string lookup table                           */
