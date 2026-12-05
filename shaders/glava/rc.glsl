@@ -145,6 +145,13 @@
    resumes rendering within 50ms. Set to 0 to always render. */
 #request setidle 3
 
+/* While paused by `setidle`, show only the background color
+   (`setbg`; transparent with "native" opacity) instead of the
+   last frame, so a desktop visualizer disappears when nothing
+   plays. With "xroot" opacity the window shows the plain
+   background color, not the wallpaper. */
+#request setidlehide false
+
 /* Suspends rendering if a fullscreen window is focused while
    GLava is still visible (ie. on another monitor). This prevents
    rendering from interfering with other graphically intensive

@@ -192,7 +192,9 @@ Reviewed: 2026-12-04
     in the value work); a name nothing defines warns.
 - [ ] **Shaders use STDIN color when piped.** (p3) [feature] upstream branch `shaders-accept-stdin-if-available` (4 commits)
     `bars`, `circle`, `radial`, `wave` use piped color input when present. Small, self-contained; rebase onto master.
-- [ ] **Hide when silent.** (p3) [feature] upstream #177; pairs with idle CPU work above
+- [x] **Hide when silent.** (p3) [feature] upstream #177; pairs with idle CPU work above
+    1.15.0: `setidlehide true` clears the window to the background color while idle (transparent with native
+    opacity); clearing instead of unmapping keeps tiling WMs from re-tiling.
 - [ ] **Respect XDG_CONFIG_DIRS.** (p3) [feature] upstream #140
     System shaders path is fixed at build time (`SHADER_INSTALL_PATH`, `glava/glava.c:58`); search `$XDG_CONFIG_DIRS`
     entries for `glava/` before the compiled-in default.

@@ -191,6 +191,9 @@ struct gl_data {
     int stdin_type;
     struct rd_bind* binds;
     struct glsl_define* defines; /* --define overrides, NULL-terminated, or NULL */
+    bool idle_hide;     /* setidlehide: while idle show only the background color */
+    bool idle_cleared;  /* the window shows the cleared frame */
+    int  idle_geom[4];  /* the window's size and position when it was cleared */
     /* the newest --pipe value per binding (the last slot is STDIN), uploaded to every stage */
     struct pipe_value {
         bool dirty;
@@ -978,6 +981,8 @@ struct glava_renderer* rd_new(const char**    paths,        const char* entry,
         .stdin_type        = stdin_type,
         .binds             = bindings,
         .defines           = defines,
+        .idle_hide         = false,
+        .idle_cleared      = false,
         .bg_setup          = false,
         .test_mode         = test_mode,
         .check_failures    = check ? 0 : -1,
@@ -1226,6 +1231,8 @@ struct glava_renderer* rd_new(const char**    paths,        const char* entry,
           .handler = RHANDLER(name, args, { shader_version = *(int*) args[0]; })           },
         { .name = "setswap", .fmt = "i",
           .handler = RHANDLER(name, args, { gl->wcb->set_swap(*(int*) args[0]); })         },
+        { .name = "setidlehide", .fmt = "b",
+          .handler = RHANDLER(name, args, { gl->idle_hide = *(bool*) args[0]; })            },
         { .name = "setidle", .fmt = "f",
           .handler = RHANDLER(name, args, { r->idle_delay = *(float*) args[0]; })          },
         { .name = "setframerate", .fmt = "i",
@@ -1916,13 +1923,32 @@ bool rd_update(struct glava_renderer* r, float* lb, float* rb, size_t bsz, bool 
         int iw, ih, ix, iy;
         gl->wcb->get_fbsize(gl->w, &iw, &ih);
         gl->wcb->get_pos(gl->w, &ix, &iy);
-        bool redraw = gl->wcb->damaged(gl->w) || bg_new
+        bool damaged = gl->wcb->damaged(gl->w); /* read once: it clears the flag */
+        bool redraw = damaged || bg_new
             || iw != gl->lww || ih != gl->lwh || ix != gl->lwx || iy != gl->lwy;
+        if (gl->idle_hide) {
+            /* show only the background color (transparent with native transparency) until sound returns;
+               clear again when the window changes. Not lww/lwh: the stages resize when rendering resumes. */
+            bool moved = iw != gl->idle_geom[0] || ih != gl->idle_geom[1]
+                || ix != gl->idle_geom[2] || iy != gl->idle_geom[3];
+            if (!gl->idle_cleared || moved || damaged || bg_new) {
+                glBindFramebuffer(GL_FRAMEBUFFER, 0);
+                glViewport(0, 0, iw, ih);
+                glClearColor(gl->clear_color.r, gl->clear_color.g, gl->clear_color.b, gl->clear_color.a);
+                glClear(GL_COLOR_BUFFER_BIT);
+                gl->wcb->swap_buffers(gl->w);
+                gl->idle_cleared = true;
+                gl->idle_geom[0] = iw; gl->idle_geom[1] = ih;
+                gl->idle_geom[2] = ix; gl->idle_geom[3] = iy;
+            }
+            return false;
+        }
         if (!redraw && !pipe_eof && (gl->stdin_type != STDIN_TYPE_NONE || gl->binds[0].name != NULL))
             redraw = pipe_readable(); /* --pipe input changes uniforms */
         if (!redraw)
             return false;
     }
+    gl->idle_cleared = false;
 
     /* Force disable interpolation if the update rate is close to or higher than the frame rate */
     float uratio = (gl->ur / gl->fr); /* update : framerate ratio */

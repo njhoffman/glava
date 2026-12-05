@@ -6,6 +6,9 @@ Upstream releases up to `v1.6.3` (plus 90 later upstream commits, through `6fc0e
 
 ## [Unreleased]
 
+### Added
+- `setidlehide BOOL`: while rendering is paused on silence (`setidle`), show only the background color, transparent with native opacity, so a desktop visualizer disappears when nothing plays and comes back with the sound (upstream #177). The window is cleared, not unmapped, so tiling window managers do not re-tile.
+
 ## [1.14.0] - 2026-12-04
 
 ### Added

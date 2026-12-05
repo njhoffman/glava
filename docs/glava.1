@@ -358,6 +358,18 @@ this long; the default 3 seconds lets the visuals settle first. While paused,
 GLava redraws only when its window is resized, moved or exposed, and sound
 resumes rendering within 50 ms. 0 always renders.
 .TP
+.BI "setidlehide " BOOL
+While paused by
+.BR setidle ,
+show only the background color
+.RB ( setbg ;
+transparent with
+.BR "setopacity native" )
+instead of the last frame, so the visualizer disappears when nothing plays.
+With
+.B xroot
+opacity the window shows the plain background color.
+.TP
 .BI "setprintframes " BOOL
 Print frames (FPS) and audio updates (UPS) per second.
 .TP

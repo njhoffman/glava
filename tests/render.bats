@@ -445,7 +445,8 @@ SH
 }
 
 
-# module_brightness MODULE ARGS...: render MODULE on Xvfb with ARGS, print the window's mean brightness (0-255)
+# module_brightness MODULE ARGS...: render MODULE on Xvfb with ARGS, print the window's mean brightness (0-255);
+# with BRIGHTNESS=max, the brightest pixel
 module_brightness() {
     command -v xwd >/dev/null && command -v convert >/dev/null && python3 -c 'import PIL' 2>/dev/null \
         || skip "needs xwd, ImageMagick and python3 PIL"
@@ -461,11 +462,12 @@ wait
 SH
     xvfb-run -a -s "-screen 0 320x240x24" bash "$SANDBOX/mod.sh" > /dev/null 2>&1
     [ -f "$SANDBOX/shot.png" ] || { cat "$SANDBOX/glava.log"; return 1; }
-    python3 -I - "$SANDBOX/shot.png" <<'PY'
+    python3 -I - "$SANDBOX/shot.png" "${BRIGHTNESS:-mean}" <<'PY'
 import sys
 from PIL import Image
 im = Image.open(sys.argv[1]).convert("L").crop((10, 10, 190, 140))
-print(sum(im.tobytes()) // (im.width * im.height))
+px = im.tobytes()
+print(max(px) if sys.argv[2] == "max" else sum(px) // len(px))
 PY
 }
 
@@ -554,4 +556,15 @@ SH
 @test "setlatency rejects a value out of range" {
     run xvfb "" timeout 20 "$GLAVA" "${AUDIO[@]}" --check -r 'setlatency 5000'
     [ "$status" -eq 1 ] && [[ $output == *"Invalid latency: 5000 ms"* ]] || { echo "$status: $output"; return 1; }
+}
+
+@test "setidlehide clears the window while the input is silent (upstream #177)" {
+    [ "$DISPLAY_MODE" = xvfb ] || skip "measures pixels on its own Xvfb display"
+    # circle draws its ring even on silence (made small and white to fit and stand out); an opaque black
+    # background makes the capture exact
+    local ring=(-D 'C_RADIUS=40' -D 'OUTLINE=#ffffff' -r 'setopacity none' -r 'setbg 000000ff' -r 'setidle 0.5')
+    BRIGHTNESS=max run module_brightness circle "${ring[@]}"
+    (( output > 60 )) || { echo "without setidlehide: max brightness $output"; return 1; }
+    BRIGHTNESS=max run module_brightness circle "${ring[@]}" -r 'setidlehide true'
+    (( output < 10 )) || { echo "with setidlehide: max brightness $output"; return 1; }
 }

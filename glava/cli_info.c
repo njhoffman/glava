@@ -55,6 +55,7 @@ static const struct cli_request cli_requests[] = {
     { "setforceraised",     "BOOL",             BOOL_CHOICES,   "keep raising the window (deprecated)" },
     { "setswap",            "INTERVAL",         "0 1",          "buffer swap interval: 0 disables vsync" },
     { "setframerate",       "FPS",              "0",            "frame limiter; 0 or lower disables it" },
+    { "setidlehide",        "BOOL",             BOOL_CHOICES,   "while idle, show only the background color" },
     { "setidle",            "SECONDS",          "3",            "pause rendering after this long of silent input; 0 never pauses" },
     { "setprintframes",     "BOOL",             BOOL_CHOICES,   "print FPS and UPS every second" },
     { "settitle",           "TITLE",            NULL,           "window title" },
