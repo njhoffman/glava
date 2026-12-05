@@ -1024,6 +1024,7 @@ struct glava_renderer* rd_new(const char**    paths,        const char* entry,
     #endif
     
     gl->wcb->init();
+    xwin_end_wm_wait();
 
     MUTABLE int
         shader_version        = 330,

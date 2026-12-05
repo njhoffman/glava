@@ -154,6 +154,17 @@ Window* __attribute__ ((unused)) xwin_get_desktop_layer(struct gl_wcb* wcb) {
 /* Wait for an EWMH window manager (glava may autostart before it), at most
    GLAVA_WM_WAIT seconds (default 5; 0 skips the wait). Without a limit glava
    hung forever where there is none: Xvfb, a bare X session, a non-EWMH WM. */
+/* The wait's connection stays open until the window backend has its own (xwin_end_wm_wait): a server that resets
+   when its last client disconnects (Xvfb, a bare Xorg) would otherwise be resetting when the backend connects */
+static Display* wm_wait_display = NULL;
+
+void xwin_end_wm_wait(void) {
+    if (wm_wait_display) {
+        XCloseDisplay(wm_wait_display);
+        wm_wait_display = NULL;
+    }
+}
+
 void xwin_wait_for_wm(void) {
     double limit = 5;
     const char* env = getenv("GLAVA_WM_WAIT");
@@ -196,7 +207,7 @@ void xwin_wait_for_wm(void) {
         fprintf(stderr, "no EWMH window manager after %gs, continuing without one "
                 "(GLAVA_WM_WAIT sets the wait)\n", limit);
 
-    XCloseDisplay(d);
+    wm_wait_display = d;
 }
 
 const char* xwin_detect_wm(struct gl_wcb* wcb) {
