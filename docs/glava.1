@@ -252,6 +252,17 @@ prints
 .B check: ok
 on success.
 .TP
+.BI \-\-config\-dir= dir
+Use
+.I dir
+as the user configuration directory instead of
+.IR $XDG_CONFIG_HOME/glava :
+shader lookup,
+.BR \-C " and " \-\-list
+all use it. Unlike changing
+.BR XDG_CONFIG_HOME ,
+it leaves other programs' files (PulseAudio's cookie) where they are.
+.TP
 .B \-\-print\-window
 Print the window's X id
 .RB ( 0x \fIhex\fP)
@@ -444,7 +455,11 @@ User entry file
 .RI ( ~/.config/glava
 when
 .B XDG_CONFIG_HOME
-is unset). Created by
+is unset), or
+.IB dir /rc.glsl
+with
+.BR \-\-config\-dir .
+Created by
 .BR \-C .
 Searched first, so user modules and configs shadow the installed ones.
 .TP

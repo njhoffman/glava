@@ -8,6 +8,7 @@ Upstream releases up to `v1.6.3` (plus 90 later upstream commits, through `6fc0e
 
 ### Added
 - `-D`/`--define NAME=VALUE` (repeatable): override a module setting without copying shader files. Every `#define NAME` in the module, its installed and user settings and what they include takes the value, which is written as in the file, colors such as `#3366b2` and `@bind` defaults included. A repeated name takes its last value; a name that nothing defines prints a warning (upstream #254).
+- `--config-dir DIR`: the user configuration directory (shader lookup, `--copy-config`, `--list`) instead of `$XDG_CONFIG_HOME/glava`, without moving other programs' files the way changing `XDG_CONFIG_HOME` does (PulseAudio's cookie).
 - `--print-window`: print the window's X id (`0x...`) on stdout once it is mapped, after GLava's own stacking, so a caller can restack or embed it without searching for its title and racing GLava's lowering. `setxwintype "!"` (documented with it) leaves the stacking to the caller.
 
 ### Changed

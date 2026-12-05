@@ -514,3 +514,13 @@ define_module() {
     # drivers write the line as "1.frag":4(17) (Mesa), 0(4) or 1.frag:4: (others)
     [[ $output == *'1.frag":4('* || $output == *"(4)"* || $output == *"1.frag:4:"* ]] || { echo "$output"; return 1; }
 }
+
+@test "--config-dir loads modules and settings from that directory" {
+    local dir=$SANDBOX/elsewhere
+    mkdir -p "$dir/dirmod"
+    printf 'out vec4 fragColor;\nvoid main() { fragColor = vec4(1.0); }\n' > "$dir/dirmod/1.frag"
+    run xvfb "" timeout 20 "$GLAVA" "${AUDIO[@]}" --check --config-dir "$dir" -m dirmod
+    [ "$status" -eq 0 ] || { echo "status $status: $output"; return 1; }
+    run xvfb "" timeout 20 "$GLAVA" "${AUDIO[@]}" --check -m dirmod
+    [ "$status" -eq 1 ] && [[ $output == *"no module 'dirmod'"* ]] || { echo "without: $status: $output"; return 1; }
+}

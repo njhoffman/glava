@@ -101,6 +101,7 @@ _glava() {
     '(- *)--completion=[print a completion script]:shell:(zsh bash fish)' \
     '--check[compile the shaders offscreen; exit 1 on errors]' \
     '--print-window[print the X window id once it is mapped]' \
+    '--config-dir=[user configuration directory]:directory:_files -/' \
     && return 0
   case $state in
     stdin_type)

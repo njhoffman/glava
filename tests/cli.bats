@@ -230,3 +230,17 @@ ESC=$'\033'
     [ -f "$USERDIR/env_default.glsl" ]
     ! ls "$USERDIR"/env_*.glsl | grep -v '/env_default\.glsl$'
 }
+
+@test "--config-dir replaces the user configuration directory for --list and --copy-config" {
+    local dir=$SANDBOX/elsewhere
+    mkdir -p "$dir/dirmod"
+    printf 'void main() {}\n' > "$dir/dirmod/1.frag"
+    run "$GLAVA" --config-dir="$dir" --list=modules
+    assert_line_in_output "dirmod	user"
+    run "$GLAVA" --list=modules
+    [[ $output != *dirmod* ]]
+    run "$GLAVA" --config-dir "$dir" --copy-config
+    [ "$status" -eq 0 ]
+    [ -f "$dir/rc.glsl" ]
+    [ ! -e "$USERDIR/rc.glsl" ]
+}

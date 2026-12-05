@@ -187,7 +187,7 @@ static void copy_cfg(const char* path, const char* dest, bool verbose) {
 #define GLAVA_VERSION_STRING "GLava (glava) " GLAVA_VERSION " (" GLAVA_RELEASE_TYPE ")"
 
 /* long-only options */
-enum { OPT_COLOR = 256, OPT_LIST, OPT_COMPLETION, OPT_CHECK, OPT_PRINT_WINDOW };
+enum { OPT_COLOR = 256, OPT_LIST, OPT_COMPLETION, OPT_CHECK, OPT_PRINT_WINDOW, OPT_CONFIG_DIR };
 
 static const char* opt_str = "dhvVe:Cm:b:r:a:s:D:i::p::";
 static struct option p_opts[] = {
@@ -210,6 +210,7 @@ static struct option p_opts[] = {
     {"completion",  required_argument, 0, OPT_COMPLETION},
     {"check",       no_argument,       0, OPT_CHECK},
     {"print-window", no_argument,      0, OPT_PRINT_WINDOW},
+    {"config-dir",  required_argument, 0, OPT_CONFIG_DIR},
     #ifdef GLAVA_DEBUG
     {"run-tests",   no_argument,       0, 'T'},
     #endif
@@ -364,6 +365,10 @@ void glava_entry(int argc, char** argv, glava_handle* ret) {
             case OPT_COMPLETION: completion_shell = optarg; break;
             case OPT_CHECK:      check = true;              break;
             case OPT_PRINT_WINDOW: print_window = true;     break;
+            case OPT_CONFIG_DIR:
+                /* the user configuration directory, instead of $XDG_CONFIG_HOME/glava */
+                user_path = system_shader_paths[0] = optarg;
+                break;
             default:
             case 'h': show_help = true; break;
             case 'p': {

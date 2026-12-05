@@ -262,12 +262,12 @@ wallpaper and the windows, colors changed live from a menu). Checked against thi
     (`--print-window`), and a request to leave stacking to the caller (`setxwintype` without the `!-` lowering).
     1.14.0: `--print-window` prints `0x...` once the window is viewable (after GLava's map-time lowering);
     `setxwintype "!"` already leaves stacking to the caller (unmanaged, never raised or lowered), now documented.
-- [ ] **--define on the command line, per module.** (p2) [feature] see 3. `--define`; what backdrop needs from it
+- [x] **--define on the command line, per module.** (p2) [feature] see 3. `--define`; what backdrop needs from it
     backdrop builds a config root per instance: every installed shader file symlinked, the module's settings file
     copied with its `#define` lines replaced (`applyDefines`), and `XDG_CONFIG_HOME` pointed there, which also moves
     PulseAudio's cookie (backdrop sets `PULSE_COOKIE` back). `--define NAME=VALUE` (repeatable, scoped to the module's
     settings, overriding its `#define`) and `--config-dir DIR` (instead of `XDG_CONFIG_HOME`) would remove both.
-    `--define` is done (1.14.0); `--config-dir DIR` remains.
+    1.14.0: `-D/--define NAME=VALUE` and `--config-dir DIR` (shader lookup, `--copy-config`, `--list`).
 - [ ] **Change settings without a restart.** (p2) [feature] every change is a restart and a second of nothing
     GLava reads its settings when it starts, so backdrop restarts an instance for any change but opacity (set on the
     X window) and piped colors: about a second blank, longer on a busy machine. Live paths, cheapest first: let modules
