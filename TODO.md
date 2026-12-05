@@ -196,8 +196,10 @@ Reviewed: 2026-12-04
     Like `--request`, but for `#define` overrides (colors etc.) without copying shader files.
     1.14.0: `-D/--define NAME=VALUE` rewrites every object-like `#define NAME` before parsing (colors and binds
     in the value work); a name nothing defines warns.
-- [ ] **Shaders use STDIN color when piped.** (p3) [feature] upstream branch `shaders-accept-stdin-if-available` (4 commits)
+- [x] **Shaders use STDIN color when piped.** (p3) [feature] upstream branch `shaders-accept-stdin-if-available` (4 commits)
     `bars`, `circle`, `radial`, `wave` use piped color input when present. Small, self-contained; rebase onto master.
+    Already the case: the 2019 branch adds `#if USE_STDIN` blocks, superseded by the `@fg:`/`@bg:` binds every module
+    (and graph) declares, which `--pipe=fg` fills. Nothing to port.
 - [x] **Hide when silent.** (p3) [feature] upstream #177; pairs with idle CPU work above
     1.15.0: `setidlehide true` clears the window to the background color while idle (transparent with native
     opacity); clearing instead of unmapping keeps tiling WMs from re-tiling.
