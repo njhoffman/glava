@@ -6,6 +6,8 @@ Upstream releases up to `v1.6.3` (plus 90 later upstream commits, through `6fc0e
 
 ## [Unreleased]
 
+## [1.11.1] - 2026-12-04
+
 ### Fixed
 - Modules in the user directory loaded only when the user directory also had an `rc.glsl`, although `--list=modules` and the completions offered them; glava now takes a module from the user directory, then the system one. `-v` prints the directory a module was loaded from.
 
