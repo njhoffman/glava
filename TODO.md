@@ -281,9 +281,11 @@ wallpaper and the windows, colors changed live from a menu). Checked against thi
     `setchannel left|right|mono|both` applied to the captured buffers would drop the remap sources.
     1.13.0: `setchannel` remaps the captured buffers in the main loop (before idle detection); modules keep their
     stereo layout, unlike `setmirror`.
-- [ ] **Capture latency as a request.** (p3) [feature] GLava's small fragment size shrinks the sound server's quantum
+- [x] **Capture latency as a request.** (p3) [feature] GLava's small fragment size shrinks the sound server's quantum
     backdrop sets `PULSE_LATENCY_MSEC` because GLava's capture asks for a fragment so small that PipeWire lowers the
     graph's quantum for every stream. A `setlatency <ms>` request (pa_buffer_attr fragsize) with a sane default.
+    1.14.0: `setlatency MS` (0 to 2000) sets fragsize; the default stays 0 (one read, 128 frames) so update timing
+    does not change unasked; 20-30 recommended for PipeWire (verified: node.latency 128/22050 -> 661/22050).
 - [ ] **Sizes that follow the window's height.** (p3) [feature] one config, monitors of several heights
     backdrop rewrites size defines as `(4.0 * float(screen.y) / 1080.0)` so a bar width looks the same on a 1080p and
     a 1440p monitor (`scaledDefines`). A `setreference <height>` request (or a `REF_HEIGHT` define every module scales

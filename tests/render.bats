@@ -524,3 +524,34 @@ define_module() {
     run xvfb "" timeout 20 "$GLAVA" "${AUDIO[@]}" --check -m dirmod
     [ "$status" -eq 1 ] && [[ $output == *"no module 'dirmod'"* ]] || { echo "without: $status: $output"; return 1; }
 }
+
+@test "setlatency sets the capture fragment the sound server sees (PipeWire)" {
+    command -v pw-dump >/dev/null && pw-dump >/dev/null 2>&1 || skip "needs a running PipeWire (pw-dump)"
+    local ms quantum
+    for ms in 0 30; do
+        cat > "$SANDBOX/lat.sh" <<SH
+GLAVA_WM_WAIT=0 timeout 4 "$GLAVA" -r 'setlatency $ms' -r 'setsamplerate 22050' -r 'setgeometry 0 0 100 80' > /dev/null 2>&1 &
+sleep 2.5
+pid=\$(pgrep -P \$! | head -n 1)  # glava, the child of timeout
+pw-dump | python3 -I -c '
+import json, sys
+for o in json.load(sys.stdin):
+    p = o.get("info", {}).get("props") or {}
+    if str(p.get("application.process.id")) == sys.argv[1] and o.get("type", "").endswith("Node"):
+        print(p.get("node.latency"))
+' "\$pid"
+wait
+SH
+        quantum=$(xvfb "" bash "$SANDBOX/lat.sh" | head -n 1)
+        # 0: one 1024-byte read of stereo floats (128 frames); 30: 30 ms at 22050 Hz (661 frames)
+        case $ms in
+            0)  [ "$quantum" = 128/22050 ] || { echo "setlatency 0: '$quantum'"; return 1; } ;;
+            30) [ "$quantum" = 661/22050 ] || { echo "setlatency 30: '$quantum'"; return 1; } ;;
+        esac
+    done
+}
+
+@test "setlatency rejects a value out of range" {
+    run xvfb "" timeout 20 "$GLAVA" "${AUDIO[@]}" --check -r 'setlatency 5000'
+    [ "$status" -eq 1 ] && [[ $output == *"Invalid latency: 5000 ms"* ]] || { echo "$status: $output"; return 1; }
+}

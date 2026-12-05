@@ -921,6 +921,7 @@ struct glava_renderer* rd_new(const char**    paths,        const char* entry,
         .channel_request      = CHANNEL_BOTH,
         .rate_request         = 22000,
         .samplesize_request   = 1024,
+        .latency_request      = 0,
         .audio_source_request = NULL,
         .off_tex              = 0,
         .lock                 = PTHREAD_MUTEX_INITIALIZER,
@@ -1241,6 +1242,14 @@ struct glava_renderer* rd_new(const char**    paths,        const char* entry,
           .handler = RHANDLER(name, args, { gl->bufscale = *(int*) args[0]; })             },
         { .name = "setsamplerate", .fmt = "i",
           .handler = RHANDLER(name, args, { r->rate_request = *(int*) args[0]; })          },
+        { .name = "setlatency", .fmt = "i",
+          .handler = RHANDLER(name, args, {
+                  int ms = *(int*) args[0];
+                  if (ms < 0 || ms > 2000) {
+                      fprintf(stderr, "Invalid latency: %d ms (0 to 2000)\n", ms);
+                      glava_abort();
+                  }
+                  r->latency_request = ms; })                                              },
         { .name = "setsamplesize", .fmt = "i",
           .handler = RHANDLER(name, args, { r->samplesize_request = *(int*) args[0]; })    },
         { .name = "setaccelfft", .fmt = "b",

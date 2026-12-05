@@ -11,6 +11,7 @@ typedef struct glava_renderer {
     volatile bool alive;
     bool    mirror_input;
     size_t  bufsize_request, rate_request, samplesize_request;
+    int     latency_request; /* setlatency: capture fragment in ms, 0 for the read size */
     float   idle_delay; /* seconds of silent input before rendering pauses; 0 never pauses */
     bool    idle;       /* set by the main loop: input silent for idle_delay, redraw only when needed */
     int     channel_request; /* setchannel: which captured channel both sides show */

@@ -115,10 +115,16 @@ static void* entry(void* data) {
 		.rate     = audio->rate,
 		.channels = 2
     };
-	const pa_buffer_attr pb = {
+    /* The server sizes its period (PipeWire: the graph's quantum, for every stream) by the smallest
+       fragment a client asks for. By default that is one read size, a few milliseconds; setlatency
+       asks for a longer fragment: ms of interleaved stereo float frames. */
+    uint32_t frag = (uint32_t) ssz;
+    if (audio->latency_ms > 0)
+        frag = (uint32_t) ((uint64_t) audio->latency_ms * audio->rate / 1000) * 2 * sizeof(float);
+    const pa_buffer_attr pb = {
         .maxlength = (uint32_t) -1,
-        .fragsize  = ssz
-	};
+        .fragsize  = frag
+    };
     
 	pa_simple* s = NULL;
 	int error;

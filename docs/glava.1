@@ -397,6 +397,13 @@ PulseAudio sample rate (default 22050).
 .BI "setsamplesize " samples
 Samples per read; sets the update rate (1024 at 22050 Hz gives about 86 UPS).
 .TP
+.BI "setlatency " ms
+PulseAudio capture fragment (0 to 2000). The default 0 asks for one read at a
+time, a few milliseconds; PipeWire then shortens its period for every stream
+on the graph, which costs CPU and can crackle. 20 to 30 avoids that, at the
+cost of audio arriving in larger bursts. Replaces
+.BR PULSE_LATENCY_MSEC .
+.TP
 .BI "setbufsize " samples
 Audio buffer size used for processing; larger adds "gravity" and costs FFT time.
 .TP

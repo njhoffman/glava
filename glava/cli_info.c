@@ -61,6 +61,7 @@ static const struct cli_request cli_requests[] = {
     { "setbufsize",         "SAMPLES",          NULL,           "audio buffer size used for processing" },
     { "setbufscale",        "SCALE",            NULL,           "scale down the audio buffer first (deprecated)" },
     { "setsamplerate",      "HZ",               "22050 44100 48000", "PulseAudio sample rate" },
+    { "setlatency",         "MS",               "0 20 30",      "PulseAudio capture fragment; 0 is one read (PipeWire: try 20-30)" },
     { "setsamplesize",      "SAMPLES",          "512 1024 2048", "PulseAudio read size; sets the update rate" },
     { "setaccelfft",        "BOOL",             BOOL_CHOICES,   "run the FFT and post-processing on the GPU" },
     { "setavgframes",       "FRAMES",           NULL,           "frames to average over" },

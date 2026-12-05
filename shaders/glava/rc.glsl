@@ -191,6 +191,12 @@
 */
 #request setsamplesize 1024
 
+/* PulseAudio capture fragment, in milliseconds. 0 asks for one
+   read (`setsamplesize`) at a time, a few milliseconds, which
+   makes PipeWire shrink its period for every stream on the
+   graph; 20 to 30 avoids that at the cost of bursty updates. */
+#request setlatency 0
+
 /* Audio buffer size to be used for processing and shaders. 
    Increasing this value can have the effect of adding 'gravity'
    to FFT output, as the audio signal will remain in the buffer

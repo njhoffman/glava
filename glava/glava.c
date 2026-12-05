@@ -591,6 +591,7 @@ instantiate: {}
         .mutex        = PTHREAD_MUTEX_INITIALIZER,
         .audio_buf_sz = rd->bufsize_request,
         .sample_sz    = rd->samplesize_request,
+        .latency_ms   = (unsigned int) rd->latency_request,
         .modified     = false
     };
     

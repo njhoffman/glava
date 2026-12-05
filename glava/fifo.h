@@ -13,6 +13,7 @@ struct audio_data {
     size_t audio_buf_sz, sample_sz;
     int format;
     unsigned int rate;
+    unsigned int latency_ms; /* PulseAudio fragment length (setlatency); 0: one sample_sz */
     char *source; // pulse source
     int channels;
 	int terminate; // shared variable used to terminate audio thread
