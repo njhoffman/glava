@@ -12,7 +12,12 @@ run_unit() {
     [ "$status" -eq 0 ]
 }
 
-@test "FIFO audio backend" { run_unit fifo_test; }
+@test "FIFO audio backend" {
+    # meson test runs fifo_test itself, alone (is_parallel: false), since load delays its reader thread;
+    # this suite runs beside the render tests, so it only runs fifo_test outside meson (bats directly)
+    [[ -z ${MESON_TEST_ITERATION:-} ]] || skip "meson test runs fifo_test on its own"
+    run_unit fifo_test
+}
 
 @test "shader #version scanner" { run_unit glsl_version_test; }
 

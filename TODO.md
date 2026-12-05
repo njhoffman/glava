@@ -380,10 +380,11 @@ Reviewed: 2026-12-04
     Copy the relevant pages into `docs/` so the fork does not depend on upstream staying online.
     1.16.1: the wiki is one page (Home, 2019); `docs/configuration.md` adapts it: config dirs and fallback, PX/setreference,
     piping (`_` for value-only lines), and a module example using only the fft transform that `--check` compiles.
-- [ ] **fifo_test runs twice, once alongside the render tests.** (p2) [test] (added 2026-12-04) `meson.build:244` vs `:256`, `tests/units.bats:15`
+- [x] **fifo_test runs twice, once alongside the render tests.** (p2) [test] (added 2026-12-04) (done 2026-12-05 00:53) `meson.build:244` vs `:256`, `tests/units.bats:15`
     fifo_test is registered `is_parallel: false` so load cannot delay its reader, but units.bats runs the same binary
     again as a suite meson runs in parallel with render.bats (Xvfb and llvmpipe), undoing the flake fix. Skip it in
     units.bats under meson (MESON_TEST_ITERATION) or make that suite serial.
+    1.16.2: units.bats skips it when MESON_TEST_ITERATION is set; bats run directly still runs it.
 - [ ] **Tests that cannot run, or always skip in CI.** (p2) [test] (added 2026-12-04)
     render.bats:583 (XDG_CONFIG_DIRS module) can never run: setup() skips unless standalone and the test skips when
     standalone. units.bats:25-27 (exec stack) always skips for clang builds (crt `.comment` says GCC, and
