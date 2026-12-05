@@ -908,3 +908,13 @@ SH
     [ "$status" -eq 0 ] && [[ $output == *"check: ok"* ]] || { echo "$status: $output"; return 1; }
     [[ $output != *BadWindow* ]] || { echo "$output"; return 1; }
 }
+
+@test "setopacity xroot with the window past the screen's edges copies what is on it, without BadMatch" {
+    [ "$DISPLAY_MODE" = xvfb ] || skip "needs its own Xvfb display"
+    local g
+    for g in "500 300 300 300" "-100 -100 300 300"; do
+        GLAVA_BENCH_FRAMES=10 GLAVA_BENCH_WARMUP=2 run on_display timeout -k 10 60 "$GLAVA" "${AUDIO[@]}" \
+            -r 'setopacity xroot' -r "setgeometry $g"
+        [ "$status" -eq 0 ] && [[ $output != *"X Error"* ]] || { echo "$g: $status: $output"; return 1; }
+    done
+}

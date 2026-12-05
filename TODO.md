@@ -335,10 +335,11 @@ Reviewed: 2026-12-05
     The buffer allows 4 digits per index; `setavgframes 12000` overflows it (ASan, reproduced). From 40 the program
     exceeds the texture unit limit and fails to link; `av_utex` names (`char buf[6]`) collide from 10000. Build with
     sbuf, cap setavgframes in its handler (GL_MAX_TEXTURE_IMAGE_UNITS - 3). (review 2026-12-05)
-- [ ] **setopacity xroot kills glava when the window reaches past the screen edge.** (p1) [bug] (added 2026-12-05) `xwin.c:431`
+- [x] **setopacity xroot kills glava when the window reaches past the screen edge.** (p1) [bug] (added 2026-12-05) (done 2026-12-05 02:29) `xwin.c:431`
     XShmGetImage of a rectangle outside the root raises BadMatch with no handler: Xlib exits. Reproduced with
     `setgeometry 500 300 300 300` on 640x480. Clip to the drawable and fill the rest; check XShmCreateImage/shmat;
     create the segment 0600, not 0777. (review 2026-12-05)
+    1.16.6: the copy is clipped to the root drawable (XGetGeometry), the texture allocated black, the copied part uploaded with glTexSubImage2D at its offset; shm segment 0600, a failed XShmCreateImage/shmat falls back to XGetImage. render.bats runs two geometries past the edges. A fully off-screen window is not drawn (it is obscured), as before.
 - [x] **A stale _NET_SUPPORTING_WM_CHECK crashes -d.** (p1) [bug] (added 2026-12-05) (done 2026-12-05 02:27) `xwin.c:243`
     The property outlives a crashed or replaced WM; reading _NET_WM_NAME from the gone window is BadWindow, and
     glava exits (reproduced). xwin_wait_for_wm also takes it as a WM. Trap errors around the read (handler + XSync),

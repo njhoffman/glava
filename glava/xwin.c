@@ -427,6 +427,29 @@ unsigned int xwin_copyglbg(struct glava_renderer* rd, unsigned int tex) {
     Display* d = rd_get_wcb(rd)->get_x11_display();
     Drawable src = get_drawable(d, DefaultRootWindow(d));
     bool use_shm = XShmQueryExtension(d);
+
+    /* Only the part of the window over the root can be copied: asking for pixels outside it is BadMatch,
+       which ends the process. The rest of the texture stays black. */
+    int cx = x, cy = y, cw = w, ch = h;
+    {
+        Window groot;
+        int gx, gy;
+        unsigned int gw, gh, gb, gd;
+        if (XGetGeometry(d, src, &groot, &gx, &gy, &gw, &gh, &gb, &gd)) {
+            if (cx < 0) { cw += cx; cx = 0; }
+            if (cy < 0) { ch += cy; cy = 0; }
+            if (cx + cw > (int) gw) cw = (int) gw - cx;
+            if (cy + ch > (int) gh) ch = (int) gh - cy;
+        }
+    }
+    {
+        /* allocate the texture zeroed (black); the copied part is uploaded into it below */
+        void* zero = calloc((size_t) w * (size_t) h, 4);
+        glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, w, h, 0, GL_RGBA, GL_UNSIGNED_BYTE, zero);
+        free(zero);
+    }
+    if (cw <= 0 || ch <= 0)
+        return texture; /* entirely off the root */
     
     /* Obtain section of root pixmap */
     
@@ -435,21 +458,27 @@ unsigned int xwin_copyglbg(struct glava_renderer* rd, unsigned int tex) {
     XVisualInfo match = { .visualid = XVisualIDFromVisual(visual) };
     int nret;
     XVisualInfo* info = XGetVisualInfo(d, VisualIDMask, &match, &nret);
-    XImage* image;
+    XImage* image = NULL;
     if (use_shm) {
         image = XShmCreateImage(d, visual, info->depth, ZPixmap, NULL,
-                                &shminfo, (unsigned int) w, (unsigned int) h);
-        if ((shminfo.shmid = shmget(IPC_PRIVATE, image->bytes_per_line * image->height,
-                                    IPC_CREAT | 0777)) == -1) {
-            fprintf(stderr, "shmget() failed: %s\n", strerror(errno));
-            glava_abort();
+                                &shminfo, (unsigned int) cw, (unsigned int) ch);
+        shminfo.shmid = image ? shmget(IPC_PRIVATE, image->bytes_per_line * image->height, IPC_CREAT | 0600) : -1;
+        shminfo.shmaddr = shminfo.shmid == -1 ? (char*) -1 : shmat(shminfo.shmid, 0, 0);
+        if (shminfo.shmaddr == (char*) -1) {
+            /* no shared memory after all: the plain request below */
+            if (shminfo.shmid != -1) shmctl(shminfo.shmid, IPC_RMID, NULL);
+            if (image) XDestroyImage(image);
+            image   = NULL;
+            use_shm = false;
+        } else {
+            image->data = shminfo.shmaddr;
+            shminfo.readOnly = false;
+            XShmAttach(d, &shminfo);
+            XShmGetImage(d, src, image, cx, cy, AllPlanes);
         }
-        shminfo.shmaddr = image->data = shmat(shminfo.shmid, 0, 0);
-        shminfo.readOnly = false;
-        XShmAttach(d, &shminfo);
-        XShmGetImage(d, src, image, x, y, AllPlanes);
-    } else {
-        image = XGetImage(d, src, x, y, (unsigned int) w, (unsigned int) h,
+    }
+    if (!use_shm) {
+        image = XGetImage(d, src, cx, cy, (unsigned int) cw, (unsigned int) ch,
                           AllPlanes, ZPixmap);
     }
 
@@ -498,14 +527,14 @@ unsigned int xwin_copyglbg(struct glava_renderer* rd, unsigned int tex) {
         if (invalid) {
             abort();
             /* Manual reformat (slow) */
-            buf = malloc(4 * w * h);
+            buf = malloc(4 * cw * ch);
             int xi, yi;
             Colormap map = DefaultColormap(d, DefaultScreen(d));
-            for (yi = 0; yi < h; ++yi) {
-                for (xi = 0; xi < w; ++xi) {
+            for (yi = 0; yi < ch; ++yi) {
+                for (xi = 0; xi < cw; ++xi) {
                     c.pixel = XGetPixel(image, xi, yi);
                     XQueryColor(d, map, &c);
-                    size_t base = (xi + (yi * w)) * 4;
+                    size_t base = (xi + (yi * cw)) * 4;
                     buf[base + 0] = c.red   / 256;
                     buf[base + 1] = c.green / 256;
                     buf[base + 2] = c.blue  / 256;
@@ -513,7 +542,7 @@ unsigned int xwin_copyglbg(struct glava_renderer* rd, unsigned int tex) {
                 }
             }
     
-            glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, w, h, 0, GL_RGBA, GL_UNSIGNED_BYTE, buf);
+            glTexSubImage2D(GL_TEXTURE_2D, 0, cx - x, cy - y, cw, ch, GL_RGBA, GL_UNSIGNED_BYTE, buf);
             free(buf);
         } else {
             /* Use image data directly. The alpha value is garbage/unassigned data, but
@@ -525,7 +554,8 @@ unsigned int xwin_copyglbg(struct glava_renderer* rd, unsigned int tex) {
             GLenum format = image->bitmap_bit_order == LSBFirst ?
                 (!aligned ? GL_BGRA : GL_BGR) :
                 (!aligned ? GL_RGBA : GL_RGB);
-            glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, w, h, 0, format, type, buf);
+            /* X rows run top down, as the texture's rows do: the copied part's offset is its offset in the window */
+            glTexSubImage2D(GL_TEXTURE_2D, 0, cx - x, cy - y, cw, ch, format, type, buf);
             glPixelStorei(GL_UNPACK_ALIGNMENT, 4); /* restore default */
         }
     }
