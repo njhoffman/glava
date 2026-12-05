@@ -447,8 +447,16 @@ void cli_print_help(FILE* f, bool color, const char* audio_default,
     for (size_t t = 0; t < ARRAY_LEN(examples); ++t)
         fprintf(f, "  %-44s %s%s%s\n", examples[t][0], c->dim, examples[t][1], c->reset);
 
-    fprintf(f, "\nconfig: %s/rc.glsl (glava -C creates it), defaults in %s;\n"
+    /* one path per line, $HOME shown as ~, so installed builds fit 80 columns too */
+    const char* user   = paths->user ? paths->user : "~/.config/glava";
+    const char* system = paths->system ? paths->system : "/etc/xdg/glava";
+    const char* home   = getenv("HOME");
+    size_t hl = home ? strlen(home) : 0;
+    bool user_home = hl > 1 && !strncmp(user, home, hl) && user[hl] == '/';
+    bool sys_home  = hl > 1 && !strncmp(system, home, hl) && system[hl] == '/';
+    fprintf(f, "\nconfig:   %s%s/rc.glsl (glava -C creates it)\n"
+            "defaults: %s%s\n"
             "send SIGUSR1 to reload; see glava(1).\n",
-            paths->user ? paths->user : "~/.config/glava",
-            paths->system ? paths->system : "/etc/xdg/glava");
+            user_home ? "~" : "", user_home ? user + hl : user,
+            sys_home ? "~" : "", sys_home ? system + hl : system);
 }

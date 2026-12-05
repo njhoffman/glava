@@ -67,7 +67,8 @@ ESC=$'\033'
 }
 
 @test "plain help fits in 80 columns" {
-    run "$GLAVA" --help --color=never
+    # HOME in the sandbox: the config line shows ~/..., as for a user, not the long temp path
+    HOME=$SANDBOX run "$GLAVA" --help --color=never
     local long
     long=$(awk 'length > 80' <<< "$output")
     [ -z "$long" ] || { echo "$long"; return 1; }

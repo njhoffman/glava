@@ -7,7 +7,11 @@ Upstream releases up to `v1.6.3` (plus 90 later upstream commits, through `6fc0e
 ## [Unreleased]
 
 ### Added
+- Shaders are also searched for in the `glava/` directory of each `XDG_CONFIG_DIRS` entry, after the installed ones (upstream #140). The installed shaders come first because they match the binary: a leftover `/etc/xdg/glava` from a distribution package does not shadow those of a `/usr/local` build. `--list` shows them; `-C` copies the first `rc.glsl` found.
 - `setidlehide BOOL`: while rendering is paused on silence (`setidle`), show only the background color, transparent with native opacity, so a desktop visualizer disappears when nothing plays and comes back with the sound (upstream #177). The window is cleared, not unmapped, so tiling window managers do not re-tile.
+
+### Fixed
+- `--help` fits in 80 columns for installed builds: the configuration and defaults paths are on separate lines, with `$HOME` shown as `~`.
 
 ## [1.14.0] - 2026-12-04
 
