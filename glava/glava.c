@@ -52,6 +52,8 @@
     })
 
 #ifdef GLAVA_STANDALONE
+/* meson passes the install path; a standalone build ignores it */
+#undef SHADER_INSTALL_PATH
 #define SHADER_INSTALL_PATH "../shaders/glava"
 #define SHADER_USER_PATH "userconf"
 /* FHS compliant systems */
@@ -128,7 +130,7 @@ static void copy_cfg(const char* path, const char* dest, bool verbose) {
             case 1: {
                 int source = -1, dest = -1;
                 uint8_t buf[pgsz];
-                ssize_t r, t, w, a;
+                ssize_t r, w = 0, a;
                 if (!strncmp(p, "env_", 4))
                     break;
                 if ((source = open(p, O_RDONLY)) < 0) {
@@ -139,7 +141,7 @@ static void copy_cfg(const char* path, const char* dest, bool verbose) {
                     fprintf(stderr, "failed to open (destination) '%s': %s\n", f, strerror(errno));
                     goto cleanup;
                 }
-                for (t = 0; (r = read(source, buf, pgsz)) > 0; t += r) {
+                while ((r = read(source, buf, pgsz)) > 0) {
                     for (a = 0; a < r && (w = write(dest, buf + a, r - a)) > 0; a += w);
                     if (w < 0) {
                         fprintf(stderr, "error while writing '%s': %s\n", f, strerror(errno));

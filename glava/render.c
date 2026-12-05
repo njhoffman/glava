@@ -1872,7 +1872,7 @@ bool rd_update(struct glava_renderer* r, float* lb, float* rb, size_t bsz, bool 
     
     /* Parse stdin data, if nessecary */
     if (!pipe_eof && (gl->stdin_type != STDIN_TYPE_NONE || gl->binds[0].name != NULL)) {
-        int c, n, p;
+        int c, n;
         setvbuf(stdin, NULL, _IOLBF, 64);
         
         fd_set fds;
@@ -1881,7 +1881,7 @@ bool rd_update(struct glava_renderer* r, float* lb, float* rb, size_t bsz, bool 
         struct timeval timeout = { 0, 0 };
         n = select(1, &fds, NULL, NULL, &timeout);
         
-        for (p = 0; n > 0; ++p) {
+        while (n > 0) {
             c = getchar();
             if (stdin_idx >= (sizeof(stdin_buf_store) / sizeof(*stdin_buf_store)) - 1)
                 break;

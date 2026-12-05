@@ -81,7 +81,6 @@ glfft = static_library(
   'glfft',
   sources: run_command('find', 'glfft', '-type', 'f', '-name', '*.cpp', '-print')
            .stdout().strip().split('\n'),
-  c_args: ['-std=c++11'],
   dependencies: [ cc.find_library('dl') ])
 
 # Shell completion scripts, embedded for `glava --completion=SHELL` and installed
@@ -103,7 +102,7 @@ glava_exe = executable(
   'glava',
   sources:   'glava-cli/cli.c',
   link_with: libglava,
-  c_args:    ['-I' + meson.source_root() + '/glava', '-std=c++11'],
+  c_args:    ['-I' + meson.source_root() + '/glava'],
   install:   true)
 
 if not get_option('disable_config')
@@ -235,7 +234,8 @@ fifo_test = executable('fifo_test',
   include_directories: include_directories('glava'),
   dependencies: dependency('threads'),
   install:      false)
-test('fifo', fifo_test, protocol: 'tap', timeout: 60)
+# Timing-based: run alone, so other suites' load does not delay the reader thread
+test('fifo', fifo_test, protocol: 'tap', timeout: 60, is_parallel: false)
 
 # Shader #version handling (C, no GL)
 glsl_version_test = executable('glsl_version_test',
