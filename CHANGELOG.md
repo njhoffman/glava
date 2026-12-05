@@ -6,6 +6,8 @@ Upstream releases up to `v1.6.3` (plus 90 later upstream commits, through `6fc0e
 
 ## [Unreleased]
 
+## [1.11.0] - 2026-12-04
+
 ### Added
 - `-s, --source=SOURCE` selects the audio source (a PulseAudio source, or the FIFO's path with `-a fifo`), the same as `-r 'setsource "SOURCE"'` (upstream #210, #211). zsh, bash and fish complete it with `auto`, PulseAudio's sources and file paths.
 
