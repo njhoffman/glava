@@ -744,3 +744,13 @@ signal_run() {
     run signal_run 0 0.1 USR1 USR1 USR1 USR1 USR1 USR1 USR1 USR1 USR1 USR1 TERM
     [[ $output =~ status\ 0\ after ]] || { echo "$output"; cat "$SANDBOX/sig.err"; return 1; }
 }
+
+@test "a TERM delivered twice at once (timeout, systemd) ends glava normally, its output flushed" {
+    # timeout(1) signals the child and then its process group: the second TERM used to kill glava
+    # before stdout was flushed
+    run on_display timeout 3 "$GLAVA" -v "${AUDIO[@]}" -r 'setgeometry 0 0 200 150' -r 'setprintframes true'
+    [ "$status" -eq 124 ] || { echo "status $status: $output"; return 1; }
+    [[ $output == *"Using audio source"*"FPS:"* ]] || { echo "$output"; return 1; }
+    run grep -c "Interrupt received, closing" <<< "$output"
+    [ "$output" = 1 ] || { echo "$output messages"; return 1; }
+}

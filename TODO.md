@@ -245,7 +245,8 @@ Reviewed: 2026-12-04
     pending terminate and check it after rd_new and in the WM wait (or restore SIG_DFL after the first signal). The
     handlers also printf, which is not async-signal-safe.
     1.16.2: a terminate or reload without a renderer is kept pending and applied when rd_new returns; the WM wait
-    stops on a pending terminate; TERM/INT use SA_RESETHAND; the handlers write() to stderr. render.bats sends signals.
+    stops on a pending terminate; a repeat TERM/INT over a second later _exits (not SA_RESETHAND: timeout(1)
+    sends TERM twice at once and the second killed glava unflushed); the handlers write() to stderr. render.bats sends signals.
 - [x] **#include of a directory segfaults.** (p2) [bug] `glsl_ext.c:206-207`
     open() succeeds on a directory, mmap fails, and the check is `!map` instead of MAP_FAILED, so ext_process reads
     (void*)-1: `#include "subdir"` (or `":bars"` naming the module directory) exits 139 under `--check`. An empty
