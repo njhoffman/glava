@@ -28,9 +28,10 @@ Reviewed: 2026-12-04
     and `gnu_symbol_visibility: 'hidden'`. Renaming options breaks existing build scripts; keep the old names as
     deprecated aliases or note it in the CHANGELOG. Also add `check:` to `run_command`, set `meson_version`, and replace
     the `run_command('find', ...)` source globs (`meson.build:82`, `:89`) with explicit lists.
-- [ ] **Version string for fork builds.** (p2) [chore] version comes from `git describe --tags`
+- [x] **Version string for fork builds.** (p2) [chore] version comes from `git describe --tags`
     Decided: continue upstream numbering, first fix release is `v1.7.0`. `meson.build:4` returns an empty string
     outside a git clone (tarballs, AUR `makepkg` with shallow clones); fall back to a literal version.
+    1.10.2: `tools/version.sh` falls back to `VERSION` (kept in step with the CHANGELOG by `tests/man.bats`).
 - [x] **No CI.** (p2) [test] nothing builds the project on push
     GitHub Actions: build with `-Ddisable_obs=true` on gcc and clang (current Ubuntu and Arch containers, since
     every reported breakage is a newer-toolchain one), then `glava --run-tests` under Xvfb with Mesa llvmpipe if it works.

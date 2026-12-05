@@ -1,7 +1,7 @@
 project(
   'glava',
   ['c', 'cpp'],
-  version: run_command('git', 'describe', '--tags').stdout().strip(),
+  version: run_command('tools/version.sh', check: true).stdout().strip(),
   default_options:['buildtype=release', 'strip=true', 'optimization=2'])
 
 cc = meson.get_compiler('c')

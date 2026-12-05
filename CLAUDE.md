@@ -28,7 +28,9 @@ Sync with upstream: `git fetch upstream && git merge upstream/master`.
 
 ## Build
 
-Meson + Ninja. `version` comes from `git describe --tags`, so the build needs the git history and tags.
+Meson + Ninja. The version comes from `tools/version.sh`: `git describe --tags` in a git checkout with tags,
+otherwise `v` + `VERSION` (tarballs, shallow clones). A release bumps `VERSION`, the CHANGELOG and `docs/glava.1`'s `.TH`
+together (`tests/man.bats` checks all three agree).
 
 ```sh
 meson setup build -Ddisable_obs=true          # add -Dstandalone=true to run from the build dir without installing

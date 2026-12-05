@@ -1,5 +1,5 @@
 #!/usr/bin/env bats
-# docs/glava.1: lint, and coverage of the options and requests
+# docs/glava.1: lint, and coverage of the options and requests; the release version (VERSION, tools/version.sh)
 
 load helpers
 
@@ -52,4 +52,28 @@ man_text() {
     version=$(grep -m1 -oE '^## \[[0-9]+\.[0-9]+\.[0-9]+\]' "$SRCDIR/CHANGELOG.md" | tr -d '#[] ')
     [ -n "$version" ] || skip "no release in CHANGELOG.md"
     head -1 "$MAN" | grep -qF "\"glava $version\"" || { head -1 "$MAN"; echo "expected glava $version"; return 1; }
+}
+
+@test "VERSION matches the newest CHANGELOG release" {
+    local version
+    version=$(grep -m1 -oE '^## \[[0-9]+\.[0-9]+\.[0-9]+\]' "$SRCDIR/CHANGELOG.md" | tr -d '#[] ')
+    [ -n "$version" ] || skip "no release in CHANGELOG.md"
+    [ "$(cat "$SRCDIR/VERSION")" = "$version" ] || { echo "VERSION $(cat "$SRCDIR/VERSION"), CHANGELOG $version"; return 1; }
+}
+
+@test "outside a git checkout the version comes from VERSION" {
+    local tree=$BATS_TEST_TMPDIR/tree
+    mkdir -p "$tree/tools"
+    cp "$SRCDIR/tools/version.sh" "$tree/tools/"
+    cp "$SRCDIR/VERSION" "$tree/"
+    run "$tree/tools/version.sh"
+    [ "$status" -eq 0 ]
+    [ "$output" = "v$(cat "$SRCDIR/VERSION")" ]
+}
+
+@test "in this checkout the version is git describe" {
+    [ -e "$SRCDIR/.git" ] || skip "not a git checkout"
+    git -C "$SRCDIR" describe --tags >/dev/null 2>&1 || skip "no tags"
+    run "$SRCDIR/tools/version.sh"
+    [ "$output" = "$(git -C "$SRCDIR" describe --tags)" ]
 }
