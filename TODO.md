@@ -36,14 +36,16 @@ Reviewed: 2026-12-04
     GitHub Actions: build with `-Ddisable_obs=true` on gcc and clang (current Ubuntu and Arch containers, since
     every reported breakage is a newer-toolchain one), then `glava --run-tests` under Xvfb with Mesa llvmpipe if it works.
     1.10.1: `.github/workflows/ci.yml` runs `tools/ci.sh` in ubuntu:24.04 (gcc, clang, gcc+ASan) and archlinux (gcc)
-    containers: the full meson test suite, render tests on Xvfb included. `--run-tests` is not run (fails under Xvfb,
-    see Render test fails on NVIDIA).
-- [ ] **Render test fails on NVIDIA.** (p2) [bug] `glava --run-tests` aborts with X error BadMatch in `X_GLXCreateGLXPixmap`
+    containers: the full meson test suite, render tests on Xvfb included (`--run-tests` too, since 1.10.3).
+- [x] **Render test fails on NVIDIA.** (p2) [bug] `glava --run-tests` aborts with X error BadMatch in `X_GLXCreateGLXPixmap`
     Test mode (debug builds only, `-Dstandalone=true`, run from a directory whose `../shaders/glava` exists) renders to
     an offscreen GLX pixmap; the NVIDIA 580 driver (GTX 960) rejects the pixmap/FBConfig pairing. Normal windowed mode
     works on the same machine. Pick an FBConfig with `GLX_PIXMAP_BIT`, or render to an FBO in a hidden window instead.
     Blocks using the test as a regression check locally.
     Under Xvfb (llvmpipe) it fails differently: BadMatch in `X_ShmPutImage` (MIT-SHM).
+    1.10.3: the pixmap was created at the screen's default depth (24) while `setopacity "native"` picks a 32-bit visual.
+    Test mode already renders into an FBO, so the context is now made current on the unmapped window and no pixmap
+    is created (also for the OBS hook). Passes on NVIDIA and Xvfb; `tests/render.bats` runs it.
 - [ ] **Executable stack in libglava.so.** (p3) [chore] linker warns "glava_render.c.o: requires executable stack"
     GCC nested functions in `glava/render.c` that take addresses need stack trampolines, so the library is marked
     exec-stack (some hardened kernels/SELinux policies refuse to load it). Replace those nested functions with static ones.

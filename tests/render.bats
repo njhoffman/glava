@@ -107,3 +107,13 @@ assert_rendered() {
     assert_rendered
     [[ $output != *"transparency is unavailable"* ]]
 }
+
+@test "the built-in pixel test (--run-tests) passes" {
+    "$GLAVA" --version | grep -q '(debug' || skip "--run-tests exists only in debug builds"
+    # Test mode renders offscreen into a framebuffer object; a GLX pixmap at the wrong depth failed with
+    # BadMatch on NVIDIA and under Xvfb. Standalone builds find shaders/glava/test relative to the cwd.
+    cd "$SRCDIR/glava"
+    run on_display timeout 60 "$GLAVA" "${AUDIO[@]}" --run-tests
+    [ "$status" -eq 0 ] || { echo "status $status: $output"; return 1; }
+    [[ $output == *"Reading pixels from final framebuffer"* ]]
+}

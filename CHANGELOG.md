@@ -6,6 +6,12 @@ Upstream releases up to `v1.6.3` (plus 90 later upstream commits, through `6fc0e
 
 ## [Unreleased]
 
+### Fixed
+- The built-in pixel test (`--run-tests`, debug builds) failed with BadMatch on NVIDIA and under Xvfb: offscreen rendering created a GLX pixmap at the screen's depth for a 32-bit visual. Offscreen rendering (test mode, the OBS source) now uses the unmapped window as its drawable and renders into its framebuffer object as before.
+
+### Added
+- `tests/render.bats` runs the pixel test, so CI checks rendered output, not only that frames are drawn.
+
 ## [1.10.2] - 2026-12-04
 
 ### Fixed

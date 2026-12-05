@@ -78,18 +78,10 @@ whenever `xvfb-run` is installed, so `just test` covers window creation and shad
 Under Xvfb, `cd glava && GLAVA_WM_WAIT=0 xvfb-run -a ../build-dev/glava` reproduces display-related reports headless
 (`-s '-screen 0 640x480x24 -extension RENDER'` for a server without alpha visuals).
 
-The renderer itself has no automated test besides GLava's render test, compiled in only for debug builds:
-
-```sh
-meson setup build-debug -Dstandalone=true -Ddisable_obs=true --buildtype=debug && ninja -C build-debug
-cd glava && ../build-debug/glava --run-tests   # standalone looks for shaders at ../shaders/glava relative to the cwd
-```
-
-It renders `shaders/glava/test` with `test_rc.glsl` to an offscreen GLX pixmap and checks pixel output. It currently fails
-on NVIDIA (BadMatch in X_GLXCreateGLXPixmap, see TODO.md), so on this machine verify by running the visualizer instead:
-`cd glava && timeout 6 ../build/glava -v` should print periodic `FPS:`/`UPS:` lines and exit 124.
-
-It needs a running X server and a working OpenGL context (GLFFT compute shaders need GL 4.3), so it cannot run headless without Xvfb plus a software GL (Mesa llvmpipe).
+GLava's own pixel test, compiled in only for debug builds, renders `shaders/glava/test` with `test_rc.glsl` into an
+offscreen framebuffer and checks pixels: `cd glava && ../build-dev/glava --run-tests` (standalone looks for shaders at
+`../shaders/glava` relative to the cwd). `tests/render.bats` runs it (Xvfb, or the GPU with `GLAVA_TEST_RENDER=1`), so
+`just test` and CI cover it. GLFFT's compute shaders need GL 4.3, which llvmpipe provides.
 A compile with zero new warnings is the baseline check for C changes.
 
 ## CI

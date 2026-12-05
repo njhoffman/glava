@@ -26,7 +26,6 @@
 #include "xwin.h"
 
 typedef struct __GLXcontextRec* GLXContext;
-typedef XID GLXPixmap;
 typedef XID GLXDrawable;
 
 typedef void (*__GLXextFuncPtr)(void);
@@ -163,7 +162,6 @@ __GLXextFuncPtr (*glXGetProcAddressARB)    (const GLubyte *);
 void            (*glXSwapBuffers)          (Display* dpy, GLXDrawable drawable);
 void            (*glXDestroyContext)       (Display* dpy, GLXContext ctx);
 Bool            (*glXQueryVersion)         (Display* dpy, int* major, int* minor);
-GLXPixmap       (*glXCreateGLXPixmap)      (Display* dpy, XVisualInfo* vis, Pixmap pixmap);
 const char*     (*glXQueryExtensionsString)(Display* dpy, int screen);
 
 extern struct gl_wcb wcb_glx;
@@ -180,8 +178,6 @@ struct glxwin {
     double time;
     bool should_close, should_render, bg_changed, clickthrough, offscreen;
     char override_state;
-    Pixmap    off_pixmap;
-    GLXPixmap off_glxpm;
 };
 
 static Atom ATOM__MOTIF_WM_HINTS, ATOM_WM_DELETE_WINDOW, ATOM_WM_PROTOCOLS, ATOM__NET_ACTIVE_WINDOW, ATOM__XROOTPMAP_ID;
@@ -256,7 +252,6 @@ static void init(void) {
     resolve(glXSwapBuffers);
     resolve(glXDestroyContext);
     resolve(glXQueryVersion);
-    resolve(glXCreateGLXPixmap);
     resolve(glXQueryExtensionsString);
 
     intern(_MOTIF_WM_HINTS,    false);
@@ -570,13 +565,10 @@ static void* create_and_bind(const char* name, const char* class,
     
     XSync(display, False);
     
-    if (w->offscreen) {
-        w->off_pixmap = XCreatePixmap(display, w->w, d, h,
-                                    DefaultDepth(display, DefaultScreen(display)));
-        w->off_glxpm  = glXCreateGLXPixmap(display, vi, w->off_pixmap);
-        glXMakeCurrent(display, w->off_glxpm, w->context);
-    } else
-        glXMakeCurrent(display, w->w, w->context);
+    /* Offscreen (test mode, the OBS hook) renders into a framebuffer object and never maps the window: the
+       window only gives the context a drawable. A GLX pixmap did that before, created at the screen's default
+       depth, which a 32-bit (transparent) visual rejects with BadMatch. */
+    glXMakeCurrent(display, w->w, w->context);
 
     if (!glad_instantiated) {
         gladLoadGL();
@@ -661,10 +653,7 @@ static bool should_render(struct glxwin* w) {
 }
 
 static void swap_buffers(struct glxwin* w) {
-    if (w->offscreen)
-        glXSwapBuffers(display, w->off_glxpm);
-    else
-        glXSwapBuffers(display, w->w);
+    glXSwapBuffers(display, w->w);
     process_events(w);
 }
 
@@ -691,11 +680,6 @@ static double get_timert(void) {
 static void destroy(struct glxwin* w) {
     glXMakeCurrent(display, None, NULL); /* release context */
     glXDestroyContext(display, w->context);
-    /* Some picking around indicates the GLX pixmap (for offscreen rendering) is 
-       actually associated with the X pixmap and simply returns a handle, so we
-       do not have to free the GLX pixmap. */
-    if (w->offscreen)
-        XFreePixmap(display, w->off_pixmap);
     XDestroyWindow(display, w->w);
     free(w);
 }
