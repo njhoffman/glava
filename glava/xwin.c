@@ -52,23 +52,42 @@ void xwin_assign_icon_bmp(struct gl_wcb* wcb, void* impl, const char* path) {
     Display* d = wcb->get_x11_display();
     Window w = wcb->get_x11_window(impl);
     struct stat st;
-    fstat(fd, &st);
-    const struct bmp_header* header = mmap(NULL, st.st_size, PROT_READ, MAP_PRIVATE, fd, 0);
+    void* map = MAP_FAILED;
+    size_t map_sz = 0;
+    if (fstat(fd, &st) == -1) {
+        fprintf(stderr, "failed to load icon '%s': %s\n", path, strerror(errno));
+        goto done;
+    }
+    if (st.st_size < (off_t) sizeof(struct bmp_header)) {
+        fprintf(stderr, "failed to load icon '%s': too short for a BMP header.\n", path);
+        goto done;
+    }
+    map_sz = (size_t) st.st_size;
+    map = mmap(NULL, map_sz, PROT_READ, MAP_PRIVATE, fd, 0);
+    if (map == MAP_FAILED) {
+        fprintf(stderr, "failed to load icon '%s': %s\n", path, strerror(errno));
+        goto done;
+    }
+    const struct bmp_header* header = map;
     if (header->header != BMP_HEADER_MAGIC) {
         fprintf(stderr, "failed to load icon '%s': invalid BMP header.\n", path);
-        close(fd);
-        return;
+        goto done;
     }
     if (header->bits_per_pixel != 32) {
         fprintf(stderr, "failed to load icon '%s': wrong bit depth (%d).\n",
                 path, (int) header->bits_per_pixel);
-        close(fd);
-        return;
+        goto done;
     }
     if (header->planes != 1 || header->compression != BMP_BITFIELDS) {
         fprintf(stderr, "failed to load icon '%s': invalid BMP format, requires RGBA bitfields.\n", path);
-        close(fd);
-        return;
+        goto done;
+    }
+    /* the pixels must lie inside the file (an icon is small: the bound keeps the products from overflowing) */
+    if (header->width == 0 || header->height == 0 || header->width > 4096 || header->height > 4096
+        || header->offset > map_sz
+        || (size_t) header->width * header->height * 4 > map_sz - header->offset) {
+        fprintf(stderr, "failed to load icon '%s': the image size does not match the file.\n", path);
+        goto done;
     }
     
     /* Obtain image data pointer from offset */
@@ -83,7 +102,7 @@ void xwin_assign_icon_bmp(struct gl_wcb* wcb, void* impl, const char* path) {
     /* To assign the icon property we need to convert the image data to `unsigned long`, which
        can be 64-bits and padded depending on the architecture. Additionally we need to flip the
        Y-axis due to how BMP data is stored. */
-    size_t sz = header->width * header->height;
+    size_t sz = (size_t) header->width * header->height;
     size_t asz = sz + 2;
     unsigned long* off = malloc(asz * sizeof(unsigned long));
     for (size_t x = 0; x < header->width; ++x) {
@@ -98,8 +117,10 @@ void xwin_assign_icon_bmp(struct gl_wcb* wcb, void* impl, const char* path) {
     XChangeProperty(d, w, XInternAtom(d, "_NET_WM_ICON", false),
                     XA_CARDINAL, 32, PropModeReplace, (const unsigned char*) off, asz);
     free(off);
+done:
+    if (map != MAP_FAILED) munmap(map, map_sz);
     close(fd);
-};
+}
 
 /* Note: currently unused */
 Window* __attribute__ ((unused)) xwin_get_desktop_layer(struct gl_wcb* wcb) {

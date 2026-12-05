@@ -967,3 +967,38 @@ C
     run grep -c -P '\x00' "$SANDBOX/out"
     [ "$output" = 0 ] || { echo "NUL bytes on $output lines"; return 1; }
 }
+
+@test "SIGUSR1 reloads do not pile up mappings of the window icon" {
+    [ "$DISPLAY_MODE" = xvfb ] || skip "needs its own Xvfb display"
+    # standalone builds read ../resources/glava.bmp from the working directory
+    cd "$SRCDIR/glava"
+    GLAVA_WM_WAIT=0 xvfb-run -a -s "-screen 0 320x240x24" "$GLAVA" "${AUDIO[@]}" -r 'setgeometry 0 0 200 150' \
+        > "$SANDBOX/glava.log" 2>&1 3>&- &
+    local runner=$! pid= _
+    for _ in $(seq 100); do
+        pid=$(pgrep -P "$runner" -x glava) && break
+        sleep 0.1
+    done
+    [ -n "$pid" ] || { pkill -P "$runner"; wait "$runner"; echo "no glava started"; cat "$SANDBOX/glava.log"; return 1; }
+    sleep 1 # its window (and icon) made
+    for _ in 1 2 3 4 5; do
+        kill -USR1 "$pid"
+        sleep 0.5
+    done
+    local maps
+    maps=$(grep -c glava.bmp "/proc/$pid/maps" || true) # 0 matches: grep exits 1
+    pkill -TERM -P "$runner"
+    wait "$runner" || true
+    (( maps <= 1 )) || { echo "$maps mappings of glava.bmp after 5 reloads"; return 1; }
+}
+
+@test "a truncated window icon is refused, not read past its end" {
+    # standalone builds read ../resources/glava.bmp and ../shaders from the working directory
+    mkdir -p "$SANDBOX/tree/run" "$SANDBOX/tree/resources"
+    ln -s "$SRCDIR/shaders" "$SANDBOX/tree/shaders"
+    head -c 200 "$SRCDIR/resources/glava.bmp" > "$SANDBOX/tree/resources/glava.bmp"
+    cd "$SANDBOX/tree/run"
+    run on_display timeout 30 "$GLAVA" "${AUDIO[@]}" --check
+    [ "$status" -eq 0 ] && [[ $output == *"failed to load icon"*"does not match the file"* ]] \
+        || { echo "$status: $output"; return 1; }
+}

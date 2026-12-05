@@ -7,6 +7,7 @@ Upstream releases up to `v1.6.3` (plus 90 later upstream commits, through `6fc0e
 ## [Unreleased]
 
 ### Fixed
+- The window icon is unmapped after use (each `SIGUSR1` reload kept another mapping) and checked against its file size, so a truncated `glava.bmp` is refused instead of read past its end.
 - `--check` with a broken shader in a configuration's `util/` reports that shader instead of aborting with "invalid value while loading shader source", and compile errors no longer end with a NUL byte.
 - On a display without GLX, glava says so instead of a version mismatch with garbage numbers, and the GLX 1.4 check compares the version the right way round.
 - The man page describes `-d` the way it works: the window manager presets run after `rc.glsl` and override its window type, click-through and decoration requests; only `-r` overrides them.
