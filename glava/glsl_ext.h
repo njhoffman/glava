@@ -73,4 +73,10 @@ void ext_process(struct glsl_ext* ext, const char* f);
 void ext_free   (struct glsl_ext* ext);
 bool ext_parse_color(const char* hex, size_t elem_sz, float** results);
 
+/* Map an open shader source for reading. NULL, with errno set, when it is not a regular file (EISDIR
+   for a directory) or cannot be mapped; an empty file maps to "" with *len 0, which mmap refuses.
+   Release with ext_unmap_file. */
+const char* ext_map_file  (int fd, size_t* len);
+void        ext_unmap_file(const char* map, size_t len);
+
 #endif

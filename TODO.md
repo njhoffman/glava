@@ -241,11 +241,13 @@ Reviewed: 2026-12-04
     no WM, GLAVA_WM_WAIT=6, TERM after 1 s, still running at 12 s. A caller stopping glava early leaks it. Record a
     pending terminate and check it after rd_new and in the WM wait (or restore SIG_DFL after the first signal). The
     handlers also printf, which is not async-signal-safe.
-- [ ] **#include of a directory segfaults.** (p2) [bug] `glsl_ext.c:206-207`
+- [x] **#include of a directory segfaults.** (p2) [bug] `glsl_ext.c:206-207`
     open() succeeds on a directory, mmap fails, and the check is `!map` instead of MAP_FAILED, so ext_process reads
     (void*)-1: `#include "subdir"` (or `":bars"` naming the module directory) exits 139 under `--check`. An empty
     include gets MAP_FAILED too and works only because its length is 0. Check MAP_FAILED, require a regular file after
     fstat, skip mmap for size 0. Reproduced.
+    1.16.1: ext_map_file (regular file or EISDIR/EINVAL, "" for empty, MAP_FAILED checked) for #include, the entry,
+    env presets and shader stages; -e DIR and an rc.glsl directory crashed the same way. shader_load also leaked its fd.
 - [ ] **A FIFO source that is a regular file or /dev/null pins a core.** (p2) [bug] `fifo.c:103-111`
     poll always says readable and read returns 0; the EOF branch reopens with no sleep and pushes no silence (frozen
     visuals): `-a fifo -s /dev/null` runs a thread at 105% CPU. A FIFO path that does not exist yet (MPD not started)

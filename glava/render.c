@@ -258,7 +258,6 @@ static GLuint shaderload(const char*             rpath,
         path[0] = '*';
         path[1] = '\0';
     }
-    struct stat st;
     int fd = -1;
     if (!raw) {
         snprintf(path, sizeof(path) / sizeof(char), "%s/%s", shader, rpath);
@@ -267,13 +266,21 @@ static GLuint shaderload(const char*             rpath,
             fprintf(stderr, "failed to load shader '%s': %s\n", path, strerror(errno));
             return 0;
         }
-        fstat(fd, &st);
+    }
+    
+    size_t map_len = 0;
+    const GLchar* map = raw ? shader : ext_map_file(fd, &map_len);
+    if (!raw) {
+        int err = errno;
+        close(fd); /* the mapping stays valid */
+        if (!map) {
+            fprintf(stderr, "failed to load shader '%s': %s\n", path, strerror(err));
+            return 0;
+        }
     }
     
     GLint max_uniforms;
     glGetIntegerv(GL_MAX_FRAGMENT_UNIFORM_COMPONENTS, &max_uniforms);
-    
-    const GLchar* map = raw ? shader : mmap(NULL, st.st_size, PROT_READ, MAP_SHARED, fd, 0);
 
     char* bind_header = malloc(1);
     bind_header[0] = '\0';
@@ -324,7 +331,7 @@ static GLuint shaderload(const char*             rpath,
     
     struct glsl_ext ext = {
         .source     = raw ? NULL : map,
-        .source_len = raw ? 0 : st.st_size,
+        .source_len = raw ? 0 : map_len,
         .cd         = shader,
         .cfd        = config,
         .dd         = defaults,
@@ -377,7 +384,7 @@ static GLuint shaderload(const char*             rpath,
         return 0;
     }
     memcpy(buf + written, ext.processed, ext.p_len);
-    if (!raw) munmap((void*) map, st.st_size);
+    if (!raw) ext_unmap_file(map, map_len);
     
     GLuint s = glCreateShader(type);
     GLint sl = (GLint) (ext.p_len + written);
@@ -1463,8 +1470,6 @@ struct glava_renderer* rd_new(const char**    paths,        const char* entry,
         else bsz += 7;
         char se_buf[bsz];
         snprintf(se_buf, bsz, "%s/%s", data, entry);
-
-        struct stat st;
         
         int fd = open(se_buf, O_RDONLY);
         if (fd == -1) {
@@ -1476,13 +1481,16 @@ struct glava_renderer* rd_new(const char**    paths,        const char* entry,
                 glava_abort();
             } else continue;
         }
-        fstat(fd, &st);
-
-        const char* map = mmap(NULL, st.st_size, PROT_READ, MAP_SHARED, fd, 0);
+        size_t map_len;
+        const char* map = ext_map_file(fd, &map_len);
+        if (!map) {
+            fprintf(stderr, "Failed to load entry '%s': %s\n", se_buf, strerror(errno));
+            glava_abort();
+        }
 
         struct glsl_ext ext = {
             .source     = map,
-            .source_len = st.st_size,
+            .source_len = map_len,
             .cd         = data,
             .handlers   = handlers
         };
@@ -1490,7 +1498,7 @@ struct glava_renderer* rd_new(const char**    paths,        const char* entry,
         ext_process(&ext, se_buf);
         ext_free(&ext);
         
-        munmap((void*) map, st.st_size);
+        ext_unmap_file(map, map_len);
         close(fd);
 
         if (auto_desktop) {
@@ -1517,18 +1525,21 @@ struct glava_renderer* rd_new(const char**    paths,        const char* entry,
                         }
                     }
                 }
-                fstat(fd, &st);
-                map = mmap(NULL, st.st_size, PROT_READ, MAP_SHARED, fd, 0);
+                map = ext_map_file(fd, &map_len);
+                if (!map) {
+                    fprintf(stderr, "Failed to load presets at '%s': %s\n", se_buf, strerror(errno));
+                    glava_abort();
+                }
 
                 ext.source     = map;
-                ext.source_len = st.st_size;
+                ext.source_len = map_len;
 
                 loading_presets = true;
                 ext_process(&ext, se_buf);
                 ext_free(&ext);
                 loading_presets = false;
 
-                munmap((void*) map, st.st_size);
+                ext_unmap_file(map, map_len);
                 close(fd);
             } else {
                 fprintf(stderr, "Failed to detect the desktop environment! "

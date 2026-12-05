@@ -629,3 +629,20 @@ REQ
     run xvfb "" timeout 20 "$GLAVA" "${AUDIO[@]}" --check -r 'setbufsize 1024' -r 'setsamplesize 4096'
     [ "$status" -eq 0 ] || { echo "a read as large as the buffer: $status: $output"; return 1; }
 }
+
+@test "a directory where a shader source belongs is an error, not a segfault (#include, rc.glsl, -e)" {
+    local conf=$SANDBOX/dirconf
+    mkdir -p "$conf/sub" "$SANDBOX/dirconf2/rc.glsl"
+    printf '#include "sub"\n' > "$conf/rc.glsl"
+    run xvfb "" timeout 20 "$GLAVA" "${AUDIO[@]}" --check --config-dir="$conf"
+    [ "$status" -eq 1 ] && [[ $output == *"#include directive '$conf/sub': Is a directory"* ]] || { echo "include: $status: $output"; return 1; }
+    run xvfb "" timeout 20 "$GLAVA" "${AUDIO[@]}" --check --config-dir="$SANDBOX/dirconf2"
+    [ "$status" -eq 1 ] && [[ $output == *"Failed to load entry '$SANDBOX/dirconf2/rc.glsl': Is a directory"* ]] || { echo "rc.glsl: $status: $output"; return 1; }
+    run xvfb "" timeout 20 "$GLAVA" "${AUDIO[@]}" --check --config-dir="$conf" -e sub
+    [ "$status" -eq 1 ] && [[ $output == *"Failed to load entry '$conf/sub': Is a directory"* ]] || { echo "-e: $status: $output"; return 1; }
+    # an empty file maps to nothing, which mmap refuses
+    : > "$conf/empty.glsl"
+    printf '#include "empty.glsl"\n#request mod bars\n' > "$conf/rc.glsl"
+    run xvfb "" timeout 20 "$GLAVA" "${AUDIO[@]}" --check --config-dir="$conf"
+    [ "$status" -eq 0 ] || { echo "empty include: $status: $output"; return 1; }
+}

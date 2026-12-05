@@ -86,6 +86,29 @@ struct schar {
     size_t sz;
 };
 
+const char* ext_map_file(int fd, size_t* len) {
+    struct stat st;
+    *len = 0;
+    if (fstat(fd, &st))
+        return NULL;
+    if (!S_ISREG(st.st_mode)) {
+        errno = S_ISDIR(st.st_mode) ? EISDIR : EINVAL;
+        return NULL;
+    }
+    if (st.st_size == 0)
+        return "";
+    void* map = mmap(NULL, st.st_size, PROT_READ, MAP_SHARED, fd, 0);
+    if (map == MAP_FAILED)
+        return NULL;
+    *len = st.st_size;
+    return map;
+}
+
+void ext_unmap_file(const char* map, size_t len) {
+    if (len)
+        munmap((void*) map, len);
+}
+
 bool ext_parse_color(const char* str, size_t elem_sz, float** results) {
     size_t t, len = strlen(str), i = 0, s = 0;
     uint8_t elem_bytes[elem_sz];
@@ -200,18 +223,19 @@ static struct schar directive(struct glsl_ext* ext, char** args,
                             "specified by #include directive '%s': %s\n",
                             path, strerror(errno));
         
-            struct stat st;
-            fstat(fd, &st);
-        
-            char* map = mmap(NULL, st.st_size, PROT_READ, MAP_SHARED, fd, 0);
-            if (!map)
-                parse_error(line, f, "failed to map GLSL shader source "
+            size_t map_len;
+            const char* map = ext_map_file(fd, &map_len);
+            if (!map) {
+                int err = errno;
+                close(fd);
+                parse_error(line, f, "failed to load GLSL shader source "
                             "specified by #include directive '%s': %s\n",
-                            path, strerror(errno));
+                            path, strerror(err));
+            }
 
             struct glsl_ext next = {
                 .source      = map,
-                .source_len  = st.st_size,
+                .source_len  = map_len,
                 .cd          = ext->cd,
                 .cfd         = ext->cfd,
                 .dd          = ext->dd,
@@ -226,7 +250,7 @@ static struct schar directive(struct glsl_ext* ext, char** args,
             /* recursively process */
             ext_process(&next, target);
             inherit(ext, &next);
-            munmap(map, st.st_size);
+            ext_unmap_file(map, map_len);
             close(fd);
 
             ext->ss_lookup = next.ss_lookup;
