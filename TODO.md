@@ -273,10 +273,11 @@ Reviewed: 2026-12-04
     it is /home/.config/glava. The XDG spec says ignore an empty or relative value; fall back to getpwuid() for HOME.
     1.16.2: user_config_path() does both (FHS builds); cli.bats covers it, but only non-standalone builds run it.
     Reproduced through `--help`'s config line.
-- [ ] **--pipe is not read while setidlehide hides the window.** (p3) [bug] (added 2026-12-04) `render.c:1953-1971`, check_fullscreen at ~1939
+- [x] **--pipe is not read while setidlehide hides the window.** (p3) [bug] (added 2026-12-04) (done 2026-12-05 01:40) `render.c:1953-1971`, check_fullscreen at ~1939
     The hide branch (and the fullscreen pause before it) returns before the stdin parse, so the writer's pipe fills
     (backdrop's `palette.source: cycle` writes every 250 ms: about 64 KB in a few minutes, then its writes block) and
     every stale line is applied in one frame when sound returns. Drain and parse without drawing on those paths.
+    1.16.4: pipe_poll() runs on the minimized, fullscreen-paused and hidden paths too; values stay dirty until a drawn frame uploads them. render.bats: a 200 KB writer finishes while hidden.
 - [x] **A reload drops the piped values.** (p3) [bug] (added 2026-12-04) (done 2026-12-05 01:22) `render.c:2669`, `glava.c:805` (`goto instantiate`)
     rd_destroy frees `pipe_values`, so after SIGUSR1 the stages show their `@fg:default` until the writer sends again
     (backdrop sends only on change), while the parser's static state carries over. Keep the last value per binding

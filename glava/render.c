@@ -208,7 +208,6 @@ struct gl_data {
         } v;
     }* pipe_values;
     size_t pipe_values_sz;
-    bool pipe_restored; /* values carried over a reload: upload them on the first frame */
     GLuint bg_prog, bg_utex, bg_screen;
     bool bg_setup;
     GLuint sm_utex, sm_usz, sm_uw,
@@ -2053,10 +2052,12 @@ static bool pipe_parse(int type, const char* s, union pipe_parsed* out) {
     }
 }
 
-bool rd_update(struct glava_renderer* r, float* lb, float* rb, size_t bsz, bool modified) {
-    struct gl_data* gl = r->gl;
-    size_t t, a, fbsz = bsz * sizeof(float);
-    
+/* --pipe: read what the writer sent and keep the newest value per binding (marked dirty until the stages
+   upload it). Called on every frame, drawn or not, so a paused or hidden glava does not let the pipe fill
+   and then apply every stale line at once. */
+static bool pipe_eof = false; /* stdin closed: stop polling it */
+
+static void pipe_poll(struct gl_data* gl) {
     static char     stdin_buf_store[128] = {};
     static char*    stdin_buf            = stdin_buf_store;
     static int      stdin_select         = STDIN_TYPE_NONE;
@@ -2064,153 +2065,11 @@ bool rd_update(struct glava_renderer* r, float* lb, float* rb, size_t bsz, bool 
     static size_t   stdin_bind_off       = 0;
     static char*    stdin_name           = NULL;
     static size_t   stdin_name_len       = 0;
-    static bool     pipe_eof             = false;
     static bool     stdin_long           = false;
     static union pipe_parsed stdin_parsed;
-    
-    if (gl->wcb->should_close(gl->w)) {
-        r->alive = false;
-        return true;
-    }
 
-    /* Stop rendering if the backend has some reason not to render (minimized, obscured) */
-    if (!gl->wcb->should_render(gl->w))
-        return false;
-    
-    /* Stop rendering when fullscreen windows are focused */
-    if (gl->check_fullscreen && !xwin_should_render(gl->wcb, gl->w))
-        return false;
-
-    bool bg_new = gl->copy_desktop && gl->wcb->bg_changed(gl->w);
-
-    /* Idle (input silent for setidle seconds, the visuals have settled): skip the frame
-       unless the window needs a redraw. Offscreen readers (OBS) wait for frames: never idle there. */
-    if (r->idle && !gl->test_mode && !gl->wcb->offscreen()) {
-        int iw, ih, ix, iy;
-        gl->wcb->get_fbsize(gl->w, &iw, &ih);
-        gl->wcb->get_pos(gl->w, &ix, &iy);
-        bool damaged = gl->wcb->damaged(gl->w); /* read once: it clears the flag */
-        bool redraw = damaged || bg_new
-            || iw != gl->lww || ih != gl->lwh || ix != gl->lwx || iy != gl->lwy;
-        if (gl->idle_hide) {
-            /* show only the background color (transparent with native transparency) until sound returns;
-               clear again when the window changes. Not lww/lwh: the stages resize when rendering resumes. */
-            bool moved = iw != gl->idle_geom[0] || ih != gl->idle_geom[1]
-                || ix != gl->idle_geom[2] || iy != gl->idle_geom[3];
-            if (!gl->idle_cleared || moved || damaged || bg_new) {
-                glBindFramebuffer(GL_FRAMEBUFFER, 0);
-                glViewport(0, 0, iw, ih);
-                glClearColor(gl->clear_color.r, gl->clear_color.g, gl->clear_color.b, gl->clear_color.a);
-                glClear(GL_COLOR_BUFFER_BIT);
-                gl->wcb->swap_buffers(gl->w);
-                gl->idle_cleared = true;
-                gl->idle_geom[0] = iw; gl->idle_geom[1] = ih;
-                gl->idle_geom[2] = ix; gl->idle_geom[3] = iy;
-            }
-            return false;
-        }
-        if (!redraw && !pipe_eof && (gl->stdin_type != STDIN_TYPE_NONE || gl->binds[0].name != NULL))
-            redraw = pipe_readable(); /* --pipe input changes uniforms */
-        if (!redraw)
-            return false;
-    }
-    gl->idle_cleared = false;
-
-    /* Force disable interpolation if the update rate is close to or higher than the frame rate */
-    float uratio = (gl->ur / gl->fr); /* update : framerate ratio */
-    MUTABLE bool old_interpolate = gl->interpolate;
-    gl->interpolate = uratio <= 0.9F ? old_interpolate : false;
-
-    /* Perform buffer scaling */
-    size_t nsz = gl->bufscale > 1 ? (bsz / gl->bufscale) : 0;
-    float nlb[nsz], nrb[nsz];
-    if (gl->bufscale > 1) {
-        float accum;
-        for (t = 0; t < nsz; ++t) {
-            accum = 0.0F;
-            for (a = 0; a < gl->bufscale; ++a) {
-                accum += lb[(t * gl->bufscale) + a];
-            }
-            accum /= (float) gl->bufscale;
-            nlb[t] = accum;
-        }
-        for (t = 0; t < nsz; ++t) {
-            accum = 0.0F;
-            for (a = 0; a < gl->bufscale; ++a) {
-                accum += rb[(t * gl->bufscale) + a];
-            }
-            accum /= (float) gl->bufscale;
-            nrb[t] = accum;
-        }
-        lb = nlb;
-        rb = nrb;
-        bsz = nsz;
-        fbsz = bsz * sizeof(float);
-    }
-
-    /* Linear interpolation */
-    float * ilb = NULL, * irb = NULL;
-    if (gl->interpolate) {
-        ilb = gl->interpolate_buf[IB_WORK_LEFT ];
-        irb = gl->interpolate_buf[IB_WORK_RIGHT];
-        for (t = 0; t < bsz; ++t) {
-            /* Obtain start/end values at this index for left & right buffers */
-            float
-                ilbs = gl->interpolate_buf[IB_START_LEFT ][t],
-                ilbe = gl->interpolate_buf[IB_END_LEFT   ][t],
-                irbs = gl->interpolate_buf[IB_START_RIGHT][t],
-                irbe = gl->interpolate_buf[IB_END_RIGHT  ][t],
-                mod  = uratio * gl->kcounter; /* modifier for this frame */
-            if (mod > 1.0F) mod = 1.0F;
-            ilb[t] = ilbs + ((ilbe - ilbs) * mod);
-            irb[t] = irbs + ((irbe - irbs) * mod);
-        }
-    }
-    
-    /* Handle external resize requests */
-    if (gl->wcb->offscreen()) {
-        if (__atomic_exchange_n(&r->sizereq_flag, GLAVA_REQ_NONE, __ATOMIC_SEQ_CST) == GLAVA_REQ_RESIZE)
-            gl->wcb->set_geometry(gl->w, r->sizereq.x, r->sizereq.y, r->sizereq.w, r->sizereq.h);
-    }
-    
-    int ww, wh, wx, wy;
-    gl->wcb->get_fbsize(gl->w, &ww, &wh);
-    gl->wcb->get_pos(gl->w, &wx, &wy);
-    
-    /* Resize screen textures if needed */
-    if (ww != gl->lww || wh != gl->lwh) {
-        for (t = 0; t < gl->stages_sz; ++t) {
-            if (gl->stages[t].indirect) {
-                setup_sfbo(&gl->stages[t], ww, wh);
-            }
-        }
-        if (gl->test_mode || gl->wcb->offscreen())
-            setup_sfbo(&gl->off_sfbo, ww, wh);
-    }
-
-    /* Resize and grab new background data if needed */
-    if (gl->copy_desktop && (bg_new
-                             || ww != gl->lww || wh != gl->lwh
-                             || wx != gl->lwx || wy != gl->lwy)) {
-        gl->bg_tex = xwin_copyglbg(r, gl->bg_tex);
-    }
-
-    gl->lwx = wx;
-    gl->lwy = wy;
-    gl->lww = ww;
-    gl->lwh = wh;
-    
-    glViewport(0, 0, ww, wh);
-    
-    
-    /* Parse stdin data, if nessecary */
     if (!pipe_eof && (gl->stdin_type != STDIN_TYPE_NONE || gl->binds[0].name != NULL)) {
         int c;
-        
-        if (gl->pipe_restored)
-            gl->pipe_restored = false; /* not uploaded yet */
-        else for (size_t p = 0; p < gl->pipe_values_sz; ++p)
-            gl->pipe_values[p].dirty = false; /* uploaded to every stage last frame */
         
         bool may_read = true;
         while ((c = pipe_getc(&may_read)) != PIPE_WAIT) {
@@ -2316,7 +2175,154 @@ bool rd_update(struct glava_renderer* r, float* lb, float* rb, size_t bsz, bool 
             };
         }
     }
-        
+}
+
+bool rd_update(struct glava_renderer* r, float* lb, float* rb, size_t bsz, bool modified) {
+    struct gl_data* gl = r->gl;
+    size_t t, a, fbsz = bsz * sizeof(float);
+    
+    if (gl->wcb->should_close(gl->w)) {
+        r->alive = false;
+        return true;
+    }
+
+    /* Stop rendering if the backend has some reason not to render (minimized, obscured) */
+    if (!gl->wcb->should_render(gl->w)) {
+        pipe_poll(gl);
+        return false;
+    }
+    
+    /* Stop rendering when fullscreen windows are focused */
+    if (gl->check_fullscreen && !xwin_should_render(gl->wcb, gl->w)) {
+        pipe_poll(gl);
+        return false;
+    }
+
+    bool bg_new = gl->copy_desktop && gl->wcb->bg_changed(gl->w);
+
+    /* Idle (input silent for setidle seconds, the visuals have settled): skip the frame
+       unless the window needs a redraw. Offscreen readers (OBS) wait for frames: never idle there. */
+    if (r->idle && !gl->test_mode && !gl->wcb->offscreen()) {
+        int iw, ih, ix, iy;
+        gl->wcb->get_fbsize(gl->w, &iw, &ih);
+        gl->wcb->get_pos(gl->w, &ix, &iy);
+        bool damaged = gl->wcb->damaged(gl->w); /* read once: it clears the flag */
+        bool redraw = damaged || bg_new
+            || iw != gl->lww || ih != gl->lwh || ix != gl->lwx || iy != gl->lwy;
+        if (gl->idle_hide) {
+            /* show only the background color (transparent with native transparency) until sound returns;
+               clear again when the window changes. Not lww/lwh: the stages resize when rendering resumes. */
+            bool moved = iw != gl->idle_geom[0] || ih != gl->idle_geom[1]
+                || ix != gl->idle_geom[2] || iy != gl->idle_geom[3];
+            if (!gl->idle_cleared || moved || damaged || bg_new) {
+                glBindFramebuffer(GL_FRAMEBUFFER, 0);
+                glViewport(0, 0, iw, ih);
+                glClearColor(gl->clear_color.r, gl->clear_color.g, gl->clear_color.b, gl->clear_color.a);
+                glClear(GL_COLOR_BUFFER_BIT);
+                gl->wcb->swap_buffers(gl->w);
+                gl->idle_cleared = true;
+                gl->idle_geom[0] = iw; gl->idle_geom[1] = ih;
+                gl->idle_geom[2] = ix; gl->idle_geom[3] = iy;
+            }
+            pipe_poll(gl); /* the values wait, dirty, for the next drawn frame */
+            return false;
+        }
+        if (!redraw && !pipe_eof && (gl->stdin_type != STDIN_TYPE_NONE || gl->binds[0].name != NULL))
+            redraw = pipe_readable(); /* --pipe input changes uniforms */
+        if (!redraw)
+            return false;
+    }
+    gl->idle_cleared = false;
+
+    /* Force disable interpolation if the update rate is close to or higher than the frame rate */
+    float uratio = (gl->ur / gl->fr); /* update : framerate ratio */
+    MUTABLE bool old_interpolate = gl->interpolate;
+    gl->interpolate = uratio <= 0.9F ? old_interpolate : false;
+
+    /* Perform buffer scaling */
+    size_t nsz = gl->bufscale > 1 ? (bsz / gl->bufscale) : 0;
+    float nlb[nsz], nrb[nsz];
+    if (gl->bufscale > 1) {
+        float accum;
+        for (t = 0; t < nsz; ++t) {
+            accum = 0.0F;
+            for (a = 0; a < gl->bufscale; ++a) {
+                accum += lb[(t * gl->bufscale) + a];
+            }
+            accum /= (float) gl->bufscale;
+            nlb[t] = accum;
+        }
+        for (t = 0; t < nsz; ++t) {
+            accum = 0.0F;
+            for (a = 0; a < gl->bufscale; ++a) {
+                accum += rb[(t * gl->bufscale) + a];
+            }
+            accum /= (float) gl->bufscale;
+            nrb[t] = accum;
+        }
+        lb = nlb;
+        rb = nrb;
+        bsz = nsz;
+        fbsz = bsz * sizeof(float);
+    }
+
+    /* Linear interpolation */
+    float * ilb = NULL, * irb = NULL;
+    if (gl->interpolate) {
+        ilb = gl->interpolate_buf[IB_WORK_LEFT ];
+        irb = gl->interpolate_buf[IB_WORK_RIGHT];
+        for (t = 0; t < bsz; ++t) {
+            /* Obtain start/end values at this index for left & right buffers */
+            float
+                ilbs = gl->interpolate_buf[IB_START_LEFT ][t],
+                ilbe = gl->interpolate_buf[IB_END_LEFT   ][t],
+                irbs = gl->interpolate_buf[IB_START_RIGHT][t],
+                irbe = gl->interpolate_buf[IB_END_RIGHT  ][t],
+                mod  = uratio * gl->kcounter; /* modifier for this frame */
+            if (mod > 1.0F) mod = 1.0F;
+            ilb[t] = ilbs + ((ilbe - ilbs) * mod);
+            irb[t] = irbs + ((irbe - irbs) * mod);
+        }
+    }
+    
+    /* Handle external resize requests */
+    if (gl->wcb->offscreen()) {
+        if (__atomic_exchange_n(&r->sizereq_flag, GLAVA_REQ_NONE, __ATOMIC_SEQ_CST) == GLAVA_REQ_RESIZE)
+            gl->wcb->set_geometry(gl->w, r->sizereq.x, r->sizereq.y, r->sizereq.w, r->sizereq.h);
+    }
+    
+    int ww, wh, wx, wy;
+    gl->wcb->get_fbsize(gl->w, &ww, &wh);
+    gl->wcb->get_pos(gl->w, &wx, &wy);
+    
+    /* Resize screen textures if needed */
+    if (ww != gl->lww || wh != gl->lwh) {
+        for (t = 0; t < gl->stages_sz; ++t) {
+            if (gl->stages[t].indirect) {
+                setup_sfbo(&gl->stages[t], ww, wh);
+            }
+        }
+        if (gl->test_mode || gl->wcb->offscreen())
+            setup_sfbo(&gl->off_sfbo, ww, wh);
+    }
+
+    /* Resize and grab new background data if needed */
+    if (gl->copy_desktop && (bg_new
+                             || ww != gl->lww || wh != gl->lwh
+                             || wx != gl->lwx || wy != gl->lwy)) {
+        gl->bg_tex = xwin_copyglbg(r, gl->bg_tex);
+    }
+
+    gl->lwx = wx;
+    gl->lwy = wy;
+    gl->lww = ww;
+    gl->lwh = wh;
+    
+    glViewport(0, 0, ww, wh);
+    
+    
+    pipe_poll(gl);
+
     struct gl_sfbo* prev = NULL;
 
     /* Iterate through each rendering stage (shader) */
@@ -2653,6 +2659,8 @@ bool rd_update(struct glava_renderer* r, float* lb, float* rb, size_t bsz, bool 
 
         prev = current;
     }
+    for (size_t p = 0; p < gl->pipe_values_sz; ++p)
+        gl->pipe_values[p].dirty = false; /* every stage has the --pipe values now */
 
     /* Push and copy buffer if we need to interpolate from it later */
     if (gl->interpolate && modified) {
@@ -2830,8 +2838,7 @@ void rd_restore_pipe(struct glava_renderer* r, struct rd_pipe_state* st) {
             if (st->values[p].type == STDIN_TYPE_NONE)
                 continue; /* never sent: the stages keep their default */
             gl->pipe_values[p] = st->values[p];
-            gl->pipe_values[p].dirty = true;
-            gl->pipe_restored = true;
+            gl->pipe_values[p].dirty = true; /* uploaded on the first drawn frame */
         }
     }
     free(st);

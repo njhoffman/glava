@@ -855,3 +855,31 @@ SH
     run grep -c "no EWMH window manager after" "$SANDBOX/glava.log"
     [ "$output" = 1 ] || { echo "$output waits:"; cat "$SANDBOX/glava.log"; return 1; }
 }
+
+@test "--pipe is read while setidlehide hides the window, so a steady writer never blocks" {
+    [ "$DISPLAY_MODE" = xvfb ] || skip "needs its own Xvfb display"
+    pipe_module
+    mkfifo "$SANDBOX/stdin.fifo"
+    # silence hides the window after half a second; then ~200 KB of lines, more than a pipe holds
+    cat > "$SANDBOX/hide.sh" <<SH
+GLAVA_WM_WAIT=0 "$GLAVA" -a fifo -s "$SANDBOX/audio.fifo" -r 'setgeometry 0 0 200 150' -r 'setidle 0.5' \\
+    -r 'setidlehide true' -m pipe2 --pipe=fg < "$SANDBOX/stdin.fifo" > "$SANDBOX/glava.log" 2>&1 &
+pid=\$!
+timeout 15 python3 -I -c '
+import sys, time
+out = open(sys.argv[1], "w")
+time.sleep(2)
+start = time.monotonic()
+for _ in range(15000):
+    out.write("fg = #ffffff\n")
+out.flush()
+print("wrote in %.1f s" % (time.monotonic() - start))
+' "$SANDBOX/stdin.fifo" || echo "writer blocked"
+kill -TERM \$pid
+for _ in \$(seq 50); do kill -0 \$pid 2>/dev/null || break; sleep 0.1; done
+kill -KILL \$pid 2>/dev/null
+wait \$pid
+SH
+    run xvfb "" bash "$SANDBOX/hide.sh"
+    [[ $output == *"wrote in"* ]] || { echo "$output"; cat "$SANDBOX/glava.log"; return 1; }
+}
