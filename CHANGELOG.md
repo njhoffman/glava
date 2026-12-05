@@ -6,17 +6,19 @@ Upstream releases up to `v1.6.3` (plus 90 later upstream commits, through `6fc0e
 
 ## [Unreleased]
 
-### Removed
-- GLFFT, a GPU FFT library that was built but never used (the FFT runs on the CPU), and its compute shaders in `util/`. Building GLava no longer needs a C++ compiler.
+## [1.19.0] - 2026-12-05
+
+### Added
+- The installed modules' numeric settings (sizes, amplification, gradients, rotation, offsets) can change while glava runs: each is a `--pipe` binding named after the setting in lower case (`--pipe=amplify:float`, then `amplify = 600` on standard input). `glava --list=defines -m MODULE` shows them. A `rc.glsl` or module settings file copied before keeps its plain values.
 
 ### Changed
 - libglava.so is private to GLava: it installs into `lib/<triplet>/glava/`, found through RUNPATH, and `glava.h` is no longer installed. A `libglava.so` left in the library directory by an earlier install is unused and can be deleted (`just release` and provision's recipe remove it).
 
+### Removed
+- GLFFT, a GPU FFT library that was built but never used (the FFT runs on the CPU), and its compute shaders in `util/`. Building GLava no longer needs a C++ compiler.
+
 ### Fixed
 - A `--pipe` binding whose default is a bare decimal (`#define W @w:4.5`) works when piped: the `.` ended the binding and left `.5` behind as GLSL, a compile error.
-
-### Added
-- The installed modules' numeric settings (sizes, amplification, gradients, rotation, offsets) can change while glava runs: each is a `--pipe` binding named after the setting in lower case (`--pipe=amplify:float`, then `amplify = 600` on standard input). `glava --list=defines -m MODULE` shows them. A `rc.glsl` or module settings file copied before keeps its plain values.
 
 ## [1.18.1] - 2026-12-05
 
