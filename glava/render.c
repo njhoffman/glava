@@ -2010,7 +2010,7 @@ bool rd_update(struct glava_renderer* r, float* lb, float* rb, size_t bsz, bool 
                     if ((stdin_name && stdin_name[0] == '\0') || (!valid && !v)) {
                         /* no assignment, just a default value */
                         stdin_name     = PIPE_DEFAULT;
-                        stdin_name_len = 0;
+                        stdin_name_len = sizeof(PIPE_DEFAULT) - 1;
                         valid = true;
                     }
                     if (!valid) {
@@ -2020,7 +2020,8 @@ bool rd_update(struct glava_renderer* r, float* lb, float* rb, size_t bsz, bool 
                     bool bound = false;
                     size_t u = 0;
                     for (struct rd_bind* bd = gl->binds; bd->name != NULL; ++bd) {
-                        if (!strncmp(bd->name, stdin_name, stdin_name_len)) {
+                        /* the whole name: "fg" must not select "fg2" */
+                        if (strlen(bd->name) == stdin_name_len && !strncmp(bd->name, stdin_name, stdin_name_len)) {
                             bound          = true;
                             stdin_bind_off = u;
                             stdin_select   = bd->type;

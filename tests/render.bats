@@ -305,7 +305,7 @@ pipe_module() {
     printf 'out vec4 fragColor;\nvoid main() { fragColor = (@fg:#000000); }\n' > "$USERDIR/pipe2/2.frag"
 }
 
-# pipe_brightness INPUT: run pipe2 with --pipe=bg --pipe=fg on Xvfb, write INPUT to its stdin in one write after
+# pipe_brightness INPUT: run pipe2 with $PIPE_ARGS (default --pipe=bg --pipe=fg) on Xvfb, write INPUT to its stdin in one write after
 # a second, screenshot two seconds later and print the window's mean brightness (0-255)
 pipe_brightness() {
     command -v xwd >/dev/null && command -v convert >/dev/null && python3 -c 'import PIL' 2>/dev/null \
@@ -316,7 +316,7 @@ pipe_brightness() {
 (sleep 1; python3 -I -c 'import os, sys; os.write(1, open(sys.argv[1], "rb").read())' "$SANDBOX/input"; sleep 4) \
     > "$SANDBOX/stdin.fifo" &
 GLAVA_WM_WAIT=0 timeout 4 "$GLAVA" -a fifo -s "$SANDBOX/audio.fifo" -r 'setgeometry 0 0 200 150' -r 'setidle 0' \
-    -m pipe2 --pipe=bg --pipe=fg < "$SANDBOX/stdin.fifo" > "$SANDBOX/glava.log" 2>&1 &
+    -m pipe2 ${PIPE_ARGS:---pipe=bg --pipe=fg} < "$SANDBOX/stdin.fifo" > "$SANDBOX/glava.log" 2>&1 &
 sleep 3
 xwd -root -silent | convert xwd:- "$SANDBOX/shot.png"
 wait
@@ -351,4 +351,19 @@ PY
     pipe_module
     run pipe_brightness "fg = #$(printf 'f%.0s' {1..200})"$'\n'
     grep -q "longer than 127 characters" "$SANDBOX/glava.log" || { cat "$SANDBOX/glava.log"; return 1; }
+}
+
+@test "--pipe selects a binding by its whole name, not a prefix" {
+    [ "$DISPLAY_MODE" = xvfb ] || skip "measures pixels on its own Xvfb display"
+    pipe_module
+    PIPE_ARGS='--pipe=fg2 --pipe=fg' run pipe_brightness $'fg = #ffffff\n'
+    (( output > 200 )) || { echo "brightness $output (fg went to fg2); glava: $(cat "$SANDBOX/glava.log")"; return 1; }
+}
+
+@test "--pipe: a line with only a value sets the binding _, not the first one" {
+    [ "$DISPLAY_MODE" = xvfb ] || skip "measures pixels on its own Xvfb display"
+    pipe_module
+    PIPE_ARGS='--pipe=fg' run pipe_brightness $'#ffffff\n'
+    (( output < 50 )) || { echo "brightness $output: the value set fg"; return 1; }
+    grep -q 'Variable name not bound: "_"' "$SANDBOX/glava.log" || { cat "$SANDBOX/glava.log"; return 1; }
 }

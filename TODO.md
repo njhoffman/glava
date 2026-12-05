@@ -237,10 +237,12 @@ wallpaper and the windows, colors changed live from a menu). Checked against thi
     last value per name wins), or drain stdio until it is empty. Add a bats test piping two lines in one write.
     Fixed: own `read()` buffer, every complete line parsed each frame; values kept per binding and uploaded
     to every stage (only the first stage got them before); a line over 127 characters is reported (tests/render.bats).
-- [ ] **--pipe binds names by prefix.** (p2) [bug] `glava/render.c` matches with `strncmp(bd->name, name, name_len)`
+- [x] **--pipe binds names by prefix.** (p2) [bug] `glava/render.c` matches with `strncmp(bd->name, name, name_len)`
     `fg = ...` selects the first binding that starts with `fg`, so with `--pipe=fg2:vec4 --pipe=fg:vec4` (in that order)
     `fg` sets `fg2`. Compare the whole name (`strlen(bd->name) == name_len`). Also, a 128-byte line buffer cuts a longer
     line without saying so.
+    Fixed: whole-name match; a value-only line goes to `_` as documented (it set the first binding). The long-line
+    warning came with the read rewrite.
 - [ ] **A check mode: compile and exit.** (p2) [feature] report a bad module, define or shader without opening a window for long
     GLava reports a bad raw define or shader only by exiting with code 1 (backdrop's `check.js` starts every instance of
     every preset as a 1x1 window for a while and counts early exits). `--check` (or `--dry-run`): resolve the config,
