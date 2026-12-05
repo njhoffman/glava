@@ -374,15 +374,21 @@ make_xdg_module() {
 }
 
 @test "request numbers parse whole: 12abc and out-of-range integers are errors; hex and 1e-2 still work" {
-    # requests run before the window: ending with an unknown one exits right after them
-    run "$GLAVA" -r 'setbufsize 12abc' -r nosuchrequest
+    # requests run before the window, but after a backend is picked, which needs a display
+    local -a disp=()
+    if [[ -z ${DISPLAY:-} ]]; then
+        command -v xvfb-run >/dev/null || skip "needs a display or xvfb-run"
+        disp=(xvfb-run -a)
+    fi
+    # ending with an unknown request exits right after the others
+    run "${disp[@]}" "$GLAVA" -r 'setbufsize 12abc' -r nosuchrequest
     [ "$status" -eq 1 ] && [[ $output == *"request 'setbufsize' expects an integer, got '12abc'"* ]] \
         || { echo "$status: $output"; return 1; }
-    run "$GLAVA" -r 'setsmoothfactor 0.5x' -r nosuchrequest
+    run "${disp[@]}" "$GLAVA" -r 'setsmoothfactor 0.5x' -r nosuchrequest
     [[ $output == *"request 'setsmoothfactor' expects a number, got '0.5x'"* ]] || { echo "$output"; return 1; }
-    run "$GLAVA" -r 'setframerate 99999999999' -r nosuchrequest
+    run "${disp[@]}" "$GLAVA" -r 'setframerate 99999999999' -r nosuchrequest
     [[ $output == *"expects an integer, got '99999999999'"* ]] || { echo "$output"; return 1; }
-    run "$GLAVA" -r 'setframerate 0x3c' -r 'setsmoothfactor 1e-2' -r nosuchrequest
+    run "${disp[@]}" "$GLAVA" -r 'setframerate 0x3c' -r 'setsmoothfactor 1e-2' -r nosuchrequest
     [[ $output == *"unknown request type 'nosuchrequest'"* && $output != *expects* ]] || { echo "$output"; return 1; }
 }
 
