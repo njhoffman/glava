@@ -235,11 +235,13 @@ Reviewed: 2026-12-04
     Probes reproduced; a `name = default` line to reset a binding would fit the same change.
     1.16.2: pipe_parse parses each line into a fresh value (exact component count, endptr, int range, #rrggbb[aa]);
     rejected and cut lines are reported and ignored; `\r` dropped, tabs as spaces. The `name = default` reset is not done.
-- [ ] **The time uniform counts frames, not seconds.** (p2) [bug] `render.c:2584`
+- [x] **The time uniform counts frames, not seconds.** (p2) [bug] `render.c:2584`
     `++gl->time` once per rendered frame, wrapping at timecycle (60): at 60 FPS it wraps every second, it runs at a
     different speed with setframerate or vsync, and it stops with setidle. docs/glava.1:404 says "timecycle seconds".
     Make it wall-clock seconds; stages that bind `time` would keep drawing during idle at a low rate (a setidlefps)
     rather than freeze. Needed by 6. "Colors that change in the shader". No test covers it.
+    1.16.2: wall-clock seconds from CLOCK_MONOTONIC, fmod timecycle (validated > 0); render.bats checks rate and wrap.
+    Not done: drawing during idle at a low rate (time moves on while paused, the picture does not).
 - [x] **SIGTERM, SIGINT and SIGUSR1 are lost while there is no renderer.** (p2) [bug] `glava-cli/cli.c:8-15`, `glava.c:333`, `:341`
     The handlers act only through `handle`, NULL until rd_new returns (the WM wait of up to GLAVA_WM_WAIT, shader
     compiling, every reload, all of `--check`): `glava_terminate` swaps NULL and returns, so a TERM then is swallowed and

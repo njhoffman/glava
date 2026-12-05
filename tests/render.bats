@@ -754,3 +754,22 @@ signal_run() {
     run grep -c "Interrupt received, closing" <<< "$output"
     [ "$output" = 1 ] || { echo "$output messages"; return 1; }
 }
+
+@test "the time uniform counts seconds, not frames, and wraps at timecycle" {
+    # setprintframes shows the uniform in debug builds
+    run on_display timeout 3.6 "$GLAVA" "${AUDIO[@]}" -r 'setgeometry 0 0 200 150' -r 'setprintframes true' \
+        -r 'setframerate 20' -r 'setidle 0'
+    [[ $output == *"time: "* ]] || skip "this build does not print the time uniform (release)"
+    # at 20 FPS, frame counting gave 20, 40, ... (wrapping at 60)
+    local t
+    t=$(grep -o 'time: [0-9.]*' <<< "$output" | sed -n 2p | cut -d' ' -f2)
+    python3 -c 'import sys; t = float(sys.argv[1]); sys.exit(0 if 1.5 < t < 2.5 else 1)' "$t" \
+        || { echo "second report: time $t"; echo "$output"; return 1; }
+    run on_display timeout 3.6 "$GLAVA" "${AUDIO[@]}" -r 'setgeometry 0 0 200 150' -r 'setprintframes true' \
+        -r 'setidle 0' -r 'timecycle 1.5'
+    t=$(grep -o 'time: [0-9.]*' <<< "$output" | sed -n 2p | cut -d' ' -f2)
+    python3 -c 'import sys; t = float(sys.argv[1]); sys.exit(0 if 0.2 < t < 0.8 else 1)' "$t" \
+        || { echo "wrapped at 1.5: time $t (about 2 - 1.5 expected)"; echo "$output"; return 1; }
+    run on_display timeout 20 "$GLAVA" "${AUDIO[@]}" --check -r 'timecycle 0'
+    [ "$status" -eq 1 ] && [[ $output == *"Invalid time cycle: 0"* ]] || { echo "$status: $output"; return 1; }
+}

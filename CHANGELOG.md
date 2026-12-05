@@ -14,6 +14,7 @@ Upstream releases up to `v1.6.3` (plus 90 later upstream commits, through `6fc0e
 - A `SIGUSR1` reload could abort with "XOpenDisplay(): could not establish connection" on an X server that resets when its last client leaves (Xvfb, a bare Xorg): GLava keeps a connection open across the reload.
 - `--print-window`: standard output carries only window ids; `-v` lines, `setprintframes` counts and audio errors go to standard error. A `SIGUSR1` reload prints the new window's id (now documented).
 - The user configuration directory follows the XDG spec: an empty or relative `XDG_CONFIG_HOME` is ignored (it read `/glava`, or a path relative to the working directory), and without `HOME` the home directory comes from the user database instead of `/home/.config/glava`.
+- The `time` uniform counts seconds, as `timecycle` documents, instead of frames: at 60 FPS it wrapped every second and ran at a different speed with `setframerate` or vsync. `timecycle` must be more than 0.
 - `--pipe` values must parse whole: a bad or short value (`fg = red`, `fg = 1,1`) is reported and ignored, where it used to set the uniform from the parts that parsed and whatever an earlier line (of any binding) left; integers are range checked; a line longer than 127 characters is ignored instead of applied cut; CRLF line ends and tabs around `=` work.
 
 ## [1.16.1] - 2026-12-04

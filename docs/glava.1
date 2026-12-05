@@ -410,7 +410,9 @@ debug builds only).
 .BI "timecycle " seconds
 Period after which the
 .B time
-uniform wraps.
+uniform wraps (default 60, more than 0).
+.B time
+is the seconds since the first frame, so it runs at the same speed at any frame rate.
 .SS Audio
 .TP
 .BI "setsource " source

@@ -176,6 +176,7 @@ struct gl_data {
     int rate;               /* framerate */
     double tcounter;
     float time, timecycle;
+    double time_start; /* monotonic seconds at the first frame, 0 before it */
     int fcounter, ucounter, kcounter;
     bool print_fps, avg_window, interpolate, interpolate_glsl, force_geometry,
         force_raised, copy_desktop, smooth_pass, premultiply_alpha, check_fullscreen,
@@ -1349,7 +1350,13 @@ struct glava_renderer* rd_new(const char**    paths,        const char* entry,
           .handler = RHANDLER(name, args, {
                   if (!loading_smooth_pass) gl->fft_cutoff = *(float*) args[0];})          },
         { .name = "timecycle", .fmt = "f",
-          .handler = RHANDLER(name, args, { gl->timecycle = *(float*) args[0]; })          },
+          .handler = RHANDLER(name, args, {
+                  float v = *(float*) args[0];
+                  if (!(v > 0.0F)) {
+                      fprintf(stderr, "Invalid time cycle: %g (seconds, more than 0)\n", (double) v);
+                      glava_abort();
+                  }
+                  gl->timecycle = v; })                                                    },
         { .name = "transform", .fmt = "ss",
           .handler = RHANDLER(name, args, {
                   size_t t;
@@ -2660,9 +2667,15 @@ bool rd_update(struct glava_renderer* r, float* lb, float* rb, size_t bsz, bool 
 
     /* Handle counters and print FPS counter (if needed) */
 
-    ++gl->time;               /* shader uniform time value */
-    if (gl->time >= gl->timecycle)
-        gl->time -= gl->timecycle;
+    /* the `time` uniform: seconds since the first frame, wrapping at `timecycle`. Wall-clock time from
+       the monotonic clock, so it runs at the same speed whatever the frame rate, and moves on while
+       rendering is paused. */
+    struct timespec mono;
+    clock_gettime(CLOCK_MONOTONIC, &mono);
+    double now = (double) mono.tv_sec + (double) mono.tv_nsec / 1e9;
+    if (gl->time_start == 0.0)
+        gl->time_start = now;
+    gl->time = (float) fmod(now - gl->time_start, (double) gl->timecycle);
     ++gl->fcounter;           /* increment frame counter                          */
     if (modified) {           /* if this is an update/key frame                   */
         ++gl->ucounter;       /*   increment update frame counter                 */
