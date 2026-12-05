@@ -506,12 +506,14 @@ wallpaper and the windows, colors changed live from a menu). Checked against thi
     (`xwin_wait_for_wm`, now bounded by `GLAVA_WM_WAIT`, default 5 s), then died on BadAtom setting `_NET_WM_ICON`
     (looked up only-if-exists, which no WM had created). With llvmpipe it renders under Xvfb: run it with
     `GLAVA_WM_WAIT=0`. `tests/render.bats` runs that way.
-- [ ] **--print-window's stdout carries other lines.** (p2) [bug] `glava-cli/cli.c:9`, `:13`; `render.c:2598`; `glava.c:679`, `:695`
+- [x] **--print-window's stdout carries other lines.** (p2) [bug] `glava-cli/cli.c:9`, `:13`; `render.c:2598`; `glava.c:679`, `:695`
     The man page promises the id "once, as its first line", but `-v` puts "Using backend" and "Loading module" first, the
     shipped rc.glsl's `setprintframes true` adds "FPS: ..." every second, pulse init errors and the signal handlers'
     messages go to stdout, and a SIGUSR1 reload prints a second id (`window_printed` is reset after `instantiate:`).
     With `--print-window` keep stdout to machine lines (`window 0x...` on every creation) and everything else on stderr,
     and document the reprint. Reproduced under Xvfb.
+    1.16.2: with --print-window the ids get a dup of stdout and fd 1 points at stderr, so every other stdout writer
+    lands there; the id format stays bare `0x...` (backdrop parses it); the reprint after a reload is documented.
 - [ ] **--check output for a caller.** (p3) [feature] what backdrop would parse
     Under Xvfb/llvmpipe every `--check` prints "WARNING: no GLX swap control extension" (the offscreen context never
     swaps: skip the swap interval there). Link failures say "Shader linking failed for program N" without the stage

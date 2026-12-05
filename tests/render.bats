@@ -446,6 +446,29 @@ SH
     [ "$output" = 1 ] || { cat "$SANDBOX/out"; return 1; }
 }
 
+@test "--print-window keeps stdout to window ids: -v and setprintframes go to stderr, a reload prints the new id" {
+    [ "$DISPLAY_MODE" = xvfb ] || skip "needs its own Xvfb display"
+    cat > "$SANDBOX/win.sh" <<SH
+GLAVA_WM_WAIT=0 "$GLAVA" -v -a fifo -s "$SANDBOX/audio.fifo" -r 'setgeometry 0 0 200 150' -r 'setprintframes true' \
+    --print-window > "$SANDBOX/out" 2> "$SANDBOX/err" &
+pid=\$!
+sleep 2.5
+kill -USR1 \$pid
+sleep 2.5
+kill -TERM \$pid
+wait \$pid
+echo "status \$?"
+SH
+    run xvfb "" bash "$SANDBOX/win.sh"
+    [[ $output == *"status 0"* ]] || { echo "$output"; cat "$SANDBOX/err"; return 1; }
+    # every line of stdout is an id: one per window, the first and the one after the reload
+    run grep -cvE '^0x[0-9a-f]+$' "$SANDBOX/out"
+    [ "$output" = 0 ] || { echo "other lines on stdout:"; cat "$SANDBOX/out"; return 1; }
+    run grep -cE '^0x[0-9a-f]+$' "$SANDBOX/out"
+    [ "$output" = 2 ] || { echo "$output ids:"; cat "$SANDBOX/out" "$SANDBOX/err"; return 1; }
+    grep -q "Using backend" "$SANDBOX/err" && grep -q "FPS:" "$SANDBOX/err" || { cat "$SANDBOX/err"; return 1; }
+}
+
 
 # module_brightness MODULE ARGS...: render MODULE on Xvfb with ARGS, print the window's mean brightness (0-255);
 # with BRIGHTNESS=max, the brightest pixel

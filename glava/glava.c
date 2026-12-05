@@ -634,6 +634,19 @@ void glava_entry(int argc, char** argv, glava_handle* ret) {
         glava_abort();
     }
 
+    /* --print-window: standard output carries only window ids. The ids get their own descriptor and
+       everything else written to stdout (verbose lines, setprintframes, audio errors) goes to stderr. */
+    FILE* window_out = stdout;
+    if (print_window && !check) {
+        int fd = dup(STDOUT_FILENO);
+        FILE* f = fd >= 0 ? fdopen(fd, "w") : NULL;
+        if (f) {
+            fflush(stdout);
+            dup2(STDERR_FILENO, STDOUT_FILENO);
+            window_out = f;
+        } else if (fd >= 0) close(fd);
+    }
+
 instantiate: {}
     glava_renderer* rd = rd_new(system_shader_paths, entry, (const char**) requests,
                     backend, binds, stdin_type, desktop, verbose, test, check, defines);
@@ -723,8 +736,8 @@ instantiate: {}
         if (!window_printed) {
             unsigned long id = xwin_viewable_id(rd_get_wcb(rd), rd_get_impl_window(rd));
             if (id) {
-                printf("0x%lx\n", id);
-                fflush(stdout);
+                fprintf(window_out, "0x%lx\n", id);
+                fflush(window_out);
                 window_printed = true;
             }
         }
@@ -837,4 +850,6 @@ instantiate: {}
     free(binds);
     free(defines);
     free_search_path(system_shader_paths);
+    if (window_out != stdout)
+        fclose(window_out);
 }
