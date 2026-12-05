@@ -5,6 +5,7 @@
 #include <stdbool.h>
 #include <stdarg.h>
 #include <errno.h>
+#include <limits.h>
 #include <string.h>
 #include <ctype.h>
 #include <dirent.h>
@@ -295,15 +296,26 @@ static struct schar directive(struct glsl_ext* ext, char** args,
                             char* raw = args[1 + i];
                             switch (c) {
                                 case 'i': {
-                                    int v = (int) strtol(raw, NULL, 0);
+                                    /* the whole argument: `12abc` is not 12 */
+                                    char* end;
+                                    errno = 0;
+                                    long lv = strtol(raw, &end, 0);
+                                    if (end == raw || *end != '\0' || errno == ERANGE || lv < INT_MIN || lv > INT_MAX)
+                                        parse_error(line, f, "request '%s' expects an integer, got '%s'\n",
+                                                    request, raw);
+                                    int v = (int) lv;
                                     processed_args[i] = malloc(sizeof(int));
                                     *(int*) processed_args[i] = v;
                                     break;
                                 }
                                 case 'f': {
-                                    float f = strtof(raw, NULL);
+                                    char* end;
+                                    float fv = strtof(raw, &end);
+                                    if (end == raw || *end != '\0')
+                                        parse_error(line, f, "request '%s' expects a number, got '%s'\n",
+                                                    request, raw);
                                     processed_args[i] = malloc(sizeof(float));
-                                    *(float*) processed_args[i] = f;
+                                    *(float*) processed_args[i] = fv;
                                     break;
                                 }
                                 case 's': { *(char**) &processed_args[i] = raw; break; }

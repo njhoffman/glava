@@ -7,6 +7,7 @@ Upstream releases up to `v1.6.3` (plus 90 later upstream commits, through `6fc0e
 ## [Unreleased]
 
 ### Fixed
+- A request's number has to be a number: `setframerate sixty` (which meant unlimited) and `setbufsize 12abc` are errors that name the request and the value.
 - `setfullscreencheck` no longer silences every X error for the rest of the run: it ignores errors only from its own reads of the active window.
 - `setprintframes` reports appear each second when glava's output goes to a file or a pipe; they used to come all at once when glava exited.
 

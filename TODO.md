@@ -421,9 +421,10 @@ Reviewed: 2026-12-05
 - [ ] **Directive names match by prefix; a bare # line is an error; errors name the next line.** (p3) [bug] (added 2026-12-05) `glsl_ext.c:724-726`, `:750`, `:497`
     `#req setbufsize 3` runs as #request; a lone `#` (a GLSL null directive) fails with a raw newline in the
     message; directive errors report line + 1. Reproduced. (review 2026-12-05)
-- [ ] **Request numbers are parsed without an end check.** (p3) [bug] (added 2026-12-05) `glsl_ext.c:287`, `:293`
+- [x] **Request numbers are parsed without an end check.** (p3) [bug] (added 2026-12-05) (done 2026-12-05 03:29) `glsl_ext.c:287`, `:293`
     `setbufsize abc` reports "Invalid buffer size: 0"; `setframerate sixty` silently becomes 0 (unlimited).
     Check the end pointer and report the raw text. Reproduced. (review 2026-12-05)
+    1.16.7: integer and float arguments must parse whole (ints in int range); the error names the request and the value. cli.bats.
 - [ ] **A module without 1.frag passes --check and draws nothing.** (p3) [bug] (added 2026-12-05) `render.c:1680-1698`
     Stages are counted from 1.frag up: none gives 0 stages and "check: ok"; a gap drops the stages after it.
     Fail on 0, warn about stages past a gap. Reproduced. (review 2026-12-05)
