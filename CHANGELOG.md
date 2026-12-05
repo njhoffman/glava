@@ -7,6 +7,7 @@ Upstream releases up to `v1.6.3` (plus 90 later upstream commits, through `6fc0e
 ## [Unreleased]
 
 ### Fixed
+- An empty `--config-dir` is an error instead of meaning the root directory.
 - `setsmoothratio` takes 1 or more: below 1 the `smooth` transform wrote past its buffer, and it no longer makes its first value NaN.
 - "Failed to detect the desktop environment!" ends with a newline, so the next message starts on its own line.
 - The window icon is unmapped after use (each `SIGUSR1` reload kept another mapping) and checked against its file size, so a truncated `glava.bmp` is refused instead of read past its end.

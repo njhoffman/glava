@@ -499,6 +499,11 @@ void glava_entry(int argc, char** argv, glava_handle* ret) {
             case OPT_PRINT_WINDOW: print_window = true;     break;
             case OPT_CONFIG_DIR:
                 /* the user configuration directory, instead of $XDG_CONFIG_HOME/glava */
+                if (!optarg[0]) {
+                    /* an empty path would name the root directory */
+                    fprintf(stderr, "--config-dir needs a directory (got an empty one)\n");
+                    exit(EXIT_FAILURE);
+                }
                 user_path = optarg;
                 break;
             default:

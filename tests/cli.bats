@@ -319,3 +319,10 @@ make_xdg_module() {
     run "$GLAVA" --config-dir "$SANDBOX/file/sub" --copy-config
     [ "$status" -eq 1 ] && [[ $output == *"could not create directory"*"Not a directory"* ]] || { echo "$status: $output"; return 1; }
 }
+
+@test "an empty --config-dir is an error, not the root directory" {
+    run "$GLAVA" --config-dir= --list=modules
+    [ "$status" -eq 1 ] && [[ $output == *"--config-dir needs a directory"* ]] || { echo "$status: $output"; return 1; }
+    run "$GLAVA" --config-dir "" --copy-config
+    [ "$status" -eq 1 ] && [[ $output == *"--config-dir needs a directory"* ]] || { echo "$status: $output"; return 1; }
+}
