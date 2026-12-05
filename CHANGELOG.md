@@ -6,6 +6,8 @@ Upstream releases up to `v1.6.3` (plus 90 later upstream commits, through `6fc0e
 
 ## [Unreleased]
 
+## [1.18.0] - 2026-12-05
+
 ### Added
 - The compatibility `Makefile` takes `PREFIX=` (default `/usr`).
 - `glava --list=defines -m MODULE` lists a module's settings (each `#define` in its settings file with its value and the comment above it), and `-D` completes their names in zsh, bash and fish.
