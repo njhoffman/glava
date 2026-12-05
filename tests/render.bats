@@ -9,6 +9,19 @@
 
 load helpers
 
+# A hung test (an Xvfb that never comes up, a stuck screenshot) fails by name after this many seconds, with
+# everything it started killed, instead of the whole suite running into meson's 900 s limit unexplained.
+# The slowest test takes about 30 s under ASan on a CI runner.
+export BATS_TEST_TIMEOUT=${BATS_TEST_TIMEOUT:-180}
+
+# xvfb_run SCREEN CMD...: CMD on a fresh Xvfb display with SCREEN (WxHxD) and the extra server arguments in
+# XVFB_ARGS, bounded: xvfb-run waits for the server without a limit of its own
+xvfb_run() {
+    local screen=$1
+    shift
+    timeout -k 10 120 xvfb-run -a -s "-screen 0 $screen ${XVFB_ARGS:-}" "$@"
+}
+
 setup() {
     if [ "${GLAVA_TEST_RENDER:-}" = 1 ]; then
         DISPLAY_MODE=real
@@ -29,7 +42,7 @@ teardown() { if [[ -n ${SANDBOX:-} ]]; then glava_teardown; fi; }
 xvfb() {
     local args=$1
     shift
-    xvfb-run -a -s "-screen 0 640x480x24 $args" "$@"
+    XVFB_ARGS=$args xvfb_run 640x480x24 "$@"
 }
 
 # on_display CMD...: CMD on the display this run uses. Xvfb has no window manager,
@@ -217,7 +230,7 @@ wait_frames "$SANDBOX/glava.log" 2 \$glava && shoot "$SANDBOX/shot.png"
 kill \$glava \$writer 2>/dev/null
 wait
 SH
-    xvfb-run -a -s "-screen 0 $((width + 40))x300x24" bash "$SANDBOX/shot.sh"
+    xvfb_run "$((width + 40))x300x24" bash "$SANDBOX/shot.sh"
     [ -f "$SANDBOX/shot.png" ] || { echo "glava drew no frames:"; cat "$SANDBOX/glava.log"; return 1; }
 }
 
@@ -342,7 +355,7 @@ kill \$glava 2>/dev/null
 wait
 SH
     # quiet: ImageMagick 7 warns that convert is deprecated, and callers read this function's output
-    xvfb-run -a -s "-screen 0 320x240x24" bash "$SANDBOX/pipe.sh" > /dev/null 2>&1
+    xvfb_run 320x240x24 bash "$SANDBOX/pipe.sh" > /dev/null 2>&1
     [ -f "$SANDBOX/shot.png" ] || { cat "$SANDBOX/glava.log"; return 1; }
     python3 -I - "$SANDBOX/shot.png" <<'PY'
 import sys
@@ -522,7 +535,7 @@ fi
 kill \$glava 2>/dev/null
 wait
 SH
-    xvfb-run -a -s "-screen 0 320x240x24" bash "$SANDBOX/mod.sh" > /dev/null 2>&1
+    xvfb_run 320x240x24 bash "$SANDBOX/mod.sh" > /dev/null 2>&1
     [ -f "$SANDBOX/shot.png" ] || { cat "$SANDBOX/glava.log"; return 1; }
     python3 -I - "$SANDBOX/shot.png" "${BRIGHTNESS:-mean}" <<'PY'
 import sys
@@ -871,7 +884,7 @@ for _ in \$(seq 50); do kill -0 \$pid 2>/dev/null || break; sleep 0.1; done
 kill -KILL \$pid 2>/dev/null
 wait \$pid
 SH
-    xvfb-run -a -s "-screen 0 320x240x24" bash "$SANDBOX/reload_pipe.sh" > /dev/null 2>&1
+    xvfb_run 320x240x24 bash "$SANDBOX/reload_pipe.sh" > /dev/null 2>&1
     [ -f "$SANDBOX/shot.png" ] || { cat "$SANDBOX/glava.log"; return 1; }
     grep -q "reloading" "$SANDBOX/glava.log" || { echo "no reload:"; cat "$SANDBOX/glava.log"; return 1; }
     run python3 -I - "$SANDBOX/shot.png" <<'PY'
@@ -1015,6 +1028,7 @@ C
     [ "$DISPLAY_MODE" = xvfb ] || skip "needs its own Xvfb display"
     # standalone builds read ../resources/glava.bmp from the working directory
     cd "$SRCDIR/glava"
+    # not xvfb_run: glava must be xvfb-run's own child for the pgrep below (BATS_TEST_TIMEOUT bounds it)
     GLAVA_WM_WAIT=0 xvfb-run -a -s "-screen 0 320x240x24" "$GLAVA" "${AUDIO[@]}" -r 'setgeometry 0 0 200 150' \
         > "$SANDBOX/glava.log" 2>&1 3>&- &
     local runner=$! pid= _
