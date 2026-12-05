@@ -43,7 +43,13 @@ if cc.get_id() == 'gcc' and cc.has_argument('-ftrampoline-impl=heap')
   add_project_arguments('-ftrampoline-impl=heap', language: 'c')
 endif
 
+# Install directories follow --prefix unless set: prefix /usr keeps /etc/xdg (meson's sysconfdir is
+# /etc there), /usr/local gets /usr/local/etc/xdg. An absolute sysconfdir, datadir or libdir wins over
+# the prefix, as meson's `/` does.
 shader_dir = get_option('shader_install_dir')
+if shader_dir == ''
+  shader_dir = get_option('prefix') / get_option('sysconfdir') / 'xdg'
+endif
 glava_version = meson.project_version()
 if glava_version == ''
   glava_version = 'unknown'
@@ -75,6 +81,9 @@ if get_option('standalone')
 endif
 
 resource_dir = get_option('resource_install_dir')
+if resource_dir == ''
+  resource_dir = get_option('prefix') / get_option('datadir') / 'glava'
+endif
 if get_option('standalone')
   resource_dir = '..'
 endif
@@ -145,6 +154,10 @@ if get_option('config-tool')
     glava_config_lua_targets += s + '.' + luac_output_ext
   endforeach
   
+  lua_install_dir = get_option('lua_install_dir')
+  if lua_install_dir == ''
+    lua_install_dir = get_option('prefix') / get_option('datadir')
+  endif
   luac_name = 'luac' + get_option('lua_version')
   luac_args = ['-o', '@OUTPUT@', '@INPUT@']
   lua_dir   = get_option('lua_implementation')
@@ -177,7 +190,7 @@ if get_option('config-tool')
     command:          [find_program('cp'), '-t', '@OUTDIR@', '@INPUT@'],
     build_by_default: true,
     install:          true,
-    install_dir:      get_option('lua_install_dir') + '/' + lua_dir + '/'
+    install_dir:      lua_install_dir + '/' + lua_dir + '/'
                       + lua_ver + '/' + 'glava-config')
   
   executable(
@@ -212,10 +225,14 @@ endif
 # disabled skips it
 obs_dep = dependency('libobs', required: get_option('obs'))
 if obs_dep.found()
+  obs_plugin_dir = get_option('obs_plugin_install_dir')
+  if obs_plugin_dir == ''
+    obs_plugin_dir = get_option('prefix') / get_option('libdir') / 'obs-plugins'
+  endif
   shared_library(
     'glava-obs',
     install:     true,
-    install_dir: get_option('obs_plugin_install_dir'),
+    install_dir: obs_plugin_dir,
     install_rpath: glava_rpath,
     sources:     'glava-obs/entry.c',
     link_with:   libglava,

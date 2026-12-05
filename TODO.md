@@ -99,7 +99,7 @@ Reviewed: 2026-12-04
     1.16.1: install_rpath prefix/libdir on glava and the OBS plugin unless the prefix is /usr; a scratch-prefix install
     runs without LD_LIBRARY_PATH, a /usr install has no RUNPATH.
     Found by a review of the fork's changes at 2146189 (2026-12-04); line numbers are that commit's.
-- [ ] **Install directories ignore --prefix.** (p2) [bug] `meson_options.txt` defaults are absolute paths
+- [x] **Install directories ignore --prefix.** (p2) [bug] `meson_options.txt` defaults are absolute paths
     `shader_install_dir` '/etc/xdg', `resource_install_dir` '/usr/share/glava', `lua_install_dir` '/usr/share' and
     `obs_plugin_install_dir` '/usr/lib/obs-plugins': `--prefix=/usr/local` still writes shaders to /etc/xdg/glava and
     resources to /usr/share/glava (package manager territory), and compiles those paths in. charon's /usr/local install
@@ -107,6 +107,9 @@ Reviewed: 2026-12-04
     Default them to empty and derive from sysconfdir/xdg, datadir/glava, datadir, libdir/obs-plugins (prefix /usr keeps
     today's paths); generate the man page's paths with configure_file. Debian/Ubuntu OBS loads plugins from
     /usr/lib/x86_64-linux-gnu/obs-plugins, so that default may be wrong even for /usr (not checked).
+    1.16.2: the four options default to '' and derive from prefix/sysconfdir/xdg, datadir/glava, datadir and
+    libdir/obs-plugins (/usr keeps /etc/xdg and /usr/share/glava; OBS gets the multiarch libdir). The man page's paths
+    still describe a /usr install (not generated).
 - [ ] **-Dglx=false without glfw builds a glava that cannot run.** (p3) [chore] `meson.build:63-71`
     Configure succeeds; every run (`--check` too) prints "No backend available" and exits 1. error() at configure time
     when neither backend is enabled.
@@ -390,6 +393,9 @@ Reviewed: 2026-12-04
     ubuntu:24.04), clang with ASan, the full suite under ASan (only asan.bats's 4 tests), `just lint`. One job building
     a release, installing to a scratch prefix, running the bats suites against it and uninstalling, plus build-only
     glfw and obs jobs.
+    Partly done in 1.16.2: `tools/ci.sh install` (a CI job) builds a release into a scratch prefix, checks nothing lands
+    outside it and that it runs without LD_LIBRARY_PATH, runs cli/completion/man against it, and uninstalls. Still
+    open: glfw and obs build jobs, clang ASan, the full suite under ASan, `just lint` in CI.
 - [ ] **No test sends a signal.** (p2) [test] SIGUSR1 reload and SIGTERM
     Reload destroys and recreates the renderer and window (`goto instantiate`), where use-after-free and leaks would
     show, and it is the path a live settings change would use. Under Xvfb with `--print-window`: SIGUSR1, expect a second

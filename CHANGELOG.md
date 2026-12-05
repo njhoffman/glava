@@ -6,6 +6,9 @@ Upstream releases up to `v1.6.3` (plus 90 later upstream commits, through `6fc0e
 
 ## [Unreleased]
 
+### Changed
+- Install directories follow `--prefix`: shaders go to `<prefix>/etc/xdg/glava` (still `/etc/xdg/glava` for `/usr`), resources to `<datadir>/glava`, the OBS plugin to `<libdir>/obs-plugins` (on Debian and Ubuntu `/usr/lib/x86_64-linux-gnu/obs-plugins`, where their OBS looks). A `/usr/local` install no longer writes into `/etc/xdg` and `/usr/share`; the `-D...install_dir` options still override.
+
 ### Fixed
 - SIGTERM, Ctrl-C and SIGUSR1 are no longer lost while glava waits for a window manager, compiles shaders or reloads: the request is kept and applied as soon as the renderer exists, and the wait stops at once. A second Ctrl-C or TERM more than a second after the first ends a shutdown that hangs; one sooner (`timeout` and systemd deliver TERM twice) is ignored. The signal messages go to stderr, keeping stdout for `--print-window`.
 - A `SIGUSR1` reload could abort with "XOpenDisplay(): could not establish connection" on an X server that resets when its last client leaves (Xvfb, a bare Xorg): GLava keeps a connection open across the reload.
