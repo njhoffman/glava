@@ -339,10 +339,11 @@ Reviewed: 2026-12-05
     XShmGetImage of a rectangle outside the root raises BadMatch with no handler: Xlib exits. Reproduced with
     `setgeometry 500 300 300 300` on 640x480. Clip to the drawable and fill the rest; check XShmCreateImage/shmat;
     create the segment 0600, not 0777. (review 2026-12-05)
-- [ ] **A stale _NET_SUPPORTING_WM_CHECK crashes -d.** (p1) [bug] (added 2026-12-05) `xwin.c:243`
+- [x] **A stale _NET_SUPPORTING_WM_CHECK crashes -d.** (p1) [bug] (added 2026-12-05) (done 2026-12-05 02:27) `xwin.c:243`
     The property outlives a crashed or replaced WM; reading _NET_WM_NAME from the gone window is BadWindow, and
     glava exits (reproduced). xwin_wait_for_wm also takes it as a WM. Trap errors around the read (handler + XSync),
     treat failure as no WM. (review 2026-12-05)
+    1.16.6: X errors are trapped around the read (handler + XSync) and count as no WM; tests/fake_wm.py can point the check at a gone window. xwin_wait_for_wm still takes the stale property as a WM (it only skips the wait).
 - [x] **A `transform` request outside a module crashes.** (p1) [bug] (added 2026-12-05) (done 2026-12-05 02:26) `render.c:1364`
     `glava --check -r 'transform audio_l fft'` dereferences a NULL `current` (reproduced). Add the "needs module
     context" check the `uniform` handler has. (review 2026-12-05)

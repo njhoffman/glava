@@ -221,6 +221,10 @@ void xwin_wait_for_wm(void) {
     wm_wait_display = d;
 }
 
+/* X errors from a request on a window that may be gone: counted instead of ending the process */
+static int trapped_errors = 0;
+static int trap_handler(Display* d, XErrorEvent* e) { (void) d; (void) e; ++trapped_errors; return 0; }
+
 const char* xwin_detect_wm(struct gl_wcb* wcb) {
     Display* d = wcb->get_x11_display();
     Atom check = XInternAtom(d, "_NET_SUPPORTING_WM_CHECK", false);
@@ -240,8 +244,23 @@ const char* xwin_detect_wm(struct gl_wcb* wcb) {
         return NULL;
     }
     
-    if (nitems > 0 && Success == XGetWindowProperty(d, *wm_check, name, 0, 1024, false, type,
-                                                    &ignored.a, &ignored.i, &nitems, &ignored.lui, &wm_name)) {
+    /* the property outlives a WM that crashed or was replaced: its window may be gone (BadWindow) */
+    bool got = false;
+    if (nitems > 0) {
+        XSync(d, false);
+        trapped_errors = 0;
+        int (*old)(Display*, XErrorEvent*) = XSetErrorHandler(trap_handler);
+        got = Success == XGetWindowProperty(d, *wm_check, name, 0, 1024, false, type,
+                                            &ignored.a, &ignored.i, &nitems, &ignored.lui, &wm_name);
+        XSync(d, false);
+        XSetErrorHandler(old);
+        if (trapped_errors) {
+            if (got && wm_name) XFree(wm_name);
+            got = false;
+            wm_name = NULL;
+        }
+    }
+    if (got) {
         if (nitems > 0) {
             static const char* wm_name_store = NULL;
             if (wm_name_store) XFree((unsigned char*) wm_name_store);

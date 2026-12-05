@@ -7,6 +7,7 @@ Upstream releases up to `v1.6.3` (plus 90 later upstream commits, through `6fc0e
 ## [Unreleased]
 
 ### Fixed
+- `-d` no longer exits with BadWindow when the window manager crashed or was replaced and left its `_NET_SUPPORTING_WM_CHECK` property naming a window that is gone: that counts as no window manager.
 - A `transform` request outside a module (`-r 'transform audio_l fft'`) is an error instead of a segfault.
 - GLava loads `libGL.so.1`, which runtime packages ship, instead of only `libGL.so`, which on Debian and Ubuntu comes only with `libgl-dev`: without it glava failed with "Failed to load GLX functions".
 

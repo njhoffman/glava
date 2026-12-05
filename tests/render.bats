@@ -767,14 +767,14 @@ signal_run() {
     [[ $output != *"No module was selected"* ]] || { echo "$output"; return 1; }
 }
 
-# with_wm NAME CMD...: CMD on its own Xvfb display, where a window manager named NAME
-# seems to run (tests/fake_wm.py)
+# with_wm "NAME [WINDOW]" CMD...: CMD on its own Xvfb display, where a window manager named NAME
+# seems to run (tests/fake_wm.py; WINDOW makes its check property name that window instead)
 with_wm() {
     local wm=$1
     shift
     cat > "$SANDBOX/with_wm.sh" <<'SH'
 wm=$1; shift
-exec 3> >(python3 "$SRCDIR/tests/fake_wm.py" "$wm" > "$SANDBOX/fake_wm.out")
+exec 3> >(python3 "$SRCDIR/tests/fake_wm.py" $wm > "$SANDBOX/fake_wm.out")
 for _ in $(seq 50); do grep -q ready "$SANDBOX/fake_wm.out" 2>/dev/null && break; sleep 0.1; done
 grep -q ready "$SANDBOX/fake_wm.out" || { echo "fake_wm did not start"; exit 99; }
 "$@"
@@ -899,4 +899,12 @@ SH
     run on_display timeout 30 "$GLAVA" "${AUDIO[@]}" --check -r 'transform audio_l fft'
     [ "$status" -eq 1 ] && [[ $output == *"Cannot transform 'audio_l' outside of a context"* ]] \
         || { echo "$status: $output"; return 1; }
+}
+
+@test "a WM check property naming a gone window (a crashed WM) is no WM, not a BadWindow exit" {
+    [ "$STANDALONE" = 1 ] || skip "uses the source tree's presets"
+    command -v xvfb-run >/dev/null || skip "needs xvfb-run"
+    run with_wm "crashedwm 0x3ffff1" timeout 30 "$GLAVA" "${AUDIO[@]}" --check -v -d
+    [ "$status" -eq 0 ] && [[ $output == *"check: ok"* ]] || { echo "$status: $output"; return 1; }
+    [[ $output != *BadWindow* ]] || { echo "$output"; return 1; }
 }
