@@ -1,0 +1,42 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  test:
+    name: ${{ matrix.image }} ${{ matrix.cc }}${{ matrix.asan && ' asan' || '' }}
+    runs-on: ubuntu-latest
+    container: ${{ matrix.image }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { image: "ubuntu:24.04", cc: gcc }
+          - { image: "ubuntu:24.04", cc: clang }
+          - { image: "archlinux:latest", cc: gcc }
+          - { image: "ubuntu:24.04", cc: gcc, asan: true }
+    env:
+      CC: ${{ matrix.cc }}
+      CXX: ${{ matrix.cc == 'clang' && 'clang++' || 'g++' }}
+    steps:
+      - name: Install git
+        # actions/checkout needs git in the container for full history (the version comes from git describe)
+        run: |
+          if command -v apt-get >/dev/null; then apt-get update -qq && apt-get install -y -qq git ca-certificates;
+          else pacman -Sy --noconfirm --needed git; fi
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Dependencies
+        run: tools/ci.sh deps
+      - name: Build
+        run: tools/ci.sh build ${{ matrix.asan && 'asan' || '' }}
+      - name: Test
+        if: ${{ !matrix.asan }}
+        run: tools/ci.sh test
+      - name: AddressSanitizer tests
+        if: ${{ matrix.asan }}
+        run: tools/ci.sh asan

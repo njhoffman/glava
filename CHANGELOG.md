@@ -6,6 +6,16 @@ Upstream releases up to `v1.6.3` (plus 90 later upstream commits, through `6fc0e
 
 ## [Unreleased]
 
+### Added
+- Continuous integration (GitHub Actions): builds and runs the whole test suite, rendering included (Xvfb, software GL), with gcc and clang on Ubuntu 24.04 and gcc on Arch Linux, plus the AddressSanitizer tests. `tools/ci.sh` runs the same steps in a local container.
+
+### Fixed
+- Building with clang failed: `-std=c++11` was passed to C files (gcc only warned).
+- The build needed the Xcomposite headers, which nothing used.
+- The render tests depended on an audio server or an existing `/tmp/mpd.fifo`; they now read silence from their own FIFO.
+- Help and `--list=audio` listed the audio backends in an order that depended on the compiler; the default now comes first.
+- Clang warnings in `glava.c` and `render.c` (unused variables, `SHADER_INSTALL_PATH` redefined in standalone builds).
+
 ## [1.10.0] - 2026-12-04
 
 ### Fixed

@@ -36,7 +36,7 @@ ninja -C build
 ./build/glava -h                              # standalone builds only find shaders in-tree
 ```
 
-Builds cleanly with GCC 15 since v1.7.0. The only remaining warnings are `-std=c++11` passed to C files, an unchecked `read()` in `fifo.c`, and an executable-stack link warning (all in TODO.md).
+Builds cleanly with GCC 15 since v1.7.0. Clang builds too (it needs `libblocksruntime-dev`). The only remaining warning is the executable-stack link warning (nested functions).
 
 The top-level `Makefile` is a legacy wrapper that wipes and reconfigures `build/` on every state change; prefer meson directly.
 `build/` is git-ignored; use a separate directory (e.g. `build-debug` with `--buildtype=debug`, which defines `GLAVA_DEBUG`) for experiments.
@@ -89,6 +89,12 @@ on NVIDIA (BadMatch in X_GLXCreateGLXPixmap, see TODO.md), so on this machine ve
 
 It needs a running X server and a working OpenGL context (GLFFT compute shaders need GL 4.3), so it cannot run headless without Xvfb plus a software GL (Mesa llvmpipe).
 A compile with zero new warnings is the baseline check for C changes.
+
+## CI
+
+`.github/workflows/ci.yml` runs `tools/ci.sh deps|build|test|asan` in containers (ubuntu:24.04 gcc/clang/ASan, archlinux gcc).
+Reproduce a job locally: `docker run --rm -v "$PWD:/src:ro" ubuntu:24.04 bash -c 'git clone -q /src /w && cd /w && tools/ci.sh deps && tools/ci.sh build && tools/ci.sh test'`
+(clone, not copy: the build needs the tags). New build or test dependencies go into `tools/ci.sh deps` for both distros.
 
 ## Benchmarks
 

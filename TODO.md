@@ -24,17 +24,19 @@ Reviewed: 2026-12-04
     Make it a `feature` option defaulting to `auto`, or default `disable_obs` to true.
 - [ ] **Modernize meson.build.** (p2) [refactor] port upstream PR #202 (QuLogic, also merged in the GitLab fork)
     Uses `dependency('libpulse')`/`glfw3` (pkg-config, fixes FreeBSD and non-standard prefixes: upstream #170, #252),
-    positive option names (`obs`, `glx`, `glfw`, `config-tool`), `cpp_std=c++11` instead of `-std=c++11` in `c_args`
-    (silences "valid for C++/ObjC++ but not for C" on every C file), `include_directories` instead of `meson.source_root()`,
+    positive option names (`obs`, `glx`, `glfw`, `config-tool`), `cpp_std=c++11` (the stray `-std=c++11` in `c_args` is gone since 1.10.1), `include_directories` instead of `meson.source_root()`,
     and `gnu_symbol_visibility: 'hidden'`. Renaming options breaks existing build scripts; keep the old names as
     deprecated aliases or note it in the CHANGELOG. Also add `check:` to `run_command`, set `meson_version`, and replace
     the `run_command('find', ...)` source globs (`meson.build:82`, `:89`) with explicit lists.
 - [ ] **Version string for fork builds.** (p2) [chore] version comes from `git describe --tags`
     Decided: continue upstream numbering, first fix release is `v1.7.0`. `meson.build:4` returns an empty string
     outside a git clone (tarballs, AUR `makepkg` with shallow clones); fall back to a literal version.
-- [ ] **No CI.** (p2) [test] nothing builds the project on push
+- [x] **No CI.** (p2) [test] nothing builds the project on push
     GitHub Actions: build with `-Ddisable_obs=true` on gcc and clang (current Ubuntu and Arch containers, since
     every reported breakage is a newer-toolchain one), then `glava --run-tests` under Xvfb with Mesa llvmpipe if it works.
+    1.10.1: `.github/workflows/ci.yml` runs `tools/ci.sh` in ubuntu:24.04 (gcc, clang, gcc+ASan) and archlinux (gcc)
+    containers: the full meson test suite, render tests on Xvfb included. `--run-tests` is not run (fails under Xvfb,
+    see Render test fails on NVIDIA).
 - [ ] **Render test fails on NVIDIA.** (p2) [bug] `glava --run-tests` aborts with X error BadMatch in `X_GLXCreateGLXPixmap`
     Test mode (debug builds only, `-Dstandalone=true`, run from a directory whose `../shaders/glava` exists) renders to
     an offscreen GLX pixmap; the NVIDIA 580 driver (GTX 960) rejects the pixmap/FBConfig pairing. Normal windowed mode
