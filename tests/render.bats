@@ -568,3 +568,14 @@ SH
     BRIGHTNESS=max run module_brightness circle "${ring[@]}" -r 'setidlehide true'
     (( output < 10 )) || { echo "with setidlehide: max brightness $output"; return 1; }
 }
+
+@test "a user directory with only an rc.glsl takes the rest (module configs, util/) from the defaults" {
+    # before 1.15.0 every : include had to be in the user directory, so this needed --copy-config
+    echo '#request mod bars' > "$USERDIR/rc.glsl"
+    run xvfb "" timeout 30 "$GLAVA" "${AUDIO[@]}" --check -v
+    [ "$status" -eq 0 ] && [[ $output == *"check: ok"* ]] || { echo "$status: $output"; return 1; }
+    # a module config in the user directory still wins over the default one
+    printf '#define BAR_WIDTH (\n' > "$USERDIR/bars.glsl"
+    run xvfb "" timeout 30 "$GLAVA" "${AUDIO[@]}" --check
+    [ "$status" -eq 1 ] || { echo "user bars.glsl ignored: $status: $output"; return 1; }
+}

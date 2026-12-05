@@ -166,9 +166,11 @@ static struct schar directive(struct glsl_ext* ext, char** args,
 
             /* Handle `:` config specifier */
             size_t tsz = strlen(target);
+            bool config_spec = false;
             if (tsz && target[0] == ':' && ext->cfd) {
                 target = &target[1];
                 ext->cd = ext->cfd;
+                config_spec = true;
             }
             /* Handle `@` default specifier */
             if (tsz && target[0] == '@') {
@@ -180,10 +182,19 @@ static struct schar directive(struct glsl_ext* ext, char** args,
                 ext->cd = ext->dd;
             }
         
-            char path[strlen(ext->cd) + tsz + 2];
+            size_t dd_len = ext->dd ? strlen(ext->dd) : 0;
+            size_t cd_len = strlen(ext->cd);
+            char path[(cd_len > dd_len ? cd_len : dd_len) + tsz + 2];
             snprintf(path, sizeof(path) / sizeof(char), "%s/%s", ext->cd, target);
         
             int fd = open(path, O_RDONLY);
+            /* A configuration directory without the file (an rc.glsl in XDG_CONFIG_DIRS, a user
+               directory not made by --copy-config) falls back to the defaults directory */
+            if (fd == -1 && errno == ENOENT && config_spec && ext->dd && strcmp(ext->cd, ext->dd)) {
+                ext->cd = ext->dd;
+                snprintf(path, sizeof(path) / sizeof(char), "%s/%s", ext->cd, target);
+                fd = open(path, O_RDONLY);
+            }
             if (fd == -1)
                 parse_error(line, f, "failed to load GLSL shader source "
                             "specified by #include directive '%s': %s\n",

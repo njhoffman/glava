@@ -1734,9 +1734,15 @@ struct glava_renderer* rd_new(const char**    paths,        const char* entry,
     {
         const char* util_folder = "util";
         size_t u_len = strlen(util_folder);
-        size_t usz = d_len + u_len + 2;
+        size_t dd_len = strlen(dd);
+        size_t usz = (d_len > dd_len ? d_len : dd_len) + u_len + 2;
         char util[usz]; /* module pack path to use */
         snprintf(util, usz, "%s/%s", data, util_folder);
+        /* An entry directory without util/ (a system configuration in XDG_CONFIG_DIRS, a user
+           directory not made by --copy-config) uses the defaults directory's */
+        struct stat ust;
+        if (stat(util, &ust) || !S_ISDIR(ust.st_mode))
+            snprintf(util, usz, "%s/%s", dd, util_folder);
         
         /* Compile smooth pass shader */
         loading_smooth_pass = true;
