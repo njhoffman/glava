@@ -7,6 +7,7 @@ Upstream releases up to `v1.6.3` (plus 90 later upstream commits, through `6fc0e
 ## [Unreleased]
 
 ### Added
+- `examples/`: driver scripts for `--pipe` and presets: pywal colors, a color per MPD album, the same bar height at any volume (`amplify` follows the sink volume), and switching every running GLava between configuration directories.
 - A systemd user unit, `glava.service` (`systemctl --user enable --now glava.service`), that runs `glava -d` in the graphical session and restarts it when it fails but not on a configuration error; and an autostart entry, `share/glava/glava.desktop`, to copy to `~/.config/autostart/`.
 
 ## [1.19.0] - 2026-12-05

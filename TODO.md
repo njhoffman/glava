@@ -526,9 +526,10 @@ Reviewed: 2026-12-05
 - [x] **A systemd user unit and an autostart .desktop file.** (p3) [feature] (added 2026-12-05) (done 2026-12-05 06:13)
     With Restart=on-failure and the -d example; most users run glava as a desktop widget. Small. (review 2026-12-05)
     1.20.0: dist/glava.service.in (datadir/systemd/user, installed not enabled, Restart=on-failure, RestartPreventExitStatus=2 for config errors, PartOf graphical-session.target) and dist/glava-autostart.desktop.in (an example in datadir/glava/glava.desktop, not /etc/xdg/autostart); tests/session.bats (systemd-analyze verify, desktop-file-validate; both added to ci.sh deps).
-- [ ] **examples/ with driver scripts.** (p3) [feature] (added 2026-12-05)
+- [x] **examples/ with driver scripts.** (p3) [feature] (added 2026-12-05) (done 2026-12-05 06:15)
     pywal/wpgtk colors, MPD per-song colors, swapping presets with pkill -USR1; the docs show only one-liners. Small.
     (review 2026-12-05)
+    1.20.0: pywal-colors.sh (fg/bg, polls mtime:size), mpd-album-colors.sh (hue from the album's checksum, mpc idle), volume-amplify.sh (amplify inversely to the default sink's volume, pactl subscribe; uses 1.19.0's pipeable amplify), presets.sh (moves a --config-dir link, pkill -USR1). tests/examples.bats with fake mpc/pactl/pkill; shellcheck in lint; README section.
 - [ ] **Release artifacts from CI.** (p3) [feature] (added 2026-12-05) `.github/workflows/`
     On a tag, attach a source tarball (with VERSION, so no tags are needed) and a built binary; complements
     "Packaging for the fork". Medium. (review 2026-12-05)

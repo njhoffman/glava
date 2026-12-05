@@ -137,7 +137,7 @@ extras_deps() {
 }
 
 lint() {
-    shellcheck -x -s bash completions/glava.bash tests/bash_complete.bash tests/helpers.bash tests/shoot.bash tools/ci.sh
+    shellcheck -x -s bash completions/glava.bash tests/bash_complete.bash tests/helpers.bash tests/shoot.bash tools/ci.sh examples/*.sh
     zsh -n completions/_glava
     zsh -n tests/zsh_complete.zsh
     groff -man -ww -z docs/glava.1

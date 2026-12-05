@@ -86,6 +86,17 @@ GLava aims to be compatible with _most_ EWMH compliant window managers. Below is
 
 Note that some WMs listed without issues have specific overrides when using the `--desktop` flag. See the `shaders/glava/env_*.glsl` files for details.
 
+## Driving GLava from scripts
+
+`--pipe` lets another program change colors and the modules' numeric settings while GLava runs. `examples/` has drivers to start from:
+
+- `pywal-colors.sh | glava --pipe=fg --pipe=bg`: pywal's (or wpgtk's) colors, again each time they change
+- `mpd-album-colors.sh | glava --pipe=fg`: a color per album playing in MPD
+- `volume-amplify.sh | glava -m bars --pipe=amplify:float`: the same bar height at any volume
+- `presets.sh NAME`: switch every running GLava to another configuration directory and reload it
+
+Several drivers can share one GLava: `{ examples/pywal-colors.sh & examples/volume-amplify.sh & wait; } | glava --pipe=fg --pipe=bg --pipe=amplify:float`.
+
 ## Starting GLava with the session
 
 An install (not a standalone build) includes a systemd user unit that runs `glava -d`, restarting it when it fails but not on a configuration error:
