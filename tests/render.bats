@@ -128,3 +128,10 @@ assert_rendered() {
     [ "$status" -ne 0 ]
     [[ $output == *"failed to open FIFO audio source \"$SANDBOX/missing.fifo\""* ]] || { echo "$output"; return 1; }
 }
+
+@test "an unknown module is an error, not an empty window" {
+    render -m nosuchmodule
+    [ "$status" -ne 0 ]
+    [ "$status" -ne 124 ] || { echo "timed out: $output"; return 1; }
+    [[ $output == *"no module 'nosuchmodule'"*"--list=modules"* ]] || { echo "$output"; return 1; }
+}

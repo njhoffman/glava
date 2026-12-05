@@ -105,9 +105,10 @@ Reviewed: 2026-12-04
     either strip a user `#version` or document that modules must not declare one.
     Fixed in 1.9.3: a `#version` before any code is blanked and its number and profile go into GLava's header
     (`glava/glsl_version.c`; `glsl_version_test`, `tests/render.bats`).
-- [ ] **A missing module renders nothing instead of failing.** (p3) [bug] `glava/render.c` "shaders folder ... does not exist!"
+- [x] **A missing module renders nothing instead of failing.** (p3) [bug] `glava/render.c` "shaders folder ... does not exist!"
     `-m nosuch` prints the message without a newline and keeps running with no stages (an empty window).
     It should be an error listing the modules, as `--list=modules` does.
+    1.11.0: exits with an error naming the module and the directory, pointing at `--list=modules`.
 - [ ] **User modules load only next to a user rc.glsl.** (p3) [bug] modules come from the directory the entry was found in
     `--list=modules` and the completions show modules in `~/.config/glava` even when there is no `~/.config/glava/rc.glsl`,
     but then glava loads modules only from the system directory. Either search user then system module directories, or

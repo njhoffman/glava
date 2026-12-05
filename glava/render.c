@@ -1488,6 +1488,15 @@ struct glava_renderer* rd_new(const char**    paths,        const char* entry,
     snprintf(shaders, bsz, "%s/%s", data, module);
 
     if (verbose) printf("Loading module: '%s'\n", module);
+    {
+        DIR* mdir = opendir(shaders);
+        if (mdir == NULL) {
+            fprintf(stderr, "Error: no module '%s' (no directory '%s'); `glava --list=modules` lists the modules\n",
+                    module, shaders);
+            glava_abort();
+        }
+        closedir(mdir);
+    }
 
     free((void*) module);
     loading_module = false;
@@ -1502,7 +1511,8 @@ struct glava_renderer* rd_new(const char**    paths,        const char* entry,
         char buf[32];
         DIR* dir = opendir(shaders);
         if (dir == NULL) {
-            fprintf(stderr, "shaders folder '%s' does not exist!", shaders);
+            fprintf(stderr, "could not open module directory '%s': %s\n", shaders, strerror(errno));
+            glava_abort();
         } else {
             closedir(dir);
             struct dirent* d;

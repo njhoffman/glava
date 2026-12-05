@@ -11,6 +11,7 @@ Upstream releases up to `v1.6.3` (plus 90 later upstream commits, through `6fc0e
 
 ### Fixed
 - `--copy-config` copied the window manager presets (`env_<WM>.glsl`), which glava only ever reads from the system directory, so editing the copies had no effect; they are no longer copied (`env_default.glsl` still is).
+- An unknown module (`-m nosuch`, or a misspelled `#request mod`) opened an empty window and printed a message without a newline; it is now an error that points at `--list=modules`.
 
 ## [1.10.3] - 2026-12-04
 
