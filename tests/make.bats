@@ -39,3 +39,10 @@ teardown() { cd / && rm -rf "$WORK"; }
     run make -n BUILD=fast
     [[ $output == *"ignoring BUILD=fast"* ]] || { echo "$output"; return 1; }
 }
+
+@test "PREFIX sets meson's --prefix (default /usr), and a change sets the build up again" {
+    run make -n
+    [[ $output == *"--prefix=/usr"* ]] || { echo "$output"; return 1; }
+    run make -n PREFIX=/opt/glava
+    [[ $output == *"--prefix=/opt/glava"* && $output == *"|/opt/glava|"* ]] || { echo "$output"; return 1; }
+}

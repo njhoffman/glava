@@ -134,12 +134,13 @@ Reviewed: 2026-12-05
     `run_command('find'...)` without `check:`, hard-coded `-I/usr/include/<lua>` instead of `dependency('lua-5.3')`,
     placeholder requests in `mappings.lua:9-21` (fakeident, ...), `main.lua:40-42` falls back to /home/.config/glava
     and ignores --config-dir and XDG_CONFIG_DIRS. (review 2026-12-05)
-- [ ] **Small build and CI hygiene.** (p3) [chore] (added 2026-12-05) `.gitignore`, `tools/ci.sh:16`, `Makefile`, `ci.yml`
+- [x] **Small build and CI hygiene.** (p3) [chore] (added 2026-12-05) (done 2026-12-05 05:15) `.gitignore`, `tools/ci.sh:16`, `Makefile`, `ci.yml`
     .gitignore lacks build-ci/, build-install/, build-extras/, ci-prefix/ (local tools/ci.sh runs); ci.sh's header
     says `cp -a` where CLAUDE.md says clone; the Makefile hard-codes --prefix=/usr and ignores PREFIX=; ci.yml has no
     `permissions: contents: read`, no concurrency cancel, no scheduled run (archlinux:latest breakage shows only on
     push). (review 2026-12-05)
 
+    1.18.0: .gitignore has the ci.sh directories; ci.sh's header clones; Makefile PREFIX (default /usr, part of the reconfigure state; make.bats); ci.yml read-only token, per-ref concurrency cancel, weekly Monday run.
 ## 2. Runtime bugs
 
 - [x] **Use after free in rd_new / glsl_ext.** (p1) [bug] (done 2026-12-04 18:38) upstream #150, causes upstream #147 (`-m <module>` segfaults)

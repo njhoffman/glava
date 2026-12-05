@@ -5,4 +5,9 @@ build-make/
 build_state
 build-bench/
 build-asan/
+# tools/ci.sh, run outside a container
+build-ci/
+build-install/
+build-extras/
+ci-prefix/
 __pycache__/

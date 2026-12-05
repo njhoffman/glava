@@ -4,6 +4,17 @@ on:
   push:
   pull_request:
   workflow_dispatch:
+  # weekly, so a breaking archlinux:latest or ubuntu update shows without a push
+  schedule:
+    - cron: "17 5 * * 1"
+
+permissions:
+  contents: read
+
+# a newer push to the same branch or tag supersedes a run still going
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   test:

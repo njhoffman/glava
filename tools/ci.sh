@@ -12,9 +12,10 @@
 #   tools/ci.sh lint           shellcheck, zsh -n, groff warnings, ruff (also `just lint`)
 #   tools/ci.sh extras         build with the GLFW backend and the OBS plugin (-Dglfw=true -Dobs=enabled)
 #
-# CC picks the compiler (gcc or clang). Local check of a fresh checkout:
+# CC picks the compiler (gcc or clang). Local check of the committed HEAD (a clone, not a copy: the version
+# comes from the tags, and a copy would carry the host's build directories):
 #   docker run --rm -v "$PWD:/src:ro" ubuntu:24.04 bash -c \
-#     'cp -a /src /w && cd /w && tools/ci.sh deps && tools/ci.sh build && tools/ci.sh test'
+#     'git clone -q /src /w && cd /w && tools/ci.sh deps && tools/ci.sh build && tools/ci.sh test'
 set -euo pipefail
 
 BUILD="build-ci"
