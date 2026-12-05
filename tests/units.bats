@@ -1,7 +1,7 @@
 #!/usr/bin/env bats
 # Runs the C unit tests meson builds next to glava (tests/*_test.c), so
 # `just test` covers them too: the FIFO audio backend against a real FIFO,
-# and the shader #version scanner. None needs a window.
+# the shader #version scanner and --status-fd's JSON lines. None needs a window.
 
 run_unit() {
     local bin
@@ -20,6 +20,8 @@ run_unit() {
 }
 
 @test "shader #version scanner" { run_unit glsl_version_test; }
+
+@test "--status-fd event lines" { run_unit status_test; }
 
 @test "libglava.so does not need an executable stack, so it can be dlopened (glibc 2.41+, OBS)" {
     command -v readelf >/dev/null || skip "needs readelf"

@@ -54,6 +54,8 @@ struct glsl_ext {
     const char*  cd;               /* IN: current directory                                */
     const char*  cfd;              /* IN: config directory, if NULL it is assumed to cd    */
     const char*  dd;               /* IN: default directory                                */
+    const char*  path;             /* OPT IN: the source's file, when the name given to
+                                      ext_process is not its path (errors for --status-fd) */
     struct rd_bind* binds;         /* OPT IN: --pipe binds                                 */
     struct glsl_ext_efunc* efuncs; /* OPT IN: `#expand` binds                              */
     struct glsl_define* defines;   /* OPT IN: --define overrides                           */
@@ -61,7 +63,8 @@ struct glsl_ext {
                                       a #request of one of them is skipped                 */
     void**       destruct;         /* internal                                             */
     size_t       destruct_sz;      /* internal                                             */
-    char**       ss_lookup;        /* source-string lookup table                           */
+    char**       ss_lookup;        /* source-string lookup table: each entry is the name
+                                      given to ext_process, then (ss_path) its file        */
     size_t*      ss_len;
     size_t       ss_len_s;
     bool         ss_own;
@@ -72,6 +75,8 @@ struct glsl_ext {
 };
 
 void ext_process(struct glsl_ext* ext, const char* f);
+/* The file of a ss_lookup entry (its name when no path was given) */
+const char* ss_path(const char* entry);
 void ext_free   (struct glsl_ext* ext);
 bool ext_parse_color(const char* hex, size_t elem_sz, float** results);
 

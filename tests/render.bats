@@ -1252,3 +1252,92 @@ CHECK_MATRIX=(
     PIPE_ARGS='--pipe=level:float --pipe=amp:float' run pipe_brightness ''
     (( output > 200 )) || { echo "nested, no value: brightness $output; $(cat "$SANDBOX/glava.log")"; return 1; }
 }
+
+# status_events: run glava with --status-fd=7 to $SANDBOX/status.jsonl on Xvfb, a SIGUSR1 reload once it is ready,
+# then SIGTERM once it is ready again; its exit status goes to $SANDBOX/status.rc
+status_run() {
+    cat > "$SANDBOX/status.sh" <<SH
+GLAVA_WM_WAIT=0 "$GLAVA" -a fifo -s "$SANDBOX/audio.fifo" -r 'setgeometry 10 20 200 150' --status-fd=7 \
+    7> "$SANDBOX/status.jsonl" 2> "$SANDBOX/glava.log" &
+pid=\$!
+ready() { for _ in \$(seq 150); do (( \$(grep -c '"event":"ready"' "$SANDBOX/status.jsonl") >= \$1 )) && return; sleep 0.1; done; }
+ready 1; kill -USR1 \$pid
+ready 2; kill -TERM \$pid
+wait \$pid; echo \$? > "$SANDBOX/status.rc"
+SH
+    xvfb_run 320x240x24 bash "$SANDBOX/status.sh" > /dev/null 2>&1
+}
+
+@test "--status-fd: ready with the window and its geometry, audio, reload, ready again, exit, as JSON lines" {
+    [ "$DISPLAY_MODE" = xvfb ] || skip "needs its own Xvfb display, without a window manager"
+    status_run
+    [ "$(cat "$SANDBOX/status.rc")" = 0 ] || { cat "$SANDBOX/glava.log"; return 1; }
+    run python3 -I - "$SANDBOX/status.jsonl" "$SANDBOX/audio.fifo" <<'PY'
+import json, sys
+events = [json.loads(line) for line in open(sys.argv[1])]   # every line is one JSON object
+names = [e["event"] for e in events]
+ready = [e for e in events if e["event"] == "ready"]
+assert len(ready) == 2, names
+for r in ready:
+    assert r["window"].startswith("0x") and int(r["window"], 16) > 0, r
+    assert (r["x"], r["y"], r["width"], r["height"]) == (10, 20, 200, 150), r
+assert {"event": "audio", "state": "opened", "backend": "fifo", "source": sys.argv[2]} in events, events
+assert names.index("reload") < names.index("ready", names.index("ready") + 1), names
+assert events[-1] == {"event": "exit", "status": 0}, events[-1]
+PY
+    [ "$status" -eq 0 ] || { echo "$output"; cat "$SANDBOX/status.jsonl"; return 1; }
+}
+
+@test "--status-fd: errors with their file and line (a stage, an included file's #request), then exit 2" {
+    "$GLAVA" --copy-config >/dev/null
+    mkdir -p "$USERDIR/broken" "$USERDIR/inc"
+    printf 'out vec4 fragColor;\nvoid main() {\n    fragColor = vec4(1.0) + nosuch;\n}\n' > "$USERDIR/broken/1.frag"
+    printf '#include "bad.glsl"\nout vec4 fragColor;\nvoid main() { fragColor = vec4(1.0); }\n' > "$USERDIR/inc/1.frag"
+    printf '\n#request nosuchrequest 1\n' > "$USERDIR/inc/bad.glsl"
+    run xvfb "" timeout 20 "$GLAVA" "${AUDIO[@]}" --check -m broken --status-fd=7 7> "$SANDBOX/shader.jsonl"
+    [ "$status" -eq 2 ] || { echo "status $status: $output"; return 1; }
+    run xvfb "" timeout 20 "$GLAVA" "${AUDIO[@]}" --check -m inc --status-fd=7 7> "$SANDBOX/config.jsonl"
+    [ "$status" -eq 2 ] || { echo "status $status: $output"; return 1; }
+    run xvfb "" timeout 20 "$GLAVA" "${AUDIO[@]}" -r 'setbufsize 3' --status-fd=7 7> "$SANDBOX/request.jsonl"
+    [ "$status" -eq 2 ] || { echo "status $status: $output"; return 1; }
+    run python3 -I - "$SANDBOX" "$(cd "$USERDIR" && pwd -P)" <<'PY'
+import json, os, sys
+def events(name):
+    return [json.loads(line) for line in open(os.path.join(sys.argv[1], name))]
+user = sys.argv[2]
+shader = events("shader.jsonl")
+errors = [e for e in shader if e["event"] == "error"]
+assert errors and all(e["kind"] == "shader" and e["line"] == 3 for e in errors), shader
+assert all(os.path.realpath(e["file"]) == os.path.join(user, "broken/1.frag") for e in errors), shader
+assert any("nosuch" in e["message"] for e in errors), shader
+assert shader[-1] == {"event": "exit", "status": 2}, shader
+config = events("config.jsonl")
+assert config[0]["kind"] == "config" and config[0]["line"] == 2, config
+assert os.path.realpath(config[0]["file"]) == os.path.join(user, "inc/bad.glsl"), config
+assert config[0]["message"] == "unknown request type 'nosuchrequest'", config
+assert config[-1] == {"event": "exit", "status": 2}, config
+request = events("request.jsonl")
+assert request[0]["kind"] == "config" and request[0]["message"].startswith("Invalid buffer size: 3"), request
+assert request[-1] == {"event": "exit", "status": 2}, request
+PY
+    [ "$status" -eq 0 ] || { echo "$output"; return 1; }
+}
+
+@test "--status-fd: a reader that goes away stops the events, not glava" {
+    [ "$DISPLAY_MODE" = xvfb ] || skip "needs its own Xvfb display, without a window manager"
+    mkfifo "$SANDBOX/status.pipe"
+    cat > "$SANDBOX/epipe.sh" <<SH
+head -n 1 < "$SANDBOX/status.pipe" > "$SANDBOX/first" &
+GLAVA_WM_WAIT=0 "$GLAVA" -a fifo -s "$SANDBOX/audio.fifo" -r 'setgeometry 0 0 200 150' -r 'setprintframes true' \
+    --status-fd=7 7> "$SANDBOX/status.pipe" 2> "$SANDBOX/glava.log" &
+pid=\$!
+for _ in \$(seq 100); do [ -s "$SANDBOX/first" ] && break; sleep 0.1; done
+sleep 0.5; kill -USR1 \$pid  # its reload event goes to a pipe with no reader
+sleep 3; kill -0 \$pid && echo alive > "$SANDBOX/alive"
+kill -TERM \$pid; wait \$pid; echo \$? > "$SANDBOX/status.rc"
+SH
+    xvfb_run 320x240x24 bash "$SANDBOX/epipe.sh" > /dev/null 2>&1
+    [ -s "$SANDBOX/first" ] && [ -f "$SANDBOX/alive" ] || { cat "$SANDBOX/glava.log"; return 1; }
+    [ "$(cat "$SANDBOX/status.rc")" = 0 ] || { echo "exit $(cat "$SANDBOX/status.rc")"; cat "$SANDBOX/glava.log"; return 1; }
+    grep -q "reloading" "$SANDBOX/glava.log" || { echo "no reload:"; cat "$SANDBOX/glava.log"; return 1; }
+}

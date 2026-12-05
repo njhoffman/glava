@@ -11,7 +11,8 @@ typedef unsigned long int Window;
 
 void xwin_assign_icon_bmp(struct gl_wcb* wcb, void* impl, const char* path);
 bool xwin_should_render(struct gl_wcb* wcb, void* impl);
-unsigned long xwin_viewable_id(struct gl_wcb* wcb, void* impl);
+/* The window's id once it is viewable (0 before), with its position on the root window and its size */
+unsigned long xwin_viewable_geometry(struct gl_wcb* wcb, void* impl, int* x, int* y, int* w, int* h);
 void xwin_wait_for_wm(void);
 /* true once glava_terminate was called before the renderer existed (glava.c); the WM wait stops */
 bool glava_terminate_pending(void);

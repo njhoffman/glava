@@ -115,7 +115,7 @@ libglava = shared_library(
   sources: files(
     'glava/bench.c', 'glava/cli_info.c', 'glava/fifo.c', 'glava/glad.c', 'glava/glava.c',
     'glava/glfw_wcb.c', 'glava/glsl_ext.c', 'glava/glsl_version.c', 'glava/glx_wcb.c',
-    'glava/pulse_input.c', 'glava/render.c', 'glava/xwin.c') + [completions_h],
+    'glava/pulse_input.c', 'glava/render.c', 'glava/status.c', 'glava/xwin.c') + [completions_h],
   dependencies: glava_dependencies,
   install:      true,
   install_dir:  glava_libdir,
@@ -197,7 +197,7 @@ endif
 
 # FIFO audio backend tests (C, no window); also run by tests/units.bats for `just test`
 fifo_test = executable('fifo_test',
-  sources:      ['tests/fifo_test.c', 'glava/fifo.c'],
+  sources:      ['tests/fifo_test.c', 'glava/fifo.c', 'glava/status.c'],
   include_directories: include_directories('glava'),
   dependencies: dependency('threads'),
   install:      false)
@@ -210,6 +210,14 @@ glsl_version_test = executable('glsl_version_test',
   include_directories: include_directories('glava'),
   install:      false)
 test('glsl_version', glsl_version_test, protocol: 'tap')
+
+# --status-fd's JSON lines (C, no GL)
+status_test = executable('status_test',
+  sources:      ['tests/status_test.c', 'glava/status.c'],
+  include_directories: include_directories('glava'),
+  dependencies: dependency('threads'),
+  install:      false)
+test('status', status_test, protocol: 'tap')
 
 # CLI, completion and man page tests (bats); `meson test -C BUILD`
 bats = find_program('bats', required: false)

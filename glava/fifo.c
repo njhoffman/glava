@@ -12,6 +12,7 @@
 
 #include "fifo.h"
 #include "glava.h"
+#include "status.h"
 
 /* Implementation struct storage */
 
@@ -46,13 +47,16 @@ static int open_fifo(const char* path, bool* reported) {
             if (*reported)
                 fprintf(stderr, "FIFO audio source \"%s\" opened\n", path);
             *reported = false;
+            status_event("audio", "sss", "state", "opened", "backend", "fifo", "source", path);
             return fd;
         }
         close(fd);
         why = "not a FIFO";
     } else why = strerror(errno);
-    if (!*reported)
+    if (!*reported) {
         fprintf(stderr, "waiting for FIFO audio source \"%s\": %s\n", path, why);
+        status_event("audio", "ssss", "state", "waiting", "backend", "fifo", "source", path, "reason", why);
+    }
     *reported = true;
     return -1;
 }

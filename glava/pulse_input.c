@@ -9,6 +9,7 @@
 #include <pulse/pulseaudio.h>
 
 #include "fifo.h"
+#include "status.h"
 
 static pa_mainloop* m_pulseaudio_mainloop;
 static bool source_named = false; /* setsource named the source: pin it; auto follows the default sink */
@@ -270,6 +271,7 @@ static void* entry(void* data) {
                 if (reported)
                     fprintf(stderr, "PulseAudio source \"%s\" opened\n", audio->source);
                 reported = false;
+                status_event("audio", "sss", "state", "opened", "backend", "pulseaudio", "source", audio->source);
             } else if (st == PA_STREAM_FAILED || st == PA_STREAM_TERMINATED) {
                 why = st == PA_STREAM_FAILED ? pa_strerror(pa_context_errno(c.ctx))
                                              : "the source went away";
@@ -298,6 +300,8 @@ static void* entry(void* data) {
             if (!reported && why) {
                 fprintf(stderr, "waiting for PulseAudio source \"%s\": %s\n",
                         audio->source ? audio->source : "default", why);
+                status_event("audio", "ssss", "state", "waiting", "backend", "pulseaudio", "source", audio->source,
+                             "reason", why);
                 reported = true;
             }
             silent_for += (double) tick.tv_nsec / 1e9;

@@ -119,6 +119,7 @@ static const struct cli_option cli_options[] = {
     { '\0', "strict",      NULL,           false, "with --check, fail on an unused --define" },
     { '\0', "print-window", NULL,          false, "print the X window id once it is mapped" },
     { '\0', "config-dir",  "DIR",          false, "user configuration directory (see FILES)" },
+    { '\0', "status-fd",   "FD",           false, "events as JSON lines on descriptor FD" },
 };
 
 /* Colors match the other njhoffman CLIs (argparse-style help) */

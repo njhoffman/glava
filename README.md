@@ -95,6 +95,8 @@ Note that some WMs listed without issues have specific overrides when using the 
 - `volume-amplify.sh | glava -m bars --pipe=amplify:float`: the same bar height at any volume
 - `presets.sh NAME`: switch every running GLava to another configuration directory and reload it
 
+A program that starts GLava can follow it with `--status-fd=N`: JSON lines on a descriptor it opened, saying when the window is up (its id and geometry), each shader or configuration error with its file and line, the audio source's state, and the exit status (see `man glava`).
+
 Several drivers can share one GLava: `{ examples/pywal-colors.sh & examples/volume-amplify.sh & wait; } | glava --pipe=fg --pipe=bg --pipe=amplify:float`.
 
 ## Starting GLava with the session

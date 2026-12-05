@@ -91,3 +91,4 @@ complete -c glava -l check            -d 'compile the shaders offscreen; exit 2 
 complete -c glava -l strict           -d 'with --check, fail on an unused --define'
 complete -c glava -l print-window     -d 'print the X window id once it is mapped'
 complete -c glava -l config-dir       -x -a '(__fish_complete_directories)' -d 'user configuration directory'
+complete -c glava -l status-fd        -x -d 'events as JSON lines on descriptor FD'

@@ -329,6 +329,52 @@ is done by then, so a caller can restack or embed the window without
 searching for its title. To leave the stacking to the caller entirely, use
 .BR "setxwintype \(dq!\(dq" ,
 an unmanaged window that GLava neither raises nor lowers.
+.TP
+.BI \-\-status\-fd= fd
+Write events to file descriptor
+.IR fd ,
+opened by the caller (\fB7>file\fP, or a pipe), one JSON object per line,
+for programs that run GLava; standard output and standard error do not change.
+Each object has an
+.B event
+key:
+.RS
+.TP
+.B ready
+the window is mapped (as for
+.BR \-\-print\-window ),
+with
+.BR window " (" \(dq0x\fIhex\fP\(dq "), " x ", " y " (on the root window), " width " and " height ;
+again after a reload.
+.TP
+.B error
+.BR kind " (" shader " or " config "), " file ", " line
+(when known: a shader error names the stage or included file, a request error its
+.B #request
+line) and
+.BR message ;
+a compile error with several lines sends one event for each.
+.TP
+.B audio
+.BR state " (" opened " or " waiting "), " backend ", " source
+(null for the default PulseAudio source), and for
+.B waiting
+its
+.BR reason .
+.TP
+.B reload
+a
+.B SIGUSR1
+reload began.
+.TP
+.B exit
+GLava is exiting, with its exit
+.BR status .
+.RE
+.IP
+If the reader goes away, the events stop and GLava keeps running. An
+.I fd
+that is not open is an error (exit 2).
 .SH REQUESTS
 Requests configure
 .B glava

@@ -18,6 +18,7 @@
 #include "glava.h"
 #include "render.h"
 #include "glsl_ext.h"
+#include "status.h"
 
 #define LINE_START 0
 #define GLSL 1
@@ -73,12 +74,14 @@ static void se_append(struct sbuf* sbuf, size_t elen, const char* fmt, ...) {
 #define parse_error(line, f, fmt, ...)                                  \
     do {                                                                \
         fprintf(stderr, "[%s:%d] " fmt "\n", f, (int) line, __VA_ARGS__); \
+        status_error("config", ext->path ? ext->path : f, (int) line, fmt, __VA_ARGS__); \
         glava_config_abort();                                           \
     } while (0)
 
 #define parse_error_s(line, f, s)                           \
     do {                                                    \
         fprintf(stderr, "[%s:%d] " s "\n", f, (int) line);  \
+        status_error("config", ext->path ? ext->path : f, (int) line, "%s", s); \
         glava_config_abort();                               \
     } while (0)
 
@@ -244,6 +247,7 @@ static struct schar directive(struct glsl_ext* ext, char** args,
                 .cd          = cd,
                 .cfd         = ext->cfd,
                 .dd          = ext->dd,
+                .path        = path,
                 .handlers    = ext->handlers,
                 .binds       = ext->binds,
                 .ss_lookup   = ext->ss_lookup,
@@ -345,7 +349,10 @@ static struct schar directive(struct glsl_ext* ext, char** args,
                             }
                         }
 
+                        /* a request's own errors name its line */
+                        status_set_request(ext->path ? ext->path : f, (int) line);
                         handler->handler(request, processed_args);
+                        status_set_request(NULL, 0);
                     
                         for (i = 0; (c = handler->fmt[i]) != '\0'; ++i)
                             if (c != 's')
@@ -465,6 +472,8 @@ static char* apply_defines(const char* src, size_t len, struct glsl_define* defi
     return out.buf;
 }
 
+const char* ss_path(const char* entry) { return entry + strlen(entry) + 1; }
+
 void ext_process(struct glsl_ext* ext, const char* f) {
     
     ext->destruct    = malloc(1);
@@ -479,7 +488,13 @@ void ext_process(struct glsl_ext* ext, const char* f) {
 
     ext->ss_lookup = realloc(ext->ss_lookup, sizeof(ext->ss_lookup[0]) * ++(*ext->ss_len));
     int ss_cur = *ext->ss_len - 1;
-    ext->ss_lookup[ss_cur] = strdup(f);
+    /* the name, then the file: one allocation, so the entry still reads as the name */
+    const char* fpath = ext->path ? ext->path : f;
+    size_t f_len = strlen(f), p_len = strlen(fpath);
+    char* entry = malloc(f_len + p_len + 2);
+    memcpy(entry, f, f_len + 1);
+    memcpy(entry + f_len + 1, fpath, p_len + 1);
+    ext->ss_lookup[ss_cur] = entry;
     
     struct sbuf sbuf = {
         .buf   = malloc(256),

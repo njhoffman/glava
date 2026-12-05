@@ -21,6 +21,7 @@
 #include "render.h"
 #include "xwin.h"
 #include "glsl_ext.h"
+#include "status.h"
 #include "glsl_version.h"
 
 typeof(bind_types) bind_types = {
@@ -243,6 +244,38 @@ bool rd_get_test_mode(struct glava_renderer* r) {
 }
 
 /* load shader file */
+/* The location at the start of a line of a GLSL compiler's log: Mesa writes `0:12(5): error: ...`, NVIDIA
+   `0(12) : error C1008: ...` (source string, line). Sets `*src` and `*ln` (-1 and 0 when there is none) and returns
+   where the message starts, past the location. */
+static size_t glsl_log_location(const char* s, size_t n, int* src, int* ln) {
+    size_t i = 0, start;
+    *src = -1;
+    *ln  = 0;
+    #define digits(v) for (v = 0, start = i; i < n && s[i] >= '0' && s[i] <= '9'; ++i) v = v * 10 + (s[i] - '0')
+    int a, b, c;
+    digits(a);
+    if (i == start) return 0;
+    if (i < n && s[i] == ':') {        /* Mesa: src:line(col): */
+        ++i;
+        digits(b);
+        if (i == start) return 0;
+        if (i < n && s[i] == '(') { ++i; digits(c); if (i < n && s[i] == ')') ++i; }
+    } else if (i < n && s[i] == '(') { /* NVIDIA: src(line) : */
+        ++i;
+        digits(b);
+        if (i == start || i >= n || s[i] != ')') return 0;
+        ++i;
+    } else return 0;
+    #undef digits
+    (void) c;
+    while (i < n && s[i] == ' ') ++i;
+    if (i < n && s[i] == ':') ++i;
+    while (i < n && s[i] == ' ') ++i;
+    *src = a;
+    *ln  = b;
+    return i;
+}
+
 static GLuint shaderload(const char*             rpath,
                          GLenum                  type,
                          const char*             shader,
@@ -346,7 +379,8 @@ static GLuint shaderload(const char*             rpath,
         .binds      = gl->binds,
         .efuncs     = efuncs,
         .defines    = gl->defines,
-        .pinned     = (const char* const*) gl->pinned
+        .pinned     = (const char* const*) gl->pinned,
+        .path       = raw ? NULL : path
     };
 
     /* If this is raw input, skip processing */
@@ -445,6 +479,15 @@ static GLuint shaderload(const char*             rpath,
                         if (ext.ss_lookup && sscanf(ebuf + ln_start, fmt, &ret) > 0) {
                             fprintf(stderr, "\"%s\":", ext.ss_lookup[ret]);
                         }
+                        if (status_enabled() && i > ln_start) { /* the line as an error event */
+                            int src, eln;
+                            size_t len = (size_t) (i - ln_start) + (ebuf[i] != '\n');
+                            size_t m = glsl_log_location(ebuf + ln_start, len, &src, &eln);
+                            const char* file = path;
+                            if (src >= 0 && ext.ss_lookup && ext.ss_len && (size_t) src < *ext.ss_len)
+                                file = ss_path(ext.ss_lookup[src]);
+                            status_error("shader", file, eln, "%.*s", (int) (len - m), ebuf + ln_start + m);
+                        }
                         sz -= col_start - ln_start;
                         if (sz > 0)
                             fwrite(ebuf + col_start, sizeof(GLchar), sz, stderr);
@@ -518,9 +561,11 @@ static GLuint shaderlink_f(const char* name, GLuint* arr) {
             glGetProgramInfoLog(p, ilen, NULL, buf);
             fprintf(stderr, "Shader linking failed for '%s':\n", name);
             fwrite(buf, sizeof(GLchar), ilen - 1, stderr);
+            status_error("shader", name, 0, "linking failed: %.*s", (int) ilen - 1, buf);
             return 0;
         } else {
             fprintf(stderr, "Shader linking failed for '%s', but no info was available\n", name);
+            status_error("shader", name, 0, "linking failed");
             return 0;
         }
     }
@@ -1086,7 +1131,7 @@ struct glava_renderer* rd_new(const char**    paths,        const char* entry,
     };
 
     if (!gl->wcb) {
-        fprintf(stderr, "Invalid window creation backend selected: '%s'\n", backend);
+        status_config_error("Invalid window creation backend selected: '%s'", backend);
         glava_config_abort();
     }
     
@@ -1133,7 +1178,7 @@ struct glava_renderer* rd_new(const char**    paths,        const char* entry,
                       gl->copy_desktop = false;
 
                   if (!gl->copy_desktop && !native_opacity && strcmp("none", (char*) args[0])) {
-                      fprintf(stderr, "Invalid opacity option: '%s'\n", (char*) args[0]);
+                      status_config_error("Invalid opacity option: '%s'", (char*) args[0]);
                       glava_config_abort();
                   }
               })
@@ -1146,7 +1191,7 @@ struct glava_renderer* rd_new(const char**    paths,        const char* entry,
                   int c;
                   for (c = 0; c < 4 && strcmp(names[c], (char*) args[0]); ++c);
                   if (c == 4) {
-                      fprintf(stderr, "Invalid channel: '%s' (left, right, mono or both)\n", (char*) args[0]);
+                      status_config_error("Invalid channel: '%s' (left, right, mono or both)", (char*) args[0]);
                       glava_config_abort();
                   }
                   r->channel_request = c;
@@ -1170,7 +1215,7 @@ struct glava_renderer* rd_new(const char**    paths,        const char* entry,
                       &gl->clear_color.a
                   };
                   if (!ext_parse_color((char*) args[0], 2, results)) {
-                      fprintf(stderr, "Invalid value for `setbg` request: '%s'\n", (char*) args[0]);
+                      status_config_error("Invalid value for `setbg` request: '%s'", (char*) args[0]);
                       glava_config_abort();
                   }
               })
@@ -1185,7 +1230,7 @@ struct glava_renderer* rd_new(const char**    paths,        const char* entry,
                       &gl->test_eval_color.a
                   };
                   if (!ext_parse_color((char*) args[0], 2, results)) {
-                      fprintf(stderr, "Invalid value for `setbg` request: '%s'\n", (char*) args[0]);
+                      status_config_error("Invalid value for `setbg` request: '%s'", (char*) args[0]);
                       glava_config_abort();
                   }
               })
@@ -1217,7 +1262,7 @@ struct glava_renderer* rd_new(const char**    paths,        const char* entry,
                   if (current)
                       current->nativeonly = *(bool*) args[0];
                   else {
-                      fprintf(stderr, "`nativeonly` request needs module context\n");
+                      status_config_error("`nativeonly` request needs module context");
                       glava_config_abort();
                   }
               })
@@ -1271,7 +1316,7 @@ struct glava_renderer* rd_new(const char**    paths,        const char* entry,
           .handler = RHANDLER(name, args, {
                   int h = *(int*) args[0];
                   if (h < 0) {
-                      fprintf(stderr, "Invalid reference height: %d (0 turns scaling off)\n", h);
+                      status_config_error("Invalid reference height: %d (0 turns scaling off)", h);
                       glava_config_abort();
                   }
                   gl->ref_height = h; })                                                    },
@@ -1291,7 +1336,7 @@ struct glava_renderer* rd_new(const char**    paths,        const char* entry,
           .handler = RHANDLER(name, args, {
                   int v = *(int*) args[0];
                   if (v < 16 || v > (1 << 20)) {
-                      fprintf(stderr, "Invalid buffer size: %d (16 to %d samples)\n", v, 1 << 20);
+                      status_config_error("Invalid buffer size: %d (16 to %d samples)", v, 1 << 20);
                       glava_config_abort();
                   }
                   r->bufsize_request = (size_t) v; })                                       },
@@ -1299,7 +1344,7 @@ struct glava_renderer* rd_new(const char**    paths,        const char* entry,
           .handler = RHANDLER(name, args, {
                   int v = *(int*) args[0];
                   if (v < 1) {
-                      fprintf(stderr, "Invalid buffer scale: %d (1 or more)\n", v);
+                      status_config_error("Invalid buffer scale: %d (1 or more)", v);
                       glava_config_abort();
                   }
                   gl->bufscale = (size_t) v; })                                             },
@@ -1307,7 +1352,7 @@ struct glava_renderer* rd_new(const char**    paths,        const char* entry,
           .handler = RHANDLER(name, args, {
                   int v = *(int*) args[0];
                   if (v < 1000 || v > 384000) {
-                      fprintf(stderr, "Invalid sample rate: %d (1000 to 384000 Hz)\n", v);
+                      status_config_error("Invalid sample rate: %d (1000 to 384000 Hz)", v);
                       glava_config_abort();
                   }
                   r->rate_request = (size_t) v; })                                          },
@@ -1315,7 +1360,7 @@ struct glava_renderer* rd_new(const char**    paths,        const char* entry,
           .handler = RHANDLER(name, args, {
                   int ms = *(int*) args[0];
                   if (ms < 0 || ms > 2000) {
-                      fprintf(stderr, "Invalid latency: %d ms (0 to 2000)\n", ms);
+                      status_config_error("Invalid latency: %d ms (0 to 2000)", ms);
                       glava_config_abort();
                   }
                   r->latency_request = ms; })                                              },
@@ -1325,7 +1370,7 @@ struct glava_renderer* rd_new(const char**    paths,        const char* entry,
                      reads floats, sizing its frames from the same count) */
                   int v = *(int*) args[0];
                   if (v < 4 || v % 4 != 0) {
-                      fprintf(stderr, "Invalid sample size: %d (a positive multiple of 4)\n", v);
+                      status_config_error("Invalid sample size: %d (a positive multiple of 4)", v);
                       glava_config_abort();
                   }
                   r->samplesize_request = (size_t) v; })                                    },
@@ -1336,7 +1381,7 @@ struct glava_renderer* rd_new(const char**    paths,        const char* entry,
                   int v = *(int*) args[0];
                   /* each frame is a sampler in the averaging pass: GL 3.3 guarantees 16 per fragment shader */
                   if (v < 1 || v > 16) {
-                      fprintf(stderr, "Invalid averaging frames: %d (1 to 16)\n", v);
+                      status_config_error("Invalid averaging frames: %d (1 to 16)", v);
                       glava_config_abort();
                   }
                   if (!loading_smooth_pass) gl->avg_frames = (size_t) v; })                 },
@@ -1360,7 +1405,7 @@ struct glava_renderer* rd_new(const char**    paths,        const char* entry,
                   float v = *(float*) args[0];
                   /* the transform smooths sz / ratio values in place: below 1 it would run past the buffer */
                   if (!(v >= 1.0F) || isinf(v)) {
-                      fprintf(stderr, "Invalid smooth ratio: %g (1 or more)\n", (double) v);
+                      status_config_error("Invalid smooth ratio: %g (1 or more)", (double) v);
                       glava_config_abort();
                   }
                   if (!loading_smooth_pass) gl->smooth_ratio = v; })                       },
@@ -1377,15 +1422,15 @@ struct glava_renderer* rd_new(const char**    paths,        const char* entry,
           .handler = RHANDLER(name, args, {
                   float v = *(float*) args[0];
                   if (!(v > 0.0F)) {
-                      fprintf(stderr, "Invalid time cycle: %g (seconds, more than 0)\n", (double) v);
+                      status_config_error("Invalid time cycle: %g (seconds, more than 0)", (double) v);
                       glava_config_abort();
                   }
                   gl->timecycle = v; })                                                    },
         { .name = "transform", .fmt = "ss",
           .handler = RHANDLER(name, args, {
                   if (!current) {
-                      fprintf(stderr, "Cannot transform '%s' outside of a context"
-                              " (load a module first!)\n", (const char*) args[0]);
+                      status_config_error("Cannot transform '%s' outside of a context"
+                              " (load a module first!)", (const char*) args[0]);
                       glava_config_abort();
                   }
                   size_t t;
@@ -1397,8 +1442,8 @@ struct glava_renderer* rd_new(const char**    paths,        const char* entry,
                       }
                   }
                   if (!bind) {
-                      fprintf(stderr, "Cannot add transformation to uniform '%s':"
-                              " uniform does not exist! (%d present in this unit)\n",
+                      status_config_error("Cannot add transformation to uniform '%s':"
+                              " uniform does not exist! (%d present in this unit)",
                               (const char*) args[0], (int) current->binds_sz);
                       glava_config_abort();
                   }
@@ -1410,13 +1455,13 @@ struct glava_renderer* rd_new(const char**    paths,        const char* entry,
                       }
                   }
                   if (!tran) {
-                      fprintf(stderr, "Cannot add transformation '%s' to uniform '%s':"
-                              " transform function does not exist!\n",
+                      status_config_error("Cannot add transformation '%s' to uniform '%s':"
+                              " transform function does not exist!",
                               (const char*) args[1], (const char*) args[0]);
                       glava_config_abort();
                   }
                   if (tran->type != bind->type) {
-                      fprintf(stderr, "Cannot apply '%s' to uniform '%s': mismatching types\n",
+                      status_config_error("Cannot apply '%s' to uniform '%s': mismatching types",
                               (const char*) args[1], (const char*) args[0]);
                       glava_config_abort();
                   }
@@ -1458,13 +1503,13 @@ struct glava_renderer* rd_new(const char**    paths,        const char* entry,
         { .name = "uniform", .fmt = "ss",
           .handler = RHANDLER(name, args, {
                   if (!current) {
-                      fprintf(stderr, "Cannot bind uniform '%s' outside of a context"
-                              " (load a module first!)\n", (const char*) args[0]);
+                      status_config_error("Cannot bind uniform '%s' outside of a context"
+                              " (load a module first!)", (const char*) args[0]);
                       glava_config_abort();
                   }
                   struct gl_bind_src* src = lookup_bind_src((const char*) args[0]);
                   if (!src) {
-                      fprintf(stderr, "Cannot bind uniform '%s': bind type does not exist!\n",
+                      status_config_error("Cannot bind uniform '%s': bind type does not exist!",
                               (const char*) args[0]);
                       glava_config_abort();
                   }
@@ -1514,14 +1559,14 @@ struct glava_renderer* rd_new(const char**    paths,        const char* entry,
             if (errno != ENOENT  &&
                 errno != ENOTDIR &&
                 errno != ELOOP     ) {
-                fprintf(stderr, "Failed to load entry '%s': %s\n", se_buf, strerror(errno));
+                status_config_error("Failed to load entry '%s': %s", se_buf, strerror(errno));
                 glava_config_abort();
             } else continue;
         }
         size_t map_len;
         const char* map = ext_map_file(fd, &map_len);
         if (!map) {
-            fprintf(stderr, "Failed to load entry '%s': %s\n", se_buf, strerror(errno));
+            status_config_error("Failed to load entry '%s': %s", se_buf, strerror(errno));
             glava_config_abort();
         }
 
@@ -1546,8 +1591,8 @@ struct glava_renderer* rd_new(const char**    paths,        const char* entry,
                     if (errno != ENOENT  &&
                         errno != ENOTDIR &&
                         errno != ELOOP) {
-                        fprintf(stderr, "Failed to load desktop environment specific presets "
-                                "at '%s': %s\n", se_buf, strerror(errno));
+                        status_config_error("Failed to load desktop environment specific presets "
+                                "at '%s': %s", se_buf, strerror(errno));
                         glava_config_abort();
                     } else {
                         if (verbose)
@@ -1561,7 +1606,7 @@ struct glava_renderer* rd_new(const char**    paths,        const char* entry,
                             fd = open(se_buf, O_RDONLY);
                         }
                         if (fd == -1) {
-                            fprintf(stderr, "Failed to load default presets at '%s': %s\n",
+                            status_config_error("Failed to load default presets at '%s': %s",
                                     se_buf, strerror(errno));
                             glava_config_abort();
                         }
@@ -1569,7 +1614,7 @@ struct glava_renderer* rd_new(const char**    paths,        const char* entry,
                 }
                 map = ext_map_file(fd, &map_len);
                 if (!map) {
-                    fprintf(stderr, "Failed to load presets at '%s': %s\n", se_buf, strerror(errno));
+                    status_config_error("Failed to load presets at '%s': %s", se_buf, strerror(errno));
                     glava_config_abort();
                 }
 
@@ -1596,7 +1641,8 @@ struct glava_renderer* rd_new(const char**    paths,        const char* entry,
         fprintf(stderr, "No entry file '%s' in any shader directory:", entry);
         for (const char** i = paths; *i != NULL; ++i)
             fprintf(stderr, "%s %s", i == paths ? "" : ",", *i);
-        fprintf(stderr, "\n");
+        fputc('\n', stderr);
+        status_error("config", NULL, 0, "No entry file '%s' in any shader directory", entry);
         glava_config_abort();
     }
 
@@ -1691,7 +1737,7 @@ struct glava_renderer* rd_new(const char**    paths,        const char* entry,
     {
         DIR* mdir = opendir(shaders);
         if (mdir == NULL) {
-            fprintf(stderr, "Error: no module '%s' (no directory '%s'); `glava --list=modules` lists the modules\n",
+            status_config_error("Error: no module '%s' (no directory '%s'); `glava --list=modules` lists the modules",
                     module, shaders);
             glava_config_abort();
         }
@@ -1711,7 +1757,7 @@ struct glava_renderer* rd_new(const char**    paths,        const char* entry,
         char buf[32];
         DIR* dir = opendir(shaders);
         if (dir == NULL) {
-            fprintf(stderr, "could not open module directory '%s': %s\n", shaders, strerror(errno));
+            status_config_error("could not open module directory '%s': %s", shaders, strerror(errno));
             glava_config_abort();
         } else {
             closedir(dir);
@@ -1737,8 +1783,8 @@ struct glava_renderer* rd_new(const char**    paths,        const char* entry,
             } while (found);
 
             if (count == 0) {
-                fprintf(stderr, "Error: module directory '%s' has no 1." SHADER_EXT_FRAG
-                        " (its stages are 1." SHADER_EXT_FRAG ", 2." SHADER_EXT_FRAG ", ...)\n", shaders);
+                status_config_error("Error: module directory '%s' has no 1." SHADER_EXT_FRAG
+                        " (its stages are 1." SHADER_EXT_FRAG ", 2." SHADER_EXT_FRAG ", ...)", shaders);
                 glava_config_abort();
             }
             /* stages count up from 1 without a gap: one past it is never loaded */
@@ -1934,12 +1980,12 @@ struct glava_renderer* rd_new(const char**    paths,        const char* entry,
     
     /* One read (samplesize / 4 frames) must fit in the buffer; the audio backends shift it in */
     if (r->samplesize_request / 4 > r->bufsize_request) {
-        fprintf(stderr, "Invalid sample size: %zu bytes is %zu frames, more than setbufsize (%zu)\n",
+        status_config_error("Invalid sample size: %zu bytes is %zu frames, more than setbufsize (%zu)",
                 r->samplesize_request, r->samplesize_request / 4, r->bufsize_request);
         glava_config_abort();
     }
     if (gl->bufscale > r->bufsize_request) {
-        fprintf(stderr, "Invalid buffer scale: %zu is more than setbufsize (%zu)\n",
+        status_config_error("Invalid buffer scale: %zu is more than setbufsize (%zu)",
                 gl->bufscale, r->bufsize_request);
         glava_config_abort();
     }

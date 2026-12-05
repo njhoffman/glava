@@ -445,3 +445,16 @@ PY
     grep -qx '#request setprintframes false' "$SRCDIR/shaders/glava/rc.glsl"
     grep -q '\.print_fps *= false,' "$SRCDIR/glava/render.c"
 }
+
+@test "--status-fd needs an open descriptor number: anything else is an error (exit 2)" {
+    local arg
+    for arg in 99 -1 x 7x ''; do
+        run "$GLAVA" --status-fd="$arg" --check
+        [ "$status" -eq 2 ] && [[ $output == *"--status-fd=$arg: not an open file descriptor"* ]] \
+            || { echo "--status-fd=$arg: $status: $output"; return 1; }
+    done
+    # an open one is taken: --help still prints and exits 0, and the exit event comes on the descriptor
+    run "$GLAVA" --status-fd=7 -h 7> "$SANDBOX/status.jsonl"
+    [ "$status" -eq 0 ] || { echo "$status: $output"; return 1; }
+    [ "$(cat "$SANDBOX/status.jsonl")" = '{"event":"exit","status":0}' ] || { cat "$SANDBOX/status.jsonl"; return 1; }
+}

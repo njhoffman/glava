@@ -123,6 +123,7 @@ _glava() {
     '--strict[with --check, fail on an unused --define]' \
     '--print-window[print the X window id once it is mapped]' \
     '--config-dir=[user configuration directory]:directory:_files -/' \
+    '--status-fd=[events as JSON lines on descriptor FD]:file descriptor:' \
     && return 0
   case $state in
     stdin_type)

@@ -64,6 +64,8 @@ hosts only once its tag is pushed. Running it here replaces the `just release` l
 
 - `glava/cli_info.c`: help text, `--list=KIND`, `--completion=SHELL`. Its `cli_requests[]` must match the
   `handlers[]` table in `render.c`, and `cli_options[]` the getopt table in `glava.c` (tests fail otherwise).
+- `glava/status.c`: `--status-fd` events (JSON lines). New user-visible errors go through `status_config_error`
+  or `status_error` so callers get them too; `tests/status_test.c` covers the line format.
 - `completions/`: the zsh/bash/fish scripts; `tools/embed_completions.py` compiles them into the binary.
 - `docs/glava.1`: man page; its `.TH` version must match the newest CHANGELOG release (tested).
 

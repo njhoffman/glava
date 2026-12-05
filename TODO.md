@@ -673,10 +673,11 @@ wallpaper and the windows, colors changed live from a menu). Checked against thi
     preprocess and compile every shader of the module with the given requests and defines on an offscreen context, print
     each error with its file and line, and exit 0 or 1. Pairs with the machine-readable errors below.
     1.13.0: `--check` (offscreen window, no WM wait, no audio); every failing stage is reported, then the count.
-- [ ] **Errors and state as machine-readable lines.** (p3) [feature] (added 2026-12-04) callers scrape stderr
+- [x] **Errors and state as machine-readable lines.** (p3) [feature] (added 2026-12-04) (done 2026-12-05 07:35) callers scrape stderr
     `--log-format=json` (or a `GLAVA_STATUS_FD`): one JSON object per event: `ready` (window id, geometry, once mapped
     and stacked), `error` (kind, file, line, message), `audio` (source opened, lost), `exit`. backdrop keeps the last
     20 output lines for its log and guesses from exit codes.
+    1.22.0: --status-fd=N (decided 2026-12-05 over --log-format=json): JSON lines ready (window, x, y, width, height; again after a reload), error (kind shader/config, file, line, message: stage and include files by full path, a #request's line), audio (opened/waiting, backend, source, reason), reload, exit (status). A gone reader stops the events, not glava. glava/status.c, tests/status_test.c.
 - [x] **Say when the window is up, and its id.** (p2) [feature] (done 2026-12-04 21:56) callers find the window by title and race GLava's own restack
     backdrop sets a unique title, searches for it with xdotool (`WINDOW_ATTEMPTS` x 100 ms), then waits `SETTLE_MS`
     because GLava lowers itself after mapping, later than the window can be found ("X restack failed: Bad window" when

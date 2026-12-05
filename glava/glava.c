@@ -24,6 +24,7 @@
 #include "cli_info.h"
 #include "bench.h"
 #include "glsl_ext.h"
+#include "status.h"
 
 #ifdef GLAVA_DEBUG
 #define GLAVA_RELEASE_TYPE_PREFIX "debug, "
@@ -114,10 +115,15 @@ bool glava_terminate_pending(void) {
     return __atomic_load_n(&pending, __ATOMIC_SEQ_CST) == PENDING_TERMINATE;
 }
 
-__attribute__((noreturn, visibility("default"))) void glava_return_builtin(void) { exit(EXIT_SUCCESS); }
+/* exit, with the status recorded for --status-fd's exit event */
+__attribute__((noreturn)) static void glava_exit(int status) {
+    status_set_exit(status);
+    exit(status);
+}
+__attribute__((noreturn, visibility("default"))) void glava_return_builtin(void) { glava_exit(EXIT_SUCCESS); }
 /* The status glava_abort's default exits with: glava_config_abort sets GLAVA_EXIT_CONFIG first */
 static int abort_status = EXIT_FAILURE;
-__attribute__((noreturn, visibility("default"))) void glava_abort_builtin (void) { exit(abort_status); }
+__attribute__((noreturn, visibility("default"))) void glava_abort_builtin (void) { glava_exit(abort_status); }
 __attribute__((noreturn, visibility("default"))) void (*glava_return)     (void) = glava_return_builtin;
 __attribute__((noreturn, visibility("default"))) void (*glava_abort)      (void) = glava_abort_builtin;
 __attribute__((noreturn)) void glava_config_abort(void) {
@@ -339,7 +345,7 @@ static void copy_cfg(const char* path, const char* dest, bool verbose) {
 #define GLAVA_VERSION_STRING "GLava (glava) " GLAVA_VERSION " (" GLAVA_RELEASE_TYPE ")"
 
 /* long-only options */
-enum { OPT_COLOR = 256, OPT_LIST, OPT_COMPLETION, OPT_CHECK, OPT_PRINT_WINDOW, OPT_CONFIG_DIR, OPT_STRICT };
+enum { OPT_COLOR = 256, OPT_LIST, OPT_COMPLETION, OPT_CHECK, OPT_PRINT_WINDOW, OPT_CONFIG_DIR, OPT_STRICT, OPT_STATUS_FD };
 
 static const char* opt_str = "dhvVe:Cm:b:r:a:s:D:i::p::";
 static struct option p_opts[] = {
@@ -364,6 +370,7 @@ static struct option p_opts[] = {
     {"print-window", no_argument,      0, OPT_PRINT_WINDOW},
     {"config-dir",  required_argument, 0, OPT_CONFIG_DIR},
     {"strict",      no_argument,       0, OPT_STRICT},
+    {"status-fd",   required_argument, 0, OPT_STATUS_FD},
     #ifdef GLAVA_DEBUG
     {"run-tests",   no_argument,       0, 'T'},
     #endif
@@ -523,13 +530,24 @@ void glava_entry(int argc, char** argv, glava_handle* ret) {
             case OPT_COMPLETION: completion_shell = optarg; break;
             case OPT_CHECK:      check = true;              break;
             case OPT_STRICT:     strict = true;             break;
+            case OPT_STATUS_FD: {
+                /* events as JSON lines on a descriptor the caller opened (status.h) */
+                char* end;
+                errno = 0;
+                long fd = strtol(optarg, &end, 10);
+                if (errno || end == optarg || *end || fd < 0 || fd > INT_MAX || !status_open((int) fd)) {
+                    fprintf(stderr, "--status-fd=%s: not an open file descriptor\n", optarg);
+                    glava_exit(GLAVA_EXIT_CONFIG);
+                }
+                break;
+            }
             case OPT_PRINT_WINDOW: print_window = true;     break;
             case OPT_CONFIG_DIR:
                 /* the user configuration directory, instead of $XDG_CONFIG_HOME/glava */
                 if (!optarg[0]) {
                     /* an empty path would name the root directory */
                     fprintf(stderr, "--config-dir needs a directory (got an empty one)\n");
-                    exit(GLAVA_EXIT_CONFIG);
+                    glava_exit(GLAVA_EXIT_CONFIG);
                 }
                 user_path = optarg;
                 break;
@@ -658,7 +676,7 @@ void glava_entry(int argc, char** argv, glava_handle* ret) {
         else if (argv[optind][0] != '-')
             fprintf(stderr, ": a module is chosen with -m %s", argv[optind]);
         fprintf(stderr, "\nSee 'glava --help'.\n");
-        exit(GLAVA_EXIT_CONFIG);
+        glava_exit(GLAVA_EXIT_CONFIG);
     }
 
     /* Informational options run after parsing, so --color applies wherever it appears */
@@ -756,8 +774,13 @@ instantiate: {}
     if (check) {
         /* --check: the config resolved and every shader was compiled offscreen; each error is printed */
         int failures = rd_check_failures(rd), unmatched = 0;
-        for (struct glsl_define* d = defines; strict && d && d->name; ++d)
-            if (d->hits == 0) ++unmatched; /* rd_new warned of each */
+        for (struct glsl_define* d = defines; strict && d && d->name; ++d) {
+            if (d->hits == 0) { /* rd_new warned of each */
+                ++unmatched;
+                status_error("config", NULL, 0, "--define %s: the module and its settings have no #define %s",
+                             d->name, d->name);
+            }
+        }
         rd_destroy(rd);
         for (t = 0; t < owned_sz; ++t)
             free(owned[t]);
@@ -772,9 +795,9 @@ instantiate: {}
             fprintf(stderr, "Error: %d --define%s matched no #define (--strict)\n", unmatched,
                     unmatched == 1 ? "" : "s");
         if (failures > 0 || unmatched > 0)
-            exit(GLAVA_EXIT_CONFIG);
+            glava_exit(GLAVA_EXIT_CONFIG);
         if (verbose) printf("check: ok\n");
-        exit(EXIT_SUCCESS);
+        glava_exit(EXIT_SUCCESS);
     }
     if (ret)
         __atomic_store_n(ret, rd, __ATOMIC_SEQ_CST);
@@ -836,15 +859,22 @@ instantiate: {}
     #ifdef GLAVA_DEBUG
     can_idle = can_idle && !rd_get_test_mode(rd);
     #endif
-    /* --print-window: the window id once the window is mapped (GLava's own stacking is done by then) */
-    bool window_printed = !print_window || rd_get_wcb(rd)->offscreen();
+    /* --print-window and --status-fd's ready event: the window id once the window is mapped (GLava's own
+       stacking is done by then) */
+    bool window_printed = !(print_window || status_enabled()) || rd_get_wcb(rd)->offscreen();
     while (__atomic_load_n(&rd->alive, __ATOMIC_SEQ_CST)) {
 
         if (!window_printed) {
-            unsigned long id = xwin_viewable_id(rd_get_wcb(rd), rd_get_impl_window(rd));
+            int wx, wy, ww, wh;
+            unsigned long id = xwin_viewable_geometry(rd_get_wcb(rd), rd_get_impl_window(rd), &wx, &wy, &ww, &wh);
             if (id) {
-                fprintf(window_out, "0x%lx\n", id);
-                fflush(window_out);
+                if (print_window) {
+                    fprintf(window_out, "0x%lx\n", id);
+                    fflush(window_out);
+                }
+                char hex[24];
+                snprintf(hex, sizeof(hex), "0x%lx", id);
+                status_event("ready", "siiii", "window", hex, "x", wx, "y", wy, "width", ww, "height", wh);
                 window_printed = true;
             }
         }
@@ -954,8 +984,10 @@ instantiate: {}
         pipe_state = rd_save_pipe(rd);
     }
     rd_destroy(rd);
-    if (reloading)
+    if (reloading) {
+        status_event("reload", "");
         goto instantiate;
+    }
 
     for (t = 0; t < owned_sz; ++t)
         free(owned[t]);

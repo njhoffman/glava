@@ -300,13 +300,20 @@ const char* xwin_detect_wm(struct gl_wcb* wcb) {
 
 
 /* The X window id once the window is viewable (mapped, and its parents too), else 0 */
-unsigned long xwin_viewable_id(struct gl_wcb* wcb, void* impl) {
+unsigned long xwin_viewable_geometry(struct gl_wcb* wcb, void* impl, int* x, int* y, int* w, int* h) {
     Display* d = wcb->get_x11_display();
-    Window   w = wcb->get_x11_window(impl);
+    Window   win = wcb->get_x11_window(impl), child;
     XWindowAttributes a;
-    if (!d || !w || !XGetWindowAttributes(d, w, &a))
+    if (!d || !win || !XGetWindowAttributes(d, win, &a) || a.map_state != IsViewable)
         return 0;
-    return a.map_state == IsViewable ? (unsigned long) w : 0;
+    /* the position on the root window: a reparenting window manager puts the window in its frame */
+    if (!XTranslateCoordinates(d, win, a.root, 0, 0, x, y, &child)) {
+        *x = a.x;
+        *y = a.y;
+    }
+    *w = a.width;
+    *h = a.height;
+    return (unsigned long) win;
 }
 
 bool xwin_should_render(struct gl_wcb* wcb, void* impl) {
