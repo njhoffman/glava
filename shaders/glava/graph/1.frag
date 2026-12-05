@@ -7,21 +7,23 @@ uniform ivec2 screen; /* screen dimensions */
 #request uniform "audio_sz" audio_sz
 uniform int audio_sz;
 
-/* When we transform our audio, we need to go through the following steps: 
+/* When we transform our audio, it goes through the following steps. Requesting the
+   "fft" transform applies all of them; requesting "window", "gravity" or "avg"
+   explicitly is deprecated (a no-op with a warning).
    
-   transform -> "window"
+   "window"
        First, apply a window function to taper off the ends of the spectrum, helping
        avoid artifacts in the FFT output.
    
-   transform -> "fft"
+   "fft"
        Apply the Fast Fourier Transform algorithm to separate raw audio data (waves)
        into their respective spectrums.
    
-   transform -> "fft"
+   "fft"
        As part of the FFT process, we return spectrum magnitude on a log(n) scale,
        as this is how the (decibel) dB scale functions.
        
-   transform -> "gravity"
+   "gravity"
        To help make our data more pleasing to look at, we apply our data received over
        time to a buffer, taking the max of either the existing value in the buffer or
        the data from the input. We then reduce the data by the 'gravity step', and
@@ -30,7 +32,7 @@ uniform int audio_sz;
        This makes frequent and abrupt changes in frequency less distracting, and keeps
        short frequency responses on the screen longer.
        
-   transform -> "avg"
+   "avg"
        As a final step, we take the average of several data frames (specified by
        'setavgframes') and return the result to further help smooth the resulting
        animation. In order to mitigate abrupt changes to the average, the values
@@ -44,17 +46,11 @@ uniform int audio_sz;
 #include ":graph.glsl"
 
 #request uniform "audio_l" audio_l
-#request transform audio_l "window"
 #request transform audio_l "fft"
-#request transform audio_l "gravity"
-#request transform audio_l "avg"
 uniform sampler1D audio_l;
 
 #request uniform "audio_r" audio_r
-#request transform audio_r "window"
 #request transform audio_r "fft"
-#request transform audio_r "gravity"
-#request transform audio_r "avg"
 uniform sampler1D audio_r;
 
 out vec4 fragment;

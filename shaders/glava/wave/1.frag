@@ -5,7 +5,6 @@ layout(pixel_center_integer) in vec4 gl_FragCoord;
 uniform ivec2     screen; /* screen dimensions */
 
 #request uniform "audio_l" audio_l
-#request transform audio_l "window"
 #request transform audio_l "wrange"
 uniform sampler1D audio_l;
 

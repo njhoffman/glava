@@ -416,3 +416,11 @@ PY
     [[ $output == *"compilation failed for"*"2.frag"* ]] || { echo "$output"; return 1; }
     [[ $output == *"2 shaders failed to compile"* ]] || { echo "$output"; return 1; }
 }
+
+@test "the shipped modules use no deprecated requests" {
+    for m in bars circle graph radial wave; do
+        run xvfb "" timeout 20 "$GLAVA" "${AUDIO[@]}" --check -m "$m"
+        [ "$status" -eq 0 ] || { echo "$m: status $status: $output"; return 1; }
+        [[ $output != *"deprecated"* ]] || { echo "$m: $output"; return 1; }
+    done
+}

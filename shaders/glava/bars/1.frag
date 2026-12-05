@@ -10,17 +10,11 @@ uniform int audio_sz;
 #include ":bars.glsl"
 
 #request uniform "audio_l" audio_l
-#request transform audio_l "window"
 #request transform audio_l "fft"
-#request transform audio_l "gravity"
-#request transform audio_l "avg"
 uniform sampler1D audio_l;
 
 #request uniform "audio_r" audio_r
-#request transform audio_r "window"
 #request transform audio_r "fft"
-#request transform audio_r "gravity"
-#request transform audio_r "avg"
 uniform sampler1D audio_r;
 
 out vec4 fragment;
