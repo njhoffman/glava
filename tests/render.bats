@@ -1033,3 +1033,16 @@ C
     run on_display timeout 30 "$GLAVA" "${AUDIO[@]}" --check -v --config-dir "$conf"
     [ "$status" -ne 0 ] && [[ $output == *"Invalid buffer size: 3"* ]] || { echo "$status: $output"; return 1; }
 }
+
+@test "an @ or : include does not move the rest of the file's includes to another directory" {
+    local conf=$SANDBOX/inc
+    mkdir -p "$conf"
+    echo '#request mod bars' > "$conf/rc.glsl"
+    cp -r "$SRCDIR/shaders/glava/bars" "$SRCDIR/shaders/glava/bars.glsl" "$conf/"
+    echo '#define HELPER_VALUE 1' > "$conf/bars/helper.glsl"
+    # a plain include after "@bars.glsl" is looked up next to 1.frag, not in the install path
+    sed -i 's|^#include "@bars.glsl"$|#include "@bars.glsl"\n#include "helper.glsl"|' "$conf/bars/1.frag"
+    grep -q '^#include "helper.glsl"' "$conf/bars/1.frag" || { echo "1.frag has no @bars.glsl include to follow"; return 1; }
+    run on_display timeout 30 "$GLAVA" "${AUDIO[@]}" --check -v --config-dir "$conf"
+    [ "$status" -eq 0 ] && [[ $output == *"check: ok"* ]] || { echo "$status: $output"; return 1; }
+}

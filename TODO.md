@@ -371,9 +371,10 @@ Reviewed: 2026-12-05
     `/*\n#request setbufsize 3\n*/` aborts "Invalid buffer size: 3": commenting out a block of requests does not
     disable them (reproduced). Copy `#` as text while in a comment. (review 2026-12-05)
     1.16.6: a # at the start of a line in a block comment is copied as text. render.bats checks a commented-out block and a directive after it.
-- [ ] **@/: includes change the include directory for the rest of the file.** (p2) [bug] (added 2026-12-05) `glsl_ext.c:195`, `:205`, `:217`
+- [x] **@/: includes change the include directory for the rest of the file.** (p2) [bug] (added 2026-12-05) (done 2026-12-05 02:50) `glsl_ext.c:195`, `:205`, `:217`
     After `#include "@bars.glsl"`, a following `#include "helper.glsl"` looks in the install path, not the module's
     directory (reproduced). Resolve into a local and pass it only to the child. (review 2026-12-05)
+    1.16.6: the directory is resolved into a local and passed only to the child. render.bats.
 - [ ] **--copy-config skips symlinked files, and never repairs existing links.** (p2) [bug] (added 2026-12-05) `glava.c:250`, `:303`
     A shader directory of symlinks (stow, Nix) copies nothing, exit 0 (DT_LNK). A dangling module link from an older
     install survives -C while -v prints it as created. stat() DT_LNK/DT_UNKNOWN entries; readlink and replace a
