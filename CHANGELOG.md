@@ -6,6 +6,8 @@ Upstream releases up to `v1.6.3` (plus 90 later upstream commits, through `6fc0e
 
 ## [Unreleased]
 
+## [1.17.1] - 2026-12-05
+
 ### Fixed
 - The background color (`setbg`, `--pipe=background`) shows with native transparency: the modules' last stage replaced it with their own transparent pixels, so it never appeared behind any stock module.
 
