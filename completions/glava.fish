@@ -62,3 +62,4 @@ complete -c glava -l color            -x -a 'auto always never' -d 'color help o
 complete -c glava -l list             -x -a 'modules requests backends audio types entries options' -d 'list names for completion'
 complete -c glava -l completion       -x -a 'zsh bash fish' -d 'print a completion script'
 complete -c glava -l check            -d 'compile the shaders offscreen; exit 1 on errors'
+complete -c glava -l print-window     -d 'print the X window id once it is mapped'

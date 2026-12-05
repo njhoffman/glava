@@ -253,11 +253,13 @@ wallpaper and the windows, colors changed live from a menu). Checked against thi
     `--log-format=json` (or a `GLAVA_STATUS_FD`): one JSON object per event: `ready` (window id, geometry, once mapped
     and stacked), `error` (kind, file, line, message), `audio` (source opened, lost), `exit`. backdrop keeps the last
     20 output lines for its log and guesses from exit codes.
-- [ ] **Say when the window is up, and its id.** (p2) [feature] callers find the window by title and race GLava's own restack
+- [x] **Say when the window is up, and its id.** (p2) [feature] callers find the window by title and race GLava's own restack
     backdrop sets a unique title, searches for it with xdotool (`WINDOW_ATTEMPTS` x 100 ms), then waits `SETTLE_MS`
     because GLava lowers itself after mapping, later than the window can be found ("X restack failed: Bad window" when
     it restarts meanwhile). Print the window id on stdout once the window is mapped and GLava has finished stacking
     (`--print-window`), and a request to leave stacking to the caller (`setxwintype` without the `!-` lowering).
+    1.14.0: `--print-window` prints `0x...` once the window is viewable (after GLava's map-time lowering);
+    `setxwintype "!"` already leaves stacking to the caller (unmanaged, never raised or lowered), now documented.
 - [ ] **--define on the command line, per module.** (p2) [feature] see 3. `--define`; what backdrop needs from it
     backdrop builds a config root per instance: every installed shader file symlinked, the module's settings file
     copied with its `#define` lines replaced (`applyDefines`), and `XDG_CONFIG_HOME` pointed there, which also moves

@@ -236,6 +236,18 @@ normal run; no audio is opened. With
 prints
 .B check: ok
 on success.
+.TP
+.B \-\-print\-window
+Print the window's X id
+.RB ( 0x \fIhex\fP)
+on standard output, once, as its first line (frame counts from
+.B setprintframes
+may follow), as soon as the window is mapped: GLava's own stacking
+.RB ( "setxwintype \(dq!\-\(dq" )
+is done by then, so a caller can restack or embed the window without
+searching for its title. To leave the stacking to the caller entirely, use
+.BR "setxwintype \(dq!\(dq" ,
+an unmanaged window that GLava neither raises nor lowers.
 .SH REQUESTS
 Requests configure
 .B glava

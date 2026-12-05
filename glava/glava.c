@@ -185,7 +185,7 @@ static void copy_cfg(const char* path, const char* dest, bool verbose) {
 #define GLAVA_VERSION_STRING "GLava (glava) " GLAVA_VERSION " (" GLAVA_RELEASE_TYPE ")"
 
 /* long-only options */
-enum { OPT_COLOR = 256, OPT_LIST, OPT_COMPLETION, OPT_CHECK };
+enum { OPT_COLOR = 256, OPT_LIST, OPT_COMPLETION, OPT_CHECK, OPT_PRINT_WINDOW };
 
 static const char* opt_str = "dhvVe:Cm:b:r:a:s:i::p::";
 static struct option p_opts[] = {
@@ -206,6 +206,7 @@ static struct option p_opts[] = {
     {"list",        required_argument, 0, OPT_LIST},
     {"completion",  required_argument, 0, OPT_COMPLETION},
     {"check",       no_argument,       0, OPT_CHECK},
+    {"print-window", no_argument,      0, OPT_PRINT_WINDOW},
     #ifdef GLAVA_DEBUG
     {"run-tests",   no_argument,       0, 'T'},
     #endif
@@ -288,7 +289,8 @@ void glava_entry(int argc, char** argv, glava_handle* ret) {
     struct rd_bind* binds       = malloc(1);
     size_t          binds_sz    = 0;
     
-    bool verbose = false, copy_mode = false, desktop = false, test = false, show_help = false, check = false;
+    bool verbose = false, copy_mode = false, desktop = false, test = false, show_help = false, check = false,
+        print_window = false;
     enum cli_color color_mode = CLI_COLOR_AUTO;
     const char* list_kind = NULL, * completion_shell = NULL;
     
@@ -330,6 +332,7 @@ void glava_entry(int argc, char** argv, glava_handle* ret) {
             case OPT_LIST:       list_kind       = optarg; break;
             case OPT_COMPLETION: completion_shell = optarg; break;
             case OPT_CHECK:      check = true;              break;
+            case OPT_PRINT_WINDOW: print_window = true;     break;
             default:
             case 'h': show_help = true; break;
             case 'p': {
@@ -570,7 +573,18 @@ instantiate: {}
     #ifdef GLAVA_DEBUG
     can_idle = can_idle && !rd_get_test_mode(rd);
     #endif
+    /* --print-window: the window id once the window is mapped (GLava's own stacking is done by then) */
+    bool window_printed = !print_window || rd_get_wcb(rd)->offscreen();
     while (__atomic_load_n(&rd->alive, __ATOMIC_SEQ_CST)) {
+
+        if (!window_printed) {
+            unsigned long id = xwin_viewable_id(rd_get_wcb(rd), rd_get_impl_window(rd));
+            if (id) {
+                printf("0x%lx\n", id);
+                fflush(stdout);
+                window_printed = true;
+            }
+        }
 
         rd_time(rd); /* update timer for this frame */
         

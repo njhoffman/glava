@@ -112,6 +112,7 @@ static const struct cli_option cli_options[] = {
     { '\0', "list",        "KIND",         false, "list modules, requests, ... (see glava(1))" },
     { '\0', "completion",  "SHELL",        false, "print the zsh, bash or fish completion" },
     { '\0', "check",       NULL,           false, "compile the shaders offscreen; exit 1 on errors" },
+    { '\0', "print-window", NULL,          false, "print the X window id once it is mapped" },
 };
 
 /* Colors match the other njhoffman CLIs (argparse-style help) */

@@ -424,3 +424,23 @@ PY
         [[ $output != *"deprecated"* ]] || { echo "$m: $output"; return 1; }
     done
 }
+
+@test "--print-window prints the mapped window's id once, and it names the window" {
+    [ "$DISPLAY_MODE" = xvfb ] || skip "inspects windows on its own Xvfb display"
+    command -v xwd >/dev/null || skip "needs xwd"
+    cat > "$SANDBOX/win.sh" <<SH
+GLAVA_WM_WAIT=0 timeout 4 "$GLAVA" -a fifo -s "$SANDBOX/audio.fifo" -r 'setgeometry 0 0 200 150' --print-window \
+    > "$SANDBOX/out" 2> "$SANDBOX/err" &
+sleep 2.5
+id=\$(head -n 1 "$SANDBOX/out")
+if xwd -id "\$id" -silent > /dev/null 2>&1; then echo "xwd ok"; else echo "xwd failed for '\$id'"; fi
+wait
+SH
+    run xvfb "" bash "$SANDBOX/win.sh"
+    [[ $output == *"xwd ok"* ]] || { echo "$output"; cat "$SANDBOX/out" "$SANDBOX/err"; return 1; }
+    # the first line of stdout, and only once (frame counts may follow with setprintframes)
+    head -n 1 "$SANDBOX/out" | grep -qE '^0x[0-9a-f]+$' || { cat "$SANDBOX/out"; return 1; }
+    run grep -cE '^0x[0-9a-f]+$' "$SANDBOX/out"
+    [ "$output" = 1 ] || { cat "$SANDBOX/out"; return 1; }
+}
+

@@ -249,6 +249,16 @@ const char* xwin_detect_wm(struct gl_wcb* wcb) {
 
 static int stub_handler(Display* d, XErrorEvent* e) { return 0; }
 
+/* The X window id once the window is viewable (mapped, and its parents too), else 0 */
+unsigned long xwin_viewable_id(struct gl_wcb* wcb, void* impl) {
+    Display* d = wcb->get_x11_display();
+    Window   w = wcb->get_x11_window(impl);
+    XWindowAttributes a;
+    if (!d || !w || !XGetWindowAttributes(d, w, &a))
+        return 0;
+    return a.map_state == IsViewable ? (unsigned long) w : 0;
+}
+
 bool xwin_should_render(struct gl_wcb* wcb, void* impl) {
     bool ret = true, should_close = false;
     Display* d = wcb->get_x11_display();

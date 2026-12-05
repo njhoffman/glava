@@ -6,6 +6,9 @@ Upstream releases up to `v1.6.3` (plus 90 later upstream commits, through `6fc0e
 
 ## [Unreleased]
 
+### Added
+- `--print-window`: print the window's X id (`0x...`) on stdout once it is mapped, after GLava's own stacking, so a caller can restack or embed it without searching for its title and racing GLava's lowering. `setxwintype "!"` (documented with it) leaves the stacking to the caller.
+
 ## [1.13.0] - 2026-12-04
 
 ### Added
