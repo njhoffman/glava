@@ -1341,3 +1341,74 @@ SH
     [ "$(cat "$SANDBOX/status.rc")" = 0 ] || { echo "exit $(cat "$SANDBOX/status.rc")"; cat "$SANDBOX/glava.log"; return 1; }
     grep -q "reloading" "$SANDBOX/glava.log" || { echo "no reload:"; cat "$SANDBOX/glava.log"; return 1; }
 }
+
+# command_run LINES...: glava on Xvfb with --pipe=fg, --status-fd=7 and -v, each LINE written to its stdin a second
+# apart once the window is up (a LINE "USR1" sends a reload instead), then SIGTERM
+command_run() {
+    mkfifo "$SANDBOX/stdin.fifo"
+    local lines
+    printf -v lines '%q ' "$@"
+    cat > "$SANDBOX/commands.sh" <<SH
+GLAVA_WM_WAIT=0 "$GLAVA" -v -a fifo -s "$SANDBOX/audio.fifo" -r 'setgeometry 10 20 200 150' -r 'setidle 0' \
+    --pipe=fg --status-fd=7 < "$SANDBOX/stdin.fifo" 7> "$SANDBOX/status.jsonl" > "$SANDBOX/glava.log" 2>&1 &
+pid=\$!
+exec 5> "$SANDBOX/stdin.fifo"
+for _ in \$(seq 150); do grep -q '"event":"ready"' "$SANDBOX/status.jsonl" && break; sleep 0.1; done
+for line in $lines; do
+    if [ "\$line" = USR1 ]; then kill -USR1 \$pid; else printf '%s\n' "\$line" >&5; fi
+    sleep 1
+done
+xwininfo -id \$(sed -n 's/.*"window":"\([^"]*\)".*/\1/p' "$SANDBOX/status.jsonl" | tail -n 1) > "$SANDBOX/xwininfo" 2>&1
+kill -0 \$pid && echo alive > "$SANDBOX/alive"
+exec 5>&-
+kill -TERM \$pid; wait \$pid
+SH
+    xvfb_run 640x480x24 bash "$SANDBOX/commands.sh" > /dev/null 2>&1
+}
+
+@test "--pipe #request setgeometry moves and resizes the window live, and a reload keeps it" {
+    [ "$DISPLAY_MODE" = xvfb ] || skip "needs its own Xvfb display, without a window manager"
+    command -v xwininfo >/dev/null || skip "needs xwininfo"
+    command_run '#request setgeometry 40 50 300 220' USR1
+    [ -f "$SANDBOX/alive" ] || { cat "$SANDBOX/glava.log"; return 1; }
+    run python3 -I - "$SANDBOX/status.jsonl" <<'PY'
+import json, sys
+ready = [e for e in map(json.loads, open(sys.argv[1])) if e["event"] == "ready"]
+assert [(r["x"], r["y"], r["width"], r["height"]) for r in ready] == [(10, 20, 200, 150), (40, 50, 300, 220)], ready
+PY
+    [ "$status" -eq 0 ] || { echo "$output"; cat "$SANDBOX/glava.log"; return 1; }
+    grep -q "Width: 300" "$SANDBOX/xwininfo" && grep -q "Height: 220" "$SANDBOX/xwininfo" \
+        || { cat "$SANDBOX/xwininfo"; return 1; }
+}
+
+@test "--pipe #request: setidle and setprintframes apply live, beside value lines" {
+    [ "$DISPLAY_MODE" = xvfb ] || skip "needs its own Xvfb display, without a window manager"
+    command_run '#request setprintframes true' 'fg = #ff0000' '#request setidle 0.5' '  #request  setidle  0 '
+    [ -f "$SANDBOX/alive" ] || { cat "$SANDBOX/glava.log"; return 1; }
+    grep -q "FPS: " "$SANDBOX/glava.log" || { echo "no frames printed:"; cat "$SANDBOX/glava.log"; return 1; }
+    grep -q "Idle: input silent for 0.5s" "$SANDBOX/glava.log" || { echo "not idle:"; cat "$SANDBOX/glava.log"; return 1; }
+    grep -q "Idle: off, rendering" "$SANDBOX/glava.log" || { echo "setidle 0 did not wake it:"; cat "$SANDBOX/glava.log"; return 1; }
+    ! grep -q "Bad\|not bound" "$SANDBOX/glava.log" || { cat "$SANDBOX/glava.log"; return 1; }
+}
+
+@test "--pipe #request: a request that cannot change live, or bad arguments, only warn" {
+    [ "$DISPLAY_MODE" = xvfb ] || skip "needs its own Xvfb display, without a window manager"
+    command_run '#request setopacity none' '#request setgeometry 1 2 3' '#request setgeometry a 0 10 10' \
+        '#request setgeometry 0 0 0 10' '#request setchannel sideways' '#request setbg "ff0000' '#request' \
+        '#request setidle 0 extra' '#requestsetidle 1' '#request setgeometry 5 6 120 90'
+    [ -f "$SANDBOX/alive" ] || { cat "$SANDBOX/glava.log"; return 1; }
+    local want
+    for want in "#request setopacity cannot change while glava runs (a reload applies it)" \
+                "#request setgeometry takes 4 arguments, got 3" \
+                "#request setgeometry: argument 1 is not int: \"a\"" \
+                "#request setgeometry needs a width and height above 0" \
+                "#request setchannel: \"sideways\" is not left, right, mono or both" \
+                "#request setbg: unterminated quote" \
+                "#request needs a request name" \
+                "#request setidle takes 1 argument, got 2"; do
+        grep -qF -- "--pipe: $want" "$SANDBOX/glava.log" || { echo "missing: $want"; cat "$SANDBOX/glava.log"; return 1; }
+    done
+    # `#requestsetidle 1` is no command: a line without `=` is a value for the default binding, unbound here
+    grep -q 'Variable name not bound: "_"' "$SANDBOX/glava.log" || { cat "$SANDBOX/glava.log"; return 1; }
+    grep -q "Width: 120" "$SANDBOX/xwininfo" || { cat "$SANDBOX/xwininfo"; return 1; }
+}

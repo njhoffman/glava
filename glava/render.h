@@ -76,6 +76,16 @@ void             rd_destroy        (struct glava_renderer*);
 /* A reload keeps the --pipe values: save them before rd_destroy, give them to the new renderer
    (same bindings) after rd_new. rd_restore_pipe frees the saved values; NULL is ignored. */
 struct rd_pipe_state;
+/* Requests sent as --pipe commands (`#request NAME ARGS`). They outlive the renderer: glava.c gives them to
+   every rd_new after the -r requests, so a reload keeps them, as if they had been given with -r. One per
+   request name, the last; each is the request's text without `#request` ("setgeometry 0 0 200 150"). */
+struct rd_overrides {
+    char** requests;
+    size_t requests_sz;
+};
+/* Where the renderer records the commands it applies; NULL (the default) applies them without keeping them */
+void rd_set_overrides(struct glava_renderer*, struct rd_overrides*);
+
 struct rd_pipe_state* rd_save_pipe (struct glava_renderer*);
 void             rd_restore_pipe   (struct glava_renderer*, struct rd_pipe_state*);
 void             rd_time           (struct glava_renderer*);

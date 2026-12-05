@@ -691,13 +691,17 @@ wallpaper and the windows, colors changed live from a menu). Checked against thi
     PulseAudio's cookie (backdrop sets `PULSE_COOKIE` back). `--define NAME=VALUE` (repeatable, scoped to the module's
     settings, overriding its `#define`) and `--config-dir DIR` (instead of `XDG_CONFIG_HOME`) would remove both.
     1.14.0: `-D/--define NAME=VALUE` and `--config-dir DIR` (shader lookup, `--copy-config`, `--list`).
-- [ ] **Change settings without a restart.** (p2) [feature] (added 2026-12-04) every change is a restart and a second of nothing
+- [~] **Change settings without a restart.** (p2) [feature] (added 2026-12-04) every change is a restart and a second of nothing
     GLava reads its settings when it starts, so backdrop restarts an instance for any change but opacity (set on the
     X window) and piped colors: about a second blank, longer on a busy machine. Live paths, cheapest first: let modules
     take their numeric options (amplify, bar width, gap, radius) as piped uniforms with their `#define` as the default
     (the upstream `shaders-accept-stdin-if-available` branch does this for colors, see 3.); `setgeometry` over the pipe
     (move and resize the window); reload the module's shaders on SIGHUP or a pipe command, keeping the window and audio.
     1.19.0: the first path is done (the modules' numeric settings are pipeable, `--pipe=amplify:float`).
+    1.23.0 (decided 2026-12-05: commands as `#` lines on the --pipe input, both paths): `#request NAME ARGS` applies
+    the live requests (setgeometry moves/resizes), kept across reloads like -r. Next: `#define`, `#reload` and a soft
+    reload that keeps the window, GL context and audio. A SIGUSR1 reload takes 60-90 ms (Xvfb): the second of
+    nothing is backdrop restarting the process.
 - [x] **A piped binding starts at its default, not 0.** (p3) [feature] (added 2026-12-05) (done 2026-12-05 07:03) `glsl_ext.c` (BIND state)
     `--pipe=amplify:float` reads 0 until the first value arrives, so a driver that pipes a setting must write it at
     once or the module draws nothing (colors start transparent black). The default is a GLSL expression, often

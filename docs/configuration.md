@@ -108,6 +108,16 @@ $ echo "fg = #FF0000" | glava --pipe=fg
 $ while true; do echo fg = \#$(mpc | head -n 1 | md5sum | cut -c 1-6); sleep 0.35; done | glava --pipe=fg
 ```
 
+The same pipe takes commands: `#request NAME ARGS` applies a request to the running GLava, as in `rc.glsl`.
+`setgeometry` moves and resizes the window; `setbg`, `setidle`, `setidlehide`, `setchannel`, `setprintframes`,
+`setfullscreencheck`, `setforcegeometry` and `setforceraised` change at once too. A reload keeps them, as if given with
+`-r`. The other requests set up the window, audio or shaders, and only a reload applies them. A bad command is reported
+on standard error and ignored.
+
+```bash
+$ { echo '#request setgeometry 0 0 1920 300'; sleep 5; echo '#request setbg 202020ff'; cat; } | glava --pipe=fg
+```
+
 ## Writing your own module
 
 GLava sets up OpenGL and the window for a chain of 2D fragment shaders, run per pixel, and processes `#request`

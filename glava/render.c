@@ -196,6 +196,7 @@ struct gl_data {
     struct rd_bind* binds;
     struct glsl_define* defines; /* --define overrides, NULL-terminated, or NULL */
     char** pinned;               /* names of the set* requests given with -r, NULL-terminated, or NULL */
+    struct rd_overrides* overrides; /* where --pipe commands are kept across reloads (glava.c's), or NULL */
     bool idle_hide;     /* setidlehide: while idle show only the background color */
     int  ref_height;    /* setreference: the window height module sizes are written for; 0 for pixels */
     bool idle_cleared;  /* the window shows the cleared frame */
@@ -2170,7 +2171,186 @@ static bool pipe_parse(int type, const char* s, union pipe_parsed* out) {
    and then apply every stale line at once. */
 static bool pipe_eof = false; /* stdin closed: stop polling it */
 
-static void pipe_poll(struct gl_data* gl) {
+/* --pipe commands: `#request NAME ARGS` applies one of these requests to the running renderer (the rest need
+   a reload: they set up the window, the audio or the shaders). Unlike rc.glsl, a bad command only warns. */
+struct live_request {
+    const char* name;
+    const char* fmt; /* an argument each: i int, f float, b bool, s string */
+    bool (*apply)(struct glava_renderer* r, const union pipe_parsed* args, char** str);
+};
+
+static bool live_setgeometry(struct glava_renderer* r, const union pipe_parsed* a, char** s) {
+    (void) s;
+    struct gl_data* gl = r->gl;
+    if (a[2].i <= 0 || a[3].i <= 0) {
+        fprintf(stderr, "--pipe: #request setgeometry needs a width and height above 0\n");
+        return false;
+    }
+    for (int t = 0; t < 4; ++t)
+        gl->geometry[t] = a[t].i;
+    gl->wcb->set_geometry(gl->w, a[0].i, a[1].i, a[2].i, a[3].i);
+    return true;
+}
+static bool live_setbg(struct glava_renderer* r, const union pipe_parsed* a, char** s) {
+    (void) a;
+    struct gl_data* gl = r->gl;
+    float c[4] = { 0.0F, 0.0F, 0.0F, 1.0F };
+    float* ptrs[] = { &c[0], &c[1], &c[2], &c[3] };
+    if (!ext_parse_color(s[0][0] == '#' ? s[0] + 1 : s[0], 2, ptrs)) {
+        fprintf(stderr, "--pipe: #request setbg: not a color: \"%s\"\n", s[0]);
+        return false;
+    }
+    gl->clear_color.r = c[0];
+    gl->clear_color.g = c[1];
+    gl->clear_color.b = c[2];
+    gl->clear_color.a = c[3];
+    apply_clear_color(gl);
+    gl->idle_cleared = false; /* an idle-hidden window shows the new color */
+    return true;
+}
+static bool live_setidle(struct glava_renderer* r, const union pipe_parsed* a, char** s) {
+    (void) s;
+    r->idle_delay = a[0].f[0];
+    return true;
+}
+static bool live_setidlehide(struct glava_renderer* r, const union pipe_parsed* a, char** s) {
+    (void) s;
+    r->gl->idle_hide    = a[0].b;
+    r->gl->idle_cleared = false;
+    return true;
+}
+static bool live_setchannel(struct glava_renderer* r, const union pipe_parsed* a, char** s) {
+    (void) a;
+    static const char* names[] = {
+        [CHANNEL_BOTH] = "both", [CHANNEL_LEFT] = "left", [CHANNEL_RIGHT] = "right", [CHANNEL_MONO] = "mono" };
+    for (int c = 0; c < 4; ++c) {
+        if (!strcmp(names[c], s[0])) {
+            r->channel_request = c;
+            return true;
+        }
+    }
+    fprintf(stderr, "--pipe: #request setchannel: \"%s\" is not left, right, mono or both\n", s[0]);
+    return false;
+}
+#define LIVE_BOOL(fn, field)                                                                       \
+    static bool fn(struct glava_renderer* r, const union pipe_parsed* a, char** s) {               \
+        (void) s;                                                                                   \
+        r->gl->field = a[0].b;                                                                      \
+        return true;                                                                                \
+    }
+LIVE_BOOL(live_setprintframes,     print_fps)
+LIVE_BOOL(live_setfullscreencheck, check_fullscreen)
+LIVE_BOOL(live_setforcegeometry,   force_geometry)
+LIVE_BOOL(live_setforceraised,     force_raised)
+#undef LIVE_BOOL
+
+static const struct live_request live_requests[] = {
+    { "setgeometry",        "iiii", live_setgeometry        },
+    { "setbg",              "s",    live_setbg              },
+    { "setidle",            "f",    live_setidle            },
+    { "setidlehide",        "b",    live_setidlehide        },
+    { "setchannel",         "s",    live_setchannel         },
+    { "setprintframes",     "b",    live_setprintframes     },
+    { "setfullscreencheck", "b",    live_setfullscreencheck },
+    { "setforcegeometry",   "b",    live_setforcegeometry   },
+    { "setforceraised",     "b",    live_setforceraised     },
+    { NULL }
+};
+
+/* Keep `text` ("setgeometry 0 0 200 150") for the next reload, replacing an earlier one of the same request */
+static void keep_override(struct gl_data* gl, const char* text, size_t name_len) {
+    struct rd_overrides* o = gl->overrides;
+    if (!o) return;
+    for (size_t t = 0; t < o->requests_sz; ++t) {
+        if (!strncmp(o->requests[t], text, name_len) && (o->requests[t][name_len] == ' '
+                                                          || o->requests[t][name_len] == '\0')) {
+            free(o->requests[t]);
+            o->requests[t] = strdup(text);
+            return;
+        }
+    }
+    o->requests = realloc(o->requests, sizeof(char*) * (o->requests_sz + 1));
+    o->requests[o->requests_sz++] = strdup(text);
+}
+
+/* `#request NAME ARGS` (the text after the `#`): split the arguments at spaces (a "quoted" one keeps its
+   spaces), check them against the request's format and apply it */
+static void pipe_request(struct glava_renderer* r, char* text) {
+    char* args[8];
+    size_t argc = 0;
+    char* p = text;
+    while (*p == ' ') ++p;
+    const char* name = p;
+    while (*p && *p != ' ') ++p;
+    size_t name_len = (size_t) (p - name);
+    char* line = strdup(name); /* kept as the request's text, before the arguments are cut up */
+    for (size_t e = strlen(line); e > 0 && line[e - 1] == ' '; --e) line[e - 1] = '\0';
+    if (*p) *p++ = '\0';
+    while (*p) {
+        while (*p == ' ') ++p;
+        if (!*p) break;
+        if (argc == sizeof(args) / sizeof(*args)) {
+            fprintf(stderr, "--pipe: #request %s: too many arguments\n", name);
+            goto done;
+        }
+        if (*p == '"') {
+            args[argc++] = ++p;
+            while (*p && *p != '"') ++p;
+            if (!*p) {
+                fprintf(stderr, "--pipe: #request %s: unterminated quote\n", name);
+                goto done;
+            }
+        } else {
+            args[argc++] = p;
+            while (*p && *p != ' ') ++p;
+        }
+        if (*p) *p++ = '\0';
+    }
+    const struct live_request* lr = live_requests;
+    while (lr->name && strcmp(lr->name, name)) ++lr;
+    if (!lr->name) {
+        if (!name_len)
+            fprintf(stderr, "--pipe: #request needs a request name\n");
+        else
+            fprintf(stderr, "--pipe: #request %s cannot change while glava runs (a reload applies it)\n", name);
+        goto done;
+    }
+    size_t want = strlen(lr->fmt);
+    if (argc != want) {
+        fprintf(stderr, "--pipe: #request %s takes %zu argument%s, got %zu\n", name, want, want == 1 ? "" : "s",
+                argc);
+        goto done;
+    }
+    union pipe_parsed parsed[8];
+    for (size_t t = 0; t < want; ++t) {
+        int type = lr->fmt[t] == 'i' ? STDIN_TYPE_INT : lr->fmt[t] == 'f' ? STDIN_TYPE_FLOAT
+                 : lr->fmt[t] == 'b' ? STDIN_TYPE_BOOL : STDIN_TYPE_NONE;
+        if (type != STDIN_TYPE_NONE && !pipe_parse(type, args[t], &parsed[t])) {
+            fprintf(stderr, "--pipe: #request %s: argument %zu is not %s: \"%s\"\n", name, t + 1,
+                    pipe_type_names[type], args[t]);
+            goto done;
+        }
+    }
+    if (lr->apply(r, parsed, args))
+        keep_override(r->gl, line, name_len);
+done:
+    free(line);
+}
+
+/* A --pipe line starting with `#`: a command when the word after it is one; false leaves the line to be
+   read as a value (a color such as `#ff0000` for the default binding) */
+static bool pipe_command(struct glava_renderer* r, char* line) {
+    if (!strncmp(line, "#request", 8) && (line[8] == ' ' || line[8] == '\0')) {
+        pipe_request(r, line + 8);
+        return true;
+    }
+    return false;
+}
+
+void rd_set_overrides(struct glava_renderer* r, struct rd_overrides* o) { r->gl->overrides = o; }
+
+static void pipe_poll(struct glava_renderer* r) {
+    struct gl_data* gl = r->gl;
     static char     stdin_buf_store[128] = {};
     static char*    stdin_buf            = stdin_buf_store;
     static int      stdin_select         = STDIN_TYPE_NONE;
@@ -2203,6 +2383,9 @@ static void pipe_poll(struct gl_data* gl) {
                 if (stdin_idx == 0 || stdin_long)
                     goto reset;
                 stdin_buf[stdin_idx] = '\0';
+                while (*stdin_buf == ' ') ++stdin_buf;
+                if (stdin_buf[0] == '#' && pipe_command(r, stdin_buf))
+                    goto reset;
                 
                 stdin_select = gl->stdin_type;
 
@@ -2312,13 +2495,13 @@ bool rd_update(struct glava_renderer* r, float* lb, float* rb, size_t bsz, bool 
 
     /* Stop rendering if the backend has some reason not to render (minimized, obscured) */
     if (!gl->wcb->should_render(gl->w)) {
-        pipe_poll(gl);
+        pipe_poll(r);
         return false;
     }
     
     /* Stop rendering when fullscreen windows are focused */
     if (gl->check_fullscreen && !xwin_should_render(gl->wcb, gl->w)) {
-        pipe_poll(gl);
+        pipe_poll(r);
         return false;
     }
 
@@ -2348,7 +2531,7 @@ bool rd_update(struct glava_renderer* r, float* lb, float* rb, size_t bsz, bool 
                 gl->idle_geom[0] = iw; gl->idle_geom[1] = ih;
                 gl->idle_geom[2] = ix; gl->idle_geom[3] = iy;
             }
-            pipe_poll(gl); /* the values wait, dirty, for the next drawn frame */
+            pipe_poll(r); /* the values wait, dirty, for the next drawn frame */
             return false;
         }
         if (!redraw && !pipe_eof && (gl->stdin_type != STDIN_TYPE_NONE || gl->binds[0].name != NULL))
@@ -2445,7 +2628,7 @@ bool rd_update(struct glava_renderer* r, float* lb, float* rb, size_t bsz, bool 
     glViewport(0, 0, ww, wh);
     
     
-    pipe_poll(gl);
+    pipe_poll(r);
 
     struct gl_sfbo* prev = NULL;
 

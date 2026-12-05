@@ -617,6 +617,23 @@ shows each setting's binding. Settings tested with
 (the 0/1 switches) and counts used as constants stay
 .B #define
 only. A piped binding keeps its default (the text after the colon) until its first value arrives.
+.SS Commands on the pipe
+With
+.BR \-\-pipe ,
+a line
+.BI "#request " "name args"
+applies a request to the running glava, as in
+.IR rc.glsl :
+.BR setgeometry " (moves and resizes the window), " setbg ", " setidle ", " setidlehide ", " setchannel ,
+.BR setprintframes ", " setfullscreencheck ", " setforcegeometry " and " setforceraised .
+A reload keeps it, as if it had been given with
+.BR \-r .
+The other requests set up the window, the audio or the shaders, and only a reload applies them.
+A bad command is reported on standard error and ignored; glava keeps running.
+Lines that start with
+.B #
+and no command word stay values
+.RB ( "#ff0000" ).
 .SH FILES
 .TP
 .I $XDG_CONFIG_HOME/glava/rc.glsl

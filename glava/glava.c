@@ -765,10 +765,19 @@ void glava_entry(int argc, char** argv, glava_handle* ret) {
     }
 
     struct rd_pipe_state* pipe_state = NULL; /* --pipe values carried over a reload */
+    /* --pipe `#request` commands: given to each renderer after the -r requests, so a reload keeps them */
+    struct rd_overrides overrides = { .requests = NULL, .requests_sz = 0 };
+    char** run_requests = NULL;
 instantiate: {}
-    glava_renderer* rd = rd_new(system_shader_paths, entry, (const char**) requests,
+    free(run_requests);
+    run_requests = malloc(sizeof(char*) * (requests_sz + overrides.requests_sz));
+    memcpy(run_requests, requests, sizeof(char*) * (requests_sz - 1)); /* without the NULL */
+    memcpy(run_requests + requests_sz - 1, overrides.requests, sizeof(char*) * overrides.requests_sz);
+    run_requests[requests_sz - 1 + overrides.requests_sz] = NULL;
+    glava_renderer* rd = rd_new(system_shader_paths, entry, (const char**) run_requests,
                     backend, binds, stdin_type, desktop, verbose, test, check, defines);
     rd_restore_pipe(rd, pipe_state);
+    rd_set_overrides(rd, &overrides);
     pipe_state = NULL;
 
     if (check) {
@@ -786,6 +795,7 @@ instantiate: {}
             free(owned[t]);
         free(owned);
         free(requests);
+        free(run_requests);
         free(binds);
         free(defines);
         free_search_path(system_shader_paths);
@@ -855,7 +865,7 @@ instantiate: {}
     #define IDLE_LEVEL 1e-4F
     struct timespec now, last_sound;
     clock_gettime(CLOCK_MONOTONIC, &last_sound);
-    bool can_idle = rd->idle_delay > 0.0F && !bench.on;
+    bool can_idle = !bench.on; /* and setidle above 0, read each frame: a --pipe command can change it */
     #ifdef GLAVA_DEBUG
     can_idle = can_idle && !rd_get_test_mode(rd);
     #endif
@@ -908,7 +918,11 @@ instantiate: {}
             }
         }
 
-        if (can_idle) {
+        if (can_idle && rd->idle_delay <= 0.0F && rd->idle) {
+            rd->idle = false; /* setidle 0 (from the pipe) while idle */
+            if (verbose) { printf("Idle: off, rendering\n"); fflush(stdout); }
+        }
+        if (can_idle && rd->idle_delay > 0.0F) {
             clock_gettime(CLOCK_MONOTONIC, &now);
             if (modified) {
                 float peak = 0.0F;
@@ -993,6 +1007,10 @@ instantiate: {}
         free(owned[t]);
     free(owned);
     free(requests);
+    free(run_requests);
+    for (t = 0; t < overrides.requests_sz; ++t)
+        free(overrides.requests[t]);
+    free(overrides.requests);
     free(binds);
     free(defines);
     free_search_path(system_shader_paths);
