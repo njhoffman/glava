@@ -19,7 +19,7 @@ export BATS_TEST_TIMEOUT=${BATS_TEST_TIMEOUT:-180}
 xvfb_run() {
     local screen=$1
     shift
-    timeout -k 10 120 xvfb-run -a -s "-screen 0 $screen ${XVFB_ARGS:-}" "$@"
+    timeout -k 10 120 xvfb-run -a -s "-screen 0 $screen ${XVFB_ARGS:-}" "$@" 3>&- # see xvfb-run in helpers.bash
 }
 
 setup() {
@@ -1028,8 +1028,9 @@ C
     [ "$DISPLAY_MODE" = xvfb ] || skip "needs its own Xvfb display"
     # standalone builds read ../resources/glava.bmp from the working directory
     cd "$SRCDIR/glava"
-    # not xvfb_run: glava must be xvfb-run's own child for the pgrep below (BATS_TEST_TIMEOUT bounds it)
-    GLAVA_WM_WAIT=0 xvfb-run -a -s "-screen 0 320x240x24" "$GLAVA" "${AUDIO[@]}" -r 'setgeometry 0 0 200 150' \
+    # the xvfb-run binary itself (not xvfb_run, nor helpers.bash's function): glava must be its own child for the
+    # pgrep below; BATS_TEST_TIMEOUT bounds it, and it closes fd 3 itself
+    GLAVA_WM_WAIT=0 command xvfb-run -a -s "-screen 0 320x240x24" "$GLAVA" "${AUDIO[@]}" -r 'setgeometry 0 0 200 150' \
         > "$SANDBOX/glava.log" 2>&1 3>&- &
     local runner=$! pid= _
     for _ in $(seq 100); do

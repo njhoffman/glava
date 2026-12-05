@@ -11,6 +11,11 @@
 
 : "${SRCDIR:=$(cd "$BATS_TEST_DIRNAME/.." && pwd)}"
 
+# xvfb-run without bats's TAP stream: every process a test starts inherits file descriptor 3, and bats waits
+# until the last holder closes it, so an Xvfb orphaned by a timeout (xvfb-run killed before its cleanup) held
+# the whole suite until meson killed it at 900 s. timeout(1) runs the real xvfb-run, not this: close fd 3 there too.
+xvfb-run() { command xvfb-run "$@" 3>&-; }
+
 # GLAVA_TEST_PROGRESS=FILE: each test appends a timestamped start and end line to FILE. meson keeps none of a
 # suite's output when it kills the suite at its time limit, so this is what shows which test was running
 # (tools/ci.sh prints its last lines when a run fails).

@@ -17,7 +17,7 @@ fake() { printf '#!/usr/bin/env bash\n%s\n' "$2" > "$SANDBOX/fake/$1" && chmod +
 @test "pywal-colors writes fg (color4) and bg (color0), and again when the colors change" {
     local colors=$SANDBOX/colors out=$SANDBOX/out _
     printf '#000011\n#111111\n#222222\n#333333\n#444444\n' > "$colors"
-    WAL_COLORS=$colors WAL_POLL=0.1 timeout 10 "$EX/pywal-colors.sh" > "$out" 2>&1 &
+    WAL_COLORS=$colors WAL_POLL=0.1 timeout 10 "$EX/pywal-colors.sh" > "$out" 2>&1 3>&- &
     for _ in $(seq 50); do [[ $(wc -l < "$out") -ge 2 ]] && break; sleep 0.1; done
     # a different size: the script's stamp is mtime:size, and mtime may not move within the same second
     printf '#aa0000\n#111111\n#222222\n#333333\n#00bb00\n#555555\n' > "$colors"
