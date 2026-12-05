@@ -30,10 +30,11 @@ bool cli_use_color(enum cli_color mode, FILE* stream);
 void cli_print_help(FILE* stream, bool color, const char* audio_default,
                     const struct cli_paths* paths);
 
-/* Print one entry per line for `kind` (see cli_list_kinds). Returns false
-   for an unknown kind. */
-bool cli_list(FILE* stream, const char* kind, const char* audio_default,
-              const struct cli_paths* paths);
+enum cli_list_result { CLI_LIST_OK, CLI_LIST_UNKNOWN, CLI_LIST_FAILED /* reported on stderr */ };
+
+/* Print one entry per line for `kind` (see cli_list_kinds). `module` is -m's module, for `defines` (NULL: bars). */
+enum cli_list_result cli_list(FILE* stream, const char* kind, const char* audio_default, const char* module,
+                              const struct cli_paths* paths);
 
 extern const char* const cli_list_kinds[];
 

@@ -508,9 +508,10 @@ Reviewed: 2026-12-05
     the background, and setbg cannot be piped. A BACKGROUND @bg: define or a pipe binding for setbg. Small-medium.
     (review 2026-12-05)
     1.17.0: --pipe=background (reserved name, vec4 only) sets the clear color as setbg does; no uniform. Chosen 2026-12-05 by the user over renaming @bg, which would break configs. render.bats checks the pixels.
-- [ ] **glava --list=defines MODULE.** (p2) [feature] (added 2026-12-05) `cli_info.c`
+- [x] **glava --list=defines MODULE.** (p2) [feature] (added 2026-12-05) (done 2026-12-05 05:02) `cli_info.c`
     Each module setting with its default and comment, so completions can offer -D NAME= and drivers and the preset
     gallery can build UIs without parsing GLSL. Medium. (review 2026-12-05)
+    1.18.0: `--list=defines` with -m (operands are errors since 1.16.6), bars without it; NAME, value and the comment above as tab-separated fields; a missing settings file exits 2. -D completes NAME= in zsh, bash and fish. cli.bats, completion.bats.
 - [ ] **Pipeable numeric settings by default.** (p3) [feature] (added 2026-12-05) `shaders/glava/*.glsl`
     e.g. `AMPLIFY @amp:PX(300)`, `GRADIENT @grad:...`, so a driver changes sensitivity live with --pipe=amp:float:
     part of "Change settings without a restart". Small. (review 2026-12-05)

@@ -6,6 +6,9 @@ Upstream releases up to `v1.6.3` (plus 90 later upstream commits, through `6fc0e
 
 ## [Unreleased]
 
+### Added
+- `glava --list=defines -m MODULE` lists a module's settings (each `#define` in its settings file with its value and the comment above it), and `-D` completes their names in zsh, bash and fish.
+
 ## [1.17.1] - 2026-12-05
 
 ### Fixed

@@ -55,9 +55,17 @@ bash_complete() {
 
 @test "zsh: --list= completes the kinds" {
     run zsh_complete "glava --list="
-    for k in modules requests backends audio types entries options; do
+    for k in modules requests backends audio types entries options defines; do
         assert_line_in_output "$k"
     done
+}
+
+@test "zsh: -D completes NAME= from -m's module" {
+    make_user_module mymod
+    make_user_settings mymod
+    run zsh_complete "glava -m mymod -D "
+    assert_line_in_output WIDTH
+    assert_line_in_output PLAIN
 }
 
 @test "zsh: -r completes request names" {
@@ -96,6 +104,16 @@ bash_complete() {
     make_user_module mymod
     run bash_complete glava -m ''
     assert_line_in_output mymod
+}
+
+@test "bash: -D completes NAME= from -m's module" {
+    make_user_module mymod
+    make_user_settings mymod
+    run bash_complete glava -m mymod -D ''
+    assert_line_in_output WIDTH=
+    assert_line_in_output COLOR=
+    run bash_complete glava --force-mod=mymod --define ''
+    assert_line_in_output GAP=
 }
 
 @test "bash: -r completes request names with a trailing space" {
@@ -153,6 +171,14 @@ fish_complete() {
     assert_line_in_output mymod
     run fish_complete 'glava --list='
     assert_line_in_output --list=requests
+}
+
+@test "fish: -D completes NAME= from -m's module" {
+    command -v fish >/dev/null || skip "fish not installed"
+    make_user_module mymod
+    make_user_settings mymod
+    run fish_complete 'glava -m mymod -D '
+    assert_line_in_output -DWIDTH=
 }
 
 @test "fish: -r completes request names, a request's values, and modules after mod" {

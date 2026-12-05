@@ -46,6 +46,25 @@ make_user_module() {
     printf 'out vec4 fragment;\nvoid main() { fragment = vec4(1.0); }\n' > "$USERDIR/$1/1.frag"
 }
 
+# A settings file for module $1 in the user directory, as `--list=defines -m $1` reads it: a shared block
+# comment, a // comment, a value continued with a backslash, and a define after a blank line with no comment
+make_user_settings() {
+    cat > "$USERDIR/$1.glsl" <<'GLSL'
+/* Bar width
+   in pixels */
+#define WIDTH PX(5)
+#define GAP 1
+// the color
+#define COLOR @fg:mix(#3366b2, \
+                      #a0a0b2, 0.5)
+
+#define PLAIN 0
+#if 0
+#define HIDDEN_BY_IF 1
+#endif
+GLSL
+}
+
 # Fail with $2 (or the output) unless $1 matches the whole output somewhere
 assert_line_in_output() {
     grep -qxF -- "$1" <<< "$output" || {

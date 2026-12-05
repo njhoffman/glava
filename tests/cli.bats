@@ -179,7 +179,7 @@ ESC=$'\033'
 @test "--list rejects unknown kinds and names the valid ones" {
     run "$GLAVA" --list=shaders
     [ "$status" -eq 2 ]
-    [[ $output == *'unknown --list kind "shaders" (modules, requests, backends, audio, types, entries, options)'* ]]
+    [[ $output == *'unknown --list kind "shaders" (modules, requests, backends, audio, types, entries, options, defines)'* ]]
 }
 
 @test "unknown options fail" {
@@ -423,4 +423,20 @@ PY
     fi
     run "${disp[@]}" "$GLAVA" -r 'setframerate sixty' -r nosuchrequest
     [ "$status" -eq 2 ] || { echo "request: $status: $output"; return 1; }
+}
+
+@test "--list=defines lists the settings of -m's module: name, value and the comment above" {
+    make_user_settings mymod
+    run "$GLAVA" --list=defines -m mymod
+    [ "$status" -eq 0 ] || { echo "$status: $output"; return 1; }
+    local want
+    want=$(printf '%s\t%s\t%s\n' \
+        WIDTH 'PX(5)' 'Bar width in pixels' \
+        GAP 1 'Bar width in pixels' \
+        COLOR '@fg:mix(#3366b2, #a0a0b2, 0.5)' 'the color' \
+        PLAIN 0 '' \
+        HIDDEN_BY_IF 1 '')
+    [ "$output" = "$want" ] || { diff <(echo "$want") <(echo "$output"); return 1; }
+    run "$GLAVA" --list=defines -m nosuchmodule
+    [ "$status" -eq 2 ] && [[ $output == *"no settings file nosuchmodule.glsl"* ]] || { echo "$status: $output"; return 1; }
 }

@@ -9,6 +9,31 @@ function __glava_list
     $cmd --list=$argv[1] 2>/dev/null
 end
 
+# -D NAME=VALUE: the settings of the module the command line names (-m, else bars), as NAME= with their comments
+function __glava_defines
+    set -l words (commandline -opc)
+    set -l cmd $words[1]
+    test -n "$cmd"; or set cmd glava
+    set -l module
+    for i in (seq 2 (count $words))
+        switch $words[$i]
+            case -m --force-mod
+                test $i -lt (count $words); and set module $words[(math $i + 1)]
+            case '--force-mod=*'
+                set module (string replace -- --force-mod= '' $words[$i])
+            case '-m?*'
+                set module (string sub -s 3 -- $words[$i])
+        end
+    end
+    if test -n "$module"
+        $cmd --list=defines -m $module 2>/dev/null
+    else
+        $cmd --list=defines 2>/dev/null
+    end | while read -l -d \t name value descr
+        printf '%s=\t%s\n' $name "$descr"
+    end
+end
+
 # --request takes 'NAME VALUE...': names first, then the request's values
 function __glava_request
     set -l tok (commandline -ct | string replace -r '^--request=' '' | string trim -c '\'"')
@@ -55,13 +80,13 @@ complete -c glava -s e -l entry       -r -F -a '(__glava_list entries)' -d 'entr
 complete -c glava -s b -l backend     -x -a '(__glava_list backends)' -d 'window backend'
 complete -c glava -s a -l audio       -x -a '(__glava_list audio)' -d 'audio input backend'
 complete -c glava -s s -l source      -r -F -a 'auto (command -q pactl; and pactl list short sources 2>/dev/null | cut -f2)' -d 'audio source: PulseAudio source or FIFO path'
-complete -c glava -s D -l define      -x -d "override the module's #define NAME (NAME=VALUE)"
+complete -c glava -s D -l define      -x -a '(__glava_defines)' -d "override the module's #define NAME (NAME=VALUE)"
 complete -c glava -s p -l pipe        -d 'read @BIND values from stdin (--pipe=BIND[:TYPE])'
 complete -c glava -s i -l stdin       -x -a '(__glava_list types)' -d 'read one value from stdin (deprecated)'
 complete -c glava -s C -l copy-config -d 'copy the installed config to the user directory'
 complete -c glava -l color            -x -a 'auto always never' -d 'color help output'
-complete -c glava -l list             -x -a 'modules requests backends audio types entries options' -d 'list names for completion'
+complete -c glava -l list             -x -a 'modules requests backends audio types entries options defines' -d 'list names for completion'
 complete -c glava -l completion       -x -a 'zsh bash fish' -d 'print a completion script'
-complete -c glava -l check            -d 'compile the shaders offscreen; exit 1 on errors'
+complete -c glava -l check            -d 'compile the shaders offscreen; exit 2 on errors'
 complete -c glava -l print-window     -d 'print the X window id once it is mapped'
 complete -c glava -l config-dir       -x -a '(__fish_complete_directories)' -d 'user configuration directory'

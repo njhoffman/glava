@@ -26,6 +26,26 @@ _glava_backends() { _glava_described backends 'window backend' backends }
 _glava_audio()    { _glava_described audio 'audio backend' audio }
 _glava_entries()  { _glava_described entries 'entry file' entries; _path_files -g '*.glsl(-.)'; _path_files -/ }
 
+# -D NAME=VALUE: NAME= from the settings of the module the line names (-m, else bars), with their comments
+_glava_defines() {
+  compset -P '*=' && return 1 # the value is the user's
+  local cmd=${words[1]:-glava} module= i
+  for (( i = 2; i <= $#words; i++ )); do
+    case ${words[i]} in
+      -m|--force-mod) module=${words[i+1]} ;;
+      --force-mod=*)  module=${words[i]#--force-mod=} ;;
+      -m?*)           module=${words[i]#-m} ;;
+    esac
+  done
+  local -a items
+  local name value descr
+  _call_program glava-defines "${(q)cmd}" --list=defines ${module:+-m ${(q)module}} 2>/dev/null \
+    | while IFS=$'\t' read -r name value descr; do
+        [[ -n $name ]] && items+=("${name}:${descr:-$value}")
+      done
+  _describe -t defines 'module setting' items -S '='
+}
+
 _glava_sources() {
   local -a sources=(auto)
   if (( $+commands[pactl] )); then
@@ -92,14 +112,14 @@ _glava() {
     '(-b --backend)'{-b+,--backend=}'[window backend]:backend:_glava_backends' \
     '(-a --audio)'{-a+,--audio=}'[audio input backend]:audio backend:_glava_audio' \
     '(-s --source)'{-s+,--source=}'[audio source]:audio source:_glava_sources' \
-    '*'{-D+,--define=}"[override the module's #define NAME]:NAME=VALUE:" \
+    '*'{-D+,--define=}"[override the module's #define NAME]:NAME=VALUE:_glava_defines" \
     '(-i --stdin)*'{-p-,--pipe=-}'[read @BIND values from stdin]::bind:_glava_pipe' \
     '(-p --pipe -i --stdin)'{-i-,--stdin=-}'[read one value from stdin (deprecated)]::type:->stdin_type' \
     '(- *)'{-C,--copy-config}'[copy the installed config to the user directory]' \
     '--color=[color help output]:when:(auto always never)' \
-    '(- *)--list=[list names for completion]:kind:(modules requests backends audio types entries options)' \
+    '(- *)--list=[list names for completion]:kind:(modules requests backends audio types entries options defines)' \
     '(- *)--completion=[print a completion script]:shell:(zsh bash fish)' \
-    '--check[compile the shaders offscreen; exit 1 on errors]' \
+    '--check[compile the shaders offscreen; exit 2 on errors]' \
     '--print-window[print the X window id once it is mapped]' \
     '--config-dir=[user configuration directory]:directory:_files -/' \
     && return 0

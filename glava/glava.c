@@ -668,7 +668,10 @@ void glava_entry(int argc, char** argv, glava_handle* ret) {
         glava_return();
     }
     if (list_kind) {
-        if (!cli_list(stdout, list_kind, audio_impl_name, &cli_paths)) {
+        enum cli_list_result listed = cli_list(stdout, list_kind, audio_impl_name, force, &cli_paths);
+        if (listed == CLI_LIST_FAILED)
+            glava_config_abort();
+        if (listed == CLI_LIST_UNKNOWN) {
             fprintf(stderr, "Error: unknown --list kind \"%s\" (", list_kind);
             for (size_t t = 0; cli_list_kinds[t]; ++t)
                 fprintf(stderr, "%s%s", t ? ", " : "", cli_list_kinds[t]);

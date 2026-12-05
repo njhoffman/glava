@@ -27,6 +27,19 @@ _glava_request_values() {
     done < <("${COMP_WORDS[0]:-glava}" --list=requests 2>/dev/null)
 }
 
+# The module the command line names (-m NAME, -mNAME, --force-mod[=]NAME), for --list=defines; empty: bars
+_glava_module() {
+    local i w
+    for ((i = 1; i < ${#COMP_WORDS[@]}; i++)); do
+        w=${COMP_WORDS[i]}
+        case $w in
+            -m|--force-mod) printf '%s' "${COMP_WORDS[i+1]}"; return ;;
+            --force-mod=*) printf '%s' "${w#--force-mod=}"; return ;;
+            -m?*) printf '%s' "${w#-m}"; return ;;
+        esac
+    done
+}
+
 # words, cword and split belong to _init_completion's interface
 # shellcheck disable=SC2034
 _glava() {
@@ -54,7 +67,13 @@ _glava() {
             mapfile -t -O "${#COMPREPLY[@]}" COMPREPLY < <(compgen -f -- "$cur")
             return ;;
         -D|--define)
-            COMPREPLY=(); return ;;
+            # NAME= of the module's settings; the value is the user's
+            [[ $cur == *=* ]] && { COMPREPLY=(); return; }
+            local module
+            module=$(_glava_module)
+            mapfile -t COMPREPLY < <(compgen -S = -W "$("${COMP_WORDS[0]:-glava}" --list=defines ${module:+-m "$module"} 2>/dev/null | cut -f1)" -- "$cur")
+            compopt -o nospace 2>/dev/null
+            return ;;
         --config-dir)
             mapfile -t COMPREPLY < <(compgen -d -- "$cur"); return ;;
         -e|--entry)
@@ -64,7 +83,7 @@ _glava() {
         --color)
             mapfile -t COMPREPLY < <(compgen -W "auto always never" -- "$cur"); return ;;
         --list)
-            mapfile -t COMPREPLY < <(compgen -W "modules requests backends audio types entries options" -- "$cur"); return ;;
+            mapfile -t COMPREPLY < <(compgen -W "modules requests backends audio types entries options defines" -- "$cur"); return ;;
         --completion)
             mapfile -t COMPREPLY < <(compgen -W "zsh bash fish" -- "$cur"); return ;;
         --pipe|--stdin)

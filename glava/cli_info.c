@@ -84,7 +84,7 @@ static const struct cli_request cli_requests[] = {
 #define ARRAY_LEN(a) (sizeof(a) / sizeof((a)[0]))
 
 const char* const cli_list_kinds[] = {
-    "modules", "requests", "backends", "audio", "types", "entries", "options", NULL
+    "modules", "requests", "backends", "audio", "types", "entries", "options", "defines", NULL
 };
 
 /* Options, in help order. `arg` is the metavariable; `opt_arg` marks an
@@ -115,7 +115,7 @@ static const struct cli_option cli_options[] = {
     { '\0', "color",       "WHEN",         false, "auto, always or never (default auto)" },
     { '\0', "list",        "KIND",         false, "list modules, requests, ... (see glava(1))" },
     { '\0', "completion",  "SHELL",        false, "print the zsh, bash or fish completion" },
-    { '\0', "check",       NULL,           false, "compile the shaders offscreen; exit 1 on errors" },
+    { '\0', "check",       NULL,           false, "compile the shaders offscreen; exit 2 on errors" },
     { '\0', "print-window", NULL,          false, "print the X window id once it is mapped" },
     { '\0', "config-dir",  "DIR",          false, "user configuration directory (see FILES)" },
 };
@@ -309,6 +309,96 @@ static void list_entries(FILE* f, const struct cli_paths* paths) {
     }
 }
 
+/* Append `s` (len bytes) to the growing string *buf, a space between pieces, a leading '*' (a block comment's
+   continuation lines) and surrounding blanks dropped */
+static void append_text(char** buf, size_t* len, const char* s, size_t n) {
+    while (n && (*s == ' ' || *s == '\t')) { ++s; --n; }
+    if (n && *s == '*' && (n == 1 || s[1] != '/')) { ++s; --n; }
+    while (n && (*s == ' ' || *s == '\t')) { ++s; --n; }
+    while (n && (s[n - 1] == ' ' || s[n - 1] == '\t' || s[n - 1] == '\n' || s[n - 1] == '\r')) --n;
+    if (!n) return;
+    char* grown = realloc(*buf, *len + n + 2);
+    if (!grown) return;
+    *buf = grown;
+    if (*len) (*buf)[(*len)++] = ' ';
+    for (size_t t = 0; t < n; ++t)
+        (*buf)[(*len)++] = s[t] == '\t' ? ' ' : s[t];
+    (*buf)[*len] = '\0';
+}
+
+/* --list=defines: each #define in the module's settings file (MODULE.glsl in the first shader directory that has
+   it, as glava loads it) as NAME, value and the comment above it, one line each. A comment covers the defines
+   under it until a blank line or other code; a value continued with '\' is joined. False without the file. */
+static bool list_defines(FILE* f, const char* module, const struct cli_paths* paths) {
+    const char* dirs[MAX_SEARCH_DIRS];
+    size_t ndirs = search_dirs(paths, dirs);
+    FILE* in = NULL;
+    for (size_t d = 0; d < ndirs && !in; ++d) {
+        if (!dirs[d]) continue;
+        size_t sz = strlen(dirs[d]) + strlen(module) + sizeof("/.glsl");
+        char path[sz];
+        snprintf(path, sz, "%s/%s.glsl", dirs[d], module);
+        in = fopen(path, "r");
+    }
+    if (!in) return false;
+    char* line = NULL, * comment = NULL;
+    size_t cap = 0, clen = 0;
+    bool in_block = false, after_comment = false; /* after_comment: the last line was a // comment */
+    while (getline(&line, &cap, in) >= 0) {
+        bool was_comment = after_comment;
+        after_comment = false;
+        const char* p = line;
+        while (*p == ' ' || *p == '\t') ++p;
+        if (in_block) {
+            const char* end = strstr(p, "*/");
+            append_text(&comment, &clen, p, end ? (size_t) (end - p) : strlen(p));
+            in_block = !end;
+        } else if (*p == '\n' || *p == '\r' || *p == '\0') {
+            clen = 0; /* a blank line ends what a comment covers */
+        } else if (!strncmp(p, "/*", 2)) {
+            clen = 0;
+            p += 2;
+            const char* end = strstr(p, "*/");
+            append_text(&comment, &clen, p, end ? (size_t) (end - p) : strlen(p));
+            in_block = !end;
+        } else if (!strncmp(p, "//", 2)) {
+            if (!was_comment) clen = 0; /* a new comment, unless it continues the one on the line above */
+            append_text(&comment, &clen, p + 2, strlen(p + 2));
+            after_comment = true;
+        } else if (!strncmp(p, "#define", 7) && (p[7] == ' ' || p[7] == '\t')) {
+            p += 7;
+            while (*p == ' ' || *p == '\t') ++p;
+            size_t nl = 0;
+            while (p[nl] == '_' || (p[nl] >= 'a' && p[nl] <= 'z') || (p[nl] >= 'A' && p[nl] <= 'Z')
+                   || (nl && p[nl] >= '0' && p[nl] <= '9'))
+                ++nl;
+            if (!nl || nl >= 128) continue;
+            char name[128];
+            memcpy(name, p, nl); /* getline may move the line when a value continues */
+            name[nl] = '\0';
+            char* value = NULL;
+            size_t vlen = 0;
+            const char* v = p + nl;
+            for (;;) {
+                size_t vl = strlen(v);
+                while (vl && (v[vl - 1] == '\n' || v[vl - 1] == '\r')) --vl;
+                bool more = vl && v[vl - 1] == '\\';
+                append_text(&value, &vlen, v, more ? vl - 1 : vl);
+                if (!more || getline(&line, &cap, in) < 0) break;
+                v = line;
+            }
+            fprintf(f, "%s\t%s\t%s\n", name, value ? value : "", clen ? comment : "");
+            free(value);
+        } else {
+            clen = 0;
+        }
+    }
+    free(line);
+    free(comment);
+    fclose(in);
+    return true;
+}
+
 /* Audio backend names, the default first: the order they register in depends on the compiler */
 static size_t audio_backends(const char** names, size_t max, const char* def) {
     size_t n = 0;
@@ -319,8 +409,8 @@ static size_t audio_backends(const char** names, size_t max, const char* def) {
     return n;
 }
 
-bool cli_list(FILE* f, const char* kind, const char* audio_default,
-              const struct cli_paths* paths) {
+enum cli_list_result cli_list(FILE* f, const char* kind, const char* audio_default, const char* module,
+                              const struct cli_paths* paths) {
     if (!strcmp(kind, "modules")) {
         struct module_entry mods[MAX_MODULES];
         size_t n = find_modules(paths, mods);
@@ -354,9 +444,15 @@ bool cli_list(FILE* f, const char* kind, const char* audio_default,
             fprintf(f, "--%s\t%s\t%s\t%s\n", o->long_name, o->short_name ? s : "",
                     o->arg ? (o->opt_arg ? "optional" : "required") : "none", o->desc);
         }
+    } else if (!strcmp(kind, "defines")) {
+        if (!list_defines(f, module ? module : "bars", paths)) {
+            fprintf(stderr, "Error: no settings file %s.glsl in any shader directory (the module is chosen with -m)\n",
+                    module ? module : "bars");
+            return CLI_LIST_FAILED;
+        }
     } else
-        return false;
-    return true;
+        return CLI_LIST_UNKNOWN;
+    return CLI_LIST_OK;
 }
 
 bool cli_completion(FILE* f, const char* shell) {
