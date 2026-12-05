@@ -6,6 +6,9 @@ Upstream releases up to `v1.6.3` (plus 90 later upstream commits, through `6fc0e
 
 ## [Unreleased]
 
+### Added
+- `docs/configuration.md`: the upstream wiki's configuration guide, updated for this fork (configuration directories and their fallback to the installed shaders, sizes that follow the window, piping values, and a module example that compiles with the current shaders); the README links it instead of the upstream wiki.
+
 ## [1.16.0] - 2026-12-04
 
 ### Added

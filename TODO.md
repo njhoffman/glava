@@ -246,8 +246,10 @@ Reviewed: 2026-12-04
     loops on 12 CPUs: old test 1/12 failed, new 0/12; a 5 ms grace mutation still fails it.
 - [x] **fish completion untested.** (p3) [test] fish is not installed on the dev machine; `tests/completion.bats` skips it.
     1.16.1: CI installs fish (both distros); the fish tests mirror zsh/bash and pass on fish 3.7 and 4.9.
-- [ ] **Bundle the upstream wiki.** (p3) [docs] configuration docs live only in the upstream GitHub wiki
+- [x] **Bundle the upstream wiki.** (p3) [docs] configuration docs live only in the upstream GitHub wiki
     Copy the relevant pages into `docs/` so the fork does not depend on upstream staying online.
+    1.16.1: the wiki is one page (Home, 2019); `docs/configuration.md` adapts it: config dirs and fallback, PX/setreference,
+    piping (`_` for value-only lines), and a module example using only the fft transform that `--check` compiles.
 
 ## 5. Other forks (reference)
 

@@ -57,7 +57,7 @@ You should start by running `glava --copy-config`. This will copy over default c
 
 To embed GLava in your desktop (for EWMH compliant window managers), run it with the `--desktop` flag and then position it accordingly with `#request setgeometry x y width height` in your `rc.glsl`.
 
-For more information, see `man glava`, the comments in `rc.glsl`, and the upstream [configuration wiki](https://github.com/jarcode-foss/glava/wiki).
+For more information, see [docs/configuration.md](docs/configuration.md) (configuration directories, colors, piping values, writing modules), `man glava`, and the comments in `rc.glsl`.
 
 ## Desktop window compatibility
 

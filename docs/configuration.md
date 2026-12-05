@@ -1,0 +1,159 @@
+# Using and configuring GLava
+
+Adapted from the upstream [GLava wiki](https://github.com/jarcode-foss/glava/wiki) (last changed 2019), updated for this
+fork. `man glava` lists every option and request; the comments in `rc.glsl` and the module settings files explain each
+setting.
+
+## Configuration directories
+
+GLava loads its configuration from the first of these directories that has an `rc.glsl`:
+
+1. the user directory: `~/.config/glava` (`$XDG_CONFIG_HOME/glava`, or `--config-dir DIR`);
+2. `glava/` in each `$XDG_CONFIG_DIRS` entry (default `/etc/xdg`), in order;
+3. the installed shaders, usually `/etc/xdg/glava` (`/usr/local/etc/xdg/glava` or `~/.local/etc/xdg/glava` for other
+   install prefixes).
+
+The installed shaders are also the defaults for everything a configuration directory leaves out: module settings
+files, `smooth_parameters.glsl`, `util/` and the modules themselves. A configuration directory only needs the files it
+changes; a lone `rc.glsl` works.
+
+`glava --copy-config` (`-C`) fills the user directory with a complete starting point:
+
+| Name                     | Type     | Source                                | Description
+| ---                      | ---      | ---                                   | ---
+| `rc.glsl`                | copy     | `/etc/xdg/glava/rc.glsl`              | Global settings
+| `smooth_parameters.glsl` | copy     | `/etc/xdg/glava/smooth_parameters.glsl` | Smoothing options
+| `env_default.glsl`       | copy     | `/etc/xdg/glava/env_default.glsl`     | Desktop window defaults
+| `[module].glsl`          | copy     | `/etc/xdg/glava/[module].glsl`        | Module settings
+| `[module]/`, `util/`     | symlink  | `/etc/xdg/glava/[module]/`            | Module sources
+
+Module sources are symlinked, so they follow updates to GLava; copied settings files do not. The per-window-manager
+presets (`env_<WM>.glsl`) are always read from the installed shaders.
+
+The modules:
+
+| Name     | Description
+| ---      | ---
+| `bars`   | Vertical bars, `cava` style
+| `radial` | Bars drawn around a circle
+| `graph`  | A solid graph of the spectrum
+| `wave`   | The raw audio wave
+| `circle` | A circle whose radius follows the amplitude
+
+## The configuration format
+
+The configuration is GLSL, the language GLava's modules are written in. Settings are `#request` directives, which ask
+GLava's C code to do something, and `#define` macros, which are parameters for the shaders:
+
+```glsl
+#request [name] [arguments]...
+#define [name] [value]
+```
+
+A `#define` takes all of the text after its name, spaces included, so a value can be GLSL code: several module settings
+compute gradients this way. From the command line, `-r 'NAME ARGS'` adds a request after `rc.glsl`, and
+`-D NAME=VALUE` replaces a module's `#define` without copying any file.
+
+## Colors
+
+Colors are `vec4` values with components from `0.0` to `1.0`, written `#RRGGBB` or `#RRGGBBAA` (alpha defaults to
+`FF`, opaque). GLSL functions work on them, for example a gradient:
+
+```glsl
+#define COLOR mix(#3366b2, #a0a0b2, clamp(d / 80, 0, 1))
+```
+
+where `d` is the module's distance from the baseline, `mix` interpolates between the two colors and `clamp(..., 0, 1)`
+limits the factor. `bars.glsl` defines its default gradient the same way. Other useful functions are `dot`, `cross`,
+`ceil`, `floor`, `distance` and the trigonometric ones (`asin`, `cosh`, `tan`).
+
+## Sizes that follow the window's height
+
+Module sizes (bar width and gap, radius, line width, amplify, gradient) are written as `PX(value)`: pixels, by default.
+With `#request setreference HEIGHT`, they scale by the window's height over `HEIGHT`, so one configuration looks the
+same on monitors of different heights. A size overridden with a plain number stays in pixels; write
+`-D 'BAR_WIDTH=PX(8)'` to keep it scaling.
+
+## Piping values to GLava
+
+`--pipe[=BIND[:TYPE]]` binds a value read from standard input. Shaders read it with `@BIND` or `@BIND:default`; the
+type defaults to `vec4`, a color. Each input line is `BIND = VALUE`; a line with only a value sets the binding `_`
+(what a bare `--pipe` declares). Every line that arrives is applied in the same frame.
+
+Bindings work in most `#define`s, for example in `bars.glsl`:
+
+```glsl
+#define COLOR @fg:#3C3CA8
+```
+
+This is a uniform when `--pipe=fg` is given and `#3C3CA8` otherwise. A default is a single symbol after the colon;
+brackets take an expression, and bindings nest:
+
+```glsl
+#define BACKGROUND @bg:(@fg:#3C3CA8 * 0.4)
+```
+
+Sending values:
+
+```bash
+# type them
+$ glava --pipe=fg
+fg = #FF0000
+# or pipe them
+$ echo "fg = #FF0000" | glava --pipe=fg
+# a color per song playing in MPD
+$ while true; do echo fg = \#$(mpc | head -n 1 | md5sum | cut -c 1-6); sleep 0.35; done | glava --pipe=fg
+```
+
+## Writing your own module
+
+GLava sets up OpenGL and the window for a chain of 2D fragment shaders, run per pixel, and processes `#request`
+directives in the shader sources to feed them uniforms (audio, the window size, time). All of the drawing happens in
+the shaders, compiled when GLava starts, so a module can display the audio however it likes. `glava --check -m NAME`
+compiles a module without opening a window and prints every error.
+
+1. Create a directory for the module in your configuration directory (`~/.config/glava/mymodule`).
+2. Write `1.frag` in it: the first shader, and the output when it is the only one. Further passes are `2.frag`,
+   `3.frag`, ...; a pass reads the previous one's output with `#request uniform "prev" NAME` and a `sampler2D NAME`.
+3. Optionally, write a settings file next to the module directory (`mymodule.glsl`) and include it, the installed copy
+   first and the user's second so it can override:
+
+   ```glsl
+   #include "@mymodule.glsl"
+   #include ":mymodule.glsl"
+   ```
+
+   `@` is the installed shaders' directory, `:` the configuration directory (which falls back to the installed one).
+
+Processed audio comes as a `sampler1D` per channel:
+
+```glsl
+/* The texture size, for smoothing */
+#request uniform "audio_sz" audio_sz
+uniform int audio_sz;
+
+#request uniform "audio_l" audio_l
+#request transform audio_l "fft"
+uniform sampler1D audio_l;
+
+#request uniform "audio_r" audio_r
+#request transform audio_r "fft"
+uniform sampler1D audio_r;
+
+#include ":util/smooth.glsl"
+```
+
+and `smooth_audio` reads it, smoothed with the settings in `smooth_parameters.glsl`:
+
+```glsl
+float v = smooth_audio(audio_l, audio_sz, index); /* index from 0.0 (inclusive) to 1.0 (exclusive) */
+```
+
+A pass writes its output to `fragment`, from `main`:
+
+```glsl
+out vec4 fragment;
+void main() {
+    fragment = #ff0000;
+}
+```
