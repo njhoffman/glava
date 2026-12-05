@@ -419,10 +419,11 @@ Reviewed: 2026-12-04
 - [ ] **Completion option lists are not checked against the option table.** (p3) [test] (added 2026-12-04) `completions/_glava:85-104`, `glava.fish:47-66`, `glava.bash:96`
     zsh, fish and bash's fallback list options by hand; they match today, but only --help and the man page are compared
     with p_opts. A completion.bats test grepping each `--list=options` name in all three needs no shell installed.
-- [ ] **setidle's docs omit what wakes it.** (p3) [docs] (added 2026-12-04) `docs/glava.1:355`
+- [x] **setidle's docs omit what wakes it.** (p3) [docs] (added 2026-12-04) (done 2026-12-05 01:09) `docs/glava.1:355`
     Says redraws happen only on resize, move or expose; the code also redraws on --pipe input and wallpaper changes, and
     time-driven animation freezes meanwhile (see the time uniform item).
 
+    1.16.3: the man page lists wallpaper changes and --pipe input, and says time-driven animation stands still.
 ## 5. Other forks (reference)
 
 - [x] **Compare with the GitLab maintenance fork.** (p3) [chore] (done 2026-12-04 22:33) gitlab.com/wild-turtles-publicly-release/glava/glava

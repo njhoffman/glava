@@ -363,8 +363,15 @@ Frame limiter; 0 or lower disables it.
 .BI "setidle " seconds
 Pause rendering once the input has been silent (below about \-80 dBFS) for
 this long; the default 3 seconds lets the visuals settle first. While paused,
-GLava redraws only when its window is resized, moved or exposed, and sound
-resumes rendering within 50 ms. 0 always renders.
+GLava redraws only when its window is resized, moved or exposed, when the
+wallpaper changes (with
+.BR "setopacity xroot" ),
+or when
+.B \-\-pipe
+input arrives; sound resumes rendering within 50 ms. Animation driven by the
+.B time
+uniform stands still meanwhile (the uniform itself keeps counting). 0 always
+renders.
 .TP
 .BI "setreference " height
 The window height module sizes are written for (0, the default, keeps them in
