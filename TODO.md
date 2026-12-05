@@ -281,15 +281,17 @@ Reviewed: 2026-12-04
     (backdrop sends only on change), while the parser's static state carries over. Keep the last value per binding
     across rd_new. Each reload also waits for the WM again (`xwin_wait_for_wm` in rd_new): 5 s per reload without an
     EWMH WM (suspected).
-- [ ] **env_*.glsl path buffer sized for the wrong directory.** (p3) [bug] (added 2026-12-04) `render.c:1428-1431`, `:1467`, `:1480`
+- [x] **env_*.glsl path buffer sized for the wrong directory.** (p3) [bug] (added 2026-12-04) (done 2026-12-05 01:07) `render.c:1428-1431`, `:1467`, `:1480`
     `bsz` comes from the entry directory's length, but :1467 writes the defaults directory: a short `--config-dir`
     truncates "/etc/xdg/glava/env_i3.glsl", the open fails, and the env_default fallback (:1480) looks only in the entry
     directory, aborting with "Failed to load default presets" for a user or XDG_CONFIG_DIRS directory made without
     `--copy-config`, under `-d` on any WM. Size from the longer path and fall back to the defaults for env_default too
     (as `:` includes and util/ do). Suspected from reading (Xvfb has no WM to report an environment).
-- [ ] **A missing entry file says no module was selected.** (p3) [bug] (added 2026-12-04) `render.c:1536`
+    1.16.3: the buffer fits all three paths; env_default.glsl falls back to the install path. render.bats fakes a WM (tests/fake_wm.py) to test both.
+- [x] **A missing entry file says no module was selected.** (p3) [bug] (added 2026-12-04) (done 2026-12-05 01:07) `render.c:1536`
     `glava --check -e nope.glsl` prints "No module was selected, edit 'nope.glsl'..." and exits 1. Say that no search
     path has the file, and list the directories searched. Reproduced.
+    1.16.3: "No entry file 'X' in any shader directory: <dirs>"; test in render.bats.
 - [ ] **-C cannot create a missing parent directory.** (p3) [bug] (added 2026-12-04) `glava.c:182`
     mkdir is not recursive: a new account without ~/.config, or `-C --config-dir=a/b/c`, aborts with "No such file or
     directory". Reproduced. Also docs/glava.1:183 says env_* files are skipped, but env_default.glsl is copied on purpose.

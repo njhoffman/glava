@@ -1468,14 +1468,14 @@ struct glava_renderer* rd_new(const char**    paths,        const char* entry,
 
     for (const char** i = paths; (data = *i) != NULL; ++i) dd = data;
     for (const char** i = paths; (data = *i) != NULL; ++i) {
-        d_len = strlen(data);
+        /* the buffer holds <data>/<entry>, then the presets <dd>/env_<WM>.glsl and <data>/env_default.glsl */
+        d_len = strlen(data) > strlen(dd) ? strlen(data) : strlen(dd);
         e_len = env ? strlen(env) : 0;
         size_t se_len = strlen(entry);
-        /* '/' + \0 + "env_" + ".glsl" = 11 char padding, min 7 for "default" */
-        size_t bsz = se_len + 11;
-        if (d_len > e_len && d_len >= 7) bsz += d_len;
-        else if (e_len >= 7) bsz += e_len;
-        else bsz += 7;
+        size_t name_len = se_len > e_len ? se_len : e_len;
+        if (name_len < 7) name_len = 7; /* "default" */
+        /* '/' + "env_" + ".glsl" + \0 = 11 */
+        size_t bsz = d_len + name_len + 11;
         char se_buf[bsz];
         snprintf(se_buf, bsz, "%s/%s", data, entry);
         
@@ -1526,6 +1526,11 @@ struct glava_renderer* rd_new(const char**    paths,        const char* entry,
                                    "using default presets for embedding\n", env);
                         snprintf(se_buf, bsz, "%s/env_default.glsl", data);
                         fd = open(se_buf, O_RDONLY);
+                        if (fd == -1 && errno == ENOENT && strcmp(data, dd) != 0) {
+                            /* an entry directory made by hand, without --copy-config */
+                            snprintf(se_buf, bsz, "%s/env_default.glsl", dd);
+                            fd = open(se_buf, O_RDONLY);
+                        }
                         if (fd == -1) {
                             fprintf(stderr, "Failed to load default presets at '%s': %s\n",
                                     se_buf, strerror(errno));
@@ -1556,6 +1561,14 @@ struct glava_renderer* rd_new(const char**    paths,        const char* entry,
         }
         
         break;
+    }
+
+    if (!data) {
+        fprintf(stderr, "No entry file '%s' in any shader directory:", entry);
+        for (const char** i = paths; *i != NULL; ++i)
+            fprintf(stderr, "%s %s", i == paths ? "" : ",", *i);
+        fprintf(stderr, "\n");
+        glava_abort();
     }
 
     {

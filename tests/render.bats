@@ -758,3 +758,39 @@ signal_run() {
     run on_display timeout 20 "$GLAVA" "${AUDIO[@]}" --check -r 'timecycle 0'
     [ "$status" -eq 1 ] && [[ $output == *"Invalid time cycle: 0"* ]] || { echo "$status: $output"; return 1; }
 }
+
+@test "-e with a file no shader directory has names the file and the directories searched" {
+    run on_display timeout 30 "$GLAVA" "${AUDIO[@]}" --check -e nope.glsl
+    [ "$status" -eq 1 ] || { echo "$status: $output"; return 1; }
+    [[ $output == *"No entry file 'nope.glsl' in any shader directory:"*shaders/glava* ]] || { echo "$output"; return 1; }
+    [[ $output != *"No module was selected"* ]] || { echo "$output"; return 1; }
+}
+
+# with_wm NAME CMD...: CMD on its own Xvfb display, where a window manager named NAME
+# seems to run (tests/fake_wm.py)
+with_wm() {
+    local wm=$1
+    shift
+    cat > "$SANDBOX/with_wm.sh" <<'SH'
+wm=$1; shift
+exec 3> >(python3 "$SRCDIR/tests/fake_wm.py" "$wm" > "$SANDBOX/fake_wm.out")
+for _ in $(seq 50); do grep -q ready "$SANDBOX/fake_wm.out" 2>/dev/null && break; sleep 0.1; done
+grep -q ready "$SANDBOX/fake_wm.out" || { echo "fake_wm did not start"; exit 99; }
+"$@"
+SH
+    SRCDIR=$SRCDIR SANDBOX=$SANDBOX GLAVA_WM_WAIT=0 xvfb "" bash "$SANDBOX/with_wm.sh" "$wm" "$@"
+}
+
+@test "desktop mode presets: env_<WM>.glsl and env_default.glsl come from the install path for a short --config-dir" {
+    [ "$STANDALONE" = 1 ] || skip "the short relative --config-dir sits next to ../shaders/glava"
+    command -v xvfb-run >/dev/null || skip "needs xvfb-run"
+    # a config directory made by hand, without --copy-config: no env_*.glsl of its own
+    mkdir u
+    echo '#request mod bars' > u/rc.glsl
+    run with_wm i3 timeout 30 "$GLAVA" "${AUDIO[@]}" --check -v -d --config-dir u
+    [ "$status" -eq 0 ] && [[ $output == *"check: ok"* ]] || { echo "i3: $status: $output"; return 1; }
+    # a WM without presets: env_default.glsl, which u/ lacks, from the install path
+    run with_wm nosuchwm timeout 30 "$GLAVA" "${AUDIO[@]}" --check -v -d --config-dir u
+    [ "$status" -eq 0 ] && [[ $output == *"check: ok"* ]] || { echo "nosuchwm: $status: $output"; return 1; }
+    [[ $output == *'No presets for current desktop environment ("nosuchwm")'* ]] || { echo "$output"; return 1; }
+}

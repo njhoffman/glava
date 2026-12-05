@@ -104,7 +104,7 @@ lint() {
     zsh -n completions/_glava
     zsh -n tests/zsh_complete.zsh
     groff -man -ww -z docs/glava.1
-    ruff check --line-length 120 bench/glava_bench.py tools/embed_completions.py
+    ruff check --line-length 120 bench/glava_bench.py tools/embed_completions.py tests/fake_wm.py
 }
 
 extras() {
