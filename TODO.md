@@ -51,7 +51,7 @@ Reviewed: 2026-12-04
 - [ ] **Static analysis findings.** (p2) [bug] upstream #149 (scan-build)
     Leaks of `buf` and `bind_header` around `glava/render.c:325-329`; `realloc` at `render.c:1254` sized with the wrong type.
     Re-run `scan-build` and `-fsanitize=address,undefined` once the build is fixed; line numbers have moved.
-- [ ] **Unchecked read() in FIFO input.** (p3) [bug] `glava/fifo.c:81` ignores the return value
+- [x] **Unchecked read() in FIFO input.** (p3) [bug] `glava/fifo.c:81` ignores the return value
     The drain read discards errors and EOF (a closed MPD FIFO would spin). Handle `-1`/EINTR and `0`.
 - [ ] **Replace legacy Makefile.** (p3) [refactor] the compatibility `Makefile` wipes `build/` on any state change
     It uses bash `[[` under make's default `/bin/sh`. Drop it or reduce it to thin meson/ninja targets.
@@ -101,12 +101,15 @@ Reviewed: 2026-12-04
 - [ ] **Pulse capture side effects.** (p3) [bug] upstream #158, #63, #262
     Reports of altered mic sample rate, UPS near zero on Bluetooth A2DP, and audio crackle when the GPU is loaded.
     Upstream planned `PA_STREAM_ADJUST_LATENCY` with server-confirmed buffer attrs in `glava/pulse_input.c` (#63).
-- [ ] **FIFO input pushes silent updates between bursts.** (p2) [bug] `glava/fifo.c` adaptive poll timeout
+- [x] **FIFO input pushes silent updates between bursts.** (p2) [bug] `glava/fifo.c` adaptive poll timeout
     The timeout is the gap between the last two reads + 1 ms. A writer that sends bursts larger than one read
     (MPD does; the benchmark's first version sent 1024 frames) is drained in back-to-back reads, the timeout
     drops to ~1 ms, and each expiry between bursts shifts the buffer and appends zeros as a new update:
     ~700 UPS instead of ~172, audio data diluted with silence, noisy frame times. Base the timeout on the
     expected period (sample size / rate) or on a moving average, and do not zero-fill until well past it.
+    Fixed in 1.9.2 with the unchecked read() and two more found in the same loop: EOF from a closed writer
+    busy-looped (pushing the stale buffer as audio), and the blocking open() ignored `terminate`.
+    Covered by `tests/fifo_test.c` (`fifo_test`, run by `meson test` and `tests/fifo.bats`).
 - [ ] **Idle CPU usage.** (p3) [perf] upstream #189, #180
     ~10-30% CPU with no audio or when covered. Sleep when the input is silent (closed upstream PRs #48/#49 tried this)
     and lower the default sample rate.

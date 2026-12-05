@@ -1,0 +1,213 @@
+/* Tests for the FIFO audio backend (glava/fifo.c), run without a window.
+
+   Starts the backend's thread on a FIFO in a temporary directory, writes audio
+   to it the way MPD does, and checks the newest samples in the output buffers.
+   Prints TAP; exits non-zero when a test fails. */
+
+#define _GNU_SOURCE
+#include <errno.h>
+#include <fcntl.h>
+#include <pthread.h>
+#include <stdbool.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/resource.h>
+#include <sys/stat.h>
+#include <time.h>
+#include <unistd.h>
+
+#include "fifo.h"
+
+#define RATE    44100
+#define SAMPLE  1024                 /* bytes per update, as `setsamplesize` */
+#define FRAMES  (SAMPLE / 4)         /* stereo frames per update: 256, ~5.8 ms */
+#define BUFSZ   4096                 /* as `setbufsize` */
+
+static struct audio_data audio;
+static int failures = 0, test_no = 0;
+
+static void ok(bool pass, const char* name, const char* detail) {
+    ++test_no;
+    printf("%sok %d - %s\n", pass ? "" : "not ", test_no, name);
+    if (!pass) {
+        ++failures;
+        if (detail) printf("# %s\n", detail);
+    }
+    fflush(stdout);
+}
+
+static void sleep_ms(int ms) {
+    struct timespec ts = { .tv_sec = ms / 1000, .tv_nsec = (long) (ms % 1000) * 1000000L };
+    while (nanosleep(&ts, &ts) == -1 && errno == EINTR) {}
+}
+
+static double cpu_seconds(void) {
+    struct rusage ru;
+    getrusage(RUSAGE_SELF, &ru);
+    return (double) (ru.ru_utime.tv_sec + ru.ru_stime.tv_sec)
+        + (double) (ru.ru_utime.tv_usec + ru.ru_stime.tv_usec) / 1e6;
+}
+
+/* One update of interleaved s16 stereo: left = base + frame, right = -(base + frame) */
+static void make_chunk(int16_t* out, int base) {
+    for (int f = 0; f < FRAMES; ++f) {
+        out[f * 2]     = (int16_t) (base + f);
+        out[f * 2 + 1] = (int16_t) -(base + f);
+    }
+}
+
+static void write_all(int fd, const void* data, size_t len) {
+    const char* p = data;
+    while (len > 0) {
+        ssize_t n = write(fd, p, len);
+        if (n < 0) {
+            if (errno == EINTR) continue;
+            perror("write");
+            exit(2);
+        }
+        p += n;
+        len -= (size_t) n;
+    }
+}
+
+/* Copy the newest update's worth of left/right samples */
+static void tail(float* l, float* r) {
+    pthread_mutex_lock(&audio.mutex);
+    memcpy(l, (float*) audio.audio_out_l + BUFSZ - FRAMES, FRAMES * sizeof(float));
+    memcpy(r, (float*) audio.audio_out_r + BUFSZ - FRAMES, FRAMES * sizeof(float));
+    pthread_mutex_unlock(&audio.mutex);
+}
+
+static bool tail_silent(void) {
+    float l[FRAMES], r[FRAMES];
+    tail(l, r);
+    for (int f = 0; f < FRAMES; ++f)
+        if (l[f] != 0 || r[f] != 0) return false;
+    return true;
+}
+
+/* Whether the newest samples are exactly the chunk made with `base` */
+static bool tail_is_chunk(int base, char* why, size_t why_sz) {
+    float l[FRAMES], r[FRAMES];
+    tail(l, r);
+    for (int f = 0; f < FRAMES; ++f) {
+        float wl = (float) (base + f) / 65535, wr = (float) -(base + f) / 65535;
+        if (l[f] != wl || r[f] != wr) {
+            snprintf(why, why_sz, "frame %d: got %g/%g, want %g/%g", f, l[f], r[f], wl, wr);
+            return false;
+        }
+    }
+    return true;
+}
+
+/* Poll until the newest samples are silent, up to `ms`; returns the time it took or -1 */
+static int wait_silent(int ms) {
+    for (int t = 0; t <= ms; ++t) {
+        if (tail_silent()) return t;
+        sleep_ms(1);
+    }
+    return -1;
+}
+
+int main(void) {
+    char dir[] = "/tmp/glava-fifo-test.XXXXXX";
+    if (!mkdtemp(dir)) { perror("mkdtemp"); return 2; }
+    char path[64];
+    snprintf(path, sizeof(path), "%s/fifo", dir);
+    if (mkfifo(path, 0600) == -1) { perror("mkfifo"); return 2; }
+
+    struct audio_impl* impl = NULL;
+    for (size_t t = 0; t < audio_impls_idx; ++t)
+        if (!strcmp(audio_impls[t]->name, "fifo")) impl = audio_impls[t];
+    if (!impl) { fprintf(stderr, "fifo backend not registered\n"); return 2; }
+
+    static float bl[BUFSZ], br[BUFSZ];
+    audio = (struct audio_data) {
+        .source       = strdup(path),
+        .rate         = RATE,
+        .channels     = 2,
+        .audio_out_l  = bl,
+        .audio_out_r  = br,
+        .audio_buf_sz = BUFSZ,
+        .sample_sz    = SAMPLE,
+        .mutex        = PTHREAD_MUTEX_INITIALIZER
+    };
+    impl->init(&audio);
+
+    printf("1..6\n");
+
+    pthread_t thread;
+    pthread_create(&thread, NULL, impl->entry, &audio);
+    sleep_ms(20); /* the reader opens without waiting for a writer */
+
+    int w = open(path, O_WRONLY);
+    if (w == -1) { perror("open writer"); return 2; }
+
+    int16_t chunk[FRAMES * 2];
+    char why[160] = "";
+
+    /* 1. An update that arrives in two writes is used whole, not half new and half stale */
+    make_chunk(chunk, 100);
+    write_all(w, chunk, sizeof(chunk));
+    sleep_ms(20);
+    make_chunk(chunk, 3000);
+    write_all(w, chunk, sizeof(chunk) / 2);
+    sleep_ms(20);
+    write_all(w, (char*) chunk + sizeof(chunk) / 2, sizeof(chunk) / 2);
+    sleep_ms(20);
+    ok(tail_is_chunk(3000, why, sizeof(why)), "an update split across writes is assembled", why);
+
+    /* 2. Bursts with gaps shorter than the grace period never turn into silence.
+          Each burst is 8 updates (46 ms of audio) followed by a 30 ms pause. */
+    int silent_ms = 0;
+    for (int burst = 0; burst < 10; ++burst) {
+        for (int c = 0; c < 8; ++c) {
+            make_chunk(chunk, 1000 + c * 300);
+            write_all(w, chunk, sizeof(chunk));
+        }
+        for (int t = 0; t < 30; ++t) {
+            if (tail_silent()) ++silent_ms;
+            sleep_ms(1);
+        }
+    }
+    snprintf(why, sizeof(why), "silence seen for %d ms between bursts", silent_ms);
+    ok(silent_ms == 0, "gaps between bursts are not filled with silence", why);
+
+    /* 3. When the writer stays open but stops sending, silence follows */
+    int t_silent = wait_silent(500);
+    snprintf(why, sizeof(why), "still not silent after 500 ms");
+    ok(t_silent >= 0, "silence after the writer stops sending", why);
+
+    /* 4. When the writer closes, the reader neither spins nor stops */
+    close(w);
+    sleep_ms(50);
+    double cpu0 = cpu_seconds();
+    sleep_ms(300);
+    double cpu = cpu_seconds() - cpu0;
+    snprintf(why, sizeof(why), "%.0f ms of CPU in 300 ms after EOF", cpu * 1000);
+    ok(cpu < 0.05, "no busy loop after the writer closes", why);
+
+    /* 5. A new writer is picked up */
+    w = open(path, O_WRONLY);
+    make_chunk(chunk, 5000);
+    write_all(w, chunk, sizeof(chunk));
+    sleep_ms(30);
+    ok(tail_is_chunk(5000, why, sizeof(why)), "a writer that connects later is read", why);
+
+    /* 6. The thread exits soon after `terminate`, even with no data arriving */
+    audio.terminate = 1;
+    struct timespec deadline;
+    clock_gettime(CLOCK_REALTIME, &deadline);
+    deadline.tv_sec += 1;
+    int joined = pthread_timedjoin_np(thread, NULL, &deadline);
+    snprintf(why, sizeof(why), "pthread_timedjoin_np: %s", strerror(joined));
+    ok(joined == 0, "the thread exits on terminate", why);
+
+    close(w);
+    unlink(path);
+    rmdir(dir);
+    free(audio.source);
+    return failures ? 1 : 0;
+}

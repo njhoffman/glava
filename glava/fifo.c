@@ -5,8 +5,6 @@
 #include <sys/types.h>
 #include <sys/stat.h>
 #include <fcntl.h>
-#include <math.h>
-#include <time.h>
 #include <string.h>
 #include <errno.h>
 #include <poll.h>
@@ -26,103 +24,102 @@ static void init(struct audio_data* audio) {
     }
 }
 
-static void* entry(void* data) {
-    struct audio_data* audio = (struct audio_data *) data;
-    
-    float* bl = (float*) audio->audio_out_l;
-    float* br = (float*) audio->audio_out_r;
-    size_t fsz = audio->audio_buf_sz;
-    size_t ssz = audio->sample_sz;
-    
-    int fd;
-    int16_t buf[ssz / 2];
-    size_t q;
-    int timeout = 50;
-    
-    struct timespec tv_last = {}, tv;
-    bool measured = false;
-    
-    if ((fd = open(audio->source, O_RDONLY)) == -1) {
-        fprintf(stderr, "failed to open FIFO audio source \"%s\": %s\n", audio->source, strerror(errno));
+/* Non-blocking, so the thread never waits in open() for a writer and still sees `terminate` */
+static int open_fifo(const char* path) {
+    int fd = open(path, O_RDONLY | O_NONBLOCK);
+    if (fd == -1) {
+        fprintf(stderr, "failed to open FIFO audio source \"%s\": %s\n", path, strerror(errno));
         exit(EXIT_FAILURE);
     }
+    return fd;
+}
 
-    struct pollfd pfd = {
-        .fd     = fd,
-        .events = POLLIN
-    };
+/* Shift the buffers left by `frames` and append either the samples in `buf` or silence */
+static void push(struct audio_data* audio, const int16_t* buf, size_t frames) {
+    float* bl = (float*) audio->audio_out_l;
+    float* br = (float*) audio->audio_out_r;
+    size_t keep = audio->audio_buf_sz - frames;
 
-    size_t buffer_offset = (fsz - (ssz / 4));
-    
-    while (true) {
+    pthread_mutex_lock(&audio->mutex);
 
-        /* The poll timeout is set to accommodate an approximate UPS, but has little purpose except
-           for effectively setting the rate of empty samples in the event of the FIFO descriptor
-           blocking for long periods of time. */
-        
-        switch (poll(&pfd, 1, timeout)) {
+    memmove(bl, &bl[frames], keep * sizeof(float));
+    memmove(br, &br[frames], keep * sizeof(float));
+
+    for (size_t n = 0; n < frames; ++n) {
+        float l = 0, r = 0;
+        if (buf) {
+            if (audio->channels == 1) {
+                l = r = ((buf[n * 2] + buf[n * 2 + 1]) / 2) / (float) 65535;
+            } else {
+                l = buf[n * 2]     / (float) 65535;
+                r = buf[n * 2 + 1] / (float) 65535;
+            }
+        }
+        bl[keep + n] = l;
+        br[keep + n] = r;
+    }
+
+    audio->modified = true;
+
+    pthread_mutex_unlock(&audio->mutex);
+}
+
+static void* entry(void* data) {
+    struct audio_data* audio = (struct audio_data *) data;
+
+    /* One update is `sample_sz` bytes of interleaved s16 stereo: sample_sz / 4 frames */
+    size_t ssz    = audio->sample_sz;
+    size_t frames = ssz / 4;
+    int16_t buf[ssz / 2];
+    size_t have = 0; /* bytes of `buf` filled so far; reads can return part of an update */
+
+    /* Silence handling. The FIFO carries no rate, so the expected time between updates comes from
+       `setsamplerate`. Writers such as MPD send audio in bursts, so a gap shorter than `grace` is not
+       silence; after it, silent updates are pushed once per period so the visualizer decays as it
+       would with real input. */
+    unsigned int rate = audio->rate ? audio->rate : 44100;
+    int period = (int) (frames * 1000 / rate);
+    if (period < 1) period = 1;
+    int grace = period * 8 > 50 ? period * 8 : 50;
+    bool silent = false;
+
+    struct pollfd pfd = { .fd = open_fifo(audio->source), .events = POLLIN };
+
+    while (!audio->terminate) {
+        switch (poll(&pfd, 1, silent ? period : grace)) {
             case -1:
+                if (errno == EINTR) break;
                 fprintf(stderr, "FIFO backend: poll() failed (%s)\n", strerror(errno));
                 exit(EXIT_FAILURE);
             case 0:
-                pthread_mutex_lock(&audio->mutex);
-                
-                memmove(bl, &bl[ssz / 4], buffer_offset * sizeof(float));
-                memmove(br, &br[ssz / 4], buffer_offset * sizeof(float));
-                
-                for (q = 0; q < (ssz / 4); ++q) bl[buffer_offset + q] = 0;
-                for (q = 0; q < (ssz / 4); ++q) br[buffer_offset + q] = 0;
-            
-                audio->modified = true;
-                
-                pthread_mutex_unlock(&audio->mutex);
+                push(audio, NULL, frames);
+                silent = true;
                 break;
             default: {
-                read(fd, buf, sizeof(buf));
-                clock_gettime(CLOCK_REALTIME, measured ? &tv : &tv_last);
-                if (measured) {
-                    /* Set the timeout slightly higher than the delay between samples to prevent empty writes */
-                    timeout = (((tv.tv_sec - tv_last.tv_sec) * 1000) + ((tv.tv_nsec - tv_last.tv_nsec) / 1000000)) + 1;
-                    tv_last = tv;
-                } else measured = true;
-            
-                pthread_mutex_lock(&audio->mutex);
-                
-                memmove(bl, &bl[ssz / 4], buffer_offset * sizeof(float));
-                memmove(br, &br[ssz / 4], buffer_offset * sizeof(float));
-            
-                for (size_t n = 0, q = 0; q < (ssz / 2); q += 2) {
-
-                    size_t idx = (fsz - (ssz / 4)) + n;
-                
-                    if (audio->channels == 1) {
-                        float sample = ((buf[q] + buf[q + 1]) / 2) / (float) 65535;
-                        bl[idx] = sample;
-                        br[idx] = sample;
+                ssize_t n = read(pfd.fd, (char*) buf + have, sizeof(buf) - have);
+                if (n > 0) {
+                    have += (size_t) n;
+                    if (have == sizeof(buf)) {
+                        push(audio, buf, frames);
+                        have   = 0;
+                        silent = false;
                     }
-                
-                    if (audio->channels == 2) {
-                        bl[idx] = buf[q] / (float) 65535;
-                        br[idx] = buf[q + 1] / (float) 65535;
-                    }
-                
-                    n++;
+                } else if (n == 0) {
+                    /* Every writer closed it. Reading would return EOF at once forever, so reopen:
+                       poll() then waits for the next writer instead of spinning. */
+                    close(pfd.fd);
+                    pfd.fd = open_fifo(audio->source);
+                    have = 0;
+                } else if (errno != EAGAIN && errno != EINTR) {
+                    fprintf(stderr, "FIFO backend: read() failed (%s)\n", strerror(errno));
+                    exit(EXIT_FAILURE);
                 }
-            
-                audio->modified = true;
-            
-                pthread_mutex_unlock(&audio->mutex);
                 break;
             }
         }
-        
-        if (audio->terminate == 1) {
-            close(fd);
-            break;
-        }
-        
     }
-    
+
+    close(pfd.fd);
     return 0;
 }
 

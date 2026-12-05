@@ -229,6 +229,14 @@ endif
 install_subdir('resources', install_dir: resource_dir)
 install_headers('glava/glava.h')
 
+# FIFO audio backend tests (C, no window); also run by tests/fifo.bats for `just test`
+fifo_test = executable('fifo_test',
+  sources:      ['tests/fifo_test.c', 'glava/fifo.c'],
+  include_directories: include_directories('glava'),
+  dependencies: dependency('threads'),
+  install:      false)
+test('fifo', fifo_test, protocol: 'tap', timeout: 60)
+
 # CLI, completion and man page tests (bats); `meson test -C BUILD`
 bats = find_program('bats', required: false)
 if bats.found()

@@ -9,9 +9,11 @@ Upstream releases up to `v1.6.3` (plus 90 later upstream commits, through `6fc0e
 ### Fixed
 - Crash or heap corruption whenever more than one request is given on the command line, including `-m MODULE` with any `-r` (upstream #150, #147).
 - `--version` reported debug builds as "stable".
+- FIFO input (`-a fifo`, MPD): audio sent in bursts no longer has silence mixed in between bursts; an update split across reads is assembled instead of mixed with stale data; a writer closing the FIFO no longer makes glava spin at full CPU replaying the last buffer, and a writer that connects later is picked up; glava no longer waits in `open()` for a writer before it can quit.
 
 ### Added
 - `just test-asan`: builds an AddressSanitizer build and runs `tests/asan.bats` against it.
+- `fifo_test`: tests for the FIFO audio backend against a real FIFO, without a window.
 
 ## [1.9.1] - 2026-12-04
 
