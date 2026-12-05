@@ -772,8 +772,8 @@ void transform_smooth(struct gl_data* d, void** _, void* data) {
                 count++;
             }
         }
-        avg /= count;
-        b[t] = avg;
+        if (count) /* else nothing to average (index 0): keep the value instead of 0/0 */
+            b[t] = avg / count;
     }
 }
 
@@ -1343,7 +1343,13 @@ struct glava_renderer* rd_new(const char**    paths,        const char* entry,
                   if (!loading_smooth_pass) gl->smooth_distance = *(float*) args[0]; })    },
         { .name = "setsmoothratio", .fmt = "f",
           .handler = RHANDLER(name, args, {
-                  if (!loading_smooth_pass) gl->smooth_ratio = *(float*) args[0]; })       },
+                  float v = *(float*) args[0];
+                  /* the transform smooths sz / ratio values in place: below 1 it would run past the buffer */
+                  if (!(v >= 1.0F) || isinf(v)) {
+                      fprintf(stderr, "Invalid smooth ratio: %g (1 or more)\n", (double) v);
+                      glava_abort();
+                  }
+                  if (!loading_smooth_pass) gl->smooth_ratio = v; })                       },
         { .name = "setinterpolate", .fmt = "b",
           .handler = RHANDLER(name, args, {
                   if (!loading_smooth_pass) gl->interpolate = *(bool*) args[0]; })         },

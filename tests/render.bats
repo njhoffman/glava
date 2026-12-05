@@ -634,6 +634,9 @@ setsamplesize 1022|1|Invalid sample size: 1022
 setsamplerate 0|1|Invalid sample rate: 0
 setavgframes 0|1|Invalid averaging frames: 0
 setavgframes 17|1|Invalid averaging frames: 17 (1 to 16)
+setsmoothratio 0|1|Invalid smooth ratio: 0 (1 or more)
+setsmoothratio 0.5|1|Invalid smooth ratio: 0.5
+setsmoothratio nan|1|Invalid smooth ratio: nan
 setbufscale 0|1|Invalid buffer scale: 0
 setbufsize 1024' -r 'setsamplesize 4096|0|
 REQ

@@ -422,7 +422,8 @@ Reviewed: 2026-12-05
     forces umask 022 (copies are 0755); `--config-dir=` (empty) resolves at /; glx XOpenDisplay and glfw
     create_and_bind failures abort() with a core dump; transform_smooth makes b[0] NaN and accepts setsmoothratio 0;
     "Failed to detect the desktop environment!" lacks its newline (render.c:1559). (review 2026-12-05)
-    Done: the newline (1.16.6).
+    Done: the newline; transform_smooth keeps b[0] and setsmoothratio is 1 or more (below 1 it ran past the
+    buffer) (1.16.6).
 
 ## 3. Features
 
