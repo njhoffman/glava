@@ -3,13 +3,15 @@
 #include <unistd.h>
 #include <string.h>
 #include <errno.h>
-#include <pulse/simple.h>
+#include <time.h>
+#include <pthread.h>
 #include <pulse/error.h>
 #include <pulse/pulseaudio.h>
 
 #include "fifo.h"
 
 static pa_mainloop* m_pulseaudio_mainloop;
+static bool source_named = false; /* setsource named the source: pin it; auto follows the default sink */
 
 static void cb(__attribute__((unused)) pa_context* pulseaudio_context,
                const pa_server_info* i,
@@ -17,16 +19,17 @@ static void cb(__attribute__((unused)) pa_context* pulseaudio_context,
 
 	/* Obtain default sink name */
     struct audio_data* audio = (struct audio_data*) userdata;
-	/* The default sink's monitor source: the sink name with a `.monitor` suffix */
-	size_t sz = strlen(i->default_sink_name) + sizeof(".monitor");
-	audio->source = malloc(sz);
-	snprintf(audio->source, sz, "%s.monitor", i->default_sink_name);
+    /* The default sink's monitor source: the sink name with a `.monitor` suffix. A server without
+       sinks has no default: then the stream records the default source. */
+    if (i && i->default_sink_name) {
+        size_t sz = strlen(i->default_sink_name) + sizeof(".monitor");
+        audio->source = malloc(sz);
+        snprintf(audio->source, sz, "%s.monitor", i->default_sink_name);
+    }
 
-	/* Quiting mainloop */
-    pa_context_disconnect(pulseaudio_context);
-    pa_context_unref(pulseaudio_context);
-	pa_mainloop_quit(m_pulseaudio_mainloop, 0);
-    pa_mainloop_free(m_pulseaudio_mainloop);
+    /* init() frees the context and the mainloop once pa_mainloop_run has returned: freeing them
+       here, inside the loop's own callback, was a use-after-free */
+    pa_mainloop_quit(m_pulseaudio_mainloop, 0);
 }
 
 
@@ -54,6 +57,7 @@ static void pulseaudio_context_state_callback(pa_context* pulseaudio_context, vo
 
 static void init(struct audio_data* audio) {
 
+    source_named = audio->source != NULL;
     if (audio->source) return;
     
 	pa_mainloop_api* mainloop_api;
@@ -89,6 +93,11 @@ static void init(struct audio_data* audio) {
     }
     
 	pa_mainloop_run(m_pulseaudio_mainloop, &ret);
+    pa_context_set_state_callback(pulseaudio_context, NULL, NULL);
+    pa_context_disconnect(pulseaudio_context);
+    pa_context_unref(pulseaudio_context);
+    pa_mainloop_free(m_pulseaudio_mainloop);
+    m_pulseaudio_mainloop = NULL;
 }
 
 /* Sample format for native 'float' type */
@@ -104,93 +113,209 @@ static void init(struct audio_data* audio) {
 #error "Unsupported float format (requires 32 bit IEEE (little or big endian) floating point support)"
 #endif
 
+/* Capture with the asynchronous API (a threaded mainloop), not pa_simple: it can pin a named source
+   (PA_STREAM_DONT_MOVE) and outlive the source or the server going away. Without a stream, silence
+   is pushed at the usual update rate, so the visuals settle and glava idles; the stream is made again
+   once the source (or the server) is back, the way the FIFO backend waits for its FIFO. */
+
+
+struct capture {
+    struct audio_data* audio;
+    pa_threaded_mainloop* loop;
+    pa_context* ctx;
+    pa_stream* stream;
+    float* chunk;     /* one update of interleaved stereo floats, filled across reads */
+    size_t chunk_len; /* floats in chunk */
+    size_t chunk_at;
+    bool streaming;   /* the stream is recording */
+};
+
+/* Shift the buffers left by one update and append `src` (interleaved stereo), or silence */
+static void push_update(struct capture* c, const float* src) {
+    struct audio_data* audio = c->audio;
+    float* bl = (float*) audio->audio_out_l;
+    float* br = (float*) audio->audio_out_r;
+    size_t fsz = audio->audio_buf_sz, frames = c->chunk_len / 2;
+
+    pthread_mutex_lock(&audio->mutex);
+    memmove(bl, &bl[frames], (fsz - frames) * sizeof(float));
+    memmove(br, &br[frames], (fsz - frames) * sizeof(float));
+    for (size_t n = 0; n < frames; ++n) {
+        size_t idx = fsz - frames + n;
+        float l = src ? src[n * 2] : 0, r = src ? src[n * 2 + 1] : 0;
+        if (audio->channels == 1)
+            l = r = (l + r) / 2;
+        bl[idx] = l;
+        br[idx] = r;
+    }
+    audio->modified = true;
+    pthread_mutex_unlock(&audio->mutex);
+}
+
+static void stream_read_cb(pa_stream* s, size_t nbytes, void* userdata) {
+    struct capture* c = userdata;
+    (void) nbytes;
+    const void* data;
+    size_t len;
+    while (pa_stream_readable_size(s) > 0) {
+        if (pa_stream_peek(s, &data, &len) < 0 || len == 0)
+            return;
+        size_t floats = len / sizeof(float);
+        const float* f = data;
+        for (size_t t = 0; t < floats; ++t) {
+            c->chunk[c->chunk_at++] = data ? f[t] : 0; /* data is NULL for a hole: silence */
+            if (c->chunk_at == c->chunk_len) {
+                push_update(c, c->chunk);
+                c->chunk_at = 0;
+            }
+        }
+        pa_stream_drop(s);
+    }
+}
+
+static void state_cb_signal(void* userdata) {
+    pa_threaded_mainloop_signal(((struct capture*) userdata)->loop, 0);
+}
+static void ctx_state_cb(pa_context* ctx, void* userdata)  { (void) ctx; state_cb_signal(userdata); }
+static void stream_state_cb(pa_stream* s, void* userdata)  { (void) s;   state_cb_signal(userdata); }
+
+static void drop_stream(struct capture* c) {
+    if (c->stream) {
+        pa_stream_set_read_callback(c->stream, NULL, NULL);
+        pa_stream_set_state_callback(c->stream, NULL, NULL);
+        pa_stream_disconnect(c->stream);
+        pa_stream_unref(c->stream);
+        c->stream = NULL;
+    }
+    c->streaming = false;
+    c->chunk_at  = 0;
+}
+
+static void drop_context(struct capture* c) {
+    drop_stream(c);
+    if (c->ctx) {
+        pa_context_set_state_callback(c->ctx, NULL, NULL);
+        pa_context_disconnect(c->ctx);
+        pa_context_unref(c->ctx);
+        c->ctx = NULL;
+    }
+}
+
 static void* entry(void* data) {
     struct audio_data* audio = (struct audio_data*) data;
-    int i, n;
     size_t ssz = audio->sample_sz;
-	float buf[ssz / 2];
-    
-	const pa_sample_spec ss = {
-		.format   = FSAMPLE_FORMAT,
-		.rate     = audio->rate,
-		.channels = 2
+
+    const pa_sample_spec ss = {
+        .format   = FSAMPLE_FORMAT,
+        .rate     = audio->rate,
+        .channels = 2
     };
     /* The server sizes its period (PipeWire: the graph's quantum, for every stream) by the smallest
        fragment a client asks for. By default that is one read size, a few milliseconds; setlatency
        asks for a longer fragment: ms of interleaved stereo float frames. */
-    uint32_t frag = (uint32_t) ssz;
+    uint32_t frag = (uint32_t) (ssz / 2 * sizeof(float));
     if (audio->latency_ms > 0)
         frag = (uint32_t) ((uint64_t) audio->latency_ms * audio->rate / 1000) * 2 * sizeof(float);
     const pa_buffer_attr pb = {
         .maxlength = (uint32_t) -1,
+        .tlength   = (uint32_t) -1,
+        .prebuf    = (uint32_t) -1,
+        .minreq    = (uint32_t) -1,
         .fragsize  = frag
     };
-    
-	pa_simple* s = NULL;
-	int error;
-    
-	if (!(s = pa_simple_new(NULL, "glava", PA_STREAM_RECORD,
-                            audio->source, "audio for glava",
-                            &ss, NULL, &pb, &error))) {
-		fprintf(stderr, __FILE__ ": Could not open pulseaudio source: %s, %s. "
-                "To find a list of your pulseaudio sources run 'pacmd list-sources'\n",
-                audio->source, pa_strerror(error));
-		exit(EXIT_FAILURE);
-	}
-    
-	n = 0;
-    
-    float* bl = (float*) audio->audio_out_l;
-    float* br = (float*) audio->audio_out_r;
-    size_t fsz = audio->audio_buf_sz;
-    
-	while (1) {
-        
-        /* Record some data ... */
-        if (pa_simple_read(s, buf, sizeof(buf), &error) < 0) {
-            fprintf(stderr, __FILE__": pa_simple_read() failed: %s\n", pa_strerror(error));
-        	exit(EXIT_FAILURE);
-		}
 
-        pthread_mutex_lock(&audio->mutex);
-
-        /* progressing the audio buffer, making space for new write */
-
-        memmove(bl, &bl[ssz / 4], (fsz - (ssz / 4)) * sizeof(float));
-        memmove(br, &br[ssz / 4], (fsz - (ssz / 4)) * sizeof(float)); 
-
-        /* sorting out channels */
-        
-        for (n = 0, i = 0; i < ssz / 2; i += 2) {
-
-            /* size_t idx = (i / 2) + (at * (BUFSIZE / 2)); */
-
-            int idx = (fsz - (ssz / 4)) + n;
-
-            if (audio->channels == 1) {
-                float sample = (buf[i] + buf[i + 1]) / 2;
-                bl[idx] = sample;
-                br[idx] = sample;
-            }
-
-            /* stereo storing channels in buffer */
-            if (audio->channels == 2) {
-                bl[idx] = buf[i];
-                br[idx] = buf[i + 1];
-            }
-            ++n;
-        }
-        audio->modified = true;
-        
-        pthread_mutex_unlock(&audio->mutex);
-        
-        if (audio->terminate == 1) {
-            pa_simple_free(s);
-            break;
-        }
+    struct capture c = {
+        .audio     = audio,
+        .chunk_len = ssz / 2, /* the update size pa_simple_read used: ssz / 2 floats */
+    };
+    c.chunk = calloc(c.chunk_len, sizeof(float));
+    c.loop  = pa_threaded_mainloop_new();
+    if (!c.chunk || !c.loop || pa_threaded_mainloop_start(c.loop) < 0) {
+        fprintf(stderr, "Could not start the PulseAudio mainloop\n");
+        exit(EXIT_FAILURE);
     }
-    
-	return 0;
+
+    /* the time one update of silence stands for, while there is no stream */
+    long silence_ns = (long) ((double) (c.chunk_len / 2) / audio->rate * 1e9);
+    struct timespec tick = { .tv_sec = 0, .tv_nsec = 50 * 1000000 };
+    if (silence_ns < tick.tv_nsec) tick.tv_nsec = silence_ns;
+    double silent_for = 0;
+
+    bool reported = false; /* "waiting for" was printed */
+    const char* why = NULL;
+
+    while (!audio->terminate) {
+        pa_threaded_mainloop_lock(c.loop);
+
+        if (c.ctx) {
+            pa_context_state_t cs = pa_context_get_state(c.ctx);
+            if (cs == PA_CONTEXT_FAILED || cs == PA_CONTEXT_TERMINATED) {
+                why = pa_strerror(pa_context_errno(c.ctx));
+                drop_context(&c);
+            }
+        }
+        if (!c.ctx) {
+            c.ctx = pa_context_new(pa_threaded_mainloop_get_api(c.loop), "glava");
+            pa_context_set_state_callback(c.ctx, ctx_state_cb, &c);
+            /* NOFAIL: wait for a server that is not there (yet), instead of failing */
+            if (pa_context_connect(c.ctx, NULL, PA_CONTEXT_NOFAIL, NULL) < 0) {
+                why = pa_strerror(pa_context_errno(c.ctx));
+                drop_context(&c);
+            }
+        }
+        if (c.ctx && c.stream) {
+            pa_stream_state_t st = pa_stream_get_state(c.stream);
+            if (st == PA_STREAM_READY && !c.streaming) {
+                c.streaming = true;
+                if (reported)
+                    fprintf(stderr, "PulseAudio source \"%s\" opened\n", audio->source);
+                reported = false;
+            } else if (st == PA_STREAM_FAILED || st == PA_STREAM_TERMINATED) {
+                why = st == PA_STREAM_FAILED ? pa_strerror(pa_context_errno(c.ctx))
+                                             : "the source went away";
+                drop_stream(&c);
+            }
+        }
+        if (c.ctx && !c.stream && pa_context_get_state(c.ctx) == PA_CONTEXT_READY) {
+            c.stream = pa_stream_new(c.ctx, "audio for glava", &ss, NULL);
+            if (c.stream) {
+                pa_stream_set_state_callback(c.stream, stream_state_cb, &c);
+                pa_stream_set_read_callback(c.stream, stream_read_cb, &c);
+                pa_stream_flags_t flags = PA_STREAM_NOFLAGS;
+                if (source_named)
+                    flags |= PA_STREAM_DONT_MOVE; /* keep the named source when the default sink changes */
+                if (pa_stream_connect_record(c.stream, audio->source, &pb, flags) < 0) {
+                    why = pa_strerror(pa_context_errno(c.ctx));
+                    drop_stream(&c);
+                }
+            }
+        }
+        bool streaming = c.streaming;
+
+        pa_threaded_mainloop_unlock(c.loop);
+
+        if (!streaming) {
+            if (!reported && why) {
+                fprintf(stderr, "waiting for PulseAudio source \"%s\": %s\n",
+                        audio->source ? audio->source : "default", why);
+                reported = true;
+            }
+            silent_for += (double) tick.tv_nsec / 1e9;
+            if (silent_for * 1e9 >= (double) silence_ns) {
+                push_update(&c, NULL);
+                silent_for = 0;
+            }
+        } else silent_for = 0;
+        nanosleep(&tick, NULL);
+    }
+
+    pa_threaded_mainloop_lock(c.loop);
+    drop_context(&c);
+    pa_threaded_mainloop_unlock(c.loop);
+    pa_threaded_mainloop_stop(c.loop);
+    pa_threaded_mainloop_free(c.loop);
+    free(c.chunk);
+    return NULL;
 }
 
 AUDIO_ATTACH(pulseaudio);

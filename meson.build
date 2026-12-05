@@ -24,7 +24,6 @@ dl_dep = cc.find_library('dl', required: false)
 glava_dependencies = [
   dependency('threads'),
   dependency('libpulse'),
-  dependency('libpulse-simple'),
   dl_dep,
   cc.find_library('m', required: false),
   dependency('x11'),
@@ -297,7 +296,7 @@ test('glsl_version', glsl_version_test, protocol: 'tap')
 bats = find_program('bats', required: false)
 if bats.found()
   # asan.bats is not here: it needs an AddressSanitizer build (just test-asan, tools/ci.sh asan)
-  foreach suite : ['cli', 'completion', 'man', 'bench', 'render', 'units', 'make']
+  foreach suite : ['cli', 'completion', 'man', 'bench', 'render', 'units', 'make', 'pulse']
     test(suite, bats,
          args:    ['--tap', meson.current_source_dir() / 'tests' / suite + '.bats'],
          env:     ['GLAVA=' + glava_exe.full_path(), 'SRCDIR=' + meson.current_source_dir()],

@@ -427,6 +427,10 @@ is the seconds since the first frame, so it runs at the same speed at any frame 
 .BI "setsource " source
 .B auto
 for the default output's monitor, or a PulseAudio source name or index.
+A named source is kept when the default output changes
+.RB ( auto
+follows it); while the source or the sound server is gone, GLava shows
+silence and reads the source again once it is back.
 With
 .BR "\-a fifo" ,
 a FIFO path

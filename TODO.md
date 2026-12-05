@@ -197,6 +197,8 @@ Reviewed: 2026-12-04
 - [ ] **Pulse capture side effects.** (p3) [bug] (added 2026-12-04) upstream #158, #63, #262
     Reports of altered mic sample rate, UPS near zero on Bluetooth A2DP, and audio crackle when the GPU is loaded.
     Upstream planned `PA_STREAM_ADJUST_LATENCY` with server-confirmed buffer attrs in `glava/pulse_input.c` (#63).
+    1.16.5: the capture now uses the async API (pa_stream), so the buffer attrs and flags are open to try; not
+    changed yet, since none of these was reproduced.
 - [x] **FIFO input pushes silent updates between bursts.** (p2) [bug] (done 2026-12-04 18:43) `glava/fifo.c` adaptive poll timeout
     The timeout is the gap between the last two reads + 1 ms. A writer that sends bursts larger than one read
     (MPD does; the benchmark's first version sent 1024 frames) is drained in back-to-back reads, the timeout
@@ -323,12 +325,13 @@ Reviewed: 2026-12-04
     avoid the latency issues in #262.
 - [x] **Select audio device on the command line.** (p2) [feature] (done 2026-12-04 20:46) upstream #210, #211
     Expose the `setsource` request as a CLI flag. 1.11.0: `-s, --source`.
-- [ ] **An explicit setsource is not pinned.** (p3) [bug] (added 2026-12-04) the server moves it when the default sink changes
+- [x] **An explicit setsource is not pinned.** (p3) [bug] (added 2026-12-04) (done 2026-12-05 01:53) the server moves it when the default sink changes
     Checked 2026-12-04 on private servers (PulseAudio 17, and PipeWire 1.6 with WirePlumber 0.5, device monitors off):
     with `setsource sinka.monitor`, `pactl set-default-sink sinkb` moved glava's record stream to sinkb.monitor. A
     device named at stream creation is not kept as a preference. Needs `PA_STREAM_DONT_MOVE`, which `pa_simple`
     cannot pass: port the capture to the async API (pa_stream). The same check showed `setsource auto` already follows
     the default sink on both servers, so upstream #21 (2018, PulseAudio 11) needs no code; that item was dropped.
+    1.16.5: capture ported to pa_stream on a threaded mainloop; a named source gets PA_STREAM_DONT_MOVE, auto follows the default. A gone source or server is waited for with silence (as the FIFO backend). tests/pulse.bats runs a private PulseAudio server.
 - [ ] **JACK input.** (p3) [feature] (added 2026-12-04) upstream branch `jack_support_revision` (2018), fork deonspengler/glava
     Both stalled; revisit only after a PipeWire input, which covers JACK clients too.
 - [ ] **Pick the monitor.** (p3) [feature] (added 2026-12-04) upstream #243; geometry percentages, upstream #146
