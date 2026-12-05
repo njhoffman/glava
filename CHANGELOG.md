@@ -6,6 +6,9 @@ Upstream releases up to `v1.6.3` (plus 90 later upstream commits, through `6fc0e
 
 ## [Unreleased]
 
+### Fixed
+- `-Dglx=false` without `-Dglfw=true` stops at configure time, instead of building a glava that cannot open a window.
+
 ## [1.16.2] - 2026-12-05
 
 ### Changed

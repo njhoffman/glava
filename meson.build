@@ -66,6 +66,10 @@ if host_machine.system() == 'darwin'
   # shader_dir = '/Library/glava/'
 endif
 
+if not get_option('glx') and not get_option('glfw')
+  error('No window backend: -Dglx=false needs -Dglfw=true, or GLava cannot open a window')
+endif
+
 if get_option('glfw')
   add_project_arguments('-DGLAVA_GLFW', language: ['cpp', 'c'])
   glava_dependencies += dependency('glfw3')

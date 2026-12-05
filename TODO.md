@@ -110,9 +110,10 @@ Reviewed: 2026-12-04
     1.16.2: the four options default to '' and derive from prefix/sysconfdir/xdg, datadir/glava, datadir and
     libdir/obs-plugins (/usr keeps /etc/xdg and /usr/share/glava; OBS gets the multiarch libdir). The man page's paths
     still describe a /usr install (not generated).
-- [ ] **-Dglx=false without glfw builds a glava that cannot run.** (p3) [chore] (added 2026-12-04) `meson.build:63-71`
+- [x] **-Dglx=false without glfw builds a glava that cannot run.** (p3) [chore] (added 2026-12-04) (done 2026-12-05 01:04) `meson.build:63-71`
     Configure succeeds; every run (`--check` too) prints "No backend available" and exits 1. error() at configure time
     when neither backend is enabled.
+    1.16.3: meson errors at configure time when neither glx nor glfw is enabled.
 - [ ] **The internal test module is installed for every user.** (p3) [chore] (added 2026-12-04) `shaders/glava/test/`, `test_rc.glsl`
     The pixel-test module (debug `--run-tests` only) lands in the system config: `--list=modules`, `--list=entries`, the
     completions, `--copy-config` and backdrop's module menus offer `test`. Install it only for debug/standalone builds.
