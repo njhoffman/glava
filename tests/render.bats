@@ -1184,3 +1184,21 @@ CHECK_MATRIX=(
     PIPE_ARGS=--pipe=fg run pipe_brightness ''
     (( output > 40 && output < 100 )) || { echo "default: brightness $output; glava: $(cat "$SANDBOX/glava.log")"; return 1; }
 }
+
+@test "the shipped modules compile with every numeric setting piped (--pipe=NAME:float, names from --list=defines)" {
+    [ "$DISPLAY_MODE" = xvfb ] || skip "needs its own Xvfb display"
+    local m names script=$SANDBOX/piped.sh total=0
+    echo 'cd "$1"; shift; failed=0' > "$script"
+    for m in bars circle graph radial wave; do
+        # every @name: in a value, but the colors (fg, bg), which are vec4
+        names=$("$GLAVA" --list=defines -m "$m" | cut -f2 | grep -o '@[a-z_][a-z0-9_]*:' | tr -d '@:' | grep -vx 'fg\|bg' | sort -u)
+        [ -n "$names" ] || { echo "$m: no numeric bindings in --list=defines"; return 1; }
+        total=$((total + $(wc -l <<< "$names")))
+        printf 'out=$(GLAVA_WM_WAIT=0 timeout 20 "$@" --check -m %s %s 2>&1 </dev/null); rc=$?\n' "$m" "$(sed 's/.*/--pipe=&:float/' <<< "$names" | tr '\n' ' ')" >> "$script"
+        printf '(( rc == 0 )) || { failed=1; printf "%%s: status %%s\\n%%s\\n" %s $rc "$out"; }\n' "$m" >> "$script"
+    done
+    echo 'exit $failed' >> "$script"
+    (( total >= 20 )) || { echo "only $total numeric bindings"; return 1; }
+    run xvfb_run 640x480x24 bash "$script" "$SRCDIR/glava" "$GLAVA" "${AUDIO[@]}"
+    [ "$status" -eq 0 ] || { echo "$output"; return 1; }
+}

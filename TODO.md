@@ -515,9 +515,10 @@ Reviewed: 2026-12-05
     Each module setting with its default and comment, so completions can offer -D NAME= and drivers and the preset
     gallery can build UIs without parsing GLSL. Medium. (review 2026-12-05)
     1.18.0: `--list=defines` with -m (operands are errors since 1.16.6), bars without it; NAME, value and the comment above as tab-separated fields; a missing settings file exits 2. -D completes NAME= in zsh, bash and fish. cli.bats, completion.bats.
-- [ ] **Pipeable numeric settings by default.** (p3) [feature] (added 2026-12-05) `shaders/glava/*.glsl`
+- [x] **Pipeable numeric settings by default.** (p3) [feature] (added 2026-12-05) (done 2026-12-05 05:58) `shaders/glava/*.glsl`
     e.g. `AMPLIFY @amp:PX(300)`, `GRADIENT @grad:...`, so a driver changes sensitivity live with --pipe=amp:float:
     part of "Change settings without a restart". Small. (review 2026-12-05)
+    1.19.0: names are the settings in lower case (decided 2026-12-05): 23 settings in the five modules, PX(@name:v) so piped values scale like the defaults; #if switches and radial's NBARS (a const) stay #define. Needed the glsl_ext '.' fix for decimal defaults. A piped binding reads 0 until written (documented; making it start at its default is open).
 - [x] **setprintframes off by default.** (p3) [feature] (added 2026-12-05) (done 2026-12-05 05:11) `shaders/glava/rc.glsl`
     An FPS line every second on stdout floods the journal under systemd or autostart (debug builds only print it;
     check what release builds do before changing). Small. (review 2026-12-05)

@@ -541,6 +541,25 @@ next to it. Installed modules:
 .BR bars ", " circle ", " graph ", " radial ", " wave .
 .B glava \-\-list=modules
 shows what is available, including your own.
+.PP
+The installed modules' numeric settings (sizes, amplification, gradients, rotation, offsets) are
+.B \-\-pipe
+bindings named after the setting in lower case, with the setting's value as their default:
+.B AMPLIFY
+is
+.BR PX(@amplify:300) ,
+so
+.B \-\-pipe=amplify:float
+changes it while glava runs, and a piped value inside
+.B PX()
+scales like the default.
+.B glava \-\-list=defines \-m
+.I module
+shows each setting's binding. Settings tested with
+.B #if
+(the 0/1 switches) and counts used as constants stay
+.B #define
+only. A piped binding reads 0 until its first value arrives, so write a value as soon as glava starts.
 .SH FILES
 .TP
 .I $XDG_CONFIG_HOME/glava/rc.glsl
@@ -668,6 +687,9 @@ Visualize MPD's FIFO output.
 Feed
 .B @fg
 to the shaders; keep writing lines to change it.
+.TP
+.B "echo 'amplify = 600' | glava \-m bars \-\-pipe=amplify:float"
+Twice the bars module's default amplification; keep writing lines to change it.
 .TP
 .B "pkill \-USR1 \-x glava"
 Reload after editing the configuration.

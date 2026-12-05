@@ -15,6 +15,9 @@ Upstream releases up to `v1.6.3` (plus 90 later upstream commits, through `6fc0e
 ### Fixed
 - A `--pipe` binding whose default is a bare decimal (`#define W @w:4.5`) works when piped: the `.` ended the binding and left `.5` behind as GLSL, a compile error.
 
+### Added
+- The installed modules' numeric settings (sizes, amplification, gradients, rotation, offsets) can change while glava runs: each is a `--pipe` binding named after the setting in lower case (`--pipe=amplify:float`, then `amplify = 600` on standard input). `glava --list=defines -m MODULE` shows them. A `rc.glsl` or module settings file copied before keeps its plain values.
+
 ## [1.18.1] - 2026-12-05
 
 ### Fixed

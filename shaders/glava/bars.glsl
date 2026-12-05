@@ -1,17 +1,20 @@
+/* A setting written @name:default can also change while glava runs: --pipe=name:float, then lines
+   of name = value on standard input (see glava(1), MODULES). */
+
 /* Note: to only render a single channel, see `setmirror` in `rc.glsl`. */
 
 /* Width (in pixels) of each bar */
-#define BAR_WIDTH PX(5)
+#define BAR_WIDTH PX(@bar_width:5)
 /* Width (in pixels) of each bar gap */
-#define BAR_GAP PX(1)
+#define BAR_GAP PX(@bar_gap:1)
 /* Outline width (in pixels, set to 0 to disable outline drawing). A plain
    number, not PX(): the shader tests it with #if, so setreference does not
    scale it */
 #define BAR_OUTLINE_WIDTH 1
 /* Amplify magnitude of the results each bar displays */
-#define AMPLIFY PX(300)
+#define AMPLIFY PX(@amplify:300)
 /* How quickly the gradient transitions, in pixels */
-#define GRADIENT PX(80)
+#define GRADIENT PX(@gradient:80)
 /* Bar color. By default this provides a blue-white gradient. */
 #define COLOR @fg:mix(#3366b2, #a0a0b2, clamp(d / GRADIENT, 0, 1))
 /* Outline color. By default this provides a 'glint' outline based on the bar color */
