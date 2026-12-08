@@ -102,6 +102,19 @@ itself and keeps its own colors; copy it again (`glava -C`) or change its `COLOR
 `util/palette.glsl` holds the code, for your own modules: define the three settings, include it, and call
 `palette_color(height, spectrum, level)` with each from 0 to 1.
 
+## Loudness that adapts
+
+Each module's `amplify` is a fixed gain, so a quiet track barely moves the bars and a loud one clips them.
+`setautogain LEVEL` (0 to 1; 0, off, by default) scales the captured audio so its peak follows `LEVEL`, for every
+module at once. The gain falls within `setautogainattack` seconds (0.1) when the input gets louder and rises within
+`setautogainrelease` seconds (4) when it gets quieter; it stays between 0.05 and 20, and holds through silence instead
+of rising into the noise between tracks. 0.5 to 0.7 suits the installed modules; `amplify` still tunes each module.
+The three apply at once on the `--pipe` input too (`#request setautogain 0` turns it off).
+
+```bash
+$ glava -r 'setautogain 0.6'
+```
+
 ## Sizes that follow the window's height
 
 Module sizes (bar width and gap, radius, line width, amplify, gradient) are written as `PX(value)`: pixels, by default.
@@ -143,7 +156,8 @@ $ while true; do echo fg = \#$(mpc | head -n 1 | md5sum | cut -c 1-6); sleep 0.3
 ```
 
 The same pipe takes commands: `#request NAME ARGS` applies a request to the running GLava, as in `rc.glsl`.
-`setgeometry` moves and resizes the window; `setbg`, `setidle`, `setidlehide`, `setchannel`, `setprintframes`,
+`setgeometry` moves and resizes the window; `setbg`, `setidle`, `setidlehide`, `setchannel`, `setautogain`,
+`setautogainattack`, `setautogainrelease`, `setprintframes`,
 `setfullscreencheck`, `setforcegeometry` and `setforceraised` change at once too. A reload keeps them, as if given with
 `-r`. The other requests set up the window, audio or shaders: one sent this way is checked against the limits `rc.glsl`
 has, and kept, and the next reload applies it (`#request mod radial`, then `#reload`, switches the module in the same

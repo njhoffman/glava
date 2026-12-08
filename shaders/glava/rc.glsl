@@ -164,6 +164,16 @@
    background color, not the wallpaper. */
 #request setidlehide false
 
+/* Scale the captured audio so its peak follows this level (0 to
+   1), for every module: a quiet track is raised and a loud one
+   lowered. The gain falls within `setautogainattack` seconds when
+   the input gets louder and rises within `setautogainrelease`
+   seconds when it gets quieter, and holds through silence. 0 is
+   off; 0.5 to 0.7 suits the installed modules. */
+#request setautogain 0
+#request setautogainattack 0.1
+#request setautogainrelease 4
+
 /* Suspends rendering if a fullscreen window is focused while
    GLava is still visible (ie. on another monitor). This prevents
    rendering from interfering with other graphically intensive

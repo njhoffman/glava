@@ -15,6 +15,8 @@ typedef struct glava_renderer {
     int     latency_request; /* setlatency: capture fragment in ms, 0 for the read size */
     unsigned int rate_used;  /* the rate the audio arrives at, when the backend chose another (0: rate_request) */
     float   idle_delay; /* seconds of silent input before rendering pauses; 0 never pauses */
+    float   autogain;   /* setautogain: the peak level the captured audio is scaled to follow; 0 off */
+    float   autogain_attack, autogain_release; /* seconds the gain takes to fall (louder input) and to rise */
     bool    idle;       /* set by the main loop: input silent for idle_delay, redraw only when needed */
     int     channel_request; /* setchannel: which captured channel both sides show */
     char*   audio_source_request;

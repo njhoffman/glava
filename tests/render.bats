@@ -1512,7 +1512,7 @@ PY
     command_run '#request setbg #ff0000' '#request uniform bass x' '#request transform a b' '#request settitle ""' \
         '#request setbufsize 5' '#request setsamplerate 0' '#request setsmoothratio 0.5' '#request timecycle 0' \
         '#request setreference -1' '#request setavgframes 17' '#request setsamplesize 6' '#request setlatency 9999' \
-        '#request setbg nothex' '#request mod nosuch' '#reload'
+        '#request setautogain 2' '#request setautogainrelease -1' '#request setbg nothex' '#request mod nosuch' '#reload'
     [ -f "$SANDBOX/alive" ] || { cat "$SANDBOX/glava.log"; return 1; }
     local want
     for want in "#request uniform only works inside a module's shaders" \
@@ -1522,6 +1522,7 @@ PY
                 "#request setsmoothratio: 0.5 is out of range" "#request timecycle: 0 is not above 0" \
                 "#request setreference: -1 is out of range" "#request setavgframes: 17 is out of range" \
                 "#request setsamplesize: 6 is out of range" "#request setlatency: 9999 is out of range" \
+                "#request setautogain: 2 is out of range" "#request setautogainrelease: -1 is out of range" \
                 "#request setbg: not a color: \"nothex\"" "#request mod: no module 'nosuch'"; do
         grep -qF -- "--pipe: $want" "$SANDBOX/glava.log" || { echo "missing: $want"; cat "$SANDBOX/glava.log"; return 1; }
     done
@@ -1533,12 +1534,14 @@ PY
     # each value the pipe refuses is refused by -r too, and the limits themselves pass both
     local req
     for req in 'setbufsize 5' 'setsamplerate 0' 'setsmoothratio 0.5' 'timecycle 0' 'setreference -1' \
-               'setavgframes 17' 'setsamplesize 6' 'setlatency 9999' 'setbg nothex'; do
+               'setavgframes 17' 'setsamplesize 6' 'setlatency 9999' 'setbg nothex' 'setautogain 2' \
+               'setautogainattack 61' 'setautogainrelease -1'; do
         run on_display timeout 60 "$GLAVA" "${AUDIO[@]}" --check -r "$req"
         [ "$status" -eq 2 ] || { echo "-r $req: $status $output"; return 1; }
     done
     for req in 'setsamplerate 1000' 'setsmoothratio 1' 'timecycle 0.5' 'setreference 0' 'setavgframes 16' \
-               'setsamplesize 4' 'setlatency 2000' 'setbg #ff0000'; do
+               'setsamplesize 4' 'setlatency 2000' 'setbg #ff0000' 'setautogain 1' 'setautogainattack 60' \
+               'setautogainrelease 0'; do
         run on_display timeout 60 "$GLAVA" "${AUDIO[@]}" --check -r "$req"
         [ "$status" -eq 0 ] || { echo "-r $req: $status $output"; return 1; }
     done
@@ -1862,6 +1865,74 @@ PY
     near 0,255,0 "${lines[0]}" || { echo "800 Hz: $output"; return 1; }
     run bands_shot 5000
     near 0,0,255 "${lines[0]}" || { echo "5 kHz: $output"; return 1; }
+}
+
+# The peak of a 440 Hz tone at AMP (0 to 1) on the FIFO after three seconds, as glava's audio texture holds it
+# (0-255, from a stage drawing the peak over 256 samples), run with ARGS
+gain_shot() {
+    command -v xwd >/dev/null && command -v convert >/dev/null && python3 -c 'import PIL' 2>/dev/null \
+        || skip "needs xwd, ImageMagick and python3 PIL"
+    local amp=$1; shift
+    "$GLAVA" --copy-config >/dev/null
+    mkdir -p "$USERDIR/gain"
+    cat > "$USERDIR/gain/1.frag" <<'GLSL'
+#request uniform "audio_l" audio_l
+#request transform audio_l "wrange"
+uniform sampler1D audio_l;
+out vec4 fragColor;
+void main() {
+    float peak = 0.0;
+    for (int i = 0; i < 256; ++i)
+        peak = max(peak, abs(texture(audio_l, (float(i) + 0.5) / 256.0).r - 0.5) * 2.0);
+    fragColor = vec4(vec3(peak), 1.0);
+}
+GLSL
+    local args=
+    (( $# )) && printf -v args '%q ' "$@"
+    cat > "$SANDBOX/gain.sh" <<SH
+timeout 30 python3 -I -c '
+import math, os, struct, time
+fd = os.open("$SANDBOX/audio.fifo", os.O_WRONLY)
+rate, n, t = 44100, 441, 0
+start = time.time()
+try:
+    while time.time() < start + 25:
+        frames = []
+        for i in range(n):
+            v = int(32767 * $amp * math.sin(2 * math.pi * 440 * (t + i) / rate))
+            frames.append(struct.pack("<hh", v, v))
+        os.write(fd, b"".join(frames))
+        t += n
+        time.sleep(max(0, start + t / rate - time.time()))
+except BrokenPipeError:
+    pass
+' &
+writer=\$!
+GLAVA_WM_WAIT=0 timeout 30 "$GLAVA" -a fifo -s "$SANDBOX/audio.fifo" -r 'setsamplerate 44100' -r 'setidle 0' \
+    -r 'setgeometry 0 0 100 100' -r 'setprintframes true' -m gain $args > "$SANDBOX/glava.log" 2>&1 &
+glava=\$!
+. "$SRCDIR/tests/shoot.bash"
+wait_frames "$SANDBOX/glava.log" 2 \$glava && sleep 3 && shoot "$SANDBOX/shot.png"
+kill \$glava \$writer 2>/dev/null
+wait
+SH
+    xvfb_run 200x200x24 bash "$SANDBOX/gain.sh" > /dev/null 2>&1
+    [ -f "$SANDBOX/shot.png" ] || { cat "$SANDBOX/glava.log"; return 1; }
+    python3 -I - "$SANDBOX/shot.png" <<'PY'
+import sys
+from PIL import Image
+print(Image.open(sys.argv[1]).convert("RGB").getpixel((50, 50))[0])
+PY
+}
+
+@test "setautogain raises a quiet input and lowers a loud one to its level; off, the input is as captured" {
+    [ "$DISPLAY_MODE" = xvfb ] || skip "measures pixels on its own Xvfb display"
+    run gain_shot 0.05
+    [ "$status" = 0 ] && (( lines[0] < 25 )) || { echo "off, quiet: $output"; return 1; }
+    run gain_shot 0.05 -r 'setautogain 0.7'
+    [ "$status" = 0 ] && (( lines[0] > 160 && lines[0] < 200 )) || { echo "quiet: $output"; cat "$SANDBOX/glava.log"; return 1; }
+    run gain_shot 0.95 -r 'setautogain 0.3'
+    [ "$status" = 0 ] && (( lines[0] > 60 && lines[0] < 95 )) || { echo "loud: $output"; return 1; }
 }
 
 @test "every module compiles with BEAT_FLASH, BASS_PULSE and a one-color palette in each COLOR_MODE" {

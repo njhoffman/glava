@@ -1059,6 +1059,9 @@ struct glava_renderer* rd_new(const char**    paths,        const char* entry,
         .gl                   = malloc(sizeof(struct gl_data)),
         .bufsize_request      = 8192,
         .idle_delay           = 3.0F,
+        .autogain             = 0.0F,
+        .autogain_attack      = 0.1F,
+        .autogain_release     = 4.0F,
         .idle                 = false,
         .channel_request      = CHANNEL_BOTH,
         .rate_request         = 22000,
@@ -1393,6 +1396,30 @@ struct glava_renderer* rd_new(const char**    paths,        const char* entry,
           .handler = RHANDLER(name, args, { gl->idle_hide = *(bool*) args[0]; })            },
         { .name = "setidle", .fmt = "f",
           .handler = RHANDLER(name, args, { r->idle_delay = *(float*) args[0]; })          },
+        { .name = "setautogain", .fmt = "f",
+          .handler = RHANDLER(name, args, {
+                  float v = *(float*) args[0];
+                  if (!(v >= 0.0F && v <= 1.0F)) {
+                      status_config_error("Invalid auto gain level: %g (0 to 1; 0 turns it off)", (double) v);
+                      glava_config_abort();
+                  }
+                  r->autogain = v; })                                                      },
+        { .name = "setautogainattack", .fmt = "f",
+          .handler = RHANDLER(name, args, {
+                  float v = *(float*) args[0];
+                  if (!(v >= 0.0F && v <= 60.0F)) {
+                      status_config_error("Invalid auto gain attack: %g s (0 to 60)", (double) v);
+                      glava_config_abort();
+                  }
+                  r->autogain_attack = v; })                                               },
+        { .name = "setautogainrelease", .fmt = "f",
+          .handler = RHANDLER(name, args, {
+                  float v = *(float*) args[0];
+                  if (!(v >= 0.0F && v <= 600.0F)) {
+                      status_config_error("Invalid auto gain release: %g s (0 to 600)", (double) v);
+                      glava_config_abort();
+                  }
+                  r->autogain_release = v; })                                              },
         { .name = "setframerate", .fmt = "i",
           .handler = RHANDLER(name, args, { gl->rate = *(int*) args[0]; })                 },
         { .name = "setprintframes", .fmt = "b",
@@ -2373,6 +2400,21 @@ static bool live_setidle(struct glava_renderer* r, const union pipe_parsed* a, c
     r->idle_delay = a[0].f[0];
     return true;
 }
+static bool live_setautogain(struct glava_renderer* r, const union pipe_parsed* a, char** s) {
+    (void) s;
+    r->autogain = a[0].f[0];
+    return true;
+}
+static bool live_setautogainattack(struct glava_renderer* r, const union pipe_parsed* a, char** s) {
+    (void) s;
+    r->autogain_attack = a[0].f[0];
+    return true;
+}
+static bool live_setautogainrelease(struct glava_renderer* r, const union pipe_parsed* a, char** s) {
+    (void) s;
+    r->autogain_release = a[0].f[0];
+    return true;
+}
 static bool live_setidlehide(struct glava_renderer* r, const union pipe_parsed* a, char** s) {
     (void) s;
     r->gl->idle_hide    = a[0].b;
@@ -2409,6 +2451,9 @@ static const struct live_request live_requests[] = {
     { "setbg",              "s",    live_setbg              },
     { "setidle",            "f",    live_setidle            },
     { "setidlehide",        "b",    live_setidlehide        },
+    { "setautogain",        "f",    live_setautogain        },
+    { "setautogainattack",  "f",    live_setautogainattack  },
+    { "setautogainrelease", "f",    live_setautogainrelease },
     { "setchannel",         "s",    live_setchannel         },
     { "setprintframes",     "b",    live_setprintframes     },
     { "setfullscreencheck", "b",    live_setfullscreencheck },
@@ -2468,6 +2513,9 @@ static bool pipe_request_valid(struct glava_renderer* r, const char* name, const
         { "setbufscale",    1,    INT_MAX },
         { "setsamplerate",  1000, 384000  },
         { "setlatency",     0,    2000    },
+        { "setautogain",        0, 1   },
+        { "setautogainattack",  0, 60  },
+        { "setautogainrelease", 0, 600 },
         { "setsamplesize",  4,    INT_MAX },
         { "setavgframes",   1,    16      },
         { "setsmoothratio", 1,    HUGE_VAL },
@@ -2592,8 +2640,8 @@ static void pipe_request(struct glava_renderer* r, char* text) {
         }
     }
     /* one kept for the next reload must not end glava there: the checks the request handlers make (rd_new), and
-       the requests that only work inside a module */
-    if (!lr->name && !pipe_request_valid(r, name, fmt, parsed, args))
+       the requests that only work inside a module; a live request is kept too, so it gets the same checks */
+    if (!pipe_request_valid(r, name, fmt, parsed, args))
         goto done;
     /* setopacity's modes are its only values (its handler ends glava on another); other requests' choices are
        suggestions for completion, so they are not checked here */

@@ -800,9 +800,14 @@ wallpaper and the windows, colors changed live from a menu). Checked against thi
     (smoothstep) to a new color each PALETTE_PERIOD; hues step about a golden-ratio turn plus a hashed jitter at
     75% saturation; DRIFT_STOPS 1 shuffles the stops once a round (each once, never twice in a row across rounds).
     Seeded by the period number on the cycles/timecycle clock, so it survives reloads and time wrapping.
-- [~] **Loudness that adapts.** (p3) [feature] (added 2026-12-04) a quiet track barely moves, a loud one clips
+- [x] **Loudness that adapts.** (p3) [feature] (added 2026-12-04) (done 2026-12-08 17:34) a quiet track barely moves, a loud one clips
     `amplify` is a fixed gain per module. An automatic gain (a slow-moving peak follower with attack and release
     defines, off by default) would keep the bars in range across tracks and sources (the relay, a quiet stream).
+    Done (decided 2026-12-08: a C request rather than per-module defines): `setautogain LEVEL` (0 off, the target
+    peak), `setautogainattack`/`setautogainrelease` seconds, all live on the pipe. glava/autogain.c follows the
+    buffer peak and scales lb/rb after idle detection, gain 0.05-20, held below -60 dBFS; tests/autogain_test.c and
+    a render test reading the audio texture. Live pipe requests now get the kept requests' range checks too (the first
+    live requests with limits: a live request is kept, and a reload's handler would end glava on a bad value).
 - [x] **Keep other pipe requests for the next reload.** (p2) [feature] (added 2026-12-08) (done 2026-12-08 12:09) `#request mod radial` is refused on the pipe
     `--pipe` takes only the live requests (setgeometry, setbg, ...); any other `#request` is refused with "a reload
     applies it", but nothing sent over the pipe can make a reload apply it. Keep a valid non-live request in

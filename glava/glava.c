@@ -25,6 +25,7 @@
 #include "bench.h"
 #include "glsl_ext.h"
 #include "status.h"
+#include "autogain.h"
 
 #ifdef GLAVA_DEBUG
 #define GLAVA_RELEASE_TYPE_PREFIX "debug, "
@@ -848,6 +849,10 @@ void glava_entry(int argc, char** argv, glava_handle* ret) {
     /* the overrides the running renderer has (its own and the live requests since): a soft reload that fails to
        compile rolls `overrides` back to it, so no later reload meets the same error */
     struct rd_overrides applied = { 0 };
+    /* setautogain's follower, kept over reloads so the gain does not jump */
+    struct autogain gain;
+    struct timespec gain_last = { 0 };
+    autogain_reset(&gain);
     bool reload_kept = false; /* a soft reload failed and the running renderer goes on: no second ready event */
     char** run_requests = NULL;
     struct glsl_define* run_defines = NULL;
@@ -1037,6 +1042,20 @@ renderer_ready: {}
                     fflush(stdout);
                 }
             }
+        }
+
+        /* setautogain, after idle detection (which looks at the level captured) */
+        if (rd->autogain <= 0.0F) {
+            autogain_reset(&gain);
+            gain_last.tv_sec = 0;
+        } else if (modified) {
+            struct timespec gn;
+            clock_gettime(CLOCK_MONOTONIC, &gn);
+            double dt = gain_last.tv_sec ? (double) (gn.tv_sec - gain_last.tv_sec)
+                + (double) (gn.tv_nsec - gain_last.tv_nsec) / 1e9 : 0.0;
+            gain_last = gn;
+            autogain_apply(&gain, lb, rb, rd->bufsize_request, (float) fmin(dt, 1.0), rd->autogain,
+                           rd->autogain_attack, rd->autogain_release);
         }
 
         bool ret = rd_update(rd, lb, rb, rd->bufsize_request, modified);

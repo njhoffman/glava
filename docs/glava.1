@@ -491,6 +491,23 @@ stays in pixels;
 .B \-D 'BAR_WIDTH=PX(8)'
 scales.
 .TP
+.BI "setautogain " level
+Scale the captured audio so its peak follows
+.I level
+(0 to 1; default 0, off), for every module at once: a quiet track or source is raised, a loud one lowered, so the
+visuals stay in range without changing
+.BR amplify .
+The gain stays between 0.05 and 20, and holds through silence (below \-60 dBFS) instead of rising into the
+noise.
+.B setidle
+still looks at the level captured. 0.5 to 0.7 suits the installed modules.
+.TP
+.BI "setautogainattack " seconds
+How fast the gain falls when the input gets louder (default 0.1; 0 to 60).
+.TP
+.BI "setautogainrelease " seconds
+How fast it rises when the input gets quieter (default 4; 0 to 600).
+.TP
 .BI "setidlehide " BOOL
 While paused by
 .BR setidle ,
@@ -684,6 +701,7 @@ a line
 applies a request to the running glava, as in
 .IR rc.glsl :
 .BR setgeometry " (moves and resizes the window), " setbg ", " setidle ", " setidlehide ", " setchannel ,
+.BR setautogain ", " setautogainattack ", " setautogainrelease ,
 .BR setprintframes ", " setfullscreencheck ", " setforcegeometry " and " setforceraised .
 A reload keeps it, as if it had been given with
 .BR \-r .

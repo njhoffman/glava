@@ -23,6 +23,8 @@ run_unit() {
 
 @test "band levels and beat onsets" { run_unit bands_test; }
 
+@test "setautogain's peak follower" { run_unit autogain_test; }
+
 @test "--status-fd event lines" { run_unit status_test; }
 
 @test "libglava.so does not need an executable stack, so it can be dlopened (glibc 2.41+, OBS)" {
