@@ -6,6 +6,8 @@ Upstream releases up to `v1.6.3` (plus 90 later upstream commits, through `6fc0e
 
 ## [Unreleased]
 
+## [1.28.0] - 2026-12-08
+
 ### Added
 - An Arch Linux package for the fork, `packaging/arch/glava-njhoffman` (PKGBUILD and .SRCINFO), building the newest release's tarball; `just pkgbuild VERSION` moves it to a published release. It disables the OBS plugin (arch-meson would otherwise require libobs) and leaves stripping to makepkg, so the `-debug` package keeps the symbols.
 
