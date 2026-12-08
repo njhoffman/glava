@@ -218,13 +218,28 @@ Reviewed: 2026-12-08
     Likely premultiplied-alpha handling in the final blend; check against `setopacity "native"`.
     bars skipped its premultiply stage unless `USE_ALPHA` was set (default 0), so a compositor read straight colors
     as premultiplied. bars now premultiplies like graph, circle and radial; `USE_ALPHA` is gone (tests/render.bats).
-- [ ] **Desktop mode invisible on some WMs.** (p3) [bug] (added 2026-12-04) upstream #258, #199, #201, #238, #157, #4
+- [x] **Desktop mode invisible on some WMs.** (p3) [bug] (added 2026-12-04) (done 2026-12-08 16:50) upstream #258, #199, #201, #238, #157, #4
     `--desktop` window not visible or not transparent (KWin, Openbox xroot, Deepin). Collect per-WM fixes into `env_*.glsl`.
-- [ ] **Pulse capture side effects.** (p3) [bug] (added 2026-12-04) upstream #158, #63, #262
+    2026-12-08, reproduced in ubuntu:24.04 containers on Xvfb: Xfce 4.18 (xfwm4 compositing, xfdesktop) shows
+    `--desktop` above the desktop, transparent (#199, #258 do not reproduce). Openbox and KWin without compositing
+    draw it black: `native` opacity with no compositor. 1.30.0: no `_NET_WM_CM_S<n>` owner falls back to `xroot`
+    when the root has a wallpaper pixmap, with a warning (and warns without one); #238 was a config typo. KWin's
+    stacking under plasmashell (#157, #4) is left as its own item.
+- [ ] **KWin: a desktop-type window under plasmashell.** (p3) [bug] (added 2026-12-08) upstream #157, #4
+    With Plasma, `setxwintype "desktop"` goes behind plasmashell's desktop or shows on one workspace only. Needs a
+    Plasma session to test (kwin_x11 alone under Xvfb shows it); an earlier suggestion parents the window under
+    Plasma's desktop window (xwinwrap).
+- [x] **Pulse capture side effects.** (p3) [bug] (added 2026-12-04) (done 2026-12-08 17:02) upstream #158, #63, #262
     Reports of altered mic sample rate, UPS near zero on Bluetooth A2DP, and audio crackle when the GPU is loaded.
     Upstream planned `PA_STREAM_ADJUST_LATENCY` with server-confirmed buffer attrs in `glava/pulse_input.c` (#63).
     1.16.5: the capture now uses the async API (pa_stream), so the buffer attrs and flags are open to try; not
     changed yet, since none of these was reproduced.
+    2026-12-08: #158 reproduced with a PulseAudio daemon (container and tests/pulse.bats): rc.glsl's 22050 Hz
+    moves an idle 48000 Hz sink to 44100 Hz, and it stays there (44100 too; 22000 and 24000 do not). PipeWire
+    resamples and moves nothing. 1.30.0: on PulseAudio, a rate of the 4000 or 11025 family that the source's rate is
+    not a multiple of becomes the closest divisor of it (22050 at 48000: 24000), with a message; the bands use
+    the rate captured. #63 and #262 (UPS on Bluetooth, crackle under GPU load) are not reproduced; the async
+    capture since 1.16.5 no longer ties reads to rendering.
 - [x] **FIFO input pushes silent updates between bursts.** (p2) [bug] (done 2026-12-04 18:43) `glava/fifo.c` adaptive poll timeout
     The timeout is the gap between the last two reads + 1 ms. A writer that sends bursts larger than one read
     (MPD does; the benchmark's first version sent 1024 frames) is drained in back-to-back reads, the timeout
@@ -465,9 +480,14 @@ Reviewed: 2026-12-08
     resets time_start, so the color jumps then too. Pass an unwrapped or reload-stable time to the palette.
     Done in 1.29.0: `cycles` and `timecycle` uniform sources; the palette's phase is fract(time/P + fract(cycles *
     fract(timecycle/P))); the pipe state carries time_start over every reload. Tests fail without each part.
-- [ ] **Memory grows about 1.2 KB per soft reload.** (p3) [bug] (added 2026-12-08) `render.c` delete_gl_objects
+- [x] **Memory grows about 1.2 KB per soft reload.** (p3) [bug] (added 2026-12-08) (done 2026-12-08 16:25) `render.c` delete_gl_objects
     200 `#reload`s with radial on llvmpipe: RSS 106 to 109 MB; fds and threads flat, ASan/LSan clean. Likely Mesa
     caching; check on the NVIDIA driver and with a GL object count before calling it external.
+    2026-12-08: not glava's. /proc/PID/smaps over 1200 reloads (llvmpipe): the growth is all in the malloc heap, and
+    with MESA_SHADER_CACHE_DISABLE=true it stops after a warm-up (+16 and +92 kB over the next 200-reload blocks,
+    against 1-4 KB a reload with the cache on, falling off). Mesa's in-memory shader cache, which it bounds; LSan
+    finds nothing and delete_gl_objects matches every glGen*. The NVIDIA driver was not measured (no window on the
+    real display here).
 
 ## 3. Features
 

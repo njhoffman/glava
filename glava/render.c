@@ -2889,7 +2889,7 @@ bool rd_update(struct glava_renderer* r, float* lb, float* rb, size_t bsz, bool 
         double bnow = (double) bt.tv_sec + (double) bt.tv_nsec / 1e9;
         float dt = gl->bands_last == 0.0 ? 0.0F : (float) (bnow - gl->bands_last);
         gl->bands_last = bnow;
-        bands_update(&gl->bands, lb, rb, bsz, (unsigned int) r->rate_request, dt, modified);
+        bands_update(&gl->bands, lb, rb, bsz, r->rate_used ? r->rate_used : (unsigned int) r->rate_request, dt, modified);
     }
 
     /* Force disable interpolation if the update rate is close to or higher than the frame rate */

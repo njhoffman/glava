@@ -15,6 +15,7 @@ setup() {
 load-module module-native-protocol-unix socket=$SANDBOX/pulse.sock auth-anonymous=1
 load-module module-null-sink sink_name=sinka
 load-module module-null-sink sink_name=sinkb
+load-module module-null-sink sink_name=sinkc rate=48000
 set-default-sink sinka
 PA
     HOME=$SANDBOX pulseaudio -n -F "$SANDBOX/pulse.pa" --daemonize=no --exit-idle-time=-1 --use-pid-file=no \
@@ -110,4 +111,16 @@ stop_glava() {
     PULSE_PID=$!
     wait_source sinka.monitor
     stop_glava || { echo "no exit on TERM"; cat "$SANDBOX/glava.log"; return 1; }
+}
+
+@test "capture at rc.glsl's 22050 Hz leaves a 48000 Hz device at its rate (upstream #158), at a rate that divides it" {
+    rate() { pactl list sinks short | awk '$2 == "sinkc" { print $6 }'; }
+    [ "$(rate)" = 48000Hz ] || { pactl list sinks short; return 1; }
+    start_glava sinkc.monitor
+    wait_source sinkc.monitor
+    wait_log "capturing at 24000 Hz rather than 22050 Hz"
+    [ "$(pactl list source-outputs short | awk '{ print $7; exit }')" = 24000Hz ] || { pactl list source-outputs short; return 1; }
+    [ "$(rate)" = 48000Hz ] || { echo "sinkc at $(rate)"; return 1; }
+    stop_glava || { cat "$SANDBOX/glava.log"; return 1; }
+    [ "$(rate)" = 48000Hz ] || { echo "sinkc at $(rate) after"; return 1; }
 }

@@ -6,6 +6,10 @@ Upstream releases up to `v1.6.3` (plus 90 later upstream commits, through `6fc0e
 
 ## [Unreleased]
 
+### Fixed
+- With no compositor running (Openbox, KWin with compositing off), the default `setopacity "native"` drew a black window. GLava now copies the wallpaper (`xroot`) when the root window has a wallpaper pixmap, and warns either way.
+- On PulseAudio, the default `setsamplerate 22050` moved an idle 48000 Hz device to 44100 Hz, and it stayed there, along with a microphone on the same card (upstream #158: recordings came out pitched up). GLava now captures at the closest rate that divides the device's (24000) and says so. PipeWire, which resamples instead, keeps the rate asked for.
+
 ## [1.29.0] - 2026-12-08
 
 ### Changed

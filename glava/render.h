@@ -13,6 +13,7 @@ typedef struct glava_renderer {
     bool    mirror_input;
     size_t  bufsize_request, rate_request, samplesize_request;
     int     latency_request; /* setlatency: capture fragment in ms, 0 for the read size */
+    unsigned int rate_used;  /* the rate the audio arrives at, when the backend chose another (0: rate_request) */
     float   idle_delay; /* seconds of silent input before rendering pauses; 0 never pauses */
     bool    idle;       /* set by the main loop: input silent for idle_delay, redraw only when needed */
     int     channel_request; /* setchannel: which captured channel both sides show */

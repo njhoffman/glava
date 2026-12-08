@@ -1,5 +1,6 @@
 #include <stdio.h>
 #include <stdbool.h>
+#include <stdlib.h>
 #include <unistd.h>
 #include <string.h>
 #include <errno.h>
@@ -174,6 +175,60 @@ static void stream_read_cb(pa_stream* s, size_t nbytes, void* userdata) {
     }
 }
 
+/* The server's name and the source's rate, for capture_rate */
+struct source_query {
+    pa_threaded_mainloop* loop;
+    bool     pipewire; /* PipeWire's pulse server, which resamples streams without moving the device */
+    uint32_t rate;     /* the source's rate, 0 when unknown */
+};
+
+static void query_server_cb(pa_context* ctx, const pa_server_info* i, void* userdata) {
+    (void) ctx;
+    struct source_query* q = userdata;
+    q->pipewire = i && i->server_name && strstr(i->server_name, "PipeWire");
+    pa_threaded_mainloop_signal(q->loop, 0);
+}
+
+static void query_source_cb(pa_context* ctx, const pa_source_info* i, int eol, void* userdata) {
+    (void) ctx;
+    struct source_query* q = userdata;
+    if (i && eol == 0)
+        q->rate = i->sample_spec.rate;
+    if (eol)
+        pa_threaded_mainloop_signal(q->loop, 0);
+}
+
+/* Run op to its end, the mainloop lock held (its callbacks signal) */
+static void query_wait(pa_threaded_mainloop* loop, pa_operation* op) {
+    if (!op) return;
+    while (pa_operation_get_state(op) == PA_OPERATION_RUNNING)
+        pa_threaded_mainloop_wait(loop);
+    pa_operation_unref(op);
+}
+
+/* The rate to capture `source` at, for `want`: PulseAudio moves an idle device to a rate a stream asks for when
+   it is in the other family (22050 moves a 48000 Hz sink to 44100, and it stays there; upstream #158), so on
+   PulseAudio a `want` of either family (a multiple of 4000 or of 11025; others, such as 22000, move nothing) that
+   the device's rate is not a multiple of becomes the closest rate that divides it. PipeWire resamples instead:
+   there, `want` stays. */
+static unsigned int capture_rate(pa_context* ctx, pa_threaded_mainloop* loop, const char* source, unsigned int want) {
+    struct source_query q = { .loop = loop };
+    query_wait(loop, pa_context_get_server_info(ctx, query_server_cb, &q));
+    if (q.pipewire || (want % 4000 != 0 && want % 11025 != 0))
+        return want;
+    query_wait(loop, pa_context_get_source_info_by_name(ctx, source ? source : "@DEFAULT_SOURCE@",
+                                                         query_source_cb, &q));
+    if (!q.rate || q.rate % want == 0)
+        return want;
+    unsigned int best = q.rate;
+    for (unsigned int n = 2; q.rate / n >= 1000; ++n) {
+        unsigned int r = q.rate / n;
+        if (q.rate % n == 0 && abs((int) r - (int) want) < abs((int) best - (int) want))
+            best = r;
+    }
+    return best;
+}
+
 static void state_cb_signal(void* userdata) {
     pa_threaded_mainloop_signal(((struct capture*) userdata)->loop, 0);
 }
@@ -279,7 +334,13 @@ static void* entry(void* data) {
             }
         }
         if (c.ctx && !c.stream && pa_context_get_state(c.ctx) == PA_CONTEXT_READY) {
-            c.stream = pa_stream_new(c.ctx, "audio for glava", &ss, NULL);
+            pa_sample_spec rss = ss;
+            rss.rate = capture_rate(c.ctx, c.loop, audio->source, ss.rate);
+            if (rss.rate != audio->rate_used && rss.rate != ss.rate)
+                fprintf(stderr, "PulseAudio: capturing at %u Hz rather than %u Hz, which would move the device to "
+                        "another rate (setsamplerate %u avoids this)\n", rss.rate, ss.rate, rss.rate);
+            audio->rate_used = rss.rate == ss.rate ? 0 : rss.rate;
+            c.stream = pa_stream_new(c.ctx, "audio for glava", &rss, NULL);
             if (c.stream) {
                 pa_stream_set_state_callback(c.stream, stream_state_cb, &c);
                 pa_stream_set_read_callback(c.stream, stream_read_cb, &c);

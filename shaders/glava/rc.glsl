@@ -236,7 +236,11 @@
 
    With the "fifo" audio backend, set this to the rate the writer
    sends (MPD's fifo output format): the FIFO carries no rate, and it
-   sets how long a pause in the input is taken for silence. */
+   sets how long a pause in the input is taken for silence.
+
+   On PulseAudio (not PipeWire), a rate the device's is not a multiple
+   of would move the device to another rate: GLava captures at the
+   closest rate that divides the device's instead, and says so. */
 #request setsamplerate 22050
 
 /* Enable GPU acceleration of the audio buffer's fourier transform.

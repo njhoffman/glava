@@ -549,6 +549,9 @@ means
 .TP
 .BI "setsamplerate " hz
 PulseAudio sample rate (default 22050; 1000 to 384000).
+PulseAudio (not PipeWire) moves an idle device to a rate a stream asks for, and leaves it there (22050 takes a
+48000 Hz device to 44100 Hz, and a microphone on it with it): when the device's rate is not a multiple of this
+one, glava captures at the closest rate that divides it instead (24000), and says so.
 .TP
 .BI "setsamplesize " samples
 Samples per read; sets the update rate (1024 at 22050 Hz gives about 86 UPS).

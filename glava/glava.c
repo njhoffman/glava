@@ -995,6 +995,7 @@ renderer_ready: {}
             audio.modified = false; /* set this flag to false until the next time we read */
         }
         pthread_mutex_unlock(&audio.mutex);
+        rd->rate_used = audio.rate_used; /* the backend may capture at another rate (pulse_input.c) */
 
         /* setchannel: show one captured channel (or their average) on both sides */
         if (modified && rd->channel_request != CHANNEL_BOTH) {
