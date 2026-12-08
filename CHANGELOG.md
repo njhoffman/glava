@@ -6,6 +6,8 @@ Upstream releases up to `v1.6.3` (plus 90 later upstream commits, through `6fc0e
 
 ## [Unreleased]
 
+## [1.27.0] - 2026-12-08
+
 ### Added
 - Shaders can follow the music's level: the `bass`, `mid` and `high` uniforms (0 to 1, each band against its own recent peak, so a quiet track moves as much as a loud one) and `beat` (1 on a beat, fading), computed once a frame only when a shader asks for one.
 - `BEAT_FLASH` in every module flashes its colors toward white on each beat, and `radial`'s `BASS_PULSE` grows its center with the bass. Both default to 0, so the installed looks are unchanged.
