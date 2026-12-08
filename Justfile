@@ -79,6 +79,10 @@ lint:
 dist:
     tools/ci.sh dist
 
+# point the Arch package (packaging/arch/glava-njhoffman) at a published release: `just pkgbuild 1.27.0`
+pkgbuild VERSION:
+    tools/pkgbuild.sh "$1"
+
 # run glava from the checkout (standalone builds find shaders through ../shaders/glava)
 run *ARGS: build
     cd glava && ../{{ dev }}/glava "$@"

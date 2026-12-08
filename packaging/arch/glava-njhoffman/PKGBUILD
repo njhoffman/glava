@@ -1,0 +1,27 @@
+# Maintainer: njhoffman <https://github.com/njhoffman>
+# The njhoffman/glava fork, from its release tarball. `just pkgbuild VERSION` moves this to a published release.
+pkgname=glava-njhoffman
+pkgver=1.27.0
+pkgrel=1
+pkgdesc='OpenGL audio spectrum visualizer (njhoffman fork)'
+arch=('x86_64' 'aarch64')
+url='https://github.com/njhoffman/glava'
+license=('GPL-3.0-only')
+# libGL is dlopened at run time, so no link dependency names it
+depends=('glibc' 'libglvnd' 'libpulse' 'libx11' 'libxext' 'libxrender')
+makedepends=('meson' 'python')
+provides=('glava')
+conflicts=('glava' 'glava-git')
+source=("https://github.com/njhoffman/glava/releases/download/v${pkgver}/glava-${pkgver}.tar.gz")
+sha256sums=('f260d31bffd9cb1695919d3896487a5ed98ef486328ca566204184639be04015')
+
+build() {
+  # -Dobs=disabled: arch-meson's --auto-features=enabled would make the OBS plugin (libobs) required.
+  # -Dstrip=false: makepkg strips, and splits the symbols into glava-njhoffman-debug; meson's strip would leave it empty.
+  arch-meson "glava-${pkgver}" build -Dobs=disabled -Dstrip=false
+  meson compile -C build
+}
+
+package() {
+  meson install -C build --destdir "$pkgdir"
+}

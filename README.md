@@ -43,7 +43,10 @@ use `bats zsh groff xvfb xauth libgl1-mesa-dri imagemagick python3-pil`.
 Don't forget to run `sudo ldconfig` after installing.
 
 ## Installation
-Some distributions have a package for `glava`. If your distribution is not listed please use the compilation instructions above.
+This fork has an Arch Linux package: `packaging/arch/glava-njhoffman` builds the newest release's tarball
+(`cd packaging/arch/glava-njhoffman && makepkg -si`). It provides and replaces `glava`.
+
+The distribution packages below build upstream's 1.6.3, without this fork's changes. If your distribution is not listed please use the compilation instructions above.
 
 - Arch Linux [`glava` package](https://www.archlinux.org/packages/community/x86_64/glava/), or [`glava-git` AUR package](https://aur.archlinux.org/packages/glava-git/)
 - NixOS [package](https://github.com/NixOS/nixpkgs/blob/release-18.09/pkgs/applications/misc/glava/default.nix)

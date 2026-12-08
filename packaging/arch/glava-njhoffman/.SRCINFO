@@ -1,0 +1,23 @@
+pkgbase = glava-njhoffman
+	pkgdesc = OpenGL audio spectrum visualizer (njhoffman fork)
+	pkgver = 1.27.0
+	pkgrel = 1
+	url = https://github.com/njhoffman/glava
+	arch = x86_64
+	arch = aarch64
+	license = GPL-3.0-only
+	makedepends = meson
+	makedepends = python
+	depends = glibc
+	depends = libglvnd
+	depends = libpulse
+	depends = libx11
+	depends = libxext
+	depends = libxrender
+	provides = glava
+	conflicts = glava
+	conflicts = glava-git
+	source = https://github.com/njhoffman/glava/releases/download/v1.27.0/glava-1.27.0.tar.gz
+	sha256sums = f260d31bffd9cb1695919d3896487a5ed98ef486328ca566204184639be04015
+
+pkgname = glava-njhoffman
