@@ -6,6 +6,15 @@ Upstream releases up to `v1.6.3` (plus 90 later upstream commits, through `6fc0e
 
 ## [Unreleased]
 
+### Changed
+- A reload that keeps the window (`#reload` or `SIGUSR1`) and then fails to compile is undone instead of ending GLava: the window keeps the running shaders where it was, and the `#request` and `#define` commands sent since the last reload are dropped, so a bad `#define` value is no longer fatal. Requests that applied at once stay. `--status-fd` reports it as a `reload_failed` event after the compiler's errors.
+
+### Added
+- `cycles` and `timecycle` uniform sources: how many times `time` has wrapped, and its period, so a shader can follow a clock longer than `timecycle`.
+
+### Fixed
+- `CYCLE` and `HUE` colors no longer jump every 60 seconds when `PALETTE_PERIOD` does not divide 60 (25 or 45, say), or go back to the first color on each reload: the `time` clock carries over reloads.
+
 ## [1.28.0] - 2026-12-08
 
 ### Added

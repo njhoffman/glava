@@ -1556,7 +1556,9 @@ level_module() {
 
 # palette_shot ARGS...: a module that paints palette_color(x, x, x) across a 200x100 window (x from 0 at the left to
 # 1 at the right), run with ARGS on Xvfb; prints the colors at x = 0.05, 0.5 and 0.95 as R,G,B, for a screenshot once
-# it draws and another about a second later (one line each)
+# it draws and another about a second later (one line each); PALETTE_SHOTS screenshots PALETTE_GAP seconds apart, and
+# with PALETTE_RELOAD a SIGUSR1 reload after the first, the next shot once it draws again; PALETTE_BEFORE seconds
+# before the first
 palette_shot() {
     command -v xwd >/dev/null && command -v convert >/dev/null && python3 -c 'import PIL' 2>/dev/null \
         || skip "needs xwd, ImageMagick and python3 PIL"
@@ -1582,16 +1584,26 @@ GLAVA_WM_WAIT=0 timeout 30 "$GLAVA" -a fifo -s "$SANDBOX/audio.fifo" -r 'setgeom
 glava=\$!
 . "$SRCDIR/tests/shoot.bash"
 if wait_frames "$SANDBOX/glava.log" 2 \$glava; then
+    sleep ${PALETTE_BEFORE:-0}
     shoot "$SANDBOX/shot1.png"
-    sleep 1.2
-    shoot "$SANDBOX/shot2.png"
+    if [ -n "${PALETTE_RELOAD:-}" ]; then
+        frames=\$(grep -c 'FPS: ' "$SANDBOX/glava.log")
+        kill -USR1 \$glava
+        wait_frames "$SANDBOX/glava.log" \$((frames + 2)) \$glava
+    fi
+    for n in \$(seq 2 ${PALETTE_SHOTS:-2}); do
+        sleep ${PALETTE_GAP:-1.2}
+        shoot "$SANDBOX/shot\$n.png"
+    done
 fi
 kill \$glava 2>/dev/null
 wait
 SH
     xvfb_run 320x240x24 bash "$SANDBOX/pal.sh" > /dev/null 2>&1
-    [ -f "$SANDBOX/shot2.png" ] || { cat "$SANDBOX/glava.log"; return 1; }
-    python3 -I - "$SANDBOX/shot1.png" "$SANDBOX/shot2.png" <<'PY'
+    local shots=() n
+    for n in $(seq 1 "${PALETTE_SHOTS:-2}"); do shots+=("$SANDBOX/shot$n.png"); done
+    [ -f "${shots[-1]}" ] || { cat "$SANDBOX/glava.log"; return 1; }
+    python3 -I - "${shots[@]}" <<'PY'
 import sys
 from PIL import Image
 for f in sys.argv[1:]:
@@ -1644,6 +1656,32 @@ near() {
     read -r l1 m1 r1 <<< "${lines[0]}"
     read -r l2 m2 r2 <<< "${lines[1]}"
     [ "$l1" != "$r1" ] && [ "$l1" != "$l2" ] || { echo "$output"; return 1; }
+}
+
+@test "palette: CYCLE runs on smoothly where time wraps, for a period that does not divide timecycle" {
+    [ "$DISPLAY_MODE" = xvfb ] || skip "measures pixels on its own Xvfb display"
+    # time wraps every half second; a phase from time alone would stay under 0.125 of the 4 s period (dark grey)
+    PALETTE_SHOTS=5 PALETTE_GAP=0.8 run palette_shot -D COLOR_MODE=CYCLE -D 'PALETTE=#000000, #ffffff' \
+        -D PALETTE_PERIOD=4 -r 'timecycle 0.5'
+    [ "$status" = 0 ] || { echo "$output"; return 1; }
+    local line l max=0
+    for line in "${lines[@]}"; do
+        read -r l _ <<< "$line"
+        (( ${l%%,*} > max )) && max=${l%%,*}
+    done
+    (( max > 150 )) || { echo "brightest $max: $output"; return 1; }
+}
+
+@test "palette: a reload keeps the clock, so CYCLE goes on from where it was" {
+    [ "$DISPLAY_MODE" = xvfb ] || skip "measures pixels on its own Xvfb display"
+    # black to white and back over 20 s: a reload that restarted the clock would show black again
+    PALETTE_BEFORE=4 PALETTE_RELOAD=1 PALETTE_GAP=0 run palette_shot -D COLOR_MODE=CYCLE -D 'PALETTE=#000000, #ffffff' \
+        -D PALETTE_PERIOD=20 -r 'setprintframes true'
+    [ "$status" = 0 ] || { echo "$output"; return 1; }
+    read -r l1 _ <<< "${lines[0]}"
+    read -r l2 _ <<< "${lines[1]}"
+    # about 4 s in (a fifth of the way, mid grey): the reload must not take it back to black
+    (( ${l1%%,*} > 60 && ${l2%%,*} >= ${l1%%,*} )) || { echo "before ${l1} after ${l2}"; return 1; }
 }
 
 @test "every gallery preset passes --check --strict" {

@@ -77,7 +77,8 @@ the pipe:
 - `COLOR_MODE`: how the palette is used. `HEIGHT` (the default) is a gradient along each bar; `SPECTRUM` colors each
   bar by its frequency, low to high; `LEVEL` by its height; `CYCLE` gives every bar one color that moves through the
   palette and back to the first; `HUE` turns the hue of the `HEIGHT` gradient through every color.
-- `PALETTE_PERIOD`: the seconds `CYCLE` and `HUE` take to come round (30).
+- `PALETTE_PERIOD`: the seconds `CYCLE` and `HUE` take to come round (30). Any length runs smoothly, and a reload
+  goes on from the same color.
 - `BEAT_FLASH`: how far every mode's color flashes toward white on a beat, 0 to 1 (0, off). The flash fades in about a
   tenth of a second.
 

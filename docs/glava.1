@@ -519,7 +519,12 @@ Period after which the
 .B time
 uniform wraps (default 60, more than 0).
 .B time
-is the seconds since the first frame, so it runs at the same speed at any frame rate.
+is the seconds since the first frame, so it runs at the same speed at any frame rate, and a reload carries it on.
+The
+.B cycles
+uniform counts its wraps and
+.B timecycle
+gives the period, so a shader can follow a longer clock without a jump.
 .SS Audio
 .TP
 .BI "setsource " source

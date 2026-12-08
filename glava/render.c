@@ -181,7 +181,7 @@ struct gl_data {
     int lww, lwh, lwx, lwy; /* last window dimensions */
     int rate;               /* framerate */
     double tcounter;
-    float time, timecycle;
+    float time, timecycle, cycles; /* cycles: how many times time has wrapped */
     double time_start; /* monotonic seconds at the first frame, 0 before it */
     bool wants_bands;  /* a stage binds bass, mid, high or beat */
     bool background_piped; /* clear_color came from --pipe=background (kept across reloads) */
@@ -810,7 +810,12 @@ static struct gl_bind_src bind_sources[] = {
     #define SRC_HIGH 8
     { .name = "high", .type = BIND_FLOAT, .src_type = SRC_HIGH },
     #define SRC_BEAT 9
-    { .name = "beat", .type = BIND_FLOAT, .src_type = SRC_BEAT }
+    { .name = "beat", .type = BIND_FLOAT, .src_type = SRC_BEAT },
+    /* time's wraps so far, and its wrap length: with them, a period that does not divide timecycle runs on smoothly */
+    #define SRC_CYCLES 10
+    { .name = "cycles",    .type = BIND_FLOAT, .src_type = SRC_CYCLES    },
+    #define SRC_TIMECYCLE 11
+    { .name = "timecycle", .type = BIND_FLOAT, .src_type = SRC_TIMECYCLE }
 };
 
 #define window(t, sz) (0.53836 - (0.46164 * cos(TWOPI * (double) t  / (double) sz)))
@@ -1577,7 +1582,7 @@ struct glava_renderer* rd_new(const char**    paths,        const char* entry,
                               (const char*) args[0]);
                       glava_config_abort();
                   }
-                  if (src->src_type >= SRC_BASS) gl->wants_bands = true;
+                  if (src->src_type >= SRC_BASS && src->src_type <= SRC_BEAT) gl->wants_bands = true;
                   ++current->binds_sz;
                   current->binds = realloc(current->binds, current->binds_sz * sizeof(struct gl_bind));
                   current->binds[current->binds_sz - 1] = (struct gl_bind) {
@@ -3283,6 +3288,8 @@ bool rd_update(struct glava_renderer* r, float* lb, float* rb, size_t bsz, bool 
                 case SRC_MID:      glUniform1f(bind->uniform, gl->bands.mid);             break;
                 case SRC_HIGH:     glUniform1f(bind->uniform, gl->bands.high);            break;
                 case SRC_BEAT:     glUniform1f(bind->uniform, gl->bands.beat);            break;
+                case SRC_CYCLES:   glUniform1f(bind->uniform, gl->cycles);                break;
+                case SRC_TIMECYCLE: glUniform1f(bind->uniform, gl->timecycle);            break;
             }
         }
         
@@ -3349,7 +3356,9 @@ bool rd_update(struct glava_renderer* r, float* lb, float* rb, size_t bsz, bool 
     double now = (double) mono.tv_sec + (double) mono.tv_nsec / 1e9;
     if (gl->time_start == 0.0)
         gl->time_start = now;
-    gl->time = (float) fmod(now - gl->time_start, (double) gl->timecycle);
+    double elapsed = now - gl->time_start;
+    gl->time   = (float) fmod(elapsed, (double) gl->timecycle);
+    gl->cycles = (float) floor(elapsed / (double) gl->timecycle);
     ++gl->fcounter;           /* increment frame counter                          */
     if (modified) {           /* if this is an update/key frame                   */
         ++gl->ucounter;       /*   increment update frame counter                 */
@@ -3514,6 +3523,7 @@ void rd_destroy(struct glava_renderer* r) {
 }
 
 struct rd_pipe_state {
+    double time_start;   /* the `time` clock's start: a reload carries it, so colors that move with it run on */
     bool has_background; /* a --pipe=background value, which is the clear color rather than a pipe value */
     float background[4];
     size_t sz;
@@ -3522,22 +3532,24 @@ struct rd_pipe_state {
 
 struct rd_pipe_state* rd_save_pipe(struct glava_renderer* r) {
     struct gl_data* gl = r->gl;
-    if (!gl->pipe_values) return NULL;
-    struct rd_pipe_state* st = malloc(sizeof(*st) + gl->pipe_values_sz * sizeof(struct pipe_value));
+    size_t sz = gl->pipe_values ? gl->pipe_values_sz : 0;
+    struct rd_pipe_state* st = malloc(sizeof(*st) + sz * sizeof(struct pipe_value));
     if (!st) return NULL;
+    st->time_start = gl->time_start;
     st->has_background = gl->background_piped;
     st->background[0] = gl->clear_color.r;
     st->background[1] = gl->clear_color.g;
     st->background[2] = gl->clear_color.b;
     st->background[3] = gl->clear_color.a;
-    st->sz = gl->pipe_values_sz;
-    memcpy(st->values, gl->pipe_values, st->sz * sizeof(struct pipe_value));
+    st->sz = sz;
+    if (sz) memcpy(st->values, gl->pipe_values, sz * sizeof(struct pipe_value));
     return st;
 }
 
 void rd_restore_pipe(struct glava_renderer* r, struct rd_pipe_state* st) {
     if (!st) return;
     struct gl_data* gl = r->gl;
+    gl->time_start = st->time_start;
     if (st->has_background) {
         gl->clear_color.r = st->background[0];
         gl->clear_color.g = st->background[1];

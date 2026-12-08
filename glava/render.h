@@ -78,8 +78,8 @@ int              rd_check_failures (struct glava_renderer*);
 bool             rd_update         (struct glava_renderer*, float* lb, float* rb,
                                     size_t bsz, bool modified);
 void             rd_destroy        (struct glava_renderer*);
-/* A reload keeps the --pipe values: save them before rd_destroy, give them to the new renderer
-   (same bindings) after rd_new. rd_restore_pipe frees the saved values; NULL is ignored. */
+/* A reload keeps the --pipe values and the `time` clock: save them before rd_destroy, give them to the new
+   renderer (the values: same bindings) after rd_new. rd_restore_pipe frees the saved values; NULL is ignored. */
 struct rd_pipe_state;
 /* Requests sent as --pipe commands (`#request NAME ARGS`). They outlive the renderer: glava.c gives them to
    every rd_new after the -r requests, so a reload keeps them, as if they had been given with -r. One per

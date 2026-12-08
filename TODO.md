@@ -453,13 +453,18 @@ Reviewed: 2026-12-08
     kept with its #), `uniform`, `settitle ""`, `setbufsize 5`, `mod nosuch` ended glava with status 2 at `#reload`.
     A soft reload made an X pixmap (the icon) that was never freed; `--pipe=background` was lost on a reload; only
     the last `addxwinstate` was kept; gallery.sh --preview exited 1 with no shaders found. Done in 1.28.0.
-- [ ] **A `#define` that does not compile ends glava at a soft reload.** (p2) [bug] (added 2026-12-08) `render.c` rd_new, `glava.c` reload
+- [x] **A `#define` that does not compile ends glava at a soft reload.** (p2) [bug] (added 2026-12-08) (done 2026-12-08 15:31) `render.c` rd_new, `glava.c` reload
     `#define BAR_WIDTH abc` then `#reload` exits 2, though the old renderer and its window are still alive. With
     `reuse`, rd_new could count failures (the `--check` path), hand the window back, and glava keep the old renderer,
-    drop the define and warn. Documented as fatal for now.
-- [ ] **CYCLE and HUE colors jump at each time wrap and reload.** (p3) [bug] (added 2026-12-08) `render.c` time uniform, `util/palette.glsl`
+    drop the define and warn.
+    Done in 1.29.0: a soft reload counts compile failures; on one, the window goes back to the running renderer (and
+    where it was), and glava.c rolls the overrides back to what that renderer has (`applied`: its own and the live
+    requests since), with a `reload_failed` status event. A hard reload's failure still ends glava.
+- [x] **CYCLE and HUE colors jump at each time wrap and reload.** (p3) [bug] (added 2026-12-08) (done 2026-12-08 15:49) `render.c` time uniform, `util/palette.glsl`
     `time` wraps every `timecycle` (60 s), so a PALETTE_PERIOD that does not divide 60 (25, 45) jumps; a soft reload
     resets time_start, so the color jumps then too. Pass an unwrapped or reload-stable time to the palette.
+    Done in 1.29.0: `cycles` and `timecycle` uniform sources; the palette's phase is fract(time/P + fract(cycles *
+    fract(timecycle/P))); the pipe state carries time_start over every reload. Tests fail without each part.
 - [ ] **Memory grows about 1.2 KB per soft reload.** (p3) [bug] (added 2026-12-08) `render.c` delete_gl_objects
     200 `#reload`s with radial on llvmpipe: RSS 106 to 109 MB; fds and threads flat, ASan/LSan clean. Likely Mesa
     caching; check on the NVIDIA driver and with a GL object count before calling it external.

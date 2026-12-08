@@ -22,7 +22,18 @@
 #define HUE      4
 
 #request uniform "time" time
-uniform float time; /* seconds (CYCLE, HUE) */
+uniform float time;      /* seconds (CYCLE, HUE), wrapping every timecycle */
+#request uniform "cycles" cycles
+uniform float cycles;    /* how many times time has wrapped */
+#request uniform "timecycle" timecycle
+uniform float timecycle; /* its wrap length */
+
+/* How far through PALETTE_PERIOD the clock is, 0-1, running on smoothly where time wraps (a period that does not
+   divide timecycle): the whole wraps' share of a period is taken first, so the float error stays small */
+float palette_phase() {
+    float p = float(PALETTE_PERIOD);
+    return fract(time / p + fract(cycles * fract(timecycle / p)));
+}
 
 #ifndef BEAT_FLASH
 #define BEAT_FLASH 0.0
@@ -66,9 +77,9 @@ vec4 palette_mode(float height, float spectrum, float level) {
     #elif COLOR_MODE == LEVEL
     return palette_at(level);
     #elif COLOR_MODE == CYCLE
-    return palette_loop(time / float(PALETTE_PERIOD));
+    return palette_loop(palette_phase());
     #elif COLOR_MODE == HUE
-    return palette_hue(palette_at(height), 6.28318530718 * fract(time / float(PALETTE_PERIOD)));
+    return palette_hue(palette_at(height), 6.28318530718 * palette_phase());
     #else
     return palette_at(height);
     #endif
