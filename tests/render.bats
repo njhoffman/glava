@@ -1418,6 +1418,70 @@ PY
     grep -q "Width: 120" "$SANDBOX/xwininfo" || { cat "$SANDBOX/xwininfo"; return 1; }
 }
 
+@test "--pipe=background keeps its color over a #reload" {
+    [ "$DISPLAY_MODE" = xvfb ] || skip "measures pixels on its own Xvfb display"
+    pipe_module
+    printf 'out vec4 fragColor;\nvoid main() { fragColor = vec4(0.0); }\n' > "$USERDIR/pipe2/2.frag"
+    PIPE_ARGS="--pipe=background --pipe=fg -v" run pipe_brightness $'background = #ffffff\n#reload\n'
+    (( output > 200 )) || { echo "brightness $output; glava: $(cat "$SANDBOX/glava.log")"; return 1; }
+    grep -q "Keeping the window" "$SANDBOX/glava.log" || { cat "$SANDBOX/glava.log"; return 1; }
+}
+
+@test "--pipe #request: a kept request its handler would refuse only warns, and the reload goes on" {
+    [ "$DISPLAY_MODE" = xvfb ] || skip "needs its own Xvfb display, without a window manager"
+    command_run '#request setbg #ff0000' '#request uniform bass x' '#request transform a b' '#request settitle ""' \
+        '#request setbufsize 5' '#request setsamplerate 0' '#request setsmoothratio 0.5' '#request timecycle 0' \
+        '#request setreference -1' '#request setavgframes 17' '#request setsamplesize 6' '#request setlatency 9999' \
+        '#request setbg nothex' '#request mod nosuch' '#reload'
+    [ -f "$SANDBOX/alive" ] || { cat "$SANDBOX/glava.log"; return 1; }
+    local want
+    for want in "#request uniform only works inside a module's shaders" \
+                "#request transform only works inside a module's shaders" \
+                "#request settitle: argument 1 is empty" \
+                "#request setbufsize: 5 is out of range" "#request setsamplerate: 0 is out of range" \
+                "#request setsmoothratio: 0.5 is out of range" "#request timecycle: 0 is not above 0" \
+                "#request setreference: -1 is out of range" "#request setavgframes: 17 is out of range" \
+                "#request setsamplesize: 6 is out of range" "#request setlatency: 9999 is out of range" \
+                "#request setbg: not a color: \"nothex\"" "#request mod: no module 'nosuch'"; do
+        grep -qF -- "--pipe: $want" "$SANDBOX/glava.log" || { echo "missing: $want"; cat "$SANDBOX/glava.log"; return 1; }
+    done
+    # setbg #ff0000 (live, then kept with its #) and the reload both went through
+    [ "$(grep -c '"event":"ready"' "$SANDBOX/status.jsonl")" -ge 2 ] || { cat "$SANDBOX/status.jsonl"; return 1; }
+}
+
+@test "the request limits a kept pipe request is checked against are the handlers' own" {
+    # each value the pipe refuses is refused by -r too, and the limits themselves pass both
+    local req
+    for req in 'setbufsize 5' 'setsamplerate 0' 'setsmoothratio 0.5' 'timecycle 0' 'setreference -1' \
+               'setavgframes 17' 'setsamplesize 6' 'setlatency 9999' 'setbg nothex'; do
+        run on_display timeout 60 "$GLAVA" "${AUDIO[@]}" --check -r "$req"
+        [ "$status" -eq 2 ] || { echo "-r $req: $status $output"; return 1; }
+    done
+    for req in 'setsamplerate 1000' 'setsmoothratio 1' 'timecycle 0.5' 'setreference 0' 'setavgframes 16' \
+               'setsamplesize 4' 'setlatency 2000' 'setbg #ff0000'; do
+        run on_display timeout 60 "$GLAVA" "${AUDIO[@]}" --check -r "$req"
+        [ "$status" -eq 0 ] || { echo "-r $req: $status $output"; return 1; }
+    done
+    # the buffer settings depend on each other: one read (setsamplesize / 4 frames) must fit in setbufsize
+    run on_display timeout 60 "$GLAVA" "${AUDIO[@]}" --check -r 'setbufsize 64' -r 'setsamplesize 256'
+    [ "$status" -eq 0 ] || { echo "$status $output"; return 1; }
+    run on_display timeout 60 "$GLAVA" "${AUDIO[@]}" --check -r 'setbufsize 64'
+    [ "$status" -eq 2 ] || { echo "$status $output"; return 1; }
+}
+
+@test "--pipe #request: the buffer settings are checked against each other and those already kept" {
+    [ "$DISPLAY_MODE" = xvfb ] || skip "needs its own Xvfb display, without a window manager"
+    # the default read is 1024 bytes (256 frames): setbufsize 64 alone would end glava at the reload
+    command_run '#request setbufsize 64' '#request setsamplesize 256' '#request setbufsize 64' \
+        '#request setbufscale 128' '#reload'
+    [ -f "$SANDBOX/alive" ] || { cat "$SANDBOX/glava.log"; return 1; }
+    [ "$(grep -c -- '--pipe: #request setbufsize 64: setsamplesize 1024' "$SANDBOX/glava.log")" = 1 ] \
+        || { cat "$SANDBOX/glava.log"; return 1; }
+    grep -qF -- '--pipe: #request setbufscale 128: setsamplesize 256 (64 frames) and setbufscale 128 must fit in setbufsize 64' \
+        "$SANDBOX/glava.log" || { cat "$SANDBOX/glava.log"; return 1; }
+    [ "$(grep -c '"event":"ready"' "$SANDBOX/status.jsonl")" -ge 2 ] || { cat "$SANDBOX/status.jsonl"; return 1; }
+}
+
 # a stage whose brightness is the #define LEVEL
 level_module() {
     pipe_module

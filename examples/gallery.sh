@@ -41,6 +41,7 @@ shaders_dir() {
              $(for x in ${XDG_CONFIG_DIRS:-/etc/xdg}; do echo "$x/glava"; done); do
         [[ -n $d && -f $d/rc.glsl ]] && { echo "$d"; return; }
     done
+    return 0 # none found: empty, which the callers check (set -e would end the script at the assignment)
 }
 
 # preset_file NAME: the preset's file

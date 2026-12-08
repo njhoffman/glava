@@ -6,6 +6,16 @@ Upstream releases up to `v1.6.3` (plus 90 later upstream commits, through `6fc0e
 
 ## [Unreleased]
 
+### Added
+- An Arch Linux package for the fork, `packaging/arch/glava-njhoffman` (PKGBUILD and .SRCINFO), building the newest release's tarball; `just pkgbuild VERSION` moves it to a published release. It disables the OBS plugin (arch-meson would otherwise require libobs) and leaves stripping to makepkg, so the `-debug` package keeps the symbols.
+
+### Fixed
+- A `--pipe` `#request` kept for the next reload is checked against the limits `rc.glsl` has, so a bad one is ignored with a warning instead of ending glava at `#reload`. Before, these ended it: `setbg #ff0000`, applied at once but rejected at the reload because of its `#`; a module that does not exist; an empty title; `setbufsize` too small for the sample size; `uniform`, `transform` and `nativeonly`, which only work inside a module. `setbg` in `rc.glsl` and `-r` accepts a leading `#` too.
+- A soft reload no longer leaks an X pixmap, the window icon, each time.
+- A `--pipe=background` color survives a reload.
+- Several `#request addxwinstate` lines on the pipe are all kept for the reload, not only the last.
+- `examples/gallery.sh --preview` no longer exits silently when it finds no installed shaders.
+
 ## [1.27.0] - 2026-12-08
 
 ### Added

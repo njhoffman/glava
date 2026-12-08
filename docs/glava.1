@@ -662,12 +662,15 @@ applies a request to the running glava, as in
 .BR setprintframes ", " setfullscreencheck ", " setforcegeometry " and " setforceraised .
 A reload keeps it, as if it had been given with
 .BR \-r .
-The other requests set up the window, the audio or the shaders: one sent this way is checked and kept, and the next
-reload applies it, so
+The other requests set up the window, the audio or the shaders: one sent this way is checked against the limits
+.I rc.glsl
+has, and kept, and the next reload applies it, so
 .B "#request mod radial"
 then
 .B #reload
 switches the module in the same window.
+.BR uniform ", " transform " and " nativeonly
+only work inside a module, so the pipe refuses them.
 .PP
 A line
 .BI "#define " "NAME VALUE"
@@ -685,7 +688,13 @@ A reload re-reads
 .I rc.glsl
 and the module, and keeps the window and its OpenGL context unless the settings that make the window changed
 (\fBsetopacity\fP, \fBsetxwintype\fP, \fBaddxwinstate\fP, \fBsettitle\fP, \fBsetversion\fP, \fBsetswap\fP,
-\fBsetclickthrough\fP and the window hints); it keeps the audio input unless the audio settings changed.
+\fBsetclickthrough\fP and the window hints); it keeps the audio input unless the audio settings changed, and the
+piped values, the
+.B \-\-pipe=background
+color included.
+A
+.B #define
+value that does not compile ends glava at the reload, as it would at a start.
 .PP
 A bad command is reported on standard error and ignored; glava keeps running.
 Lines that start with

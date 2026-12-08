@@ -140,9 +140,10 @@ $ while true; do echo fg = \#$(mpc | head -n 1 | md5sum | cut -c 1-6); sleep 0.3
 The same pipe takes commands: `#request NAME ARGS` applies a request to the running GLava, as in `rc.glsl`.
 `setgeometry` moves and resizes the window; `setbg`, `setidle`, `setidlehide`, `setchannel`, `setprintframes`,
 `setfullscreencheck`, `setforcegeometry` and `setforceraised` change at once too. A reload keeps them, as if given with
-`-r`. The other requests set up the window, audio or shaders: one sent this way is checked and kept, and the next
-reload applies it (`#request mod radial`, then `#reload`, switches the module in the same window). A bad command is
-reported on standard error and ignored.
+`-r`. The other requests set up the window, audio or shaders: one sent this way is checked against the limits `rc.glsl`
+has, and kept, and the next reload applies it (`#request mod radial`, then `#reload`, switches the module in the same
+window). `uniform`, `transform` and `nativeonly` only work inside a module, so the pipe refuses them. A bad command
+is reported on standard error and ignored.
 
 ```bash
 $ { echo '#request setgeometry 0 0 1920 300'; sleep 5; echo '#request setbg 202020ff'; cat; } | glava --pipe=fg
@@ -152,7 +153,9 @@ $ { echo '#request setgeometry 0 0 1920 300'; sleep 5; echo '#request setbg 2020
 name), and `#reload` reloads like `SIGUSR1`. A reload re-reads `rc.glsl` and the module in the same window and OpenGL
 context, so it takes a few frames, unless a setting that makes the window changed (`setopacity`, `setxwintype`,
 `addxwinstate`, `settitle`, `setversion`, `setswap`, `setclickthrough`, the window hints): then GLava makes a new
-window. The audio input keeps running unless its own settings changed.
+window. The audio input keeps running unless its own settings changed, and so do piped values, the
+`--pipe=background` color included. A `#define` value that does not compile ends GLava at the reload, as it would at a
+start.
 
 ```bash
 $ { sleep 5; echo '#define INVERT 1'; echo '#define BAR_OUTLINE_WIDTH 2'; echo '#reload'; cat; } | glava -m bars --pipe=fg

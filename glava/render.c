@@ -184,6 +184,8 @@ struct gl_data {
     float time, timecycle;
     double time_start; /* monotonic seconds at the first frame, 0 before it */
     bool wants_bands;  /* a stage binds bass, mid, high or beat */
+    bool background_piped; /* clear_color came from --pipe=background (kept across reloads) */
+    const char** paths;    /* the shader search path rd_new was given (the caller's, it outlives the renderer) */
     double bands_last; /* monotonic seconds at the last band update, 0 before it */
     struct bands bands;
     int fcounter, ucounter, kcounter;
@@ -1126,6 +1128,7 @@ struct glava_renderer* rd_new(const char**    paths,        const char* entry,
         #endif
     };
     bands_reset(&gl->bands);
+    gl->paths = paths;
     for (gl->pipe_values_sz = 1; bindings && bindings[gl->pipe_values_sz - 1].name; ++gl->pipe_values_sz);
     gl->pipe_values = calloc(gl->pipe_values_sz, sizeof(struct pipe_value));
 
@@ -1263,7 +1266,8 @@ struct glava_renderer* rd_new(const char**    paths,        const char* entry,
                       &gl->clear_color.b,
                       &gl->clear_color.a
                   };
-                  if (!ext_parse_color((char*) args[0], 2, results)) {
+                  const char* hex = (const char*) args[0];
+                  if (!ext_parse_color((char*) (hex[0] == '#' ? hex + 1 : hex), 2, results)) {
                       status_config_error("Invalid value for `setbg` request: '%s'", (char*) args[0]);
                       glava_config_abort();
                   }
@@ -1278,7 +1282,8 @@ struct glava_renderer* rd_new(const char**    paths,        const char* entry,
                       &gl->test_eval_color.b,
                       &gl->test_eval_color.a
                   };
-                  if (!ext_parse_color((char*) args[0], 2, results)) {
+                  const char* hex = (const char*) args[0];
+                  if (!ext_parse_color((char*) (hex[0] == '#' ? hex + 1 : hex), 2, results)) {
                       status_config_error("Invalid value for `setbg` request: '%s'", (char*) args[0]);
                       glava_config_abort();
                   }
@@ -1804,7 +1809,9 @@ struct glava_renderer* rd_new(const char**    paths,        const char* entry,
     if (xwinstates) free(xwinstates);
     if (wintitle && wintitle != wintitle_default) free(wintitle);
 
-    xwin_assign_icon_bmp(gl->wcb, gl->w, GLAVA_RESOURCE_PATH "/glava.bmp");
+    /* a reused window has its icon already: each call makes an X pixmap that is never freed */
+    if (!reuse)
+        xwin_assign_icon_bmp(gl->wcb, gl->w, GLAVA_RESOURCE_PATH "/glava.bmp");
 
     glDisable(GL_DEPTH_TEST);
     glDisable(GL_DEPTH_CLAMP);
@@ -2121,7 +2128,7 @@ struct glava_renderer* rd_new(const char**    paths,        const char* entry,
     
     apply_clear_color(gl);
     
-    if (!check)
+    if (!check && !reuse) /* a reused window is up */
         gl->wcb->set_visible(gl->w, true);
     return r;
 }
@@ -2361,7 +2368,11 @@ static const struct live_request live_requests[] = {
 static void keep_override(struct gl_data* gl, const char* text, size_t name_len) {
     struct rd_overrides* o = gl->overrides;
     if (!o) return;
+    /* addxwinstate adds one state each time: every one is kept (the same one twice, once) */
+    bool repeatable = name_len == strlen("addxwinstate") && !strncmp(text, "addxwinstate", name_len);
     for (size_t t = 0; t < o->requests_sz; ++t) {
+        if (repeatable && strcmp(o->requests[t], text))
+            continue;
         if (!strncmp(o->requests[t], text, name_len) && (o->requests[t][name_len] == ' '
                                                           || o->requests[t][name_len] == '\0')) {
             free(o->requests[t]);
@@ -2371,6 +2382,99 @@ static void keep_override(struct gl_data* gl, const char* text, size_t name_len)
     }
     o->requests = realloc(o->requests, sizeof(char*) * (o->requests_sz + 1));
     o->requests[o->requests_sz++] = strdup(text);
+}
+
+/* Whether a request kept for the next reload passes the checks its handler in rd_new makes, which end glava with
+   a configuration error: the same limits, kept in step with the handlers (tests/render.bats checks each both ways) */
+/* The integer a request kept for the next reload sets ("setbufsize 2048"), or `fallback` when none is kept */
+static long kept_int(const struct rd_overrides* o, const char* name, long fallback) {
+    size_t len = strlen(name);
+    for (size_t t = 0; o && t < o->requests_sz; ++t)
+        if (!strncmp(o->requests[t], name, len) && o->requests[t][len] == ' ')
+            return strtol(o->requests[t] + len + 1, NULL, 10);
+    return fallback;
+}
+
+static bool pipe_request_valid(struct glava_renderer* r, const char* name, const char* fmt,
+                               const union pipe_parsed* p, char** s) {
+    static const char* module_only[] = { "uniform", "transform", "nativeonly" };
+    for (size_t t = 0; t < sizeof(module_only) / sizeof(*module_only); ++t) {
+        if (!strcmp(name, module_only[t])) {
+            fprintf(stderr, "--pipe: #request %s only works inside a module's shaders\n", name);
+            return false;
+        }
+    }
+    for (size_t t = 0; fmt[t]; ++t) {
+        if (fmt[t] == 's' && !s[t][0]) {
+            fprintf(stderr, "--pipe: #request %s: argument %zu is empty\n", name, t + 1);
+            return false;
+        }
+    }
+    static const struct { const char* name; double min, max; } ranges[] = {
+        { "setreference",   0,    INT_MAX },
+        { "setbufsize",     16,   1 << 20 },
+        { "setbufscale",    1,    INT_MAX },
+        { "setsamplerate",  1000, 384000  },
+        { "setlatency",     0,    2000    },
+        { "setsamplesize",  4,    INT_MAX },
+        { "setavgframes",   1,    16      },
+        { "setsmoothratio", 1,    HUGE_VAL },
+    };
+    for (size_t t = 0; t < sizeof(ranges) / sizeof(*ranges); ++t) {
+        if (strcmp(name, ranges[t].name)) continue;
+        double v = fmt[0] == 'f' ? (double) p[0].f[0] : (double) p[0].i;
+        if (!(v >= ranges[t].min && v <= ranges[t].max) || isinf(v)
+            || (!strcmp(name, "setsamplesize") && p[0].i % 4 != 0)) {
+            fprintf(stderr, "--pipe: #request %s: %s is out of range\n", name, s[0]);
+            return false;
+        }
+    }
+    /* rd_new's checks between the buffer settings, against what the next reload would run with */
+    if (!strcmp(name, "setbufsize") || !strcmp(name, "setsamplesize") || !strcmp(name, "setbufscale")) {
+        const struct rd_overrides* o = r->gl->overrides;
+        long bufsize    = kept_int(o, "setbufsize",    (long) r->bufsize_request);
+        long samplesize = kept_int(o, "setsamplesize", (long) r->samplesize_request);
+        long bufscale   = kept_int(o, "setbufscale",   (long) r->gl->bufscale);
+        if (!strcmp(name, "setbufsize"))    bufsize    = p[0].i;
+        if (!strcmp(name, "setsamplesize")) samplesize = p[0].i;
+        if (!strcmp(name, "setbufscale"))   bufscale   = p[0].i;
+        if (samplesize / 4 > bufsize || bufscale > bufsize) {
+            fprintf(stderr, "--pipe: #request %s %s: setsamplesize %ld (%ld frames) and setbufscale %ld must fit in "
+                    "setbufsize %ld\n", name, s[0], samplesize, samplesize / 4, bufscale, bufsize);
+            return false;
+        }
+    }
+    if (!strcmp(name, "mod") && r->gl->paths) {
+        /* rd_new takes the module from the first shader path with its directory, which must have a 1.frag */
+        const char* dir = NULL;
+        struct stat st;
+        for (const char** i = r->gl->paths; *i != NULL && !dir; ++i) {
+            char cand[strlen(*i) + strlen(s[0]) + 2];
+            snprintf(cand, sizeof(cand), "%s/%s", *i, s[0]);
+            if (!stat(cand, &st) && S_ISDIR(st.st_mode)) {
+                char first[sizeof(cand) + sizeof("/1." SHADER_EXT_FRAG)];
+                snprintf(first, sizeof(first), "%s/1." SHADER_EXT_FRAG, cand);
+                dir = stat(first, &st) ? "" : *i;
+            }
+        }
+        if (!dir || !dir[0]) {
+            fprintf(stderr, "--pipe: #request mod: no module '%s' (glava --list=modules lists them)\n", s[0]);
+            return false;
+        }
+    }
+    if (!strcmp(name, "timecycle") && !(p[0].f[0] > 0.0F)) {
+        fprintf(stderr, "--pipe: #request timecycle: %s is not above 0\n", s[0]);
+        return false;
+    }
+    if (!strcmp(name, "setbg")) {
+        float c[4];
+        float* ptrs[] = { &c[0], &c[1], &c[2], &c[3] };
+        if (!ext_parse_color(s[0][0] == '#' ? s[0] + 1 : s[0], 2, ptrs)) {
+            fprintf(stderr, "--pipe: #request setbg: not a color: \"%s\"\n", s[0]);
+            return false;
+        }
+    }
+    return true;
 }
 
 /* `#request NAME ARGS` (the text after the `#`): split the arguments at spaces (a "quoted" one keeps its
@@ -2435,6 +2539,10 @@ static void pipe_request(struct glava_renderer* r, char* text) {
             goto done;
         }
     }
+    /* one kept for the next reload must not end glava there: the checks the request handlers make (rd_new), and
+       the requests that only work inside a module */
+    if (!lr->name && !pipe_request_valid(r, name, fmt, parsed, args))
+        goto done;
     /* setopacity's modes are its only values (its handler ends glava on another); other requests' choices are
        suggestions for completion, so they are not checked here */
     const char* choices = !strcmp(name, "setopacity") ? cli_request_choices(name) : NULL;
@@ -2631,6 +2739,7 @@ static void pipe_poll(struct glava_renderer* r) {
                     gl->clear_color.g = stdin_parsed.f[1];
                     gl->clear_color.b = stdin_parsed.f[2];
                     gl->clear_color.a = stdin_parsed.f[3];
+                    gl->background_piped = true;
                     apply_clear_color(gl);
                     gl->idle_cleared = false; /* an idle-hidden window shows the new color */
                 } else if (parsed) {
@@ -3370,6 +3479,8 @@ void rd_destroy(struct glava_renderer* r) {
 }
 
 struct rd_pipe_state {
+    bool has_background; /* a --pipe=background value, which is the clear color rather than a pipe value */
+    float background[4];
     size_t sz;
     struct pipe_value values[];
 };
@@ -3379,6 +3490,11 @@ struct rd_pipe_state* rd_save_pipe(struct glava_renderer* r) {
     if (!gl->pipe_values) return NULL;
     struct rd_pipe_state* st = malloc(sizeof(*st) + gl->pipe_values_sz * sizeof(struct pipe_value));
     if (!st) return NULL;
+    st->has_background = gl->background_piped;
+    st->background[0] = gl->clear_color.r;
+    st->background[1] = gl->clear_color.g;
+    st->background[2] = gl->clear_color.b;
+    st->background[3] = gl->clear_color.a;
     st->sz = gl->pipe_values_sz;
     memcpy(st->values, gl->pipe_values, st->sz * sizeof(struct pipe_value));
     return st;
@@ -3387,6 +3503,14 @@ struct rd_pipe_state* rd_save_pipe(struct glava_renderer* r) {
 void rd_restore_pipe(struct glava_renderer* r, struct rd_pipe_state* st) {
     if (!st) return;
     struct gl_data* gl = r->gl;
+    if (st->has_background) {
+        gl->clear_color.r = st->background[0];
+        gl->clear_color.g = st->background[1];
+        gl->clear_color.b = st->background[2];
+        gl->clear_color.a = st->background[3];
+        gl->background_piped = true;
+        apply_clear_color(gl);
+    }
     if (gl->pipe_values && gl->pipe_values_sz == st->sz) {
         for (size_t p = 0; p < st->sz; ++p) {
             if (st->values[p].type == STDIN_TYPE_NONE)

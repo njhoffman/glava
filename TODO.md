@@ -2,8 +2,8 @@
 
 Open work for the njhoffman/glava fork of jarcode-foss/glava (upstream master `6fc0e32`, last upstream commit 2021-06-17).
 `upstream #N` refers to https://github.com/jarcode-foss/glava/issues/N (issues and PRs share the numbering).
-Upstream scanned 2026-12-04: 216 issues (92 open), 45 PRs (7 open), 70 forks (7 with commits ahead).
-Reviewed: 2026-12-05
+Upstream scanned 2026-12-08: 216 issues (92 open), 45 PRs (7 open), 72 forks (nothing new upstream since 2026-08).
+Reviewed: 2026-12-08
 
 ## 1. Build
 
@@ -82,6 +82,8 @@ Reviewed: 2026-12-05
     lists the swap extensions per client/server but none in the usable set (`glXQueryExtensionsString`), so glava warns
     and renders unthrottled: correct. Forcing the MESA path needs an LD_PRELOAD that wraps `dlsym` (glava dlopens
     libGL), hiding GLX_EXT_swap_control from glXQueryExtensionsString; still needs a real radeonsi/iris machine.
+    2026-12-08: still blocked here (the dev machine has only the GTX 960); run `setswap 0`/`1` with `setprintframes`
+    on an AMD or Intel host.
 - [x] **Verify OBS plugin build with libobs installed.** (p3) [test] (done 2026-12-04 22:49) only the "libobs not found" path of the v1.7.1 meson change was built
     Verified 2026-12-04 in the ubuntu:24.04 CI image with libobs-dev 30.0.2: `-Dobs=enabled` builds libglava-obs.so with
     no warnings of its own, and it dlopens. That image's GCC 13 still marks libglava.so exec-stack (glibc 2.39 allows
@@ -118,10 +120,14 @@ Reviewed: 2026-12-05
     The pixel-test module (debug `--run-tests` only) lands in the system config: `--list=modules`, `--list=entries`, the
     completions, `--copy-config` and backdrop's module menus offer `test`. Install it only for debug/standalone builds.
     1.16.4: release builds' installs leave out test/ and test_rc.glsl (meson exclude); the install CI job checks it. An existing install keeps its old copy until removed.
-- [ ] **Packaging for the fork.** (p3) [feature] (added 2026-12-04) README's Installation points at Arch, AUR glava-git, NixOS and openSUSE
+- [x] **Packaging for the fork.** (p3) [feature] (added 2026-12-04) (done 2026-12-08 14:56) README's Installation points at Arch, AUR glava-git, NixOS and openSUSE
     packages, which build upstream 1.6.3. A PKGBUILD (AUR glava-njhoffman-git) and a tag-triggered workflow publishing a
     `meson dist` tarball. Check packager defaults: `strip=true` empties makepkg's -debug split, and `obs` as an auto
     feature becomes required under arch-meson's `--auto-features=enabled` (both suspected, not run).
+    1.28.0: packaging/arch/glava-njhoffman from the release tarball (`just pkgbuild VERSION`, tests/packaging.bats);
+    built and installed with makepkg in archlinux:latest: both traps were real and are avoided (-Dobs=disabled,
+    -Dstrip=false; the -debug package has the symbols). Publishing to the AUR is left to the maintainer. The tarball
+    workflow already existed (CI's dist and release jobs).
 - [x] **libGL is loaded as libGL.so only, never libGL.so.1.** (p1) [bug] (added 2026-12-05) (done 2026-12-05 02:26) `glx_wcb.c:235`
     `dlopen(dl_names[1], ...)` ignores the loop index. The unversioned libGL.so link ships only in -dev packages on
     Debian/Ubuntu, so an install without them aborts "Failed to load GLX functions". Reproduced with a dlopen shim.
@@ -442,12 +448,31 @@ Reviewed: 2026-12-05
     audio.terminate is _Atomic (1.16.6).
 
     All parts done in 1.16.6.
+- [x] **Pipe commands that ended glava at the next reload.** (p2) [bug] (added 2026-12-08) (done 2026-12-08 15:16) `render.c` pipe_request, keep_override, rd_new, rd_save_pipe
+    Review of 1.22-1.27 (2026-12-08): a kept `#request` passed only its type check, so `setbg #ff0000` (live, then
+    kept with its #), `uniform`, `settitle ""`, `setbufsize 5`, `mod nosuch` ended glava with status 2 at `#reload`.
+    A soft reload made an X pixmap (the icon) that was never freed; `--pipe=background` was lost on a reload; only
+    the last `addxwinstate` was kept; gallery.sh --preview exited 1 with no shaders found. Done in 1.28.0.
+- [ ] **A `#define` that does not compile ends glava at a soft reload.** (p2) [bug] (added 2026-12-08) `render.c` rd_new, `glava.c` reload
+    `#define BAR_WIDTH abc` then `#reload` exits 2, though the old renderer and its window are still alive. With
+    `reuse`, rd_new could count failures (the `--check` path), hand the window back, and glava keep the old renderer,
+    drop the define and warn. Documented as fatal for now.
+- [ ] **CYCLE and HUE colors jump at each time wrap and reload.** (p3) [bug] (added 2026-12-08) `render.c` time uniform, `util/palette.glsl`
+    `time` wraps every `timecycle` (60 s), so a PALETTE_PERIOD that does not divide 60 (25, 45) jumps; a soft reload
+    resets time_start, so the color jumps then too. Pass an unwrapped or reload-stable time to the palette.
+- [ ] **Memory grows about 1.2 KB per soft reload.** (p3) [bug] (added 2026-12-08) `render.c` delete_gl_objects
+    200 `#reload`s with radial on llvmpipe: RSS 106 to 109 MB; fds and threads flat, ASan/LSan clean. Likely Mesa
+    caching; check on the NVIDIA driver and with a GL object count before calling it external.
+
 ## 3. Features
 
 - [ ] **Wayland backend.** (p2) [feature] (added 2026-12-04) upstream #250, #257, #244
     Fork Teenarp2003/glava-wayland (10 commits, 2026-06) adds `glava/wayland_wcb.c` with wlr-layer-shell
     (background layer, input passthrough), plus `docs/WAYLAND.md` and a pywal contrib. Review it as the base rather than
     starting over; it also carries the two GCC build fixes above. Click-through on Wayland (#257) comes with layer-shell.
+    2026-12-08: boredhero/glava-wayland (a fork of it, 2026-11) adds named Wayland outputs and KDE multi-monitor desktop
+    bars (`3c3b3e5`, wayland_wcb.c), Plasma panel offsets (`7a4e47f`) and a contrib/kde manager; review its output
+    selection with the base (also "Pick the monitor"). Roonil/WayVes, a Wayland visualizer, is another reference.
 - [ ] **Native PipeWire input.** (p2) [feature] (added 2026-12-04) only PulseAudio and MPD FIFO inputs exist
     Works today through pipewire-pulse; native capture would follow the default sink on change (upstream #21) and may
     avoid the latency issues in #262.
@@ -530,6 +555,12 @@ Reviewed: 2026-12-05
     "Packaging for the fork". Medium. (review 2026-12-05)
 
     1.22.0: source tarball only (decided 2026-12-05): tools/ci.sh dist / just dist (build-dist/glava-X.Y.Z.tar.gz + .sha256, deterministic, built outside git with --version checked, tag must match VERSION); ci.yml dist job on every push, release job on tags attaches both after all jobs pass.
+- [ ] **Image textures for image load/store shaders.** (p3) [feature] (added 2026-12-08) Roonil/NCS_Spectrum_GLava needs a patched render.c
+    That module (64 stars) needs GL 4.2+ image load/store: an RGBA32F image and an R32UI atomic image, bound to
+    image units 4 and 5. Its users patch render.c; BaiduNano/glava-ncs carries the patch hardcoded in rd_new. A
+    `#request` declaring an image texture (name, format, unit, sized to the framebuffer, cleared each frame or
+    kept) would run it unpatched, with a clear error below GL 4.2 (`setversion 4 5`, `setshaderversion 450`).
+
 ## 4. Docs
 
 - [x] **README points to upstream and a dead image host.** (p3) [docs] (done 2026-12-04 22:23) `README.md` links jarcode-foss issues and wiki
@@ -639,6 +670,9 @@ Reviewed: 2026-12-05
     missing): render.c already prefers core glTextureBarrier, falls back to NV, and warns. #185: glava.h already has
     `extern` on glava_abort/glava_return; its GLFFT includes are moot (GCC 15 and Clang build clean). #202: superseded
     by the 1.12.0 meson rewrite.
+
+- Reference only (2026-12-08): GlavaSharp (Neo-vortex, a C#/Rust rewrite, upstream #265); Krzysztofci/bing-glava-suite
+  (a Python GUI and multi-instance manager driving GLava, its roadmap asks for a `glava-ctl`, see section 6).
 
 ## 6. Driving GLava from another program
 
