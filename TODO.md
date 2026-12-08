@@ -793,10 +793,14 @@ wallpaper and the windows, colors changed live from a menu). Checked against thi
     1.24.0 (decided 2026-12-05: a shared GLSL include): util/palette.glsl, COLOR_MODE HEIGHT/SPECTRUM/LEVEL/CYCLE/HUE,
     PALETTE of 1-8 stops, PALETTE_PERIOD; bars, radial, graph (gradients), wave and circle (one color). Defaults
     unchanged. Left as their own items: drifting between random colors, and the beat pulse (needs BASS/BEAT).
-- [ ] **Colors that drift between random colors.** (p3) [feature] (added 2026-12-05) the last look from "Colors that change in the shader"
+- [x] **Colors that drift between random colors.** (p3) [feature] (added 2026-12-05) (done 2026-12-08 17:22) the last look from "Colors that change in the shader"
     A COLOR_MODE that eases from one random color to the next every PALETTE_PERIOD (a hash of floor(time / period)
     as the seed), optionally picking only among the PALETTE stops. Small, in util/palette.glsl.
-- [ ] **Loudness that adapts.** (p3) [feature] (added 2026-12-04) a quiet track barely moves, a loud one clips
+    Done (decided 2026-12-08: vivid random hues by default, DRIFT_STOPS 1 for the stops): COLOR_MODE DRIFT eases
+    (smoothstep) to a new color each PALETTE_PERIOD; hues step about a golden-ratio turn plus a hashed jitter at
+    75% saturation; DRIFT_STOPS 1 shuffles the stops once a round (each once, never twice in a row across rounds).
+    Seeded by the period number on the cycles/timecycle clock, so it survives reloads and time wrapping.
+- [~] **Loudness that adapts.** (p3) [feature] (added 2026-12-04) a quiet track barely moves, a loud one clips
     `amplify` is a fixed gain per module. An automatic gain (a slow-moving peak follower with attack and release
     defines, off by default) would keep the bars in range across tracks and sources (the relay, a quiet stream).
 - [x] **Keep other pipe requests for the next reload.** (p2) [feature] (added 2026-12-08) (done 2026-12-08 12:09) `#request mod radial` is refused on the pipe

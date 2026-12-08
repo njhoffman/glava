@@ -8,6 +8,9 @@
      LEVEL     each bar one color, by how high it is
      CYCLE     every bar the same color, moving through the palette (and back to the first) once a PALETTE_PERIOD
      HUE       the HEIGHT gradient with its hue turned through every color once a PALETTE_PERIOD
+     DRIFT     every bar the same color, easing to a new random one each PALETTE_PERIOD: vivid random hues, or with
+               DRIFT_STOPS 1 the PALETTE stops in a shuffled order (each once a round, never one twice in a row).
+               Seeded by the period's number, so instances with the same period drift alike
 
    BEAT_FLASH (0 to 1, 0 when the module's settings lack it) mixes every mode's color toward white by that much on a
    beat (the `beat` uniform), fading out after it. */
@@ -18,6 +21,7 @@
 #define HEIGHT   0
 #define SPECTRUM 1
 #define LEVEL    2
+#define DRIFT    5
 #define CYCLE    3
 #define HUE      4
 
@@ -71,6 +75,67 @@ vec4 palette_hue(vec4 c, float angle) {
     return vec4(clamp(from_yiq * yiq, 0.0, 1.0), c.a);
 }
 
+#ifndef DRIFT_STOPS
+#define DRIFT_STOPS 0
+#endif
+
+/* The clock in periods: how many whole PALETTE_PERIODs have passed, and how far into this one (0-1) */
+void palette_periods(out float k, out float f) {
+    float p = float(PALETTE_PERIOD);
+    float x = cycles * (timecycle / p) + time / p;
+    k = floor(x);
+    f = x - k;
+}
+
+uint palette_hash(uint x) {
+    x ^= x >> 16; x *= 0x7feb352dU;
+    x ^= x >> 15; x *= 0x846ca68bU;
+    x ^= x >> 16;
+    return x;
+}
+
+/* the stop shown in period k: the stops shuffled once a round of n periods; a round that would start with the stop
+   the last one ended with swaps its first two */
+int palette_drift_stop(float k) {
+    int n = _palette.length();
+    if (n == 1) return 0;
+    if (n == 2) return int(mod(k + float(palette_hash(7U) & 1U), 2.0));
+    float round_ = floor(k / float(n));
+    int pos = int(k - round_ * float(n));
+    int order[8], last[8];
+    for (int r = 0; r < 2; ++r) {
+        uint seed = palette_hash(uint(int(round_) - r) * 2654435761U + 1U);
+        for (int i = 0; i < 8; ++i) order[i] = i;
+        for (int i = n - 1; i > 0; --i) { /* Fisher-Yates */
+            seed = palette_hash(seed + uint(i));
+            int j = int(seed % uint(i + 1));
+            int t = order[i]; order[i] = order[j]; order[j] = t;
+        }
+        if (r == 0) for (int i = 0; i < 8; ++i) last[i] = order[i];
+    }
+    /* last holds this round, order the one before */
+    if (last[0] == order[n - 1]) { int t = last[0]; last[0] = last[1]; last[1] = t; }
+    return last[pos];
+}
+
+/* a vivid random color for period k: the hue moves on by about a golden-ratio turn, so two in a row never look alike */
+vec4 palette_drift_hue(float k) {
+    float h = fract(k * 0.618034 + 0.25 * (float(palette_hash(uint(int(k)) * 747796405U) & 0xffffU) / 65535.0));
+    vec3 c = clamp(abs(mod(h * 6.0 + vec3(0.0, 4.0, 2.0), 6.0) - 3.0) - 1.0, 0.0, 1.0);
+    return vec4(mix(vec3(1.0), c, 0.75), 1.0);
+}
+
+vec4 palette_drift() {
+    float k, f;
+    palette_periods(k, f);
+    #if DRIFT_STOPS == 1
+    vec4 a = _palette[palette_drift_stop(k)], b = _palette[palette_drift_stop(k + 1.0)];
+    #else
+    vec4 a = palette_drift_hue(k), b = palette_drift_hue(k + 1.0);
+    #endif
+    return mix(a, b, smoothstep(0.0, 1.0, f));
+}
+
 vec4 palette_mode(float height, float spectrum, float level) {
     #if COLOR_MODE == SPECTRUM
     return palette_at(spectrum);
@@ -78,6 +143,8 @@ vec4 palette_mode(float height, float spectrum, float level) {
     return palette_at(level);
     #elif COLOR_MODE == CYCLE
     return palette_loop(palette_phase());
+    #elif COLOR_MODE == DRIFT
+    return palette_drift();
     #elif COLOR_MODE == HUE
     return palette_hue(palette_at(height), 6.28318530718 * palette_phase());
     #else

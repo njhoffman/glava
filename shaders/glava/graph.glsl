@@ -14,13 +14,16 @@
 #define COLOR @fg:palette_color(pos / GRADIENT, idx / half_w, s / GRADIENT)
 /* How COLOR takes its colors from PALETTE (see util/palette.glsl): HEIGHT, a gradient along each bar;
    SPECTRUM, each bar by its frequency, low to high; LEVEL, each bar by its height; CYCLE, all bars one
-   color moving through the palette; HUE, the HEIGHT gradient with its hue turning. A copied config with
+   color moving through the palette; HUE, the HEIGHT gradient with its hue turning; DRIFT, all bars one
+   color easing to a new random one each period. A copied config with
    its own COLOR keeps it. */
 #define COLOR_MODE HEIGHT
 /* One to eight colors, comma separated, in order */
 #define PALETTE #802A2A, #4F4F92
-/* Seconds for CYCLE and HUE to come round */
+/* Seconds for CYCLE and HUE to come round, and DRIFT's seconds per color */
 #define PALETTE_PERIOD 30
+/* DRIFT: 0 drifts between vivid random colors, 1 between the PALETTE colors in a shuffled order */
+#define DRIFT_STOPS 0
 /* How far colors flash toward white on a beat (0 to 1; 0 is off) */
 #define BEAT_FLASH 0.0
 /* 1 to draw outline, 0 to disable */

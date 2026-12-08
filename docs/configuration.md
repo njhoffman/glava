@@ -76,19 +76,23 @@ the pipe:
 - `PALETTE`: one to eight colors, comma separated, in order.
 - `COLOR_MODE`: how the palette is used. `HEIGHT` (the default) is a gradient along each bar; `SPECTRUM` colors each
   bar by its frequency, low to high; `LEVEL` by its height; `CYCLE` gives every bar one color that moves through the
-  palette and back to the first; `HUE` turns the hue of the `HEIGHT` gradient through every color.
-- `PALETTE_PERIOD`: the seconds `CYCLE` and `HUE` take to come round (30). Any length runs smoothly, and a reload
+  palette and back to the first; `HUE` turns the hue of the `HEIGHT` gradient through every color; `DRIFT` gives every
+  bar one color that eases to a new random one each period: vivid random hues, or with `DRIFT_STOPS` 1 the `PALETTE`
+  colors in a shuffled order (each once a round, never the same twice in a row). Instances with the same period
+  drift alike.
+- `PALETTE_PERIOD`: the seconds `CYCLE` and `HUE` take to come round, and `DRIFT`'s seconds per color (30). Any length runs smoothly, and a reload
   goes on from the same color.
 - `BEAT_FLASH`: how far every mode's color flashes toward white on a beat, 0 to 1 (0, off). The flash fades in about a
   tenth of a second.
 
 `radial` also grows its center with the bass: `BASS_PULSE` is the pixels the radius gains at full bass (0, still).
 
-`wave` and `circle` draw one color: `CYCLE` and `HUE` change it over time, the other modes show the first color.
+`wave` and `circle` draw one color: `CYCLE`, `HUE` and `DRIFT` change it over time, the other modes show the first color.
 
 ```bash
 $ glava -m bars -D COLOR_MODE=SPECTRUM -D 'PALETTE=#ff0000, #ffff00, #00ff00, #00ffff, #0000ff'
 $ glava -m radial -D COLOR_MODE=HUE -D PALETTE_PERIOD=60
+$ glava -m bars -D COLOR_MODE=DRIFT -D PALETTE_PERIOD=8
 $ glava -m radial -D BEAT_FLASH=0.6 -D 'BASS_PULSE=PX(24)'
 ```
 

@@ -1,0 +1,5 @@
+# title: Bars, drifting colors
+# shows: COLOR_MODE DRIFT: every bar one color, easing to a new vivid random one every PALETTE_PERIOD (6 s)
+-m bars
+-D COLOR_MODE=DRIFT
+-D PALETTE_PERIOD=6

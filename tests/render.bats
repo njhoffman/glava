@@ -1718,6 +1718,30 @@ near() {
     (( max > 150 )) || { echo "brightest $max: $output"; return 1; }
 }
 
+@test "palette: DRIFT eases every pixel to a new vivid color each period, or with DRIFT_STOPS 1 to a PALETTE stop" {
+    [ "$DISPLAY_MODE" = xvfb ] || skip "measures pixels on its own Xvfb display"
+    PALETTE_SHOTS=3 PALETTE_GAP=0.7 run palette_shot -D COLOR_MODE=DRIFT -D PALETTE_PERIOD=0.5
+    [ "$status" = 0 ] || { echo "$output"; return 1; }
+    local line l m r c lo hi seen=()
+    for line in "${lines[@]}"; do
+        read -r l m r <<< "$line"
+        # one color across the window, vivid: a bright channel, and no grey
+        [ "$l" = "$r" ] || { echo "not one color: $output"; return 1; }
+        IFS=, read -r -a c <<< "$l"
+        lo=$(printf '%s\n' "${c[@]}" | sort -n | head -1)
+        hi=$(printf '%s\n' "${c[@]}" | sort -n | tail -1)
+        (( hi > 180 && hi - lo > 60 )) || { echo "not vivid: $output"; return 1; }
+        seen+=("$l")
+    done
+    [ "${seen[0]}" != "${seen[1]}" ] && [ "${seen[1]}" != "${seen[2]}" ] || { echo "no drift: $output"; return 1; }
+    # a long period: the first period's stop, still unmixed
+    run palette_shot -D COLOR_MODE=DRIFT -D DRIFT_STOPS=1 -D PALETTE_PERIOD=1000
+    [ "$status" = 0 ] || { echo "$output"; return 1; }
+    read -r l m r <<< "${lines[0]}"
+    { near 255,0,0 "$l" || near 0,255,0 "$l" || near 0,0,255 "$l"; } && [ "$l" = "$r" ] \
+        || { echo "not a stop: $output"; return 1; }
+}
+
 @test "palette: a reload keeps the clock, so CYCLE goes on from where it was" {
     [ "$DISPLAY_MODE" = xvfb ] || skip "measures pixels on its own Xvfb display"
     # black to white and back over 20 s: a reload that restarted the clock would show black again
@@ -1850,7 +1874,9 @@ check() {
 }
 for m in bars radial graph circle wave; do
     check -m "$m" -D BEAT_FLASH=0.5
-    for mode in HEIGHT SPECTRUM LEVEL CYCLE HUE; do check -m "$m" -D 'PALETTE=#ff0000' -D COLOR_MODE=$mode; done
+    for mode in HEIGHT SPECTRUM LEVEL CYCLE HUE DRIFT; do check -m "$m" -D 'PALETTE=#ff0000' -D COLOR_MODE=$mode; done
+    check -m "$m" -D "PALETTE=#ff0000" -D COLOR_MODE=DRIFT -D DRIFT_STOPS=1
+    check -m "$m" -D "PALETTE=#ff0000, #00ff00" -D COLOR_MODE=DRIFT -D DRIFT_STOPS=1
 done
 check -m radial -D 'BASS_PULSE=PX(20)'
 echo done

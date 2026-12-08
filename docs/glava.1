@@ -647,15 +647,21 @@ says:
 .B LEVEL
 (each bar by its height),
 .B CYCLE
-(every bar one color, moving through the palette) or
+(every bar one color, moving through the palette),
 .B HUE
-(the gradient with its hue turning);
+(the gradient with its hue turning) or
+.B DRIFT
+(every bar one color, easing to a new random one each period;
+.B DRIFT_STOPS
+1 takes the palette's colors in a shuffled order instead);
 .B PALETTE_PERIOD
 is the seconds
 .B CYCLE
 and
 .B HUE
-take to come round:
+take to come round, and
+.BR DRIFT 's
+seconds per color:
 .BR "\-D COLOR_MODE=SPECTRUM \-D 'PALETTE=#ff0000, #00ff00, #0000ff'" .
 .B BEAT_FLASH
 (0 to 1, default 0) flashes the color toward white on each beat, and

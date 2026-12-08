@@ -6,6 +6,9 @@ Upstream releases up to `v1.6.3` (plus 90 later upstream commits, through `6fc0e
 
 ## [Unreleased]
 
+### Added
+- `COLOR_MODE DRIFT`: every bar one color, easing to a new vivid random color each `PALETTE_PERIOD`; `DRIFT_STOPS 1` drifts between the `PALETTE` colors in a shuffled order instead (each once a round, never the same twice in a row). Instances with the same period drift alike, and a reload goes on from the same color. A `bars-drift` preset shows it.
+
 ## [1.30.0] - 2026-12-08
 
 ### Fixed
