@@ -1595,3 +1595,84 @@ SH
     [ "$(grep -c "Keeping the window" "$SANDBOX/glava.log")" = 2 ] || { cat "$SANDBOX/glava.log"; return 1; }
     [ "$(grep -c "The window settings changed" "$SANDBOX/glava.log")" = 1 ] || { cat "$SANDBOX/glava.log"; return 1; }
 }
+
+# The color of a stage drawing vec4(bass, mid, high, 1) after two seconds of a FREQ Hz tone on the FIFO, as R,G,B
+bands_shot() {
+    command -v xwd >/dev/null && command -v convert >/dev/null && python3 -c 'import PIL' 2>/dev/null \
+        || skip "needs xwd, ImageMagick and python3 PIL"
+    "$GLAVA" --copy-config >/dev/null
+    mkdir -p "$USERDIR/bands"
+    cat > "$USERDIR/bands/1.frag" <<'GLSL'
+#request uniform "bass" bass
+uniform float bass;
+#request uniform "mid" mid
+uniform float mid;
+#request uniform "high" high
+uniform float high;
+out vec4 fragColor;
+void main() { fragColor = vec4(bass, mid, high, 1.0); }
+GLSL
+    cat > "$SANDBOX/bands.sh" <<SH
+timeout 30 python3 -I -c '
+import math, os, struct, time
+fd = os.open("$SANDBOX/audio.fifo", os.O_WRONLY)
+rate, n, t = 44100, 441, 0
+start = time.time()
+try:
+    while time.time() < start + 25:
+        frames = []
+        for i in range(n):
+            v = int(16000 * math.sin(2 * math.pi * $1 * (t + i) / rate))
+            frames.append(struct.pack("<hh", v, v))
+        os.write(fd, b"".join(frames))
+        t += n
+        time.sleep(max(0, start + t / rate - time.time()))
+except BrokenPipeError:
+    pass
+' &
+writer=\$!
+GLAVA_WM_WAIT=0 timeout 30 "$GLAVA" -a fifo -s "$SANDBOX/audio.fifo" -r 'setsamplerate 44100' -r 'setidle 0' \
+    -r 'setgeometry 0 0 100 100' -r 'setprintframes true' -m bands > "$SANDBOX/glava.log" 2>&1 &
+glava=\$!
+. "$SRCDIR/tests/shoot.bash"
+wait_frames "$SANDBOX/glava.log" 2 \$glava && sleep 2 && shoot "$SANDBOX/shot.png"
+kill \$glava \$writer 2>/dev/null
+wait
+SH
+    xvfb_run 200x200x24 bash "$SANDBOX/bands.sh" > /dev/null 2>&1
+    [ -f "$SANDBOX/shot.png" ] || { cat "$SANDBOX/glava.log"; return 1; }
+    python3 -I - "$SANDBOX/shot.png" <<'PY'
+import sys
+from PIL import Image
+print("%d,%d,%d" % Image.open(sys.argv[1]).convert("RGB").getpixel((50, 50)))
+PY
+}
+
+@test "bands: the bass, mid and high uniforms follow a tone's frequency" {
+    [ "$DISPLAY_MODE" = xvfb ] || skip "measures pixels on its own Xvfb display"
+    run bands_shot 60
+    near 255,0,0 "${lines[0]}" || { echo "60 Hz: $output"; cat "$SANDBOX/glava.log"; return 1; }
+    run bands_shot 800
+    near 0,255,0 "${lines[0]}" || { echo "800 Hz: $output"; return 1; }
+    run bands_shot 5000
+    near 0,0,255 "${lines[0]}" || { echo "5 kHz: $output"; return 1; }
+}
+
+@test "every module compiles with BEAT_FLASH, BASS_PULSE and a one-color palette in each COLOR_MODE" {
+    # A compiler that folds the palette's length (NVIDIA's) rejects an index it can prove out of bounds, which
+    # llvmpipe lets through: GLAVA_TEST_RENDER=1 runs this on the GPU
+    cat > "$SANDBOX/cases.sh" <<'SH'
+check() {
+    out=$(timeout 60 "$GLAVA" -a fifo -r "setsource $SANDBOX/audio.fifo" --check "$@" 2>&1) \
+        || echo "FAILED $*: $out"
+}
+for m in bars radial graph circle wave; do
+    check -m "$m" -D BEAT_FLASH=0.5
+    for mode in HEIGHT SPECTRUM LEVEL CYCLE HUE; do check -m "$m" -D 'PALETTE=#ff0000' -D COLOR_MODE=$mode; done
+done
+check -m radial -D 'BASS_PULSE=PX(20)'
+echo done
+SH
+    run on_display env GLAVA="$GLAVA" SANDBOX="$SANDBOX" bash "$SANDBOX/cases.sh"
+    [[ $output == *done* && $output != *FAILED* ]] || { echo "$output"; return 1; }
+}

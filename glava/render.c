@@ -26,6 +26,7 @@
 #include "status.h"
 #include "glsl_version.h"
 #include "cli_info.h"
+#include "bands.h"
 
 typeof(bind_types) bind_types = {
     [STDIN_TYPE_NONE]  = { .n = "NONE",  .i = STDIN_TYPE_NONE  },
@@ -182,6 +183,9 @@ struct gl_data {
     double tcounter;
     float time, timecycle;
     double time_start; /* monotonic seconds at the first frame, 0 before it */
+    bool wants_bands;  /* a stage binds bass, mid, high or beat */
+    double bands_last; /* monotonic seconds at the last band update, 0 before it */
+    struct bands bands;
     int fcounter, ucounter, kcounter;
     bool print_fps, avg_window, interpolate, interpolate_glsl, force_geometry,
         force_raised, copy_desktop, smooth_pass, premultiply_alpha, check_fullscreen,
@@ -787,7 +791,16 @@ static struct gl_bind_src bind_sources[] = {
     #define SRC_SCREEN 4
     { .name = "screen", .type = BIND_IVEC2, .src_type = SRC_SCREEN },
     #define SRC_TIME 5
-    { .name = "time", .type = BIND_FLOAT, .src_type = SRC_TIME }
+    { .name = "time", .type = BIND_FLOAT, .src_type = SRC_TIME },
+    /* band levels 0-1 and the beat onset (bands.c) */
+    #define SRC_BASS 6
+    { .name = "bass", .type = BIND_FLOAT, .src_type = SRC_BASS },
+    #define SRC_MID 7
+    { .name = "mid",  .type = BIND_FLOAT, .src_type = SRC_MID  },
+    #define SRC_HIGH 8
+    { .name = "high", .type = BIND_FLOAT, .src_type = SRC_HIGH },
+    #define SRC_BEAT 9
+    { .name = "beat", .type = BIND_FLOAT, .src_type = SRC_BEAT }
 };
 
 #define window(t, sz) (0.53836 - (0.46164 * cos(TWOPI * (double) t  / (double) sz)))
@@ -1112,6 +1125,7 @@ struct glava_renderer* rd_new(const char**    paths,        const char* entry,
         .assigned_debug_cb = false,
         #endif
     };
+    bands_reset(&gl->bands);
     for (gl->pipe_values_sz = 1; bindings && bindings[gl->pipe_values_sz - 1].name; ++gl->pipe_values_sz);
     gl->pipe_values = calloc(gl->pipe_values_sz, sizeof(struct pipe_value));
 
@@ -1550,6 +1564,7 @@ struct glava_renderer* rd_new(const char**    paths,        const char* entry,
                               (const char*) args[0]);
                       glava_config_abort();
                   }
+                  if (src->src_type >= SRC_BASS) gl->wants_bands = true;
                   ++current->binds_sz;
                   current->binds = realloc(current->binds, current->binds_sz * sizeof(struct gl_bind));
                   current->binds[current->binds_sz - 1] = (struct gl_bind) {
@@ -2698,6 +2713,16 @@ bool rd_update(struct glava_renderer* r, float* lb, float* rb, size_t bsz, bool 
     }
     gl->idle_cleared = false;
 
+    /* the bass, mid, high and beat uniforms, from the newest samples, once a frame */
+    if (gl->wants_bands) {
+        struct timespec bt;
+        clock_gettime(CLOCK_MONOTONIC, &bt);
+        double bnow = (double) bt.tv_sec + (double) bt.tv_nsec / 1e9;
+        float dt = gl->bands_last == 0.0 ? 0.0F : (float) (bnow - gl->bands_last);
+        gl->bands_last = bnow;
+        bands_update(&gl->bands, lb, rb, bsz, (unsigned int) r->rate_request, dt, modified);
+    }
+
     /* Force disable interpolation if the update rate is close to or higher than the frame rate */
     float uratio = (gl->ur / gl->fr); /* update : framerate ratio */
     MUTABLE bool old_interpolate = gl->interpolate;
@@ -3110,6 +3135,10 @@ bool rd_update(struct glava_renderer* r, float* lb, float* rb, size_t bsz, bool 
                 case SRC_AUDIO_SZ: glUniform1i(bind->uniform, bsz);                       break;
                 case SRC_SCREEN:   glUniform2i(bind->uniform, (GLint) ww, (GLint) wh);    break;
                 case SRC_TIME:     glUniform1f(bind->uniform, (GLfloat) gl->time);        break;
+                case SRC_BASS:     glUniform1f(bind->uniform, gl->bands.bass);            break;
+                case SRC_MID:      glUniform1f(bind->uniform, gl->bands.mid);             break;
+                case SRC_HIGH:     glUniform1f(bind->uniform, gl->bands.high);            break;
+                case SRC_BEAT:     glUniform1f(bind->uniform, gl->bands.beat);            break;
             }
         }
         

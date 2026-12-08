@@ -78,12 +78,17 @@ the pipe:
   bar by its frequency, low to high; `LEVEL` by its height; `CYCLE` gives every bar one color that moves through the
   palette and back to the first; `HUE` turns the hue of the `HEIGHT` gradient through every color.
 - `PALETTE_PERIOD`: the seconds `CYCLE` and `HUE` take to come round (30).
+- `BEAT_FLASH`: how far every mode's color flashes toward white on a beat, 0 to 1 (0, off). The flash fades in about a
+  tenth of a second.
+
+`radial` also grows its center with the bass: `BASS_PULSE` is the pixels the radius gains at full bass (0, still).
 
 `wave` and `circle` draw one color: `CYCLE` and `HUE` change it over time, the other modes show the first color.
 
 ```bash
 $ glava -m bars -D COLOR_MODE=SPECTRUM -D 'PALETTE=#ff0000, #ffff00, #00ff00, #00ffff, #0000ff'
 $ glava -m radial -D COLOR_MODE=HUE -D PALETTE_PERIOD=60
+$ glava -m radial -D BEAT_FLASH=0.6 -D 'BASS_PULSE=PX(24)'
 ```
 
 The same settings work in a module's settings file, and with `#define` lines on the `--pipe` input followed by
@@ -191,7 +196,22 @@ uniform sampler1D audio_r;
 #include ":util/smooth.glsl"
 ```
 
-and `smooth_audio` reads it, smoothed with the settings in `smooth_parameters.glsl`:
+and `smooth_audio` reads it, smoothed with the settings in `smooth_parameters.glsl`. The music's level comes as four
+floats, computed once a frame from the newest samples:
+
+```glsl
+#request uniform "bass" bass /* 20-250 Hz */
+uniform float bass;
+#request uniform "mid" mid   /* 250-2000 Hz */
+uniform float mid;
+#request uniform "high" high /* 2000-16000 Hz */
+uniform float high;
+#request uniform "beat" beat /* 1 on a beat (a rise in the bass), fading to 0 in about a tenth of a second */
+uniform float beat;
+```
+
+Each band runs from 0 to 1 against its own peak of the last few seconds, so a quiet track moves as much as a loud one,
+and silence is 0. `smooth_audio`:
 
 ```glsl
 float v = smooth_audio(audio_l, audio_sz, index); /* index from 0.0 (inclusive) to 1.0 (exclusive) */

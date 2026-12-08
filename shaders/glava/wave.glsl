@@ -14,6 +14,8 @@
 #define PALETTE vec4(0.7, 0.2, 0.45, 1)
 /* Seconds for CYCLE and HUE to come round */
 #define PALETTE_PERIOD 30
+/* How far colors flash toward white on a beat (0 to 1; 0 is off) */
+#define BEAT_FLASH 0.0
 /* Amplitude */
 #define AMPLIFY PX(@amplify:500)
 /* Outline color */

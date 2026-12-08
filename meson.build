@@ -113,7 +113,7 @@ glava_rpath = get_option('prefix') / glava_libdir
 libglava = shared_library(
   'glava',
   sources: files(
-    'glava/bench.c', 'glava/cli_info.c', 'glava/fifo.c', 'glava/glad.c', 'glava/glava.c',
+    'glava/bands.c', 'glava/bench.c', 'glava/cli_info.c', 'glava/fifo.c', 'glava/glad.c', 'glava/glava.c',
     'glava/glfw_wcb.c', 'glava/glsl_ext.c', 'glava/glsl_version.c', 'glava/glx_wcb.c',
     'glava/pulse_input.c', 'glava/render.c', 'glava/status.c', 'glava/xwin.c') + [completions_h],
   dependencies: glava_dependencies,
@@ -212,6 +212,14 @@ glsl_version_test = executable('glsl_version_test',
   include_directories: include_directories('glava'),
   install:      false)
 test('glsl_version', glsl_version_test, protocol: 'tap')
+
+# Band levels and beat onsets behind the bass/mid/high/beat uniforms (C, no GL)
+bands_test = executable('bands_test',
+  sources:      ['tests/bands_test.c', 'glava/bands.c'],
+  include_directories: include_directories('glava'),
+  dependencies: cc.find_library('m', required: false),
+  install:      false)
+test('bands', bands_test, protocol: 'tap')
 
 # --status-fd's JSON lines (C, no GL)
 status_test = executable('status_test',

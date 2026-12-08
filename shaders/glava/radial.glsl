@@ -4,6 +4,8 @@
 
 /* center radius (pixels) */
 #define C_RADIUS PX(@c_radius:128)
+/* how far the center radius grows with the bass (pixels at full bass; 0 is still) */
+#define BASS_PULSE PX(@bass_pulse:0)
 /* center line thickness (pixels) */
 #define C_LINE PX(@c_line:2)
 /* outline color */
@@ -27,6 +29,8 @@
 #define PALETTE #cc3333, #cca0a0
 /* Seconds for CYCLE and HUE to come round */
 #define PALETTE_PERIOD 30
+/* How far colors flash toward white on a beat (0 to 1; 0 is off) */
+#define BEAT_FLASH 0.0
 /* Angle (in radians) for how much to rotate the visualizer */
 #define ROTATE @rotate:(PI / 2)
 /* Whether to swap left/right audio buffers, set to 1 to enable */

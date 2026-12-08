@@ -584,7 +584,12 @@ Used inside module shaders:
 .TP
 .BI "uniform " "source name"
 Bind a built-in value to a uniform:
-.BR prev ", " audio_l ", " audio_r ", " audio_sz ", " screen ", " time .
+.BR prev ", " audio_l ", " audio_r ", " audio_sz ", " screen ", " time ,
+and the music's level as floats from 0 to 1:
+.BR bass ", " mid ", " high
+(each band against its own recent peak) and
+.B beat
+(1 on a beat, fading).
 .TP
 .BI "transform " "uniform name"
 Apply a transform to an audio uniform:
@@ -633,6 +638,11 @@ and
 .B HUE
 take to come round:
 .BR "\-D COLOR_MODE=SPECTRUM \-D 'PALETTE=#ff0000, #00ff00, #0000ff'" .
+.B BEAT_FLASH
+(0 to 1, default 0) flashes the color toward white on each beat, and
+.BR radial 's
+.B BASS_PULSE
+(pixels, default 0) grows its center with the bass.
 .PP
 .B glava \-\-list=defines \-m
 .I module

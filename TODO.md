@@ -749,11 +749,15 @@ wallpaper and the windows, colors changed live from a menu). Checked against thi
     when it arrives, so a typo still warns at once.
     1.26.0: rd_new records each request's name and format (literals); a non-live `#request` is checked (argument
     count and types, setopacity's modes) and kept in rd_overrides; render.bats switches mod over the pipe.
-- [ ] **Bass and beat as uniforms.** (p3) [feature] (added 2026-12-04) shaders cannot react to the beat
+- [x] **Bass and beat as uniforms.** (p3) [feature] (added 2026-12-04) (done 2026-12-08 14:34) shaders cannot react to the beat
     Expose smoothed band energies (`uniform float BASS, MID, HIGH`) and a beat onset (`uniform float BEAT`, decaying
     from 1) computed once from the FFT, so modules can pulse their size, glow or color with the music. Cheap ideas
     to build on it: a radial that breathes with the bass, bars that flash on onsets.
     Then a palette COLOR_MODE that brightens on beats (util/palette.glsl, from "Colors that change in the shader").
+    1.27.0: glava/bands.c (1024-point FFT of the newest samples, 20-250/250-2000/2000-16000 Hz, each over a 4 s peak
+    follower with a floor; onsets when the bass rises past 1.4x its 1 s average, at most every 0.2 s), only when a
+    stage binds one; BEAT_FLASH (an amount over every COLOR_MODE rather than a mode of its own) and radial's
+    BASS_PULSE, both 0 by default. tests/bands_test.c, and render.bats reads a tone's band as a pixel.
 - [ ] **Several windows from one process.** (p3) [perf] (added 2026-12-04) each instance is a process with its own capture, FFT and GL context
     backdrop runs up to four GLava instances per monitor (bars, two rings, a graph). One process drawing several
     windows (one per `--instance` block, or a config listing modules with their geometry) would capture and analyse

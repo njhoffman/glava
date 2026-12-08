@@ -21,6 +21,8 @@
 #define PALETTE #802A2A, #4F4F92
 /* Seconds for CYCLE and HUE to come round */
 #define PALETTE_PERIOD 30
+/* How far colors flash toward white on a beat (0 to 1; 0 is off) */
+#define BEAT_FLASH 0.0
 /* 1 to draw outline, 0 to disable */
 #define DRAW_OUTLINE 0
 /* 1 to draw edge highlight, 0 to disable */

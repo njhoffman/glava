@@ -21,6 +21,8 @@ run_unit() {
 
 @test "shader #version scanner" { run_unit glsl_version_test; }
 
+@test "band levels and beat onsets" { run_unit bands_test; }
+
 @test "--status-fd event lines" { run_unit status_test; }
 
 @test "libglava.so does not need an executable stack, so it can be dlopened (glibc 2.41+, OBS)" {

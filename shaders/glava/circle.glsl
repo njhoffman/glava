@@ -14,6 +14,8 @@
 #define PALETTE #333333
 /* Seconds for CYCLE and HUE to come round */
 #define PALETTE_PERIOD 30
+/* How far colors flash toward white on a beat (0 to 1; 0 is off) */
+#define BEAT_FLASH 0.0
 /* Amplify magnitude of the results each bar displays */
 #define AMPLIFY PX(@amplify:150)
 /* Angle (in radians) for how much to rotate the visualizer */

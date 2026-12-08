@@ -26,6 +26,8 @@
 #define PALETTE #3366b2, #a0a0b2
 /* Seconds for CYCLE and HUE to come round */
 #define PALETTE_PERIOD 30
+/* How far colors flash toward white on a beat (0 to 1; 0 is off) */
+#define BEAT_FLASH 0.0
 /* Outline color. By default this provides a 'glint' outline based on the bar color */
 #define BAR_OUTLINE @bg:vec4(COLOR.rgb * 1.5, COLOR.a)
 /* Direction that the bars are facing, 0 for inward, 1 for outward */

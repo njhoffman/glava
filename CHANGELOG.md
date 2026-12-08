@@ -6,6 +6,13 @@ Upstream releases up to `v1.6.3` (plus 90 later upstream commits, through `6fc0e
 
 ## [Unreleased]
 
+### Added
+- Shaders can follow the music's level: the `bass`, `mid` and `high` uniforms (0 to 1, each band against its own recent peak, so a quiet track moves as much as a loud one) and `beat` (1 on a beat, fading), computed once a frame only when a shader asks for one.
+- `BEAT_FLASH` in every module flashes its colors toward white on each beat, and `radial`'s `BASS_PULSE` grows its center with the bass. Both default to 0, so the installed looks are unchanged.
+
+### Fixed
+- A one-color palette (the default for `wave` and `circle`, or any `-D PALETTE` with one color) failed to compile on NVIDIA's driver since 1.24.0, which rejects an array index it can prove out of bounds even on a path never taken.
+
 ## [1.26.0] - 2026-12-08
 
 ### Changed

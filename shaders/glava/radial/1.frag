@@ -11,6 +11,12 @@ uniform int audio_sz;
 #include ":radial.glsl"
 #include ":util/palette.glsl"
 
+#ifndef BASS_PULSE
+#define BASS_PULSE 0.0
+#endif
+#request uniform "bass" bass
+uniform float bass; /* 0-1 */
+
 #request uniform "audio_l" audio_l
 #request transform audio_l "fft"
 uniform sampler1D audio_l;
@@ -41,15 +47,16 @@ void main() {
         dy = gl_FragCoord.y - (screen.y / 2) + CENTER_OFFSET_Y;
     float theta = atan(dy, dx); /* fragment angle with the center of the screen as the origin */
     float d = sqrt((dx * dx) + (dy * dy)); /* distance */
-    if (d > C_RADIUS - (float(C_LINE) / 2.0F) && d < C_RADIUS + (float(C_LINE) / 2.0F)) {
+    float radius = C_RADIUS + bass * float(BASS_PULSE); /* the center, grown with the bass */
+    if (d > radius - (float(C_LINE) / 2.0F) && d < radius + (float(C_LINE) / 2.0F)) {
         APPLY_FRAG(fragment, OUTLINE);
         #if _USE_ALPHA > 0
-        fragment.a *= clamp(((C_LINE / 2) - abs(C_RADIUS - d)) * C_ALIAS_FACTOR, 0, 1);
+        fragment.a *= clamp(((C_LINE / 2) - abs(radius - d)) * C_ALIAS_FACTOR, 0, 1);
         #else
         return; /* return immediately if there is no alpha blending available */
         #endif
     }
-    if (d > C_RADIUS) {
+    if (d > radius) {
         const float section = (TWOPI / NBARS);         /* range (radians) for each bar */
         const float center = ((TWOPI / NBARS) / 2.0F); /* center line angle */
         float m = mod(theta, section);                 /* position in section (radians) */
@@ -72,10 +79,10 @@ void main() {
             /* offset to fragment distance from inner circle */
             #if _USE_ALPHA > 0
             #define ALIAS_FACTOR (((BAR_WIDTH / 2) - abs(ym)) * BAR_ALIAS_FACTOR)
-            d -= C_RADIUS; /* start bar overlapping the inner circle for blending */
+            d -= radius; /* start bar overlapping the inner circle for blending */
             #else
             #define ALIAS_FACTOR 1
-            d -= C_RADIUS + (float(C_LINE) / 2.0F); /* start bar after circle */
+            d -= radius + (float(C_LINE) / 2.0F); /* start bar after circle */
             #endif
             if (d <= v - BAR_OUTLINE_WIDTH) {
                 vec4 r;

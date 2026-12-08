@@ -7,7 +7,10 @@
      SPECTRUM  each bar one color, across the palette from low to high frequencies
      LEVEL     each bar one color, by how high it is
      CYCLE     every bar the same color, moving through the palette (and back to the first) once a PALETTE_PERIOD
-     HUE       the HEIGHT gradient with its hue turned through every color once a PALETTE_PERIOD */
+     HUE       the HEIGHT gradient with its hue turned through every color once a PALETTE_PERIOD
+
+   BEAT_FLASH (0 to 1, 0 when the module's settings lack it) mixes every mode's color toward white by that much on a
+   beat (the `beat` uniform), fading out after it. */
 
 #ifndef _PALETTE_GLSL
 #define _PALETTE_GLSL
@@ -21,21 +24,29 @@
 #request uniform "time" time
 uniform float time; /* seconds (CYCLE, HUE) */
 
+#ifndef BEAT_FLASH
+#define BEAT_FLASH 0.0
+#endif
+#request uniform "beat" beat
+uniform float beat; /* 1 on a beat, decaying to 0 */
+
 const vec4 _palette[] = vec4[](PALETTE);
+
+/* Every index is kept inside the array, even on a path a one-color palette never takes: a compiler that folds the
+   constant length (NVIDIA's) rejects an index it can prove out of bounds, such as _palette[-1] */
+#define _PALETTE_LAST (_palette.length() - 1)
 
 /* along the palette, t in [0, 1] from the first color to the last */
 vec4 palette_at(float t) {
-    if (_palette.length() == 1)
-        return _palette[0];
-    float f = clamp(t, 0.0, 1.0) * float(_palette.length() - 1);
-    int i = min(int(f), _palette.length() - 2);
-    return mix(_palette[i], _palette[i + 1], f - float(i));
+    float f = clamp(t, 0.0, 1.0) * float(_PALETTE_LAST);
+    int i = clamp(int(f), 0, max(_PALETTE_LAST - 1, 0));
+    return mix(_palette[i], _palette[min(i + 1, _PALETTE_LAST)], clamp(f - float(i), 0.0, 1.0));
 }
 
 /* around the palette, t in [0, 1): the last color leads back to the first */
 vec4 palette_loop(float t) {
     float f = fract(t) * float(_palette.length());
-    int i = int(f) % _palette.length();
+    int i = clamp(int(f), 0, _PALETTE_LAST);
     return mix(_palette[i], _palette[(i + 1) % _palette.length()], f - floor(f));
 }
 
@@ -49,7 +60,7 @@ vec4 palette_hue(vec4 c, float angle) {
     return vec4(clamp(from_yiq * yiq, 0.0, 1.0), c.a);
 }
 
-vec4 palette_color(float height, float spectrum, float level) {
+vec4 palette_mode(float height, float spectrum, float level) {
     #if COLOR_MODE == SPECTRUM
     return palette_at(spectrum);
     #elif COLOR_MODE == LEVEL
@@ -61,6 +72,11 @@ vec4 palette_color(float height, float spectrum, float level) {
     #else
     return palette_at(height);
     #endif
+}
+
+vec4 palette_color(float height, float spectrum, float level) {
+    vec4 c = palette_mode(height, spectrum, level);
+    return vec4(mix(c.rgb, vec3(1.0), clamp(beat * float(BEAT_FLASH), 0.0, 1.0)), c.a);
 }
 
 #endif
