@@ -26,5 +26,9 @@ void xwin_addstate(struct gl_wcb* wcb, void* impl, const char* state);
 unsigned int xwin_copyglbg(struct glava_renderer* rd, unsigned int texture);
 Window* xwin_get_desktop_layer(struct gl_wcb* wcb);
 const char* xwin_detect_wm(struct gl_wcb* wcb);
+/* Whether a compositing manager runs on the default screen (it owns the _NET_WM_CM_S<screen> selection) */
+bool xwin_compositing(struct gl_wcb* wcb);
+/* Whether the root window names a wallpaper pixmap (_XROOTPMAP_ID), which setopacity "xroot" copies */
+bool xwin_has_root_pixmap(struct gl_wcb* wcb);
 
 #endif

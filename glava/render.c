@@ -1768,6 +1768,26 @@ struct glava_renderer* rd_new(const char**    paths,        const char* entry,
         glava_config_abort();
     }
     
+    #ifdef GLAVA_UNIX
+    /* setopacity "native" with no compositor running draws an opaque black window (upstream #201, #238): copy
+       the wallpaper ("xroot") instead when there is one to copy, and say so */
+    if (gl->premultiply_alpha && !check && !test_mode && !xwin_compositing(gl->wcb)) {
+        static bool warned = false; /* once: a reload decides again, quietly */
+        if (xwin_has_root_pixmap(gl->wcb)) {
+            if (!warned) fprintf(stderr, "WARNING: no compositor is running, so setopacity \"native\" would draw a black window: "
+                    "using \"xroot\" (a copy of the wallpaper) instead\n");
+            gl->premultiply_alpha = false;
+            gl->copy_desktop      = true;
+            gl->wcb->set_transparent(false);
+            wincfg_addf(gl, "opacity fallback xroot");
+        } else if (!warned) {
+            fprintf(stderr, "WARNING: no compositor is running, so setopacity \"native\" draws a black window, and "
+                    "the root window has no wallpaper pixmap (_XROOTPMAP_ID) for \"xroot\" to copy\n");
+        }
+        warned = true;
+    }
+    #endif
+
     /* what the window is made with, besides what the handlers above recorded (and its geometry) */
     wincfg_addf(gl, "title %s", wintitle ? wintitle : "");
     wincfg_addf(gl, "xwintype %s", xwintype ? xwintype : "");

@@ -246,6 +246,28 @@ void xwin_wait_for_wm(void) {
 static int trapped_errors = 0;
 static int trap_handler(Display* d, XErrorEvent* e) { (void) d; (void) e; ++trapped_errors; return 0; }
 
+bool xwin_compositing(struct gl_wcb* wcb) {
+    Display* d = wcb->get_x11_display();
+    if (!d) return true; /* unknown: assume one, so nothing changes */
+    char name[32];
+    snprintf(name, sizeof(name), "_NET_WM_CM_S%d", DefaultScreen(d));
+    return XGetSelectionOwner(d, XInternAtom(d, name, false)) != None;
+}
+
+bool xwin_has_root_pixmap(struct gl_wcb* wcb) {
+    Display* d = wcb->get_x11_display();
+    if (!d) return false;
+    Atom act_type;
+    int act_format;
+    unsigned long nitems, bytes_after;
+    unsigned char* data = NULL;
+    bool has = XGetWindowProperty(d, DefaultRootWindow(d), XInternAtom(d, "_XROOTPMAP_ID", false), 0, 1, false,
+                                  XA_PIXMAP, &act_type, &act_format, &nitems, &bytes_after, &data) == Success
+        && data && nitems == 1 && *(Pixmap*) data != None;
+    if (data) XFree(data);
+    return has;
+}
+
 const char* xwin_detect_wm(struct gl_wcb* wcb) {
     Display* d = wcb->get_x11_display();
     Atom check = XInternAtom(d, "_NET_SUPPORTING_WM_CHECK", false);

@@ -408,6 +408,12 @@ Window title.
 .B xroot
 (copy of the root window's background, for setups without a compositor) or
 .BR none .
+With no compositor running,
+.B native
+would draw a black window: glava uses
+.B xroot
+instead when the root window has a wallpaper pixmap (set by feh, nitrogen and most wallpaper setters), and warns
+either way.
 .TP
 .BI "setbg " rrggbbaa
 Background color, hex. Not used with

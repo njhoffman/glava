@@ -33,7 +33,10 @@
               is available or native transparency isn't nessecary.
               Has very little performance impact.
     
-   "none"   - Disable window opacity completely. */
+   "none"   - Disable window opacity completely.
+
+   With no compositor running, "native" would draw a black window: GLava uses "xroot" instead when there is a
+   wallpaper to copy, and says so. */
 #request setopacity "native"
 
 /* Whether to average and mirror left and right audio input channels.

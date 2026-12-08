@@ -1405,6 +1405,51 @@ PY
         || { cat "$SANDBOX/xwininfo"; return 1; }
 }
 
+# opacity_shot WALLPAPER: glava (native opacity, rc.glsl's default) on an Xvfb display with no compositor, after feh
+# sets a wallpaper of color WALLPAPER (none: no wallpaper); prints the share of the screen in that color, 0-100
+opacity_shot() {
+    command -v xwd >/dev/null && command -v convert >/dev/null && command -v feh >/dev/null \
+        && python3 -c 'import PIL' 2>/dev/null || skip "needs xwd, ImageMagick, feh and python3 PIL"
+    convert -size 320x240 "xc:${1/none/#000000}" "$SANDBOX/wall.png"
+    cat > "$SANDBOX/opacity.sh" <<SH
+# a client that stays: Xvfb resets (dropping the wallpaper) when its last client leaves
+xprop -root -spy > /dev/null 2>&1 &
+holder=\$!
+sleep 0.5
+[ "$1" = none ] || feh --bg-fill "$SANDBOX/wall.png"
+GLAVA_WM_WAIT=0 timeout 30 "$GLAVA" -a fifo -s "$SANDBOX/audio.fifo" -r 'setgeometry 0 0 320 240' -r 'setidle 0' \
+    -r 'setprintframes true' > "$SANDBOX/glava.log" 2>&1 &
+glava=\$!
+. "$SRCDIR/tests/shoot.bash"
+wait_frames "$SANDBOX/glava.log" 2 \$glava && shoot "$SANDBOX/shot.png"
+kill \$glava \$holder 2>/dev/null
+wait
+SH
+    xvfb_run 320x240x24 bash "$SANDBOX/opacity.sh" > /dev/null 2>&1
+    [ -f "$SANDBOX/shot.png" ] || { cat "$SANDBOX/glava.log"; return 1; }
+    python3 -I - "$SANDBOX/shot.png" "${1/none/#000000}" <<'PY'
+import sys
+from PIL import Image
+im = Image.open(sys.argv[1]).convert("RGB")
+want = tuple(int(sys.argv[2][i:i + 2], 16) for i in (1, 3, 5))
+px = im.tobytes()
+n = sum(1 for i in range(0, len(px), 3) if tuple(px[i:i + 3]) == want)
+print(100 * n // (im.width * im.height))
+PY
+}
+
+@test "with no compositor, native opacity copies the wallpaper instead of drawing black, and says so" {
+    [ "$DISPLAY_MODE" = xvfb ] || skip "needs its own Xvfb display, without a compositor"
+    run opacity_shot '#204060'
+    # the bars cover part of the window; the wallpaper shows around them
+    (( output > 30 )) || { echo "wallpaper $output%"; cat "$SANDBOX/glava.log"; return 1; }
+    grep -qF 'no compositor is running, so setopacity "native" would draw a black window: using "xroot"' \
+        "$SANDBOX/glava.log" || { cat "$SANDBOX/glava.log"; return 1; }
+    run opacity_shot none
+    grep -qF 'has no wallpaper pixmap (_XROOTPMAP_ID) for "xroot" to copy' "$SANDBOX/glava.log" \
+        || { cat "$SANDBOX/glava.log"; return 1; }
+}
+
 @test "--pipe #request setgeometry moves and resizes the window live, and a reload keeps it" {
     [ "$DISPLAY_MODE" = xvfb ] || skip "needs its own Xvfb display, without a window manager"
     command_run '#request setgeometry 40 50 300 220' USR1
