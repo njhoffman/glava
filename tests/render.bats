@@ -1410,7 +1410,8 @@ PY
 opacity_shot() {
     command -v xwd >/dev/null && command -v convert >/dev/null && command -v feh >/dev/null \
         && python3 -c 'import PIL' 2>/dev/null || skip "needs xwd, ImageMagick, feh and python3 PIL"
-    convert -size 320x240 "xc:${1/none/#000000}" "$SANDBOX/wall.png"
+    # quiet: ImageMagick 7 warns that convert is deprecated, and callers read this function's output
+    convert -size 320x240 "xc:${1/none/#000000}" "$SANDBOX/wall.png" 2>/dev/null
     cat > "$SANDBOX/opacity.sh" <<SH
 # a client that stays: Xvfb resets (dropping the wallpaper) when its last client leaves
 xprop -root -spy > /dev/null 2>&1 &
