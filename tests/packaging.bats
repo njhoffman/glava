@@ -12,6 +12,7 @@ PKG=$ROOT/packaging/arch/glava-njhoffman
 
 # A copy of the package files, and a release v9.8.7 whose .sha256 asset is a file:// URL
 pkg_sandbox() {
+    command -v curl >/dev/null || skip "tools/pkgbuild.sh needs curl"
     mkdir -p "$SANDBOX/pkg" "$SANDBOX/rel/v9.8.7"
     cp "$PKG/PKGBUILD" "$PKG/.SRCINFO" "$SANDBOX/pkg/"
     printf '%s  glava-9.8.7.tar.gz\n' "$(printf 'a%.0s' {1..64})" > "$SANDBOX/rel/v9.8.7/glava-9.8.7.tar.gz.sha256"

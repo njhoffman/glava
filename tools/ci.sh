@@ -31,14 +31,14 @@ deps() {
             libpulse-dev libx11-dev libxext-dev libxrender-dev libgl-dev \
             bats bash-completion zsh fish groff man-db bsdutils python3 \
             xvfb xauth libgl1-mesa-dri mesa-utils x11-apps x11-utils imagemagick python3-pil \
-            pulseaudio pulseaudio-utils systemd desktop-file-utils >/dev/null
+            pulseaudio pulseaudio-utils systemd desktop-file-utils curl >/dev/null
     elif command -v pacman >/dev/null; then
         pacman -Syu --noconfirm --needed \
             base-devel clang meson ninja pkgconf git \
             libpulse libx11 libxext libxrender mesa \
             bats bash-completion zsh fish groff man-db util-linux python \
             xorg-server-xvfb xorg-xauth mesa-utils xorg-xwd xorg-xprop xorg-xwininfo imagemagick python-pillow \
-            pulseaudio systemd desktop-file-utils >/dev/null
+            pulseaudio systemd desktop-file-utils curl >/dev/null
     else
         echo "ci.sh: no apt-get or pacman" >&2
         return 1
