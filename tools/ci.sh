@@ -152,7 +152,7 @@ extras() {
     rm -rf "$build"
     meson setup "$build" -Dstandalone=true -Dglfw=true -Dobs=enabled --buildtype=debug
     ninja -C "$build"
-    "$build"/glava --list=backends | grep -q '^glfw' || { echo "no glfw backend:"; "$build"/glava --list=backends; return 1; }
+    grep -q '^glfw' < <("$build"/glava --list=backends) || { echo "no glfw backend:"; "$build"/glava --list=backends; return 1; }
     # it draws on Xvfb for a few seconds without a GLFW error (setswap ran before the context existed until 1.18.1)
     local fifo=$PWD/$build/audio.fifo err=$PWD/$build/glfw.err status=0
     [[ -p $fifo ]] || mkfifo "$fifo"

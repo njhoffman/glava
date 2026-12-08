@@ -132,8 +132,8 @@ preview() {
             -r)
                 local req=${args[i + 1]%% *}
                 old=''
-                [[ -n $shaders ]] && old=$(cat "$shaders/rc.glsl" "$shaders/smooth_parameters.glsl" 2>/dev/null \
-                    | grep -m 1 -E "^#request $req( |$)" || true)
+                [[ -n $shaders ]] && old=$(grep -h -m 1 -E "^#request $req( |$)" "$shaders/rc.glsl" \
+                    "$shaders/smooth_parameters.glsl" 2>/dev/null | head -n 1 || true)
                 [[ -n $old ]] && printf '%s- %s%s\n' "$red" "$old" "$off"
                 printf '%s+ #request %s%s\n' "$green" "${args[++i]}" "$off" ;;
             *)
