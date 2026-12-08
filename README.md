@@ -86,6 +86,25 @@ GLava aims to be compatible with _most_ EWMH compliant window managers. Below is
 
 Note that some WMs listed without issues have specific overrides when using the `--desktop` flag. See the `shaders/glava/env_*.glsl` files for details.
 
+## Preset gallery
+
+`presets/` holds small examples of what GLava's settings can do: each module, palettes and GLSL colors, sizes that follow
+the window, smoothing, piped colors, a translucent window and a two-pass module of your own. `examples/gallery.sh`
+(`just gallery` from a checkout) browses them with fzf. The preview says what a preset shows and the exact settings
+that make it, against the installed defaults; Enter runs it in its own window (alt-enter beside the others, ctrl-x
+closes them all). Presets get a configuration directory of their own, so `~/.config/glava` is never touched. On a
+machine that plays nothing, ctrl-s switches new windows to a generated signal (needs python3).
+
+A preset is a short text file: `# title:` and `# shows:` lines, then GLava's arguments, one per line:
+
+```
+# title: Bars colored by frequency
+# shows: COLOR_MODE SPECTRUM: each bar takes its color from its place in the spectrum
+-m bars
+-D COLOR_MODE=SPECTRUM
+-D PALETTE=#ff3030, #ffd030, #40e060, #30c0ff, #8050ff
+```
+
 ## Driving GLava from scripts
 
 `--pipe` lets another program change colors and the modules' numeric settings while GLava runs. `examples/` has drivers to start from:

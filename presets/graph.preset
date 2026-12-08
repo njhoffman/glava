@@ -1,0 +1,4 @@
+# title: Graph with a three-color gradient
+# shows: the graph module, and a HEIGHT gradient of three PALETTE stops
+-m graph
+-D PALETTE=#202060, #6040c0, #ff80c0

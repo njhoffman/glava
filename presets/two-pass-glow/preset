@@ -1,0 +1,3 @@
+# title: A two-pass user module
+# shows: a module of your own: 1.frag draws a simple spectrum, 2.frag reads it back (#request uniform "prev") and adds a glow
+-m glow

@@ -1546,3 +1546,37 @@ near() {
     read -r l2 m2 r2 <<< "${lines[1]}"
     [ "$l1" != "$r1" ] && [ "$l1" != "$l2" ] || { echo "$output"; return 1; }
 }
+
+@test "every gallery preset passes --check --strict" {
+    [ "$DISPLAY_MODE" = xvfb ] || skip "needs its own Xvfb display"
+    local f name args cfg
+    for f in "$SRCDIR"/presets/*.preset "$SRCDIR"/presets/*/preset; do
+        if [[ ${f##*/} == preset ]]; then name=${f%/preset}; cfg=(--config-dir "${f%/preset}"); else name=${f%.preset}; cfg=(); fi
+        name=${name##*/}
+        mapfile -d '' args < <("$SRCDIR/examples/gallery.sh" --args "$name")
+        run xvfb_run 320x240x24 env GLAVA_WM_WAIT=0 "$GLAVA" --check --strict "${cfg[@]}" "${args[@]}"
+        [ "$status" -eq 0 ] || { echo "$name: $output"; return 1; }
+    done
+}
+
+@test "the gallery's generated signal lights the bars" {
+    [ "$DISPLAY_MODE" = xvfb ] || skip "measures pixels on its own Xvfb display"
+    command -v xwd >/dev/null && command -v convert >/dev/null && python3 -c 'import PIL' 2>/dev/null \
+        || skip "needs xwd, ImageMagick and python3 PIL"
+    mkfifo "$SANDBOX/signal.fifo"
+    cat > "$SANDBOX/signal.sh" <<SH
+"$SRCDIR/examples/gallery.sh" --signal "$SANDBOX/signal.fifo" 22050 &
+signal=\$!
+GLAVA_WM_WAIT=0 timeout 30 "$GLAVA" -a fifo -s "$SANDBOX/signal.fifo" -r 'setgeometry 0 0 400 200' -r 'setidle 0' \
+    -r 'setprintframes true' -m bars > "$SANDBOX/glava.log" 2>&1 &
+glava=\$!
+. "$SRCDIR/tests/shoot.bash"
+wait_frames "$SANDBOX/glava.log" 3 \$glava && shoot "$SANDBOX/shot.png"
+kill \$glava \$signal 2>/dev/null
+wait
+SH
+    xvfb_run 440x300x24 bash "$SANDBOX/signal.sh"
+    [ -f "$SANDBOX/shot.png" ] || { cat "$SANDBOX/glava.log"; return 1; }
+    run lit_columns 400
+    [ "$output" != none ] || { cat "$SANDBOX/glava.log"; return 1; }
+}

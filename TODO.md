@@ -485,7 +485,7 @@ Reviewed: 2026-12-05
 - [x] **CPU FFT path still in render.c.** (p3) [refactor] (added 2026-12-04) (done 2026-12-05 07:10) `glava/render.c:2176` marked for replacement by GLSL FFT
     Keep it if it is the fallback for GL < 4.3; otherwise remove.
     1.19.0 dropped GLFFT, so the CPU FFT is the only FFT: kept; the replacement marker went with GLFFT.
-- [ ] **Preset gallery: browse and preview example configurations.** (p2) [feature] (added 2026-12-04) requested 2026-12-04
+- [x] **Preset gallery: browse and preview example configurations.** (p2) [feature] (added 2026-12-04) (done 2026-12-08 11:39) requested 2026-12-04
     A set of example presets that show the breadth of GLava's settings (each module; gradients and GLSL colors; PX and
     setreference; smoothing and gravity; --pipe-driven colors; desktop/transparent windows; multi-pass user modules),
     each one small and focused on what it demonstrates. Each preset records, besides its files, which settings make the
@@ -497,6 +497,10 @@ Reviewed: 2026-12-05
     format (a header comment in each preset's rc.glsl vs a separate file), how the runner is shipped (a script in
     tools/, a `glava --list=presets`, a just recipe), test audio for a silent machine (a FIFO fed with a generated
     signal), and a check that every preset still compiles (`--check` in the test suite).
+    1.25.0 (decided 2026-12-08): presets/NAME.preset (`# title:`, `# shows:`, `# pipe:` headers, then one argument per
+    line; NAME/preset beside its own module files), installed to datadir/glava/presets; examples/gallery.sh with fzf
+    (`just gallery`); Enter replaces the last window, alt-enter adds, ctrl-x closes all; ctrl-s switches new windows
+    to a generated signal (python3, on a FIFO). 15 presets; render.bats runs --check --strict on each.
 - [x] **Pipe the background color, not only the outline.** (p2) [feature] (added 2026-12-05) (done 2026-12-05 04:01) modules' `@bg` bindings, `setbg`
     In bars, graph, radial and wave `@bg` drives the outline; tools piping a pywal-style fg/bg pair expect bg to be
     the background, and setbg cannot be piped. A BACKGROUND @bg: define or a pipe binding for setbg. Small-medium.

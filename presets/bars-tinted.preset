@@ -1,0 +1,5 @@
+# title: A translucent, undecorated window
+# shows: setbg with an alpha below ff over native transparency, and setdecorated false (with -d, GLava sits on the desktop instead)
+-m bars
+-r setbg 10142080
+-r setdecorated false

@@ -1,0 +1,6 @@
+# title: Slow, heavy bars
+# shows: smoothing: a low setgravitystep makes bars fall slowly, more setavgframes average more frames, a higher setsmoothfactor blurs neighbours
+-m bars
+-r setgravitystep 1.2
+-r setavgframes 10
+-r setsmoothfactor 0.08

@@ -1,0 +1,6 @@
+# title: Bars as a level meter
+# shows: COLOR_MODE LEVEL: a bar is green when low and turns yellow, then red, as it rises (on the GRADIENT scale)
+-m bars
+-D COLOR_MODE=LEVEL
+-D PALETTE=#20c040, #e0d020, #ff3020
+-D GRADIENT=PX(160)

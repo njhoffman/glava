@@ -1,0 +1,6 @@
+# title: Wave, cycling
+# shows: the wave module; its one color moves through the PALETTE (CYCLE)
+-m wave
+-D COLOR_MODE=CYCLE
+-D PALETTE=#ff6060, #60ff90, #6090ff
+-D PALETTE_PERIOD=12

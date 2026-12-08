@@ -1,0 +1,5 @@
+# title: Bars colored by frequency
+# shows: COLOR_MODE SPECTRUM: each bar takes its color from its place in the spectrum, across five PALETTE stops
+-m bars
+-D COLOR_MODE=SPECTRUM
+-D PALETTE=#ff3030, #ffd030, #40e060, #30c0ff, #8050ff

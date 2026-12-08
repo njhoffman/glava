@@ -1,0 +1,7 @@
+# title: Fine bars, no outline
+# shows: sizes: BAR_WIDTH and BAR_GAP are pixels (PX), BAR_OUTLINE_WIDTH 0 turns the outline off
+-m bars
+-D BAR_WIDTH=PX(2)
+-D BAR_GAP=PX(1)
+-D BAR_OUTLINE_WIDTH=0
+-D PALETTE=#606070, #f0f0ff

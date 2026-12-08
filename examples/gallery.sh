@@ -1,0 +1,295 @@
+#!/usr/bin/env bash
+# Browse GLava's example presets: an fzf list whose preview shows what each preset demonstrates and the settings
+# that make it, against the installed defaults. Each preset runs in its own GLava window with a configuration
+# directory of its own, so ~/.config/glava is never read or changed.
+#
+#   examples/gallery.sh
+#
+#   enter       run the preset, replacing the window opened last
+#   alt-enter   run it in another window, beside the others
+#   ctrl-x      close every window the gallery opened (quitting closes them too)
+#   ctrl-s      switch the audio of windows opened next: the default output, or a generated signal (tones
+#               sweeping across the spectrum over a beat) for a machine that plays nothing
+#
+# A preset is presets/NAME.preset, or presets/NAME/preset next to the module directories it needs: `# title:` and
+# `# shows:` lines, `# pipe: LINE` lines written to glava's standard input (for --pipe), other `#` lines as
+# description, then glava's arguments, one per line: a short option and its value (`-D NAME=VALUE`,
+# `-r REQUEST ARGS`, `-m MODULE`) or a long option with `=` (`--pipe=fg`).
+#
+# GLAVA (glava) is the binary to run, GLAVA_GALLERY_DIR the presets directory, GLAVA_SHADERS the installed shaders
+# the preview compares with. Needs fzf; the generated signal needs python3.
+set -euo pipefail
+
+self=$(realpath "$0")
+here=$(dirname "$self")
+glava_bin=${GLAVA:-glava}
+
+presets_dir() {
+    local d
+    for d in "${GLAVA_GALLERY_DIR:-}" "$here/../presets" "${XDG_DATA_HOME:-$HOME/.local/share}/glava/presets" \
+             /usr/local/share/glava/presets /usr/share/glava/presets; do
+        [[ -n $d && -d $d ]] && { realpath "$d"; return; }
+    done
+    echo "gallery: no presets directory (set GLAVA_GALLERY_DIR)" >&2
+    exit 1
+}
+
+shaders_dir() {
+    local d
+    local IFS=:
+    for d in "${GLAVA_SHADERS:-}" "$here/../shaders/glava" "$HOME/.local/etc/xdg/glava" \
+             $(for x in ${XDG_CONFIG_DIRS:-/etc/xdg}; do echo "$x/glava"; done); do
+        [[ -n $d && -f $d/rc.glsl ]] && { echo "$d"; return; }
+    done
+}
+
+# preset_file NAME: the preset's file
+preset_file() {
+    local dir
+    dir=$(presets_dir)
+    [[ $1 != */* && $1 != .* ]] || { echo "gallery: no preset $1" >&2; exit 1; }
+    if [[ -f $dir/$1.preset ]]; then echo "$dir/$1.preset"
+    elif [[ -f $dir/$1/preset ]]; then echo "$dir/$1/preset"
+    else echo "gallery: no preset $1" >&2; exit 1
+    fi
+}
+
+# header FILE KEY: the text of `# KEY:` lines
+header() { sed -n "s/^# $2: *//p" "$1"; }
+
+# preset_args NAME: glava's arguments, each ended by a NUL
+preset_args() {
+    local line
+    while IFS= read -r line || [[ -n $line ]]; do
+        [[ -z $line || $line == \#* ]] && continue
+        if [[ $line == -[!-]\ * ]]; then
+            printf '%s\0%s\0' "${line%% *}" "${line#* }"
+        else
+            printf '%s\0' "$line"
+        fi
+    done < "$(preset_file "$1")"
+}
+
+list() {
+    local dir f name
+    dir=$(presets_dir)
+    for f in "$dir"/*.preset "$dir"/*/preset; do
+        [[ -f $f ]] || continue
+        if [[ ${f##*/} == preset ]]; then name=${f%/preset}; else name=${f%.preset}; fi
+        name=${name##*/}
+        printf '%s\t%s\n' "$name" "$(header "$f" title)"
+    done | LC_ALL=C sort -t $'\t' -k 1,1
+}
+
+# shell_words ARGS...: the arguments as a command line would take them, quoted only where needed
+shell_words() {
+    local a out=()
+    for a in "$@"; do
+        if [[ $a =~ ^[A-Za-z0-9_=./:#,@+-]+$ ]]; then out+=("$a"); else out+=("'${a//\'/\'\\\'\'}'"); fi
+    done
+    printf '%s' "${out[*]}"
+}
+
+if [[ -z ${NO_COLOR:-} ]]; then
+    bold=$'\e[1m' red=$'\e[31m' green=$'\e[32m' dim=$'\e[2m' off=$'\e[0m'
+else
+    bold='' red='' green='' dim='' off=''
+fi
+
+preview() {
+    local f shaders module=bars own='' args=() i a old
+    f=$(preset_file "$1")
+    shaders=$(shaders_dir)
+    [[ ${f##*/} == preset ]] && own=$(dirname "$f")
+    mapfile -d '' args < <(preset_args "$1")
+    for (( i = 0; i < ${#args[@]}; ++i )); do
+        [[ ${args[i]} == -m ]] && module=${args[i + 1]:-bars}
+    done
+    printf '%s%s%s\n\n' "$bold" "$(header "$f" title)" "$off"
+    header "$f" shows
+    sed -n '/^# \(title\|shows\|pipe\):/d; s/^# \{0,1\}//p' "$f"
+    printf '\n%sSettings, against the installed defaults:%s\n' "$bold" "$off"
+    for (( i = 0; i < ${#args[@]}; ++i )); do
+        a=${args[i]}
+        case $a in
+            -m)
+                old=$( [[ -n $shaders ]] && sed -n 's/^#request mod //p' "$shaders/rc.glsl" | head -n 1 )
+                if [[ $old == "${args[i + 1]}" ]]; then
+                    printf '  #request mod %s (the default)\n' "$old"
+                else
+                    [[ -n $old ]] && printf '%s- #request mod %s%s\n' "$red" "$old" "$off"
+                    printf '%s+ #request mod %s%s\n' "$green" "${args[i + 1]}" "$off"
+                fi
+                ((++i)) ;;
+            -D)
+                local name=${args[i + 1]%%=*} value=${args[i + 1]#*=}
+                ((++i))
+                old=''
+                [[ -n $shaders && -f $shaders/$module.glsl ]] \
+                    && old=$(grep -m 1 -E "^#define $name( |$)" "$shaders/$module.glsl" || true)
+                [[ -n $old ]] && printf '%s- %s%s\n' "$red" "$old" "$off"
+                printf '%s+ #define %s %s%s\n' "$green" "$name" "$value" "$off" ;;
+            -r)
+                local req=${args[i + 1]%% *}
+                old=''
+                [[ -n $shaders ]] && old=$(cat "$shaders/rc.glsl" "$shaders/smooth_parameters.glsl" 2>/dev/null \
+                    | grep -m 1 -E "^#request $req( |$)" || true)
+                [[ -n $old ]] && printf '%s- %s%s\n' "$red" "$old" "$off"
+                printf '%s+ #request %s%s\n' "$green" "${args[++i]}" "$off" ;;
+            *)
+                printf '%s+ %s%s\n' "$green" "$a" "$off" ;;
+        esac
+    done
+    if [[ -n $own ]]; then
+        printf '\n%sIts own module files:%s\n' "$bold" "$off"
+        (cd "$own" && find . -type f ! -name preset | sed 's|^\./|  |' | sort)
+    fi
+    if grep -q '^# pipe:' "$f"; then
+        printf '\n%sWritten to its standard input:%s\n' "$bold" "$off"
+        header "$f" pipe | sed 's/^/  /'
+    fi
+    printf '\n%sglava %s%s\n' "$dim" "$(shell_words "${args[@]}")" "$off"
+    local state=${GALLERY_STATE:-}
+    if [[ -n $state && -f $state/failed.$1 ]]; then
+        printf '\n%sThe last run failed:%s\n' "$red" "$off"
+        tail -n 8 "$state/failed.$1"
+    fi
+}
+
+need_state() { [[ -n ${GALLERY_STATE:-} && -d $GALLERY_STATE ]] || { echo "gallery: no GALLERY_STATE" >&2; exit 1; }; }
+
+close_slot() {
+    local w=$GALLERY_STATE/w$1 p
+    [[ -d $w ]] || return 0
+    for p in "$w"/pid "$w"/signal.pid; do
+        [[ -f $p ]] && kill "$(cat "$p")" 2>/dev/null || true
+    done
+    rm -rf "$w"
+}
+
+close_all() {
+    need_state
+    local w
+    for w in "$GALLERY_STATE"/w*; do
+        [[ -d $w ]] && close_slot "${w##*/w}"
+    done
+    rm -f "$GALLERY_STATE/last"
+}
+
+# run replace|add NAME
+run_preset() {
+    need_state
+    local mode=$1 name=$2 f slot w args=() n
+    f=$(preset_file "$name")
+    if [[ $mode == replace && -f $GALLERY_STATE/last ]]; then
+        slot=$(cat "$GALLERY_STATE/last")
+        close_slot "$slot"
+    else
+        n=$(cat "$GALLERY_STATE/count" 2>/dev/null || echo 0)
+        slot=$n
+        echo $((n + 1)) > "$GALLERY_STATE/count"
+    fi
+    w=$GALLERY_STATE/w$slot
+    mkdir -p "$w/config"
+    # a configuration directory of its own: the preset's modules, the installed rc.glsl and settings otherwise
+    if [[ ${f##*/} == preset ]]; then
+        (cd "$(dirname "$f")" && find . -mindepth 1 -maxdepth 1 ! -name preset -exec cp -r {} "$w/config/" \;)
+    fi
+    args=(--config-dir "$w/config"
+          -r "setgeometry $((40 + 50 * (slot % 8))) $((60 + 40 * (slot % 8))) 640 360"
+          -r "settitle \"GLava gallery: $name\"")
+    if [[ -f $GALLERY_STATE/synthetic ]]; then
+        mkfifo "$w/audio.fifo"
+        args+=(-a fifo -s "$w/audio.fifo")
+        "$self" --signal "$w/audio.fifo" 22050 > /dev/null 2>&1 < /dev/null &
+        echo $! > "$w/signal.pid"
+    fi
+    header "$f" pipe > "$w/stdin"
+    mapfile -d '' -O "${#args[@]}" args < <(preset_args "$name")
+    "$glava_bin" "${args[@]}" < "$w/stdin" > "$w/log" 2>&1 &
+    echo $! > "$w/pid"
+    echo "$slot" > "$GALLERY_STATE/last"
+    rm -f "$GALLERY_STATE/failed.$name"
+    sleep "${GALLERY_START_WAIT:-0.7}"
+    if ! kill -0 "$(cat "$w/pid")" 2>/dev/null; then
+        cp "$w/log" "$GALLERY_STATE/failed.$name"
+        close_slot "$slot"
+        rm -f "$GALLERY_STATE/last"
+    fi
+}
+
+audio_header() {
+    local audio=default
+    [[ -f $GALLERY_STATE/synthetic ]] && audio="generated signal"
+    printf 'enter: run  alt-enter: add  ctrl-x: close all  ctrl-s: audio (%s)\n' "$audio"
+}
+
+toggle_audio() {
+    need_state
+    if [[ -f $GALLERY_STATE/synthetic ]]; then rm -f "$GALLERY_STATE/synthetic"; else : > "$GALLERY_STATE/synthetic"; fi
+    audio_header
+}
+
+# signal FIFO RATE: interleaved s16 stereo at RATE, in real time, until the reader goes away: a tone sweeping up
+# the spectrum on the left and down on the right, every six seconds, over a 55 Hz beat twice a second
+signal() {
+    command -v python3 > /dev/null || { echo "gallery: the generated signal needs python3" >&2; exit 1; }
+    # exec: the pid the gallery records is the generator's, so closing a window stops it even when glava never
+    # opened the FIFO (the generator then waits in open)
+    exec python3 -I -c '
+import math, os, random, struct, sys, time
+path, rate = sys.argv[1], int(sys.argv[2])
+fd = os.open(path, os.O_WRONLY)
+frames, n, start = 512, 0, time.monotonic()
+up = down = kick = 0.0
+step = 2 * math.pi / rate
+while True:
+    buf = bytearray()
+    for i in range(frames):
+        s = (n + i) / rate
+        pos = (s % 6.0) / 6.0
+        up += step * 60 * 2 ** (pos * 7)           # 60 Hz to 7.7 kHz
+        down += step * 60 * 2 ** ((1 - pos) * 7)
+        kick += step * 55
+        beat = 0.45 * math.exp(-(s % 0.5) * 18) * math.sin(kick)
+        noise = 0.05 * (random.random() - 0.5)
+        left, right = 0.35 * math.sin(up) + beat + noise, 0.35 * math.sin(down) + beat + noise
+        buf += struct.pack("<hh", int(max(-1, min(1, left)) * 32000), int(max(-1, min(1, right)) * 32000))
+    try:
+        os.write(fd, buf)
+    except BrokenPipeError:
+        break
+    n += frames
+    ahead = n / rate - (time.monotonic() - start)
+    if ahead > 0:
+        time.sleep(ahead)
+' "$1" "$2"
+}
+
+browse() {
+    command -v fzf > /dev/null || { echo "gallery: needs fzf" >&2; exit 1; }
+    GALLERY_STATE=$(mktemp -d "${XDG_RUNTIME_DIR:-/tmp}/glava-gallery.XXXXXX")
+    export GALLERY_STATE
+    trap 'close_all; rm -rf "$GALLERY_STATE"' EXIT
+    local s
+    s=$(printf '%q' "$self")
+    list | fzf --delimiter=$'\t' --tabstop=20 --prompt='preset> ' --no-sort --layout=reverse \
+        --header="$(audio_header)" \
+        --preview="$s --preview {1}" --preview-window='right,60%,wrap,nohidden' \
+        --bind="enter:execute-silent($s --run replace {1})+refresh-preview" \
+        --bind="alt-enter:execute-silent($s --run add {1})+refresh-preview" \
+        --bind="ctrl-x:execute-silent($s --close-all)" \
+        --bind="ctrl-s:transform-header($s --toggle-audio)" || true
+}
+
+case ${1:-} in
+    '')             browse ;;
+    --list)         list ;;
+    --args)         preset_args "$2" ;;
+    --preview)      preview "$2" ;;
+    --run)          run_preset "$2" "$3" ;;
+    --close-all)    close_all ;;
+    --toggle-audio) toggle_audio ;;
+    --signal)       signal "$2" "$3" ;;
+    *)              sed -n '2,/^set -euo/{/^set -euo/d;s/^# \{0,1\}//p}' "$self" >&2; exit 2 ;;
+esac

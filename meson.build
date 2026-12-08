@@ -178,6 +178,8 @@ if not get_option('standalone')
               'import re, sys; open(sys.argv[2], "w").write(re.sub(r"^(\\.IB? )/etc/xdg/glava", lambda m: m.group(1) + sys.argv[3], open(sys.argv[1]).read(), flags=re.M))',
               '@INPUT@', '@OUTPUT@', shader_dir / 'glava'])
   install_man(man_page)
+  # the example presets examples/gallery.sh browses
+  install_subdir('presets', install_dir: datadir / 'glava')
 endif
 install_subdir('resources', install_dir: resource_dir)
 

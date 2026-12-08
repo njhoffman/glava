@@ -6,6 +6,9 @@ Upstream releases up to `v1.6.3` (plus 90 later upstream commits, through `6fc0e
 
 ## [Unreleased]
 
+### Added
+- A preset gallery: `presets/` has fifteen small examples of GLava's settings (every module, palettes, GLSL colors, sizes that follow the window, smoothing, piped colors, a translucent window, a two-pass module of your own), installed to `share/glava/presets`. `examples/gallery.sh` (`just gallery`) browses them with fzf: the preview shows what each demonstrates and its settings against the installed defaults, Enter runs it in its own window with its own configuration directory, and ctrl-s switches to a generated test signal for a silent machine.
+
 ## [1.24.0] - 2026-12-05
 
 ### Added

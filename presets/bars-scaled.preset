@@ -1,0 +1,5 @@
+# title: Sizes that follow the window
+# shows: setreference 300: PX() sizes scale by the window height over 300, so this 600-pixel-high window draws them twice as large
+-m bars
+-r setreference 300
+-r setgeometry 0 0 800 600

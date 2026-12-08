@@ -66,3 +66,98 @@ fake() { printf '#!/usr/bin/env bash\n%s\n' "$2" > "$SANDBOX/fake/$1" && chmod +
     done
     [ "$(readlink "$dir/current")" = radial-red ]
 }
+
+# gallery tests: a fake glava that records its arguments and standard input, reads 4096 bytes from its -s FIFO when
+# it has one, and stays up (or exits 1 at once for -m broken)
+gallery_setup() {
+    export GALLERY_STATE=$SANDBOX/gallery GALLERY_START_WAIT=0.3 NO_COLOR=1
+    mkdir -p "$GALLERY_STATE"
+    fake glava-fake 'log='"$SANDBOX"'/glava.log
+src=""; prev=""
+for a in "$@"; do [[ $prev == -s ]] && src=$a; [[ $a == broken ]] && { echo "Error: no module broken" >&2; exit 1; }; prev=$a; done
+printf "%s\n" "$*" >> "$log"
+cat > "'"$SANDBOX"'/stdin.$$"
+[[ -n $src ]] && head -c 4096 "$src" | wc -c > "'"$SANDBOX"'/audio.$$"
+exec sleep 30'
+    export GLAVA_GALLERY_RUN=$SANDBOX/fake/glava-fake
+}
+
+@test "gallery lists every preset with a title and what it shows, the installed bars first" {
+    run "$EX/gallery.sh" --list
+    [ "$status" -eq 0 ] && [[ ${lines[0]} == $'bars\tBars, as installed' ]] || { echo "$output"; return 1; }
+    local n f
+    n=$(ls "$SRCDIR"/presets/*.preset "$SRCDIR"/presets/*/preset | wc -l)
+    [ "${#lines[@]}" -eq "$n" ] || { echo "$n files: $output"; return 1; }
+    for f in "$SRCDIR"/presets/*.preset "$SRCDIR"/presets/*/preset; do
+        grep -q '^# title: .' "$f" && grep -q '^# shows: .' "$f" || { echo "$f lacks # title: or # shows:"; return 1; }
+    done
+}
+
+@test "gallery reads a preset's arguments: a short option splits from its value, a long one stays whole" {
+    run bash -c '"$1" --args bars-heavy | tr "\0" "|"' _ "$EX/gallery.sh"
+    [ "$output" = "-m|bars|-r|setgravitystep 1.2|-r|setavgframes 10|-r|setsmoothfactor 0.08|" ] || { echo "$output"; return 1; }
+    run bash -c '"$1" --args bars-piped | tr "\0" "|"' _ "$EX/gallery.sh"
+    [ "$output" = "-m|bars|--pipe=fg|--pipe=bg|" ] || { echo "$output"; return 1; }
+    run "$EX/gallery.sh" --args ../bars
+    [ "$status" -ne 0 ] && [[ $output == *"no preset ../bars"* ]]
+}
+
+@test "gallery previews the settings against the installed defaults, its own files and its pipe input" {
+    NO_COLOR=1 run "$EX/gallery.sh" --preview bars-spectrum
+    [[ ${lines[0]} == "Bars colored by frequency" ]] || { echo "$output"; return 1; }
+    [[ $output == *$'- #define COLOR_MODE HEIGHT\n+ #define COLOR_MODE SPECTRUM'* ]] || { echo "$output"; return 1; }
+    [[ $output == *"  #request mod bars (the default)"* ]] || { echo "$output"; return 1; }
+    [[ $output == *"glava -m bars -D COLOR_MODE=SPECTRUM -D 'PALETTE=#ff3030, "* ]] || { echo "$output"; return 1; }
+    NO_COLOR=1 run "$EX/gallery.sh" --preview bars-heavy
+    [[ $output == *$'- #request setgravitystep 4.2\n+ #request setgravitystep 1.2'* ]] || { echo "$output"; return 1; }
+    NO_COLOR=1 run "$EX/gallery.sh" --preview two-pass-glow
+    [[ $output == *$'+ #request mod glow'* && $output == *$'  glow/1.frag\n  glow/2.frag'* ]] || { echo "$output"; return 1; }
+    NO_COLOR=1 run "$EX/gallery.sh" --preview bars-piped
+    [[ $output == *$'Written to its standard input:\n  fg = #ff4f8b\n  bg = #ffd0e0'* ]] || { echo "$output"; return 1; }
+}
+
+@test "gallery runs a preset in its own config directory, replaces the last window or adds one, closes them all" {
+    gallery_setup
+    GLAVA=$GLAVA_GALLERY_RUN "$EX/gallery.sh" --run replace bars-piped 3>&-
+    GLAVA=$GLAVA_GALLERY_RUN "$EX/gallery.sh" --run add two-pass-glow 3>&-
+    GLAVA=$GLAVA_GALLERY_RUN "$EX/gallery.sh" --run replace wave 3>&-
+    [ "$(ls -d "$GALLERY_STATE"/w* | wc -l)" -eq 2 ] || { ls "$GALLERY_STATE"; return 1; }
+    local first second
+    first=$(cat "$GALLERY_STATE/w0/pid") second=$(cat "$GALLERY_STATE/w1/pid")
+    kill -0 "$first" && kill -0 "$second"
+    run cat "$SANDBOX/glava.log"
+    [[ ${lines[0]} == "--config-dir $GALLERY_STATE/w0/config -r setgeometry 40 60 640 360 -r settitle \"GLava gallery: bars-piped\" -m bars --pipe=fg --pipe=bg" ]] \
+        || { echo "$output"; return 1; }
+    [[ ${lines[1]} == *"/w1/config "*"two-pass-glow"*"-m glow" && ${lines[2]} == *"/w1/config "*"wave"*"-m wave"* ]] \
+        || { echo "$output"; return 1; }
+    [ "$(cat "$SANDBOX"/stdin.* | sort | tr '\n' '|')" = "bg = #ffd0e0|fg = #ff4f8b|" ] || { cat "$SANDBOX"/stdin.*; return 1; }
+    [ -f "$GALLERY_STATE/w1/config/glow/2.frag" ] && [ ! -e "$GALLERY_STATE/w1/config/preset" ]
+    "$EX/gallery.sh" --close-all
+    [ -z "$(ls -d "$GALLERY_STATE"/w* 2>/dev/null)" ]
+    sleep 0.2
+    ! kill -0 "$first" 2>/dev/null && ! kill -0 "$second" 2>/dev/null
+}
+
+@test "gallery's generated signal feeds a window's FIFO; a preset that fails is reported and leaves nothing running" {
+    command -v python3 > /dev/null || skip "needs python3"
+    gallery_setup
+    run "$EX/gallery.sh" --toggle-audio
+    [[ $output == *"audio (generated signal)"* ]] || { echo "$output"; return 1; }
+    GLAVA=$GLAVA_GALLERY_RUN "$EX/gallery.sh" --run add bars 3>&-
+    local _
+    for _ in $(seq 50); do [ -s "$SANDBOX"/audio.* ] 2>/dev/null && break; sleep 0.1; done
+    [ "$(cat "$SANDBOX"/audio.*)" = 4096 ] || { ls "$SANDBOX"; return 1; }
+    grep -q -- "-a fifo -s $GALLERY_STATE/w0/audio.fifo" "$SANDBOX/glava.log"
+    # broken: glava never opens the FIFO, so the generator waits in open() until the gallery stops it
+    mkdir -p "$SANDBOX/presets"
+    printf '# title: Broken\n# shows: nothing\n-m broken\n' > "$SANDBOX/presets/broken.preset"
+    GLAVA_GALLERY_DIR=$SANDBOX/presets GLAVA=$GLAVA_GALLERY_RUN "$EX/gallery.sh" --run add broken 3>&-
+    [ ! -d "$GALLERY_STATE/w1" ] && grep -q "no module broken" "$GALLERY_STATE/failed.broken"
+    GLAVA_GALLERY_DIR=$SANDBOX/presets run "$EX/gallery.sh" --preview broken
+    [[ $output == *$'The last run failed:\nError: no module broken'* ]] || { echo "$output"; return 1; }
+    "$EX/gallery.sh" --close-all
+    sleep 0.3
+    ! pgrep -f "$GALLERY_STATE/w" > /dev/null || { pgrep -fa "$GALLERY_STATE/w"; return 1; }
+    run "$EX/gallery.sh" --toggle-audio
+    [[ $output == *"audio (default)"* ]]
+}

@@ -1,0 +1,4 @@
+# title: A color written in GLSL
+# shows: COLOR as any GLSL expression: stripes from sin() of d, the distance from the base, instead of a palette
+-m bars
+-D COLOR=vec4(0.55 + 0.45 * sin(d / 6.0), 0.35, 0.85, 1.0)

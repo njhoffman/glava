@@ -83,6 +83,10 @@ dist:
 run *ARGS: build
     cd glava && ../{{ dev }}/glava "$@"
 
+# browse the example presets (presets/) with fzf, each run in its own window by the checkout's glava
+gallery: build
+    cd glava && GLAVA=../{{ dev }}/glava ../examples/gallery.sh
+
 # GLava's built-in pixel test (debug builds; tests/render.bats runs it too)
 render-test: build
     cd glava && ../{{ dev }}/glava --run-tests
