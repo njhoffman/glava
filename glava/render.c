@@ -185,7 +185,9 @@ struct gl_data {
     double time_start; /* monotonic seconds at the first frame, 0 before it */
     bool wants_bands;  /* a stage binds bass, mid, high or beat */
     bool background_piped; /* clear_color came from --pipe=background (kept across reloads) */
+    struct rd_overrides* applied; /* the overrides the running renderer has: its own, and live requests since */
     const char** paths;    /* the shader search path rd_new was given (the caller's, it outlives the renderer) */
+    bool reload_failed;    /* a soft reload from this renderer failed to compile: it keeps running (rd_reload_failed) */
     double bands_last; /* monotonic seconds at the last band update, 0 before it */
     struct bands bands;
     int fcounter, ucounter, kcounter;
@@ -233,7 +235,7 @@ struct gl_data {
         p_utex;
     GLuint* av_utex;
     bool test_mode;
-    int  check_failures; /* --check: shaders that failed to compile (-1: not checking, abort instead) */
+    int  check_failures; /* --check or a soft reload: shaders that failed to compile (-1: abort instead) */
     struct gl_sfbo off_sfbo;
     #ifdef GLAVA_DEBUG
     struct {
@@ -252,6 +254,12 @@ static void shader_failed(struct gl_data* gl) {
 }
 
 int rd_check_failures(struct glava_renderer* r) { return r->gl->check_failures; }
+
+bool rd_reload_failed(struct glava_renderer* r) {
+    bool failed = r->gl->reload_failed;
+    r->gl->reload_failed = false;
+    return failed;
+}
 
 bool rd_get_test_mode(struct glava_renderer* r) {
     struct gl_data* gl = r->gl;
@@ -1112,7 +1120,7 @@ struct glava_renderer* rd_new(const char**    paths,        const char* entry,
         .idle_cleared      = false,
         .bg_setup          = false,
         .test_mode         = test_mode,
-        .check_failures    = check ? 0 : -1,
+        .check_failures    = check || reuse ? 0 : -1, /* a soft reload falls back to the running renderer */
         .off_sfbo          = {
             .name       = "test",
             .shader     = 0,
@@ -2128,6 +2136,26 @@ struct glava_renderer* rd_new(const char**    paths,        const char* entry,
     
     apply_clear_color(gl);
     
+    if (reuse && !check) {
+        struct gl_data* rg = reuse->gl;
+        if (gl->check_failures > 0) {
+            /* A shader failed (the compiler's errors are printed): the window goes back to the running renderer,
+               where it was, and glava.c keeps that renderer */
+            fprintf(stderr, "Reload failed: %d shader%s did not compile; the running shaders stay\n",
+                    gl->check_failures, gl->check_failures == 1 ? "" : "s");
+            rg->w          = gl->w;
+            rg->given_away = false;
+            gl->w          = NULL;
+            gl->given_away = true; /* rd_destroy deletes its GL objects only */
+            if (memcmp(gl->geometry, rg->geometry, sizeof(gl->geometry)))
+                rg->wcb->set_geometry(rg->w, rg->geometry[0], rg->geometry[1], rg->geometry[2], rg->geometry[3]);
+            rd_destroy(r);
+            apply_clear_color(rg);
+            rg->reload_failed = true;
+            return NULL;
+        }
+        gl->check_failures = -1;
+    }
     if (!check && !reuse) /* a reused window is up */
         gl->wcb->set_visible(gl->w, true);
     return r;
@@ -2365,8 +2393,7 @@ static const struct live_request live_requests[] = {
 };
 
 /* Keep `text` ("setgeometry 0 0 200 150") for the next reload, replacing an earlier one of the same request */
-static void keep_override(struct gl_data* gl, const char* text, size_t name_len) {
-    struct rd_overrides* o = gl->overrides;
+static void keep_override(struct rd_overrides* o, const char* text, size_t name_len) {
     if (!o) return;
     /* addxwinstate adds one state each time: every one is kept (the same one twice, once) */
     bool repeatable = name_len == strlen("addxwinstate") && !strncmp(text, "addxwinstate", name_len);
@@ -2560,8 +2587,13 @@ static void pipe_request(struct glava_renderer* r, char* text) {
             goto done;
         }
     }
-    if (!lr->name || lr->apply(r, parsed, args))
-        keep_override(r->gl, line, name_len);
+    if (!lr->name)
+        keep_override(r->gl->overrides, line, name_len);
+    else if (lr->apply(r, parsed, args)) {
+        /* applied now: a reload that fails keeps it (glava.c rolls the overrides back to `applied`) */
+        keep_override(r->gl->overrides, line, name_len);
+        keep_override(r->gl->applied, line, name_len);
+    }
 done:
     free(line);
 }
@@ -2627,7 +2659,10 @@ static bool pipe_command(struct glava_renderer* r, char* line) {
     return false;
 }
 
-void rd_set_overrides(struct glava_renderer* r, struct rd_overrides* o) { r->gl->overrides = o; }
+void rd_set_overrides(struct glava_renderer* r, struct rd_overrides* o, struct rd_overrides* applied) {
+    r->gl->overrides = o;
+    r->gl->applied   = applied;
+}
 
 static void pipe_poll(struct glava_renderer* r) {
     struct gl_data* gl = r->gl;

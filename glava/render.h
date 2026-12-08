@@ -92,8 +92,13 @@ struct rd_overrides {
     char** define_values;
     size_t defines_sz;
 };
-/* Where the renderer records the commands it applies; NULL (the default) applies them without keeping them */
-void rd_set_overrides(struct glava_renderer*, struct rd_overrides*);
+/* Where the renderer records the commands it applies; NULL (the default) applies them without keeping them.
+   `applied` also gets the requests applied live, so it holds what the running renderer has: glava.c rolls the
+   overrides back to it when a soft reload fails. */
+void rd_set_overrides(struct glava_renderer*, struct rd_overrides*, struct rd_overrides* applied);
+/* Whether a soft reload from this renderer (rd_new with it as reuse) failed to compile, and it still has its
+   window; reading it clears it */
+bool rd_reload_failed(struct glava_renderer*);
 
 struct rd_pipe_state* rd_save_pipe (struct glava_renderer*);
 void             rd_restore_pipe   (struct glava_renderer*, struct rd_pipe_state*);

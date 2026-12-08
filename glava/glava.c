@@ -226,6 +226,35 @@ static struct glsl_define* merge_defines(const struct glsl_define* defines, size
     return run;
 }
 
+static void free_overrides(struct rd_overrides* o) {
+    for (size_t t = 0; t < o->requests_sz; ++t)
+        free(o->requests[t]);
+    free(o->requests);
+    for (size_t t = 0; t < o->defines_sz; ++t) {
+        free(o->define_names[t]);
+        free(o->define_values[t]);
+    }
+    free(o->define_names);
+    free(o->define_values);
+    *o = (struct rd_overrides) { 0 };
+}
+
+/* `dst` becomes a copy of `src` (its own strings) */
+static void copy_overrides(struct rd_overrides* dst, const struct rd_overrides* src) {
+    free_overrides(dst);
+    dst->requests      = malloc(sizeof(char*) * (src->requests_sz + 1));
+    dst->define_names  = malloc(sizeof(char*) * (src->defines_sz + 1));
+    dst->define_values = malloc(sizeof(char*) * (src->defines_sz + 1));
+    for (size_t t = 0; t < src->requests_sz; ++t)
+        dst->requests[t] = strdup(src->requests[t]);
+    for (size_t t = 0; t < src->defines_sz; ++t) {
+        dst->define_names[t]  = strdup(src->define_names[t]);
+        dst->define_values[t] = strdup(src->define_values[t]);
+    }
+    dst->requests_sz = src->requests_sz;
+    dst->defines_sz  = src->defines_sz;
+}
+
 /* Whether `b` captures audio as `a` does, so a soft reload can keep the audio thread */
 static bool same_audio(const glava_renderer* a, const glava_renderer* b) {
     const char* sa = a->audio_source_request ? a->audio_source_request : "";
@@ -816,6 +845,10 @@ void glava_entry(int argc, char** argv, glava_handle* ret) {
     /* --pipe commands (`#request`, `#define`): given to each renderer after the -r requests and -D values, so a
        reload keeps them. Each renderer gets its own merged arrays, freed once it is destroyed. */
     struct rd_overrides overrides = { 0 };
+    /* the overrides the running renderer has (its own and the live requests since): a soft reload that fails to
+       compile rolls `overrides` back to it, so no later reload meets the same error */
+    struct rd_overrides applied = { 0 };
+    bool reload_kept = false; /* a soft reload failed and the running renderer goes on: no second ready event */
     char** run_requests = NULL;
     struct glsl_define* run_defines = NULL;
     bool audio_running = false;
@@ -826,7 +859,8 @@ instantiate: {}
     rd = rd_new(system_shader_paths, entry, (const char**) run_requests,
                 backend, binds, stdin_type, desktop, verbose, test, check, run_defines, NULL);
     rd_restore_pipe(rd, pipe_state);
-    rd_set_overrides(rd, &overrides);
+    rd_set_overrides(rd, &overrides, &applied);
+    copy_overrides(&applied, &overrides);
     pipe_state = NULL;
 
     if (check) {
@@ -845,6 +879,8 @@ instantiate: {}
         free(owned);
         free(requests);
         free(run_requests);
+        free_overrides(&overrides);
+        free_overrides(&applied);
         free(binds);
         free(defines);
         free(run_defines);
@@ -925,7 +961,8 @@ renderer_ready: {}
     #endif
     /* --print-window and --status-fd's ready event: the window id once the window is mapped (GLava's own
        stacking is done by then) */
-    bool window_printed = !(print_window || status_enabled()) || rd_get_wcb(rd)->offscreen();
+    bool window_printed = !(print_window || status_enabled()) || rd_get_wcb(rd)->offscreen() || reload_kept;
+    reload_kept = false;
     while (__atomic_load_n(&rd->alive, __ATOMIC_SEQ_CST)) {
 
         if (!window_printed) {
@@ -1050,7 +1087,8 @@ renderer_ready: {}
                 audio_running = false;
             }
             rd_restore_pipe(next, rd_save_pipe(rd));
-            rd_set_overrides(next, &overrides);
+            rd_set_overrides(next, &overrides, &applied);
+            copy_overrides(&applied, &overrides);
             rd_destroy(rd); /* its GL objects; the window and context are next's */
             free(run_requests);
             free(run_defines);
@@ -1062,6 +1100,14 @@ renderer_ready: {}
         }
         free(next_requests);
         free(next_defines);
+        if (rd_reload_failed(rd)) {
+            /* the commands since the last reload are dropped, the live requests applied since kept */
+            copy_overrides(&overrides, &applied);
+            status_event("reload_failed", "");
+            __atomic_store_n(&rd->alive, true, __ATOMIC_SEQ_CST);
+            reload_kept = true;
+            goto renderer_ready;
+        }
     }
 
     stop_audio(&audio, thread, b0, b1, lb, rb);
@@ -1086,15 +1132,8 @@ renderer_ready: {}
         free(owned[t]);
     free(owned);
     free(requests);
-    for (t = 0; t < overrides.requests_sz; ++t)
-        free(overrides.requests[t]);
-    free(overrides.requests);
-    for (t = 0; t < overrides.defines_sz; ++t) {
-        free(overrides.define_names[t]);
-        free(overrides.define_values[t]);
-    }
-    free(overrides.define_names);
-    free(overrides.define_values);
+    free_overrides(&overrides);
+    free_overrides(&applied);
     free(binds);
     free(defines);
     free_search_path(system_shader_paths);

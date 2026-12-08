@@ -79,6 +79,28 @@ SH
     [ "$output" = 2 ] || { echo "$output reloads"; return 1; }
 }
 
+@test "a soft reload that fails to compile, then one that works, leaks nothing" {
+    command -v xvfb-run >/dev/null 2>&1 || skip "needs xvfb-run"
+    mkfifo "$SANDBOX/audio.fifo" "$SANDBOX/stdin.fifo"
+    cat > "$SANDBOX/reload.sh" <<'SH'
+GLAVA_WM_WAIT=0 "$1" -a fifo -s "$2/audio.fifo" -r 'setgeometry 0 0 200 150' -r 'setidle 0' --pipe=fg \
+    < "$2/stdin.fifo" &
+pid=$!
+exec 5> "$2/stdin.fifo"
+sleep 6
+printf '#request setgeometry 0 0 300 200\n#define BAR_WIDTH abc\n#reload\n' >&5; sleep 5
+printf '#define BAR_WIDTH 3\n#reload\n' >&5; sleep 5
+kill -TERM $pid
+exec 5>&-
+wait $pid
+echo "status $?"
+SH
+    run xvfb-run -a -s "-screen 0 640x480x24" timeout 120 bash "$SANDBOX/reload.sh" "$GLAVA_ASAN" "$SANDBOX"
+    [[ $output != *AddressSanitizer* ]] || { echo "$output"; return 1; }
+    [[ $output == *"status 0"* ]] || { echo "$output"; return 1; }
+    [[ $output == *"Reload failed: 1 shader did not compile"* ]] || { echo "$output"; return 1; }
+}
+
 @test "#expand at the most averaging frames (16) stays inside its buffer" {
     command -v xvfb-run >/dev/null 2>&1 || skip "needs xvfb-run"
     mkfifo "$SANDBOX/audio.fifo"

@@ -367,6 +367,11 @@ a
 .B SIGUSR1
 reload began.
 .TP
+.B reload_failed
+a reload that kept the window failed to compile (the
+.B error
+events before it say why) and was undone: the running shaders stay.
+.TP
 .B exit
 GLava is exiting, with its exit
 .BR status .
@@ -692,9 +697,12 @@ and the module, and keeps the window and its OpenGL context unless the settings 
 piped values, the
 .B \-\-pipe=background
 color included.
-A
+If a shader then fails to compile (a
 .B #define
-value that does not compile ends glava at the reload, as it would at a start.
+value that is not GLSL, say), the reload is undone: the window keeps the running shaders where it was, and the
+.BR #request " and " #define
+commands sent since the last reload are dropped, while those that applied at once stay.
+A reload that makes a new window cannot be undone: one that fails ends glava as a start would.
 .PP
 A bad command is reported on standard error and ignored; glava keeps running.
 Lines that start with

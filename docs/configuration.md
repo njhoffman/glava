@@ -154,8 +154,11 @@ name), and `#reload` reloads like `SIGUSR1`. A reload re-reads `rc.glsl` and the
 context, so it takes a few frames, unless a setting that makes the window changed (`setopacity`, `setxwintype`,
 `addxwinstate`, `settitle`, `setversion`, `setswap`, `setclickthrough`, the window hints): then GLava makes a new
 window. The audio input keeps running unless its own settings changed, and so do piped values, the
-`--pipe=background` color included. A `#define` value that does not compile ends GLava at the reload, as it would at a
-start.
+`--pipe=background` color included. If a shader then fails to compile (a `#define` value that is not GLSL, say), the
+reload is undone: the window keeps the running shaders where it was, and the `#request` and `#define` commands sent
+since the last reload are dropped, so the next reload does not meet them; the requests that applied at once stay. With
+`--status-fd` it sends a `reload_failed` event after the compiler's errors. A hard reload (a new window) cannot be
+undone, and one that fails ends GLava as a start would.
 
 ```bash
 $ { sleep 5; echo '#define INVERT 1'; echo '#define BAR_OUTLINE_WIDTH 2'; echo '#reload'; cat; } | glava -m bars --pipe=fg

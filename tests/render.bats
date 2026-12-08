@@ -1350,7 +1350,7 @@ command_run() {
     command -v xwininfo >/dev/null || skip "needs xwininfo"
     printf -v lines '%q ' "$@"
     cat > "$SANDBOX/commands.sh" <<SH
-GLAVA_WM_WAIT=0 "$GLAVA" -v -a fifo -s "$SANDBOX/audio.fifo" -r 'setgeometry 10 20 200 150' -r 'setidle 0' \
+GLAVA_WM_WAIT=0 "$GLAVA" -v -a fifo -s "$SANDBOX/audio.fifo" ${COMMAND_GEOMETRY--r 'setgeometry 10 20 200 150'} -r 'setidle 0' \
     --pipe=fg --status-fd=7 < "$SANDBOX/stdin.fifo" 7> "$SANDBOX/status.jsonl" > "$SANDBOX/glava.log" 2>&1 &
 pid=\$!
 exec 5> "$SANDBOX/stdin.fifo"
@@ -1369,6 +1369,40 @@ exec 5>&-
 kill -TERM \$pid; wait \$pid
 SH
     xvfb_run 640x480x24 bash "$SANDBOX/commands.sh" > /dev/null 2>&1
+}
+
+@test "--pipe: a #define that does not compile leaves the running shaders, and is dropped; live requests stay" {
+    [ "$DISPLAY_MODE" = xvfb ] || skip "needs its own Xvfb display, without a window manager"
+    command_run '#request setgeometry 40 50 300 220' '#define BAR_WIDTH abc' '#reload' USR1
+    [ -f "$SANDBOX/alive" ] || { cat "$SANDBOX/glava.log"; return 1; }
+    # one failure: the SIGUSR1 reload after it no longer has the bad define
+    [ "$(grep -c 'Reload failed: ' "$SANDBOX/glava.log")" = 1 ] || { cat "$SANDBOX/glava.log"; return 1; }
+    run python3 -I - "$SANDBOX/status.jsonl" <<'PY'
+import json, sys
+events = list(map(json.loads, open(sys.argv[1])))
+names = [e["event"] for e in events]
+assert names.count("reload_failed") == 1, names
+assert any(e["event"] == "error" and e["kind"] == "shader" for e in events), names
+# no ready for the failed reload; the SIGUSR1 one keeps the live setgeometry
+ready = [(e["x"], e["y"], e["width"], e["height"]) for e in events if e["event"] == "ready"]
+assert ready == [(10, 20, 200, 150), (40, 50, 300, 220)], ready
+PY
+    [ "$status" -eq 0 ] || { echo "$output"; cat "$SANDBOX/glava.log"; return 1; }
+    grep -q "Width: 300" "$SANDBOX/xwininfo" || { cat "$SANDBOX/xwininfo"; return 1; }
+}
+
+@test "--pipe: a failed reload puts back the window it moved" {
+    [ "$DISPLAY_MODE" = xvfb ] || skip "needs its own Xvfb display, without a window manager"
+    "$GLAVA" --copy-config >/dev/null
+    sed -i 's/^#request setgeometry .*/#request setgeometry 10 20 200 150/' "$USERDIR/rc.glsl"
+    # the new geometry comes from rc.glsl, so the failed reload's rd_new moves the window before compiling
+    COMMAND_GEOMETRY= command_run \
+        "SH:sed -i 's/^#request setgeometry .*/#request setgeometry 40 50 300 220/' '$USERDIR/rc.glsl'" \
+        '#define BAR_WIDTH abc' '#reload'
+    [ -f "$SANDBOX/alive" ] || { cat "$SANDBOX/glava.log"; return 1; }
+    grep -q 'Reload failed: ' "$SANDBOX/glava.log" || { cat "$SANDBOX/glava.log"; return 1; }
+    grep -q "Width: 200" "$SANDBOX/xwininfo" && grep -q "Height: 150" "$SANDBOX/xwininfo" \
+        || { cat "$SANDBOX/xwininfo"; return 1; }
 }
 
 @test "--pipe #request setgeometry moves and resizes the window live, and a reload keeps it" {
