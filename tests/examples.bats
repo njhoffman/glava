@@ -69,6 +69,16 @@ fake() { printf '#!/usr/bin/env bash\n%s\n' "$2" > "$SANDBOX/fake/$1" && chmod +
 
 # gallery tests: a fake glava that records its arguments and standard input, reads 4096 bytes from its -s FIFO when
 # it has one, and stays up (or exits 1 at once for -m broken)
+# Whether PID still runs: a zombie does not. A gallery window outlives the script that started it, so a closed one
+# waits for PID 1 to reap it, and in a container whose PID 1 never does (GitHub's `tail -f /dev/null`) it stays a zombie.
+running() {
+    [ -r "/proc/$1/stat" ] || return 1
+    local stat
+    stat=$(<"/proc/$1/stat")
+    stat=${stat##*) }
+    [ "${stat%% *}" != Z ]
+}
+
 gallery_setup() {
     export GALLERY_STATE=$SANDBOX/gallery GALLERY_START_WAIT=0.3 NO_COLOR=1
     mkdir -p "$GALLERY_STATE"
@@ -124,7 +134,7 @@ exec sleep 30'
     [ "$(ls -d "$GALLERY_STATE"/w* | wc -l)" -eq 2 ] || { ls "$GALLERY_STATE"; return 1; }
     local first second
     first=$(cat "$GALLERY_STATE/w0/pid") second=$(cat "$GALLERY_STATE/w1/pid")
-    kill -0 "$first" && kill -0 "$second"
+    running "$first" && running "$second"
     run cat "$SANDBOX/glava.log"
     [[ ${lines[0]} == "--config-dir $GALLERY_STATE/w0/config -r setgeometry 40 60 640 360 -r settitle \"GLava gallery: bars-piped\" -m bars --pipe=fg --pipe=bg" ]] \
         || { echo "$output"; return 1; }
@@ -134,8 +144,9 @@ exec sleep 30'
     [ -f "$GALLERY_STATE/w1/config/glow/2.frag" ] && [ ! -e "$GALLERY_STATE/w1/config/preset" ]
     "$EX/gallery.sh" --close-all
     [ -z "$(ls -d "$GALLERY_STATE"/w* 2>/dev/null)" ]
-    sleep 0.2
-    ! kill -0 "$first" 2>/dev/null && ! kill -0 "$second" 2>/dev/null
+    local _
+    for _ in $(seq 20); do running "$first" || running "$second" || break; sleep 0.1; done
+    ! running "$first" && ! running "$second"
 }
 
 @test "gallery's generated signal feeds a window's FIFO; a preset that fails is reported and leaves nothing running" {
