@@ -6,6 +6,8 @@ Upstream releases up to `v1.6.3` (plus 90 later upstream commits, through `6fc0e
 
 ## [Unreleased]
 
+## [1.29.0] - 2026-12-08
+
 ### Changed
 - A reload that keeps the window (`#reload` or `SIGUSR1`) and then fails to compile is undone instead of ending GLava: the window keeps the running shaders where it was, and the `#request` and `#define` commands sent since the last reload are dropped, so a bad `#define` value is no longer fatal. Requests that applied at once stay. `--status-fd` reports it as a `reload_failed` event after the compiler's errors.
 
