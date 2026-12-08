@@ -25,6 +25,7 @@
 #include "glsl_ext.h"
 #include "status.h"
 #include "glsl_version.h"
+#include "cli_info.h"
 
 typeof(bind_types) bind_types = {
     [STDIN_TYPE_NONE]  = { .n = "NONE",  .i = STDIN_TYPE_NONE  },
@@ -199,6 +200,7 @@ struct gl_data {
     struct glsl_define* defines; /* --define overrides, NULL-terminated, or NULL */
     char** pinned;               /* names of the set* requests given with -r, NULL-terminated, or NULL */
     struct rd_overrides* overrides; /* where --pipe commands are kept across reloads (glava.c's), or NULL */
+    struct request_spec { const char* name; const char* fmt; }* request_specs; /* rd_new's requests, for --pipe */
     char* wincfg;      /* the window-defining settings it was made with (rd_new's reuse compares them) */
     size_t wincfg_len;
     bool wincfg_done;  /* the window exists: requests no longer shape it */
@@ -1565,6 +1567,15 @@ struct glava_renderer* rd_new(const char**    paths,        const char* entry,
     };
     
     #undef WINDOW_WINT
+
+    /* each request's name and format, for --pipe's `#request` (the handlers end with rd_new; these are literals) */
+    {
+        size_t n = 0;
+        while (handlers[n].name) ++n;
+        gl->request_specs = malloc(sizeof(*gl->request_specs) * (n + 1));
+        for (size_t t = 0; t <= n; ++t)
+            gl->request_specs[t] = (struct request_spec) { .name = handlers[t].name, .fmt = handlers[t].fmt };
+    }
     
     /* Find entry point in data directory list. The first entry point found will indicate
        the path to use for future shader files and modules. Generally, user configuration
@@ -1750,6 +1761,7 @@ struct glava_renderer* rd_new(const char**    paths,        const char* entry,
                 free(gl->pinned);
             }
             free(gl->wincfg);
+            free(gl->request_specs);
             free(gl->pipe_values);
             free(gl);
             if (r->audio_source_request) free(r->audio_source_request);
@@ -2381,14 +2393,18 @@ static void pipe_request(struct glava_renderer* r, char* text) {
     }
     const struct live_request* lr = live_requests;
     while (lr->name && strcmp(lr->name, name)) ++lr;
-    if (!lr->name) {
+    /* any other request is kept for the next reload, once its arguments check out */
+    const char* fmt = lr->name ? lr->fmt : NULL;
+    for (const struct request_spec* sp = r->gl->request_specs; !fmt && sp && sp->name; ++sp)
+        if (!strcmp(sp->name, name)) fmt = sp->fmt;
+    if (!fmt) {
         if (!name_len)
             fprintf(stderr, "--pipe: #request needs a request name\n");
         else
-            fprintf(stderr, "--pipe: #request %s cannot change while glava runs (a reload applies it)\n", name);
+            fprintf(stderr, "--pipe: #request %s: no such request (glava --list=requests lists them)\n", name);
         goto done;
     }
-    size_t want = strlen(lr->fmt);
+    size_t want = strlen(fmt);
     if (argc != want) {
         fprintf(stderr, "--pipe: #request %s takes %zu argument%s, got %zu\n", name, want, want == 1 ? "" : "s",
                 argc);
@@ -2396,15 +2412,32 @@ static void pipe_request(struct glava_renderer* r, char* text) {
     }
     union pipe_parsed parsed[8];
     for (size_t t = 0; t < want; ++t) {
-        int type = lr->fmt[t] == 'i' ? STDIN_TYPE_INT : lr->fmt[t] == 'f' ? STDIN_TYPE_FLOAT
-                 : lr->fmt[t] == 'b' ? STDIN_TYPE_BOOL : STDIN_TYPE_NONE;
+        int type = fmt[t] == 'i' ? STDIN_TYPE_INT : fmt[t] == 'f' ? STDIN_TYPE_FLOAT
+                 : fmt[t] == 'b' ? STDIN_TYPE_BOOL : STDIN_TYPE_NONE;
         if (type != STDIN_TYPE_NONE && !pipe_parse(type, args[t], &parsed[t])) {
             fprintf(stderr, "--pipe: #request %s: argument %zu is not %s: \"%s\"\n", name, t + 1,
                     pipe_type_names[type], args[t]);
             goto done;
         }
     }
-    if (lr->apply(r, parsed, args))
+    /* setopacity's modes are its only values (its handler ends glava on another); other requests' choices are
+       suggestions for completion, so they are not checked here */
+    const char* choices = !strcmp(name, "setopacity") ? cli_request_choices(name) : NULL;
+    if (choices) {
+        bool found = false;
+        size_t alen = strlen(args[0]);
+        for (const char* c = choices; *c && !found; ) {
+            size_t clen = strcspn(c, " ");
+            found = clen == alen && !strncmp(c, args[0], alen);
+            c += clen;
+            while (*c == ' ') ++c;
+        }
+        if (!found) {
+            fprintf(stderr, "--pipe: #request %s: \"%s\" is not one of: %s\n", name, args[0], choices);
+            goto done;
+        }
+    }
+    if (!lr->name || lr->apply(r, parsed, args))
         keep_override(r->gl, line, name_len);
 done:
     free(line);
@@ -3271,6 +3304,7 @@ void rd_destroy(struct glava_renderer* r) {
     else
         r->gl->wcb->destroy(r->gl->w);
     free(r->gl->wincfg);
+    free(r->gl->request_specs);
     free(r->gl->pipe_values);
     if (r->gl->interpolate_buf[0]) free(r->gl->interpolate_buf[0]);
     size_t t, b;

@@ -42,4 +42,8 @@ extern const char* const cli_list_kinds[];
    false for an unknown shell. */
 bool cli_completion(FILE* stream, const char* shell);
 
+/* The words a request's argument is one of ("native xroot none"), or NULL when any value goes or the request is
+   unknown */
+const char* cli_request_choices(const char* name);
+
 #endif

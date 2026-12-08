@@ -1395,14 +1395,15 @@ PY
     ! grep -q "Bad\|not bound" "$SANDBOX/glava.log" || { cat "$SANDBOX/glava.log"; return 1; }
 }
 
-@test "--pipe #request: a request that cannot change live, or bad arguments, only warn" {
+@test "--pipe #request: an unknown request, or bad arguments, only warn" {
     [ "$DISPLAY_MODE" = xvfb ] || skip "needs its own Xvfb display, without a window manager"
-    command_run '#request setopacity none' '#request setgeometry 1 2 3' '#request setgeometry a 0 10 10' \
+    command_run '#request setopacity bogus' '#request nosuchrequest 1' '#request setgeometry 1 2 3' '#request setgeometry a 0 10 10' \
         '#request setgeometry 0 0 0 10' '#request setchannel sideways' '#request setbg "ff0000' '#request' \
         '#request setidle 0 extra' '#requestsetidle 1' '#request setgeometry 5 6 120 90'
     [ -f "$SANDBOX/alive" ] || { cat "$SANDBOX/glava.log"; return 1; }
     local want
-    for want in "#request setopacity cannot change while glava runs (a reload applies it)" \
+    for want in "#request setopacity: \"bogus\" is not one of: native xroot none" \
+                "#request nosuchrequest: no such request (glava --list=requests lists them)" \
                 "#request setgeometry takes 4 arguments, got 3" \
                 "#request setgeometry: argument 1 is not int: \"a\"" \
                 "#request setgeometry needs a width and height above 0" \
@@ -1579,4 +1580,18 @@ SH
     [ -f "$SANDBOX/shot.png" ] || { cat "$SANDBOX/glava.log"; return 1; }
     run lit_columns 400
     [ "$output" != none ] || { cat "$SANDBOX/glava.log"; return 1; }
+}
+
+@test "--pipe #request: another request applies at the next #reload: mod switches the module in the same window" {
+    [ "$DISPLAY_MODE" = xvfb ] || skip "needs its own Xvfb display, without a window manager"
+    "$GLAVA" --copy-config >/dev/null
+    command_run '#request mod radial' '#request setsamplerate 0x' '#reload' USR1 '#request setopacity none' '#reload'
+    [ -f "$SANDBOX/alive" ] || { cat "$SANDBOX/glava.log"; return 1; }
+    # nothing changes until the reload; then radial, kept by the USR1 reload after it too
+    [ "$(grep -c "Loading module: 'radial'" "$SANDBOX/glava.log")" = 3 ] || { cat "$SANDBOX/glava.log"; return 1; }
+    grep -qF -- '--pipe: #request setsamplerate: argument 1 is not int: "0x"' "$SANDBOX/glava.log" \
+        || { cat "$SANDBOX/glava.log"; return 1; }
+    # mod and the USR1: the same window; setopacity makes the window, so a new one
+    [ "$(grep -c "Keeping the window" "$SANDBOX/glava.log")" = 2 ] || { cat "$SANDBOX/glava.log"; return 1; }
+    [ "$(grep -c "The window settings changed" "$SANDBOX/glava.log")" = 1 ] || { cat "$SANDBOX/glava.log"; return 1; }
 }

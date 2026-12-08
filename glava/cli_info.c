@@ -585,3 +585,10 @@ void cli_print_help(FILE* f, bool color, const char* audio_default,
             user_home ? "~" : "", user_home ? user + hl : user,
             sys_home ? "~" : "", sys_home ? system + hl : system);
 }
+
+const char* cli_request_choices(const char* name) {
+    for (size_t t = 0; t < ARRAY_LEN(cli_requests); ++t)
+        if (!strcmp(cli_requests[t].name, name))
+            return cli_requests[t].choices;
+    return NULL;
+}

@@ -652,7 +652,12 @@ applies a request to the running glava, as in
 .BR setprintframes ", " setfullscreencheck ", " setforcegeometry " and " setforceraised .
 A reload keeps it, as if it had been given with
 .BR \-r .
-The other requests set up the window, the audio or the shaders, and only a reload applies them.
+The other requests set up the window, the audio or the shaders: one sent this way is checked and kept, and the next
+reload applies it, so
+.B "#request mod radial"
+then
+.B #reload
+switches the module in the same window.
 .PP
 A line
 .BI "#define " "NAME VALUE"

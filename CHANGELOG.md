@@ -6,6 +6,9 @@ Upstream releases up to `v1.6.3` (plus 90 later upstream commits, through `6fc0e
 
 ## [Unreleased]
 
+### Changed
+- `#request` on the `--pipe` input takes every request: one that cannot change live (`mod`, `setopacity`, `setsamplerate`, ...) is checked and kept for the next reload, as `-r` is, so `#request mod radial` then `#reload` switches the module in the same window. An unknown request is reported as one.
+
 ## [1.25.0] - 2026-12-08
 
 ### Added

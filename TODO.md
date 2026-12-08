@@ -740,13 +740,15 @@ wallpaper and the windows, colors changed live from a menu). Checked against thi
 - [ ] **Loudness that adapts.** (p3) [feature] (added 2026-12-04) a quiet track barely moves, a loud one clips
     `amplify` is a fixed gain per module. An automatic gain (a slow-moving peak follower with attack and release
     defines, off by default) would keep the bars in range across tracks and sources (the relay, a quiet stream).
-- [ ] **Keep other pipe requests for the next reload.** (p2) [feature] (added 2026-12-08) `#request mod radial` is refused on the pipe
+- [x] **Keep other pipe requests for the next reload.** (p2) [feature] (added 2026-12-08) (done 2026-12-08 12:09) `#request mod radial` is refused on the pipe
     `--pipe` takes only the live requests (setgeometry, setbg, ...); any other `#request` is refused with "a reload
     applies it", but nothing sent over the pipe can make a reload apply it. Keep a valid non-live request in
     `rd_overrides` (as `-r` is kept), so `#request mod radial` then `#reload` switches the module in the same window
     (and a window-defining one, such as setopacity, takes the full reload). backdrop's soft-reload item waits on
     this to switch modules without a restart (its TODO, 2026-12-08). Validate the name against the request table
     when it arrives, so a typo still warns at once.
+    1.26.0: rd_new records each request's name and format (literals); a non-live `#request` is checked (argument
+    count and types, setopacity's modes) and kept in rd_overrides; render.bats switches mod over the pipe.
 - [ ] **Bass and beat as uniforms.** (p3) [feature] (added 2026-12-04) shaders cannot react to the beat
     Expose smoothed band energies (`uniform float BASS, MID, HIGH`) and a beat onset (`uniform float BEAT`, decaying
     from 1) computed once from the FFT, so modules can pulse their size, glow or color with the music. Cheap ideas

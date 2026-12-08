@@ -135,8 +135,9 @@ $ while true; do echo fg = \#$(mpc | head -n 1 | md5sum | cut -c 1-6); sleep 0.3
 The same pipe takes commands: `#request NAME ARGS` applies a request to the running GLava, as in `rc.glsl`.
 `setgeometry` moves and resizes the window; `setbg`, `setidle`, `setidlehide`, `setchannel`, `setprintframes`,
 `setfullscreencheck`, `setforcegeometry` and `setforceraised` change at once too. A reload keeps them, as if given with
-`-r`. The other requests set up the window, audio or shaders, and only a reload applies them. A bad command is reported
-on standard error and ignored.
+`-r`. The other requests set up the window, audio or shaders: one sent this way is checked and kept, and the next
+reload applies it (`#request mod radial`, then `#reload`, switches the module in the same window). A bad command is
+reported on standard error and ignored.
 
 ```bash
 $ { echo '#request setgeometry 0 0 1920 300'; sleep 5; echo '#request setbg 202020ff'; cat; } | glava --pipe=fg
