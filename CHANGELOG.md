@@ -6,6 +6,8 @@ Upstream releases up to `v1.6.3` (plus 90 later upstream commits, through `6fc0e
 
 ## [Unreleased]
 
+## [1.37.0] - 2026-12-08
+
 ### Added
 - `--pipe`: a binding no shader stage reads warns on standard error and sends a `pipe` status event (`state` `unused`):
   a typo, or a `-D` that replaced the setting holding the binding (`-D PALETTE=...` drops `@fg`).
