@@ -6,6 +6,8 @@ Upstream releases up to `v1.6.3` (plus 90 later upstream commits, through `6fc0e
 
 ## [Unreleased]
 
+## [1.34.0] - 2026-12-08
+
 ### Added
 - A `vu` module: two VU meters, the left channel and the right. `STYLE NEEDLE` draws analog dials with a red zone above 0 VU and a peak lamp; `STYLE LEDS` draws segmented ladders colored along `PALETTE` (green to red), with a held peak segment. `VU_REFERENCE` sets the level that reads 0 VU (-18 dBFS by default) (upstream #208).
 - Shader uniforms `vu_l`, `vu_r` (each channel's level in dBFS with a VU meter's 300 ms ballistics) and `peak_l`, `peak_r` (its peak, held 1.5 s, then falling 20 dB a second), for modules of your own.
