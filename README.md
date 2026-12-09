@@ -19,11 +19,11 @@ To uninstall, run `sudo ninja -C build uninstall` from the same build directory:
 
 You can pass `-Dbuildtype=debug` to Meson for debug builds of glava, and `-Dstandalone=true` to run glava directly from the `build` directory.
 
-GLava builds with Meson. The `Makefile` is a thin wrapper for older packaging scripts (`make [BUILD=debug] [INSTALL=standalone] && make DESTDIR=... install`): it builds in its own `build-make/` directory with the OBS plugin and configuration tool disabled. Package maintainers are encouraged to use Meson directly.
+GLava builds with Meson. The `Makefile` is a thin wrapper for older packaging scripts (`make [BUILD=debug] [INSTALL=standalone] && make DESTDIR=... install`): it builds in its own `build-make/` directory with the OBS plugin disabled. Package maintainers are encouraged to use Meson directly.
 
 **Requirements:**
 
-- Linux or BSD, X11 (libX11, Xext, Xrender), OpenGL 3.3, PulseAudio or PipeWire's pulse server
+- Linux or BSD, X11 (libX11, Xext, Xrandr, Xrender), OpenGL 3.3, PulseAudio or PipeWire's pulse server
 - Meson, Ninja, pkg-config and a C compiler; Clang also needs libBlocksRuntime
 - Optional: GLFW 3.1+ (`-Dglfw=true`), OBS (`libobs`: the plugin is built when it is found, `-Dobs=disabled` skips it)
 
@@ -32,15 +32,14 @@ Packages for the default build (the lists CI installs, `tools/ci.sh deps`):
 ```bash
 # Debian, Ubuntu
 sudo apt-get install build-essential meson ninja-build pkg-config \
-    libpulse-dev libx11-dev libxext-dev libxrender-dev libgl-dev
+    libpulse-dev libx11-dev libxext-dev libxrandr-dev libxrender-dev libgl-dev
 # Arch
-sudo pacman -S --needed base-devel meson ninja pkgconf libpulse libx11 libxext libxrender mesa
+sudo pacman -S --needed base-devel meson ninja pkgconf libpulse libx11 libxext libxrandr libxrender mesa
 ```
 
 Optional packages (Debian names): `clang libblocksruntime-dev` for Clang, `libglfw3-dev` and `libobs-dev`. Tests (`just test`) also
-use `bats zsh groff xvfb xauth libgl1-mesa-dri imagemagick python3-pil`.
-
-Don't forget to run `sudo ldconfig` after installing.
+use `bats bash-completion zsh fish groff man-db xvfb xauth libgl1-mesa-dri mesa-utils x11-apps x11-utils imagemagick
+python3-pil pulseaudio pulseaudio-utils desktop-file-utils feh` (fish is optional: its completion tests skip without it).
 
 ## Installation
 This fork has an Arch Linux package: `packaging/arch/glava-njhoffman` builds the newest release's tarball

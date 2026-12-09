@@ -8,7 +8,7 @@ arch=('x86_64' 'aarch64')
 url='https://github.com/njhoffman/glava'
 license=('GPL-3.0-only')
 # libGL is dlopened at run time, so no link dependency names it
-depends=('glibc' 'libglvnd' 'libpulse' 'libx11' 'libxext' 'libxrender')
+depends=('glibc' 'libglvnd' 'libpulse' 'libx11' 'libxext' 'libxrandr' 'libxrender')
 makedepends=('meson' 'python')
 provides=('glava')
 conflicts=('glava' 'glava-git')

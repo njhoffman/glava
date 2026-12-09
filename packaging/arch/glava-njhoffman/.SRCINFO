@@ -13,6 +13,7 @@ pkgbase = glava-njhoffman
 	depends = libpulse
 	depends = libx11
 	depends = libxext
+	depends = libxrandr
 	depends = libxrender
 	provides = glava
 	conflicts = glava
