@@ -6,6 +6,11 @@ Upstream releases up to `v1.6.3` (plus 90 later upstream commits, through `6fc0e
 
 ## [Unreleased]
 
+### Changed
+- `vu`: `LAYOUT AUTO` with `STYLE LEDS` stacks the two ladders in a window wider than tall (and puts them side by side
+  in a tall one), so each runs the window's length; it was the dials' layout, which gave two short ladders.
+  `LAYOUT SIDE` keeps the old look. `NEEDLE` is unchanged.
+
 ## [1.39.0] - 2026-12-09
 
 ### Added

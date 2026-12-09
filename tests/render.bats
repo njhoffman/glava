@@ -2384,9 +2384,9 @@ GLSL
     "$GLAVA" --copy-config >/dev/null
     # the 12-pixel gap between the two LED ladders (x 194 to 206) is empty without bloom
     local plain glow
-    SHOT_MODULE=vu SHOT_GEOMETRY="400 40" SHOT_SCREEN=640x480x24 SHOT_PIXEL="200 20" run gain_shot 0.5 -D STYLE=LEDS -D VU_REFERENCE=-6.02 -D 'PALETTE=#00ff00'
+    SHOT_MODULE=vu SHOT_GEOMETRY="400 40" SHOT_SCREEN=640x480x24 SHOT_PIXEL="200 20" run gain_shot 0.5 -D STYLE=LEDS -D LAYOUT=SIDE -D VU_REFERENCE=-6.02 -D 'PALETTE=#00ff00'
     plain=${lines[0]}
-    SHOT_MODULE=vu SHOT_GEOMETRY="400 40" SHOT_SCREEN=640x480x24 SHOT_PIXEL="200 20" run gain_shot 0.5 -D STYLE=LEDS -D VU_REFERENCE=-6.02 \
+    SHOT_MODULE=vu SHOT_GEOMETRY="400 40" SHOT_SCREEN=640x480x24 SHOT_PIXEL="200 20" run gain_shot 0.5 -D STYLE=LEDS -D LAYOUT=SIDE -D VU_REFERENCE=-6.02 \
         -D 'PALETTE=#00ff00' -D BLOOM=100 -D BLOOM_REACT=0
     glow=${lines[0]}
     plain=${plain#*,} glow=${glow#*,}
@@ -2400,9 +2400,9 @@ GLSL
     # -6.02 dBFS with VU_REFERENCE -6.02 reads 0 VU: of 24 segments from -30 to +3, segment 21 (from -1.1 VU) is the
     # last lit. The left meter is 194 wide, 8.08 a segment: segment 21's center is at x 173, segment 23's at x 189
     local lit off
-    SHOT_MODULE=vu SHOT_GEOMETRY="400 40" SHOT_PIXEL="173 20" run gain_shot 0.5 -D STYLE=LEDS -D VU_REFERENCE=-6.02 -D 'PALETTE=#00ff00'
+    SHOT_MODULE=vu SHOT_GEOMETRY="400 40" SHOT_PIXEL="173 20" run gain_shot 0.5 -D STYLE=LEDS -D LAYOUT=SIDE -D VU_REFERENCE=-6.02 -D 'PALETTE=#00ff00'
     lit=${lines[0]}
-    SHOT_MODULE=vu SHOT_GEOMETRY="400 40" SHOT_PIXEL="189 20" run gain_shot 0.5 -D STYLE=LEDS -D VU_REFERENCE=-6.02 -D 'PALETTE=#00ff00'
+    SHOT_MODULE=vu SHOT_GEOMETRY="400 40" SHOT_PIXEL="189 20" run gain_shot 0.5 -D STYLE=LEDS -D LAYOUT=SIDE -D VU_REFERENCE=-6.02 -D 'PALETTE=#00ff00'
     off=${lines[0]}
     near 0,255,0 "$lit" && (( ${off#*,} < 80 )) || { echo "lit $lit, off $off"; cat "$SANDBOX/glava.log"; return 1; }
     # NEEDLE: at 0 VU the needle points at scale_pos(0) = 0.708 of the way across its 100 degrees, right of center;
@@ -2419,6 +2419,23 @@ want = 150 + (60 + 22.5) * math.tan(angle)
 row = [x for x in range(300) if img.getpixel((x, 89))[0] > 128]
 assert row and abs(sum(row) / len(row) - want) < 4, (row, want)
 PY
+}
+
+@test "vu: LAYOUT AUTO stacks LED ladders in a wide window, each the window's length (dials stay side by side)" {
+    [ "$DISPLAY_MODE" = xvfb ] || skip "measures pixels on its own Xvfb display"
+    need_shots
+    "$GLAVA" --copy-config >/dev/null
+    # 400x40: two 400x14 ladders with the 12 px gap between, left on top (image rows 0-13). At 0 VU (-6.02 dBFS) the
+    # last lit of 24 segments is 21, its center at x 358; segment 23 (x 391) is off, and the gap (row 20) is empty
+    local lit off gap
+    SHOT_MODULE=vu SHOT_GEOMETRY="400 40" SHOT_SCREEN=640x480x24 SHOT_PIXEL="358 7" run gain_shot 0.5 -D STYLE=LEDS -D VU_REFERENCE=-6.02 -D 'PALETTE=#00ff00'
+    lit=${lines[0]}
+    SHOT_MODULE=vu SHOT_GEOMETRY="400 40" SHOT_SCREEN=640x480x24 SHOT_PIXEL="391 7" run gain_shot 0.5 -D STYLE=LEDS -D VU_REFERENCE=-6.02 -D 'PALETTE=#00ff00'
+    off=${lines[0]}
+    SHOT_MODULE=vu SHOT_GEOMETRY="400 40" SHOT_SCREEN=640x480x24 SHOT_PIXEL="358 20" run gain_shot 0.5 -D STYLE=LEDS -D VU_REFERENCE=-6.02 -D 'PALETTE=#00ff00'
+    gap=${lines[0]}
+    near 0,255,0 "$lit" && (( ${off#*,} < 80 )) && near 0,0,0 "$gap" \
+        || { echo "lit $lit, off $off, gap $gap"; cat "$SANDBOX/glava.log"; return 1; }
 }
 
 @test "setidle: the vu meters come to rest before glava stops drawing (the frame left on screen is the silent one)" {

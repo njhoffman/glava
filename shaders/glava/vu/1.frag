@@ -153,8 +153,10 @@ void main() {
     bool side = true;
     #elif LAYOUT == STACK
     bool side = false;
+    #elif STYLE == NEEDLE
+    bool side = s.x >= s.y; /* dials keep near their shape */
     #else
-    bool side = s.x >= s.y;
+    bool side = s.x < s.y;  /* LED ladders run along the longer side: stacked in a wide window, full length */
     #endif
     float gap = METER_GAP;
     /* each meter's rectangle */

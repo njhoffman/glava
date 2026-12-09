@@ -11,8 +11,8 @@
 #define VU_REFERENCE @vu_reference:-18
 /* The peak lamp (NEEDLE) lights while a channel's held peak is at or over this, in dBFS */
 #define PEAK_LAMP @peak_lamp:-1
-/* AUTO: the meters side by side in a window wider than tall, else above each other (left on top); SIDE or STACK
-   always */
+/* AUTO: NEEDLE dials side by side in a window wider than tall, else above each other (left on top); LEDS the other
+   way, so the ladders run the window's length (stacked in a wide window). SIDE or STACK always */
 #define LAYOUT AUTO
 /* With setmirror's mono (both channels mixed), one meter in the whole window; 1 keeps two */
 #define DISABLE_MONO 0

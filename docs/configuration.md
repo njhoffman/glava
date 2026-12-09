@@ -148,7 +148,8 @@ The `vu` module shows two VU meters, the left channel and the right, side by sid
 taller than it is wide). `STYLE NEEDLE` draws analog dials with a red zone above 0 VU and a peak lamp that lights
 while the held peak is at or over `PEAK_LAMP` dBFS; `STYLE LEDS` draws segmented ladders from `LED_FLOOR` to +3 VU,
 colored along `PALETTE` (green to red by default), with the held peak as one lit segment (`FLIP 1` runs them the
-other way). `LAYOUT` is `AUTO` (side by side in a wide window, else stacked), `SIDE` or `STACK`; with `setmirror`'s
+other way). `LAYOUT` is `AUTO` (dials side by side in a wide window, else stacked; LED ladders the other way, so they
+run the window's length), `SIDE` or `STACK`; with `setmirror`'s
 mono there is one meter (`DISABLE_MONO 1` keeps two). `PEAK_NEEDLE 1` adds a thin needle at the held peak. `VU_REFERENCE` is the level
 in dBFS that reads 0 VU (-18, the usual alignment for digital audio; lower it for quiet sources). `PALETTE`,
 `COLOR_MODE` and `BEAT_FLASH` color the LEDs; the needle style takes its fixed colors (`FACE`, `SCALE_COLOR`,
