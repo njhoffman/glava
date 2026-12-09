@@ -6,13 +6,6 @@ Upstream releases up to `v1.6.3` (plus 90 later upstream commits, through `6fc0e
 
 ## [Unreleased]
 
-### Fixed
-- The FIFO input held one update (`setsamplesize` bytes, up to 4 MiB) on its thread's stack: past the stack's size
-  (a thread inside another program, OBS, or a low `ulimit -s`) glava crashed. It is on the heap, and so are
-  `setbufscale`'s averaged buffers.
-- A `setbufsize` / `setbufscale` wider than the driver's `GL_MAX_TEXTURE_SIZE` ended glava with "Error in frambuffer
-  state"; it is a config error naming the limit.
-
 ## [1.38.0] - 2026-12-09
 
 ### Added
@@ -70,6 +63,11 @@ Upstream releases up to `v1.6.3` (plus 90 later upstream commits, through `6fc0e
   32-bit root is copied rather than left black.
 - A `setversion` the driver lacks ended glava with a bare X protocol error (BadMatch); it is a config error naming
   the version (also a `--status-fd` error event), and glava exits with status 2, as for other config errors.
+- The FIFO input held one update (`setsamplesize` bytes, up to 4 MiB) on its thread's stack: past the stack's size
+  (a thread inside another program, OBS, or a low `ulimit -s`) glava crashed. It is on the heap, and so are
+  `setbufscale`'s averaged buffers.
+- A `setbufsize` / `setbufscale` wider than the driver's `GL_MAX_TEXTURE_SIZE` ended glava with "Error in frambuffer
+  state"; it is a config error naming the limit.
 
 ## [1.36.0] - 2026-12-08
 
