@@ -51,7 +51,8 @@
 #define DRIFT_STOPS 0
 /* How far colors flash toward white on a beat (0 to 1; 0 is off) */
 #define BEAT_FLASH 0.0
-/* Angle (in radians) where the spectrum starts on the ring */
+/* Angle (in radians) the ring turns by: the spectrum's low end is at -ROTATE (PI / 2, the default, puts it at the
+   bottom), the left channel to one side of it and the right to the other */
 #define ROTATE @rotate:(PI / 2)
 /* Whether to swap left/right audio buffers, set to 1 to enable */
 #define INVERT 0

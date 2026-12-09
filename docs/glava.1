@@ -766,7 +766,9 @@ or
 on the right), the wave down the middle.
 Every module ends with a glow,
 .B BLOOM
-percent strong (a whole number; 0, the default, skips the pass), reaching
+percent strong (a whole number; 0 skips the pass, the default except in
+.BR halo ,
+where it is 40), reaching
 .B BLOOM_RADIUS
 pixels, of which
 .B BLOOM_REACT
@@ -817,7 +819,7 @@ take to come round, and
 seconds per color:
 .BR "\-D COLOR_MODE=SPECTRUM \-D 'PALETTE=#ff0000, #00ff00, #0000ff'" .
 The first two palette colors of
-.BR bars ", " graph " and " radial
+.BR bars ", " graph ", " radial " and " halo
 are the
 .B \-\-pipe
 bindings

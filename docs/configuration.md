@@ -137,7 +137,7 @@ Gallery presets (`just gallery`) show them: `bars-outward`, `bars-vertical`,
 ## Bloom
 
 Every installed module ends with a glow around what it draws: `BLOOM` is its strength in percent (a whole number, since
-the shader tests it with `#if`; 0, the default, skips the pass), `BLOOM_RADIUS` how far it reaches (pixels, `PX`), and
+the shader tests it with `#if`; 0 skips the pass, the default except in `halo`, where it is 40), `BLOOM_RADIUS` how far it reaches (pixels, `PX`), and
 `BLOOM_REACT` the percent of it that follows the music's level (0 glows steadily, 100 only while the music is loud).
 `BLOOM_COLOR` tints the glow by its alpha: `#00ffff` a cyan glow, `#00ffff80` halfway, `vec4(0.0)` (the default) the
 colors drawn.

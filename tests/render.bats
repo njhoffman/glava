@@ -2442,6 +2442,33 @@ PY
     (( qb < 5 && qr > 300 && lb > 30 && lr > 300 )) || { echo "silence: $quiet, tone: $loud (beyond the ring, on it)"; return 1; }
 }
 
+@test "halo: particles light on both sides of the bottom alike, the left channel on one, the right on the other" {
+    [ "$DISPLAY_MODE" = xvfb ] || skip "measures pixels on its own Xvfb display"
+    need_shots
+    "$GLAVA" --copy-config >/dev/null
+    SHOT_MODULE=halo SHOT_GEOMETRY="400 400" SHOT_SCREEN=640x480x24 SHOT_PIXEL="0 0" \
+        run gain_shot 0.5 -D SMOKE=0 -D BLOOM=0
+    [ "$status" -eq 0 ] || { echo "$output"; cat "$SANDBOX/glava.log"; return 1; }
+    # lit pixels beyond the ring in each quarter. The low end is at the bottom, the left channel to one side and the
+    # right to the other, and the tone is the same in both, so the lower quarters match; a particle's angle runs on
+    # past PI, and the lower right once read past the end of the spectrum (15 lit to the lower left's 1600)
+    run python3 -I - "$SANDBOX/shot.png" <<'PY'
+import math, sys
+from PIL import Image
+img = Image.open(sys.argv[1]).convert("RGB")
+q = [0, 0, 0, 0]  # upper-left, upper-right, lower-left, lower-right
+for y in range(400):
+    for x in range(400):
+        if max(img.getpixel((x, y))) > 40 and math.hypot(x - 200, y - 200) > 150:
+            q[(2 if y >= 200 else 0) + (1 if x >= 200 else 0)] += 1
+print(*q)
+PY
+    local ul ur ll lr
+    read -r ul ur ll lr <<< "$output"
+    (( ll > 100 && lr > 100 && ll * 3 > lr && lr * 3 > ll )) \
+        || { echo "lit beyond the ring: upper left $ul, upper right $ur, lower left $ll, lower right $lr"; return 1; }
+}
+
 @test "the vu module: LEDS light up to the level, NEEDLE moves its needle with it" {
     [ "$DISPLAY_MODE" = xvfb ] || skip "measures pixels on its own Xvfb display"
     need_shots
