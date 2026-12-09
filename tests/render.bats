@@ -2503,8 +2503,9 @@ from PIL import Image
 img = Image.open(sys.argv[1]).convert("RGB")
 column = lambda ys: [img.getpixel((100, y)) for y in ys if max(img.getpixel((100, y))) > 60]
 top, bottom = column(range(40, 75)), column(range(125, 200))
-assert top and all(p[2] > 200 and p[0] < 60 for p in top), ("top", top)
-assert bottom and all(p[0] > 200 and p[2] < 60 for p in bottom), ("bottom", bottom)
+# by hue, not brightness: the line's anti-aliased edge pixels are dimmer (as (1, 0, 99))
+assert top and all(p[2] > 3 * p[0] for p in top) and max(p[2] for p in top) > 200, ("top", top)
+assert bottom and all(p[0] > 3 * p[2] for p in bottom) and max(p[0] for p in bottom) > 200, ("bottom", bottom)
 PY
     [ "$status" -eq 0 ] || { echo "$output"; return 1; }
 }
