@@ -2520,6 +2520,31 @@ PY
     done
 }
 
+@test "halo: RISE INWARD sends the particles toward the center, none past the ring" {
+    [ "$DISPLAY_MODE" = xvfb ] || skip "measures pixels on its own Xvfb display"
+    need_shots
+    "$GLAVA" --copy-config >/dev/null
+    SHOT_MODULE=halo SHOT_GEOMETRY="400 400" SHOT_SCREEN=640x480x24 SHOT_PIXEL="0 0" \
+        run gain_shot 0.5 -D SMOKE=0 -D BLOOM=0 -D RISE=INWARD
+    [ "$status" -eq 0 ] || { echo "$output"; cat "$SANDBOX/glava.log"; return 1; }
+    # lit pixels well inside the ring (radius 128) and well beyond it (its bass pulse reaches 138)
+    run python3 -I - "$SANDBOX/shot.png" <<'PY'
+import math, sys
+from PIL import Image
+img = Image.open(sys.argv[1]).convert("RGB")
+inside = beyond = 0
+for y in range(400):
+    for x in range(400):
+        if max(img.getpixel((x, y))) > 40:
+            d = math.hypot(x - 200, y - 200)
+            if d < 115: inside += 1
+            elif d > 150: beyond += 1
+print(inside, beyond)
+PY
+    local inside=${output% *} beyond=${output#* }
+    (( inside > 30 && beyond < 5 )) || { echo "lit inside the ring: $inside, beyond it: $beyond"; return 1; }
+}
+
 @test "halo: particles light on both sides of the bottom alike, the left channel on one, the right on the other" {
     [ "$DISPLAY_MODE" = xvfb ] || skip "measures pixels on its own Xvfb display"
     need_shots

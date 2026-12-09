@@ -21,6 +21,11 @@
 #define PARTICLE_SIZE PX(@particle_size:5.5)
 /* Seconds a particle takes to rise (each varies around it) */
 #define PARTICLE_LIFE @particle_life:2.4
+/* Which way the particles go: OUTWARD, off the ring away from the center, or INWARD, toward it (they stop at the
+   center) */
+#define RISE OUTWARD
+/* A particle's shape: DOT, round, or STREAK, drawn out three times as long along the way it goes */
+#define PARTICLE_SHAPE DOT
 /* Places on the ring particles rise from, and particles at each (a whole number each: their product is the
    particle count; each pixel looks at three places' particles) */
 #define SECTORS 72
@@ -34,6 +39,10 @@
 #define SMOKE 60
 /* The smoke's color: the palette's last color, faint */
 #define SMOKE_COLOR palette_color(1.0, 1.0, 1.0)
+/* How fast the smoke drifts outward (1 the usual pace, 0 holds it still) */
+#define SMOKE_SPEED @smoke_speed:1.0
+/* The size of the smoke's puffs (pixels) */
+#define SMOKE_SCALE PX(@smoke_scale:46)
 /* particle color: h is how far it has risen (0 at the ring, 1 gone), pos its place on the spectrum (0 low, 1 high),
    level the spectrum there (0-1) */
 #define COLOR palette_color(h, pos, level)

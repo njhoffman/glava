@@ -6,6 +6,12 @@ Upstream releases up to `v1.6.3` (plus 90 later upstream commits, through `6fc0e
 
 ## [Unreleased]
 
+### Added
+- halo: `RISE INWARD` sends the particles toward the center instead of away; `PARTICLE_SHAPE STREAK` draws them
+  three times as long along the way they go; `SMOKE_SPEED` and `SMOKE_SCALE` set how fast the smoke drifts and the
+  size of its puffs (both `--pipe` bindings). Gallery presets `halo-spectrum` (spectrum colors, streaks) and
+  `halo-drift` (drifting colors, inward).
+
 ## [1.42.1] - 2026-12-09
 
 ### Fixed

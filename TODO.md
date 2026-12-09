@@ -1103,9 +1103,11 @@ cycle crashed, raw `abort()`s and the OBS audio-buffer leak. The rest, each trac
 - [ ] **halo: a bench baseline, and sizes for small windows.** (p3) [perf] (added 2026-12-09) halo has no baseline in
     `bench/baselines/`, so `bench-compare` cannot see a regression; its ring (radius 128 plus a 170 px rise) leaves
     windows under about 600 px: a radius as a fraction of the window, or a preset `setreference`, for docks.
-- [ ] **halo options.** (p3) [feature] (added 2026-12-09) `SMOKE_SPEED` and `SMOKE_SCALE` as bindings (hard-coded now),
+- [x] **halo options.** (p3) [feature] (added 2026-12-09) (done 2026-12-09 14:14) `SMOKE_SPEED` and `SMOKE_SCALE` as bindings (hard-coded now),
     `PARTICLE_SHAPE` (dots, streaks as in upstream #58's video), `RISE` inward, a ring off, and gallery presets for
     its `SPECTRUM` and `DRIFT` palettes.
+    Done: SMOKE_SPEED and SMOKE_SCALE (bindings), RISE OUTWARD/INWARD, PARTICLE_SHAPE DOT/STREAK, presets halo-spectrum
+    (with streaks) and halo-drift (inward); `-D RING=vec4(0.0)` already leaves the ring out, so no setting for it.
 - [x] **One ring index for the circular modules.** (p3) [refactor] (added 2026-12-09) (done 2026-12-09 14:11) radial, circle and halo each fold
     an angle into the spectrum their own way (halo's broke past PI). A `util/ring.glsl` `ring_index(angle)`, and a
     pixel test per module that a low tone lights the expected side (radial and circle orient differently today).

@@ -1,0 +1,8 @@
+# title: Halo drifting inward
+# shows: halo with RISE INWARD, the particles falling toward the center, all one color easing to a new one every few seconds (COLOR_MODE DRIFT), over slow smoke (SMOKE_SPEED)
+-m halo
+-r setgeometry 0 0 600 600
+-D RISE=INWARD
+-D COLOR_MODE=DRIFT
+-D PALETTE_PERIOD=6
+-D SMOKE_SPEED=0.4

@@ -1,0 +1,7 @@
+# title: Halo in spectrum colors
+# shows: halo with COLOR_MODE SPECTRUM: each particle colored by its place on the spectrum, low to high round the ring, in streaks (PARTICLE_SHAPE STREAK)
+-m halo
+-r setgeometry 0 0 600 600
+-D COLOR_MODE=SPECTRUM
+-D PALETTE=#3a86ff,#8338ec,#ff006e,#fb5607,#ffbe0b
+-D PARTICLE_SHAPE=STREAK

@@ -26,6 +26,12 @@ uniform sampler1D audio_r;
 out vec4 fragment;
 
 #define TWOPI 6.28318530718
+
+/* RISE and PARTICLE_SHAPE values */
+#define OUTWARD 1
+#define INWARD -1
+#define DOT 0
+#define STREAK 1
 #define PI 3.14159265359
 
 float hash(float n) {
@@ -92,8 +98,9 @@ void main() {
         /* two copies of the field, half a period apart, each carried outward through one 20 s period and faded
            in and out, so the drift loops without a jump (the raw time wraps every timecycle seconds) */
         float a = clock(20.0), b = fract(a + 0.5);
-        vec2 p = at / float(PX(46.0));
-        float field = mix(fbm(p - dir * a * 7.0), fbm(p - dir * b * 7.0 + 31.0), abs(2.0 * a - 1.0));
+        vec2 p = at / max(float(SMOKE_SCALE), 1.0);
+        float run = 7.0 * max(float(SMOKE_SPEED), 0.0); /* noise cells a copy is carried in its period */
+        float field = mix(fbm(p - dir * a * run), fbm(p - dir * b * run + 31.0), abs(2.0 * a - 1.0));
         float density = smoothstep(0.35, 0.85, field) * exp(-out_ * 1.8) * (0.4 + 0.6 * bass) * float(SMOKE) / 100.0;
         vec4 smoke = SMOKE_COLOR;
         result = vec4(smoke.rgb, smoke.a * clamp(density, 0.0, 1.0));
@@ -104,10 +111,17 @@ void main() {
        ring or past their rise, most of the window, which skips the loop */
     float sector_angle = TWOPI / float(SECTORS);
     float reach = float(PARTICLE_SIZE) * (1.0 + float(BEAT_SWELL));
+    #if PARTICLE_SHAPE == STREAK
+    reach *= 3.0;
+    #endif
     vec4 particles = vec4(0.0);
     float theta = d > 0.5 ? atan(at.y, at.x) : 0.0; /* atan(0, 0) is undefined */
     float here = floor(mod(theta, TWOPI) / sector_angle);
+    #if RISE == INWARD
+    if (d < radius + reach)
+    #else
     if (d > radius - reach && d < radius + float(SPREAD) + reach)
+    #endif
     for (int s = -1; s <= 1; ++s) {
         float sector = mod(here + float(s), float(SECTORS));
         for (int k = 0; k < PARTICLES; ++k) {
@@ -117,13 +131,27 @@ void main() {
             /* its angle on the ring, drifting a little sideways as it rises (under half a place, so the three
                places a pixel looks at still hold it) */
             float angle = (sector + hash(id + 0.17)) * sector_angle + (hash(id + 0.59) - 0.5) * h * sector_angle * 0.8;
+            #if RISE == INWARD
+            float r = radius - h * min(float(SPREAD), radius); /* at most to the center, as it fades */
+            #else
             float r = radius + h * float(SPREAD);
-            vec2 centre = vec2(cos(angle), sin(angle)) * r;
+            #endif
+            vec2 way = vec2(cos(angle), sin(angle)); /* the direction it rises in, from the center */
+            vec2 centre = way * r;
             /* no wider than 0.6 of a place at its distance: a particle drifts up to 0.4 of one sideways, and a pixel
                looks only one place either side, so a larger one would be cut off straight */
             float size = min(float(PARTICLE_SIZE) * (1.0 - 0.6 * h) * (1.0 + beat * float(BEAT_SWELL)),
                              0.6 * sector_angle * r);
-            float cover = 1.0 - smoothstep(size * 0.45, size, distance(at, centre));
+            #if PARTICLE_SHAPE == STREAK
+            /* along the way it goes the distance counts a third: three times as long as wide */
+            vec2 off = at - centre;
+            float along  = dot(off, way);
+            float across = length(off - way * along);
+            float dist   = length(vec2(across, along / 3.0));
+            #else
+            float dist = distance(at, centre);
+            #endif
+            float cover = 1.0 - smoothstep(size * 0.45, size, dist);
             if (cover <= 0.0) continue;
             float pos;
             float level = spectrum_at(angle, pos);
