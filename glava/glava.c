@@ -672,6 +672,13 @@ void glava_entry(int argc, char** argv, glava_handle* ret) {
                             "Zero length names are not permitted.\n", parsed_name);
                     glava_config_abort();
                 }
+                if (strcmp(parsed_name, PIPE_DEFAULT) && (parsed_name[0] == '_' || strstr(parsed_name, "__"))) {
+                    /* its uniform would be _IN__name or hold "__", a name OpenGL reserves (NVIDIA refuses it) */
+                    fprintf(stderr, "Error: invalid pipe binding name: \"%s\"\n"
+                            "Names may not start with '_' or contain \"__\" (OpenGL reserves names with \"__\").\n",
+                            parsed_name);
+                    glava_config_abort();
+                }
                 for (char* c = parsed_name; *c != '\0'; ++c) {
                     switch (*c) {
                         case '0' ... '9':

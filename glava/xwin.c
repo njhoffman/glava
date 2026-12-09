@@ -373,6 +373,44 @@ bool xwin_screen_size(struct gl_wcb* wcb, int* w, int* h) {
     return true;
 }
 
+bool xwin_desktop_covered(struct gl_wcb* wcb, void* impl) {
+    Display* d = wcb->get_x11_display();
+    Window   self = d ? wcb->get_x11_window(impl) : 0;
+    if (!self)
+        return false;
+    Atom stacking = XInternAtom(d, "_NET_CLIENT_LIST_STACKING", True), type = XInternAtom(d, "_NET_WM_WINDOW_TYPE", True),
+        desktop = XInternAtom(d, "_NET_WM_WINDOW_TYPE_DESKTOP", True), actual;
+    if (stacking == None || type == None || desktop == None)
+        return false;
+    int fmt;
+    unsigned long n = 0, after;
+    unsigned char* data = NULL;
+    if (XGetWindowProperty(d, DefaultRootWindow(d), stacking, 0, 4096, False, XA_WINDOW, &actual, &fmt, &n, &after,
+                           &data) != Success || !data)
+        return false;
+    Window* list = (Window*) data;
+    bool covered = false, above = false;
+    /* a window in the list can be gone by the time its type is read (BadWindow) */
+    XSync(d, False);
+    int (*old_handler)(Display*, XErrorEvent*) = XSetErrorHandler(trap_handler);
+    for (unsigned long t = 0; t < n && !covered; ++t) {
+        if (list[t] == self) { above = true; continue; }
+        if (!above) continue;
+        unsigned char* tdata = NULL;
+        unsigned long tn = 0;
+        if (XGetWindowProperty(d, list[t], type, 0, 16, False, XA_ATOM, &actual, &fmt, &tn, &after, &tdata) == Success
+            && tdata) {
+            for (unsigned long i = 0; i < tn; ++i)
+                if (((Atom*) tdata)[i] == desktop) covered = true;
+            XFree(tdata);
+        }
+    }
+    XSync(d, False);
+    XSetErrorHandler(old_handler);
+    XFree(data);
+    return covered;
+}
+
 bool xwin_find_monitor(const struct xwin_monitor* m, int n, const char* spec, struct xwin_monitor* out) {
     if (n <= 0) return false;
     if (!strcmp(spec, "primary")) {

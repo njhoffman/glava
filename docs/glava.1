@@ -168,6 +168,14 @@ or
 Input lines have the form
 .IB bind " = " value
 and each replaces the previous value.
+.I bind
+is letters, digits and
+.BR _ ,
+not starting with a digit or
+.BR _ ,
+and without
+.B __
+(OpenGL reserves such names).
 .I type
 is a GLSL type
 .RB ( glava\ \-\-list=types );
@@ -481,6 +489,10 @@ EWMH window type:
 leaves the window unmanaged
 .RB ( !+ " and " !\-
 stack it above or below other windows).
+A
+.B desktop
+window that another desktop window covers (a desktop shell such as plasmashell started after GLava: KWin stacks
+desktop windows in the order they appear) raises itself above it, within the desktop layer.
 .TP
 .BI "addxwinstate " state
 Add an EWMH state:

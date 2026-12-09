@@ -176,6 +176,15 @@ ESC=$'\033'
     [ "$output" = "$(printf 'int\nfloat\nbool\nvec2\nvec3\nvec4')" ]
 }
 
+@test "--pipe refuses binding names OpenGL would reserve: a leading '_' or a '__'" {
+    local name
+    for name in _x 'a__b'; do
+        run "$GLAVA" --pipe="$name" --check
+        [ "$status" -eq 2 ] && [[ $output == *"invalid pipe binding name: \"$name\""* ]] \
+            && [[ $output == *"OpenGL reserves names with"* ]] || { echo "$name: $status: $output"; return 1; }
+    done
+}
+
 @test "--list rejects unknown kinds and names the valid ones" {
     run "$GLAVA" --list=shaders
     [ "$status" -eq 2 ]

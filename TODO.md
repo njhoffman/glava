@@ -225,10 +225,16 @@ Reviewed: 2026-12-08
     draw it black: `native` opacity with no compositor. 1.30.0: no `_NET_WM_CM_S<n>` owner falls back to `xroot`
     when the root has a wallpaper pixmap, with a warning (and warns without one); #238 was a config typo. KWin's
     stacking under plasmashell (#157, #4) is left as its own item.
-- [ ] **KWin: a desktop-type window under plasmashell.** (p3) [bug] (added 2026-12-08) upstream #157, #4
+- [x] **KWin: a desktop-type window under plasmashell.** (p3) [bug] (added 2026-12-08) (done 2026-12-08 19:59) upstream #157, #4
     With Plasma, `setxwintype "desktop"` goes behind plasmashell's desktop or shows on one workspace only. Needs a
     Plasma session to test (kwin_x11 alone under Xvfb shows it); an earlier suggestion parents the window under
     Plasma's desktop window (xwinwrap).
+    Done 2026-12-08 (kwin_x11 6.6.4 on Xvfb, a private D-Bus and HOME; plasmashell itself needs plasma-desktop, so a
+    full-screen desktop-type stand-in): KWin stacks desktop windows in map order, so one mapped after GLava's hides
+    it. Both kinds show on every virtual desktop (the "one workspace" half did not reproduce). --desktop on KWin
+    (env_KWin: normal + below) was never affected. Now a desktop-type GLava checks _NET_CLIENT_LIST_STACKING each
+    second and raises itself when another desktop window is above it; it stays in the desktop layer. Test runs
+    where kwin_x11 is installed (not in CI).
 - [x] **Pulse capture side effects.** (p3) [bug] (added 2026-12-04) (done 2026-12-08 17:02) upstream #158, #63, #262
     Reports of altered mic sample rate, UPS near zero on Bluetooth A2DP, and audio crackle when the GPU is loaded.
     Upstream planned `PA_STREAM_ADJUST_LATENCY` with server-confirmed buffer attrs in `glava/pulse_input.c` (#63).

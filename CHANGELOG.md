@@ -14,6 +14,10 @@ Upstream releases up to `v1.6.3` (plus 90 later upstream commits, through `6fc0e
 ### Changed
 - Building needs libXrandr (`libxrandr-dev`, Arch `libxrandr`).
 
+### Fixed
+- On NVIDIA, a module run with `--pipe` and another binding (`--pipe --pipe=vscale:float`) failed to compile: the default binding's uniforms were named `_IN__` and `_SET__`, and OpenGL reserves names with `__` (Mesa accepts them). They are `_IN_0` and `_SET_0` now, and a binding name that would hold `__` (starting with `_`, or containing `__`) is refused.
+- `setxwintype "desktop"` under KWin: a desktop shell's window that appears after GLava's (plasmashell starting or restarting) no longer hides it; GLava raises itself above it, staying in the desktop layer (upstream #157, #4). `--desktop` on KWin, a normal window kept below, was not affected.
+
 ## [1.32.0] - 2026-12-08
 
 ### Added

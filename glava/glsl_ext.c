@@ -753,7 +753,7 @@ void ext_process(struct glsl_ext* ext, const char* f) {
                                (_SET_name, set by the renderer). Parse the default again as GLSL, inside the
                                parentheses this opens; they close where the binding ended. */
                             se_append(&sbuf, 2 * strlen(parsed_name), " (_SET_%s ? _IN_%s : (",
-                                      parsed_name, parsed_name);
+                                      PIPE_IDENT(parsed_name), PIPE_IDENT(parsed_name));
                             if (at == '\n') --line;
                             b_close[b_close_n++] = t;
                             t = b_restart;
@@ -761,7 +761,7 @@ void ext_process(struct glsl_ext* ext, const char* f) {
                             continue;
                         }
                         if (m) {
-                            se_append(&sbuf, strlen(parsed_name), " _IN_%s ", parsed_name);
+                            se_append(&sbuf, strlen(parsed_name), " _IN_%s ", PIPE_IDENT(parsed_name));
                             /* The character that ended the binding is not part of it: parse it again as GLSL
                                (it was dropped before, so `(@fg:#3366b2)` lost its ')', upstream #227) */
                             if (at == '\n') --line;

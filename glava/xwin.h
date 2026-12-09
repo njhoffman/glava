@@ -43,6 +43,9 @@ struct xwin_monitor {
 int xwin_monitors(struct gl_wcb* wcb, void* display, struct xwin_monitor* out, int max);
 /* The default screen's size, as it is now (it changes when monitors are added or resized) */
 bool xwin_screen_size(struct gl_wcb* wcb, int* w, int* h);
+/* Whether another _NET_WM_WINDOW_TYPE_DESKTOP window is stacked above the window (a desktop shell such as
+   plasmashell mapped after it): KWin stacks desktop windows in the order they appear */
+bool xwin_desktop_covered(struct gl_wcb* wcb, void* impl);
 /* The monitor `spec` names: an output name, "primary" (the first monitor without one) or an index from 0
    (left to right). false when there is none */
 bool xwin_find_monitor(const struct xwin_monitor* m, int n, const char* spec, struct xwin_monitor* out);

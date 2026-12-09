@@ -1377,6 +1377,67 @@ SH
     xvfb_run 640x480x24 bash "$SANDBOX/commands.sh" > /dev/null 2>&1
 }
 
+@test "--pipe: the default binding, alone or beside named ones, compiles where '__' names are refused (NVIDIA)" {
+    # the default binding's uniforms were _IN__ and _SET__ in every stage: Mesa accepts them, NVIDIA refuses them
+    # (run with GLAVA_TEST_RENDER=1 on an NVIDIA display to cover that); backdrop runs graph like this
+    run on_display timeout 60 "$GLAVA" "${AUDIO[@]}" --check -m graph --pipe=vscale:float --pipe=gradient:float --pipe \
+        < /dev/null
+    [ "$status" -eq 0 ] || { echo "$output"; return 1; }
+    run on_display timeout 60 "$GLAVA" "${AUDIO[@]}" --check -m bars --pipe < /dev/null
+    [ "$status" -eq 0 ] || { echo "bare --pipe: $output"; return 1; }
+}
+
+@test "setxwintype desktop under KWin: a desktop shell's window mapped after GLava's does not hide it" {
+    [ "$DISPLAY_MODE" = xvfb ] || skip "needs its own Xvfb display"
+    command -v kwin_x11 >/dev/null && command -v dbus-run-session >/dev/null && command -v "${CC:-cc}" >/dev/null \
+        || skip "needs kwin_x11, dbus-run-session and a C compiler"
+    # plasmashell's stand-in: a full-screen desktop-type window on every desktop, mapped after GLava's
+    cat > "$SANDBOX/fakedesk.c" <<'C'
+#include <X11/Xlib.h>
+#include <X11/Xatom.h>
+#include <unistd.h>
+int main(void) {
+    Display* d = XOpenDisplay(NULL);
+    int s = DefaultScreen(d);
+    Window w = XCreateSimpleWindow(d, RootWindow(d, s), 0, 0, DisplayWidth(d, s), DisplayHeight(d, s), 0, 0, 0xff0000);
+    Atom desk = XInternAtom(d, "_NET_WM_WINDOW_TYPE_DESKTOP", False);
+    unsigned long all = 0xFFFFFFFF;
+    XChangeProperty(d, w, XInternAtom(d, "_NET_WM_WINDOW_TYPE", False), XA_ATOM, 32, PropModeReplace,
+                    (unsigned char*) &desk, 1);
+    XChangeProperty(d, w, XInternAtom(d, "_NET_WM_DESKTOP", False), XA_CARDINAL, 32, PropModeReplace,
+                    (unsigned char*) &all, 1);
+    XMapWindow(d, w);
+    XFlush(d);
+    for (;;) pause();
+}
+C
+    "${CC:-cc}" -o "$SANDBOX/fakedesk" "$SANDBOX/fakedesk.c" -lX11
+    cat > "$SANDBOX/kwin.sh" <<SH
+export HOME="$SANDBOX/kwinhome" XDG_CONFIG_HOME="$SANDBOX/kwinhome/.config" XDG_CACHE_HOME="$SANDBOX/kwinhome/.cache" \\
+    XDG_DATA_HOME="$SANDBOX/kwinhome/.local/share" XDG_RUNTIME_DIR="$SANDBOX/kwinrun" QT_QPA_PLATFORM=xcb
+mkdir -p "\$XDG_CONFIG_HOME" "\$XDG_RUNTIME_DIR"; chmod 700 "\$XDG_RUNTIME_DIR"
+kwin_x11 > "$SANDBOX/kwin.log" 2>&1 &
+for _ in \$(seq 100); do xprop -root _NET_SUPPORTING_WM_CHECK 2>/dev/null | grep -q window && break; sleep 0.1; done
+GLAVA_WM_WAIT=0 "$GLAVA" -v -a fifo -s "$SANDBOX/audio.fifo" -r 'setgeometry 20 20 200 150' -r 'setxwintype "desktop"' \\
+    --print-window > "$SANDBOX/glava.log" 2>&1 &
+for _ in \$(seq 150); do grep -q '^0x' "$SANDBOX/glava.log" && break; sleep 0.1; done
+sleep 1
+"$SANDBOX/fakedesk" &
+sleep 4
+xprop -root _NET_CLIENT_LIST_STACKING > "$SANDBOX/stacking"
+kill \$(jobs -p); wait
+SH
+    xvfb_run 320x240x24 dbus-run-session -- bash "$SANDBOX/kwin.sh" > /dev/null 2>&1
+    local win
+    win=$(grep -m1 '^0x' "$SANDBOX/glava.log") || { cat "$SANDBOX/glava.log" "$SANDBOX/kwin.log"; return 1; }
+    # GLava's window is the topmost again: last in the stacking list (the stand-in's is before it)
+    local top
+    top=$(grep -o '0x[0-9a-f]*' "$SANDBOX/stacking" | tail -n 1)
+    [ "$(grep -o '0x[0-9a-f]*' "$SANDBOX/stacking" | wc -l)" -ge 2 ] && [ $((top)) -eq $((win)) ] \
+        && grep -q "Another desktop window covers GLava: raising it" "$SANDBOX/glava.log" \
+        || { echo "window $win"; cat "$SANDBOX/stacking" "$SANDBOX/glava.log"; return 1; }
+}
+
 # monitor_shim: an LD_PRELOAD shim whose XRRGetMonitors lists the monitors in $GLAVA_TEST_MONITORS ("NAME X Y W H
 # [primary]" a line), read on each call: Xvfb has one monitor and ignores xrandr --setmonitor
 monitor_shim() {

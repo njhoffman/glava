@@ -245,6 +245,7 @@ struct gl_data {
     struct geom_value { float v; bool pct; } geometry_spec[4];
     char* monitor;          /* setmonitor: an output name, "primary" or an index; NULL for the whole screen */
     bool verbose;           /* -v: report where the window goes */
+    bool desktop_type;      /* setxwintype "desktop": kept above a desktop shell's own desktop window */
     bool monitor_missing;   /* it was not found: warned once, until it is back */
     int stdin_type;
     struct rd_bind* binds;
@@ -572,9 +573,10 @@ static GLuint shaderload(const char*             rpath,
 
     /* Construct pipe binding header (containing uniforms) */
     for (struct rd_bind* bd = gl->binds; bd->name != NULL; ++bd) {
-        size_t inc = snprintf(NULL, 0, fmt, bd->stype, bd->name, bd->name);
+        const char* id = PIPE_IDENT(bd->name);
+        size_t inc = snprintf(NULL, 0, fmt, bd->stype, id, id);
         bind_header = realloc(bind_header, bh_idx + inc + 1);
-        snprintf(bind_header + bh_idx, inc + 1, fmt, bd->stype, bd->name, bd->name);
+        snprintf(bind_header + bh_idx, inc + 1, fmt, bd->stype, id, id);
         bh_idx += inc;
     }
     
@@ -2165,6 +2167,7 @@ struct glava_renderer* rd_new(const char**    paths,        const char* entry,
     /* what the window is made with, besides what the handlers above recorded (and its geometry) */
     wincfg_addf(gl, "title %s", wintitle ? wintitle : "");
     wincfg_addf(gl, "xwintype %s", xwintype ? xwintype : "");
+    gl->desktop_type = xwintype && !strcasecmp(xwintype, "desktop");
     for (size_t t = 0; t < xwinstates_sz; ++t)
         wincfg_addf(gl, "xwinstate %s", xwinstates[t]);
     wincfg_addf(gl, "version %d.%d", context_version_major, context_version_minor);
@@ -2386,9 +2389,9 @@ struct glava_renderer* rd_new(const char**    paths,        const char* entry,
                                 size_t u = 0;
                                 for (struct rd_bind* bd = gl->binds; bd->name != NULL; ++bd) {
                                     char buf[128];
-                                    if (snprintf(buf, 128, "_IN_%s", bd->name) > 0) {
+                                    if (snprintf(buf, 128, "_IN_%s", PIPE_IDENT(bd->name)) > 0) {
                                         s->pipe_uniforms[u] = glGetUniformLocation(id, buf);
-                                        snprintf(buf, 128, "_SET_%s", bd->name);
+                                        snprintf(buf, 128, "_SET_%s", PIPE_IDENT(bd->name));
                                         s->pipe_set_uniforms[u] = glGetUniformLocation(id, buf);
                                     } else {
                                         fprintf(stderr, "failed to format binding: \"%s\"\n", bd->name);
@@ -3871,6 +3874,11 @@ bool rd_update(struct glava_renderer* r, float* lb, float* rb, size_t bsz, bool 
         }
         
         if (gl->force_raised) {
+            gl->wcb->raise(gl->w);
+        } else if (gl->desktop_type && xwin_desktop_covered(gl->wcb, gl->w)) {
+            /* a desktop shell (plasmashell) mapped its desktop window after this one: KWin stacks desktop
+               windows in that order, so it hides GLava. Raising stays within the desktop layer */
+            if (gl->verbose) printf("Another desktop window covers GLava: raising it\n");
             gl->wcb->raise(gl->w);
         }
     }

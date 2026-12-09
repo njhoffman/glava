@@ -51,6 +51,9 @@ extern bool glad_instantiated;
 #define STDIN_TYPE_VEC4  6
 
 #define PIPE_DEFAULT "_"
+/* The name a binding's uniforms take in GLSL (_IN_name, _SET_name). The default binding's would be _IN__, and
+   OpenGL reserves names with "__" (NVIDIA refuses them; Mesa accepts them): it is _IN_0, a name no binding can have */
+#define PIPE_IDENT(name) (strcmp((name), PIPE_DEFAULT) ? (name) : "0")
 /* --pipe binding that sets the background (clear) color, as setbg, instead of a shader value */
 #define PIPE_BACKGROUND "background"
 
