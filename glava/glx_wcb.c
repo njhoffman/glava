@@ -23,6 +23,7 @@
 #include "glad.h"
 
 #include "render.h"
+#include "status.h"
 #include "xwin.h"
 
 typedef struct __GLXcontextRec* GLXContext;
@@ -414,6 +415,9 @@ static int pick_config(GLXFBConfig* fbc, int fb_sz, bool want_alpha) {
     return pick;
 }
 
+static int context_errors;
+static int context_error_handler(Display* d, XErrorEvent* e) { (void) d; (void) e; ++context_errors; return 0; }
+
 static void* create_and_bind(const char* name, const char* class,
                              const char* type, const char** states,
                              size_t states_sz,
@@ -569,9 +573,19 @@ static void* create_and_bind(const char* name, const char* class,
         glava_abort();
     }
     
-    if (!(w->context = glXCreateContextAttribsARB(display, config, sharelist_assigned ? sharelist_ctx : 0, True, context_attrs))) {
-        fprintf(stderr, "glXCreateContextAttribsARB(): failed\n");
-        abort();
+    /* a version the driver lacks is an X error (BadMatch, GLXBadFBConfig), which Xlib's default handler answers
+       by exiting with only the protocol details: trap it and say what failed */
+    XSync(display, False);
+    context_errors = 0;
+    int (*old_handler)(Display*, XErrorEvent*) = XSetErrorHandler(context_error_handler);
+    w->context = glXCreateContextAttribsARB(display, config, sharelist_assigned ? sharelist_ctx : 0, True,
+                                            context_attrs);
+    XSync(display, False);
+    XSetErrorHandler(old_handler);
+    if (!w->context || context_errors) {
+        status_config_error("Failed to create an OpenGL %d.%d core context: the driver does not offer it "
+                            "(setversion asks for a version it lacks?)", version_major, version_minor);
+        glava_abort();
     }
     
     XSync(display, False);

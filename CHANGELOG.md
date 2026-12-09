@@ -11,6 +11,14 @@ Upstream releases up to `v1.6.3` (plus 90 later upstream commits, through `6fc0e
 - `--version` comes from `git describe` at each build, not at configure: a build directory no longer reports the
   commit it was configured at.
 
+### Fixed
+- `setopacity "xroot"`: a `_XROOTPMAP_ID` naming a pixmap that is gone (a wallpaper setter that exited) ended glava
+  with an X error (BadDrawable); it copies the root window instead. A root whose pixel format OpenGL cannot take
+  (8 bits a pixel, 24 packed) aborted glava; it is converted (through the visual's masks or its colormap), and a
+  32-bit root is copied rather than left black.
+- A `setversion` the driver lacks ended glava with a bare X protocol error (BadMatch); it is a config error naming
+  the version (also a `--status-fd` error event), and glava exits with status 1.
+
 ## [1.38.0] - 2026-12-09
 
 1.37.0 was not released: its CI failed on a terminate/reload race that this release fixes. Its changes are here.

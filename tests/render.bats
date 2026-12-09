@@ -1056,6 +1056,41 @@ SH
     done
 }
 
+@test "setopacity xroot with a stale _XROOTPMAP_ID (its pixmap gone) copies the root, without BadDrawable" {
+    [ "$DISPLAY_MODE" = xvfb ] || skip "needs its own Xvfb display"
+    command -v "${CC:-cc}" >/dev/null || skip "needs a C compiler for the stale pixmap"
+    # a wallpaper setter that exited and took its pixmap with it: the property names a pixmap that is gone
+    cat > "$SANDBOX/stalepm.c" <<'C'
+#include <stdio.h>
+#include <unistd.h>
+#include <X11/Xlib.h>
+#include <X11/Xatom.h>
+/* sets the property, then creates argv[1] and stays connected: Xvfb resets (and drops root's properties) when its
+   last client leaves */
+int main(int argc, char** argv) {
+    Display* d = XOpenDisplay(NULL);
+    if (!d || argc < 2) return 1;
+    /* a pixmap ID nothing holds: the top of the server's own range (client 0 has the root and a few others; a
+       client's freed ID would go to the next client, glava, with that client's range) */
+    Pixmap p = 0x1ffffe;
+    XChangeProperty(d, DefaultRootWindow(d), XInternAtom(d, "_XROOTPMAP_ID", False), XA_PIXMAP, 32,
+                    PropModeReplace, (unsigned char*) &p, 1);
+    XSync(d, False);
+    FILE* f = fopen(argv[1], "w");
+    if (f) fclose(f);
+    sleep(120);
+    return 0;
+}
+C
+    "${CC:-cc}" -o "$SANDBOX/stalepm" "$SANDBOX/stalepm.c" -lX11 || return 1
+    GLAVA_BENCH_FRAMES=10 GLAVA_BENCH_WARMUP=2 run on_display bash -c '
+        "$1" "$2" & helper=$!
+        for _ in $(seq 100); do [[ -e $2 ]] && break; sleep 0.1; done
+        [[ -e $2 ]] || exit 99
+        shift 2; "$@"; rc=$?; kill $helper; exit $rc' _ "$SANDBOX/stalepm" "$SANDBOX/stalepm.ready" timeout -k 10 60 "$GLAVA" "${AUDIO[@]}" -r 'setopacity xroot' -r 'setgeometry 0 0 200 150'
+    [ "$status" -eq 0 ] && [[ $output != *"X Error"* ]] || { echo "$status: $output"; return 1; }
+}
+
 @test "a wall clock step back does not stop frames (the frame limiter uses the monotonic clock)" {
     command -v "${CC:-cc}" >/dev/null || skip "needs a C compiler for the clock shim"
     # an LD_PRELOAD shim: CLOCK_REALTIME jumps back an hour 2 s in (NTP, resume, date -s)
@@ -1468,6 +1503,14 @@ SH
     # a -D that replaces the setting holding the binding: the binding is gone, and that is the warning's case
     run on_display timeout 60 "$GLAVA" "${AUDIO[@]}" --check -m bars -D 'PALETTE=#aa0000' --pipe=fg < /dev/null
     [[ $output == *'Warning: --pipe=fg: no shader stage reads @fg'* ]] || { echo "$output"; return 1; }
+}
+
+@test "setversion the driver lacks: a config error naming the version, not an X protocol error" {
+    run on_display timeout 60 "$GLAVA" "${AUDIO[@]}" --check -r 'setversion 9 9' --status-fd=1 < /dev/null
+    [ "$status" -eq 1 ] || { echo "status $status: $output"; return 1; }
+    [[ $output == *'Failed to create an OpenGL 9.9 core context'* ]] || { echo "$output"; return 1; }
+    [[ $output == *'{"event":"error","kind":"config"'*'OpenGL 9.9'* ]] || { echo "$output"; return 1; }
+    [[ $output != *'X Error of failed request'* ]] || { echo "$output"; return 1; }
 }
 
 @test "--pipe: the default binding, alone or beside named ones, compiles where '__' names are refused (NVIDIA)" {

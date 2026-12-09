@@ -28,6 +28,7 @@
 #define GLAVA_RDX11
 #include "render.h"
 #include "xwin.h"
+#include "ximage.h"
 
 /* BMP Image header */
 struct __attribute__((packed)) bmp_header {
@@ -552,6 +553,8 @@ void xwin_setdesktop(struct gl_wcb* wcb, void* impl, unsigned long desktop) {
     XChangeProperty(d, w, wtype, XA_CARDINAL, 32, PropModeReplace, (unsigned char*) &desktop, 1);
 }
 
+/* The root's wallpaper pixmap (_XROOTPMAP_ID), or the root itself when there is none or the property names a pixmap
+   that is gone (left by a wallpaper setter that exited): copying from a stale pixmap is BadDrawable, an X error */
 static Drawable get_drawable(Display* d, Window w) {
     Drawable p;
     Atom act_type;
@@ -567,6 +570,17 @@ static Drawable get_drawable(Display* d, Window w) {
                            &data) == Success && data) {
         p = *((Pixmap *) data);
         XFree(data);
+        Window       groot;
+        int          gx, gy;
+        unsigned int gw, gh, gb, gd;
+        XSync(d, false);
+        trapped_errors = 0;
+        int (*old)(Display*, XErrorEvent*) = XSetErrorHandler(trap_handler);
+        Status alive = XGetGeometry(d, p, &groot, &gx, &gy, &gw, &gh, &gb, &gd);
+        XSync(d, false);
+        XSetErrorHandler(old);
+        if (!alive || trapped_errors)
+            p = w;
     } else {
         p = w;
     }
@@ -585,7 +599,6 @@ unsigned int xwin_copyglbg(struct glava_renderer* rd, unsigned int tex) {
     int x, y, w, h;
     rd_get_wcb(rd)->get_fbsize(rd_get_impl_window(rd), &w, &h);
     rd_get_wcb(rd)->get_pos(rd_get_impl_window(rd), &x, &y);
-    XColor c;
     Display* d = rd_get_wcb(rd)->get_x11_display();
     Drawable src = get_drawable(d, DefaultRootWindow(d));
     bool use_shm = XShmQueryExtension(d);
@@ -666,7 +679,8 @@ unsigned int xwin_copyglbg(struct glava_renderer* rd, unsigned int tex) {
                 break;
             case 32:
                 switch (image->depth) {
-                    case 24: type = GL_UNSIGNED_BYTE;           break; /* 24-bit, true color */
+                    case 24:                                           /* 24-bit, true color */
+                    case 32: type = GL_UNSIGNED_BYTE;           break; /* 32-bit (an ARGB root)  */
                     case 30: type = GL_UNSIGNED_INT_10_10_10_2; break; /* 30-bit, deep color */
                 }
                 break;
@@ -687,24 +701,38 @@ unsigned int xwin_copyglbg(struct glava_renderer* rd, unsigned int tex) {
     
         uint8_t* buf;
         if (invalid) {
-            abort();
-            /* Manual reformat (slow) */
-            buf = malloc(4 * cw * ch);
-            int xi, yi;
-            Colormap map = DefaultColormap(d, DefaultScreen(d));
-            for (yi = 0; yi < ch; ++yi) {
-                for (xi = 0; xi < cw; ++xi) {
-                    c.pixel = XGetPixel(image, xi, yi);
-                    XQueryColor(d, map, &c);
-                    size_t base = (xi + (yi * cw)) * 4;
-                    buf[base + 0] = c.red   / 256;
-                    buf[base + 1] = c.green / 256;
-                    buf[base + 2] = c.blue  / 256;
-                    buf[base + 3] = 255;
+            /* no OpenGL type for this format (8 bits a pixel, 24 packed): convert it here. A TrueColor or
+               DirectColor visual through its masks; any other through its colormap, read in one request */
+            buf = malloc((size_t) cw * (size_t) ch * 4);
+            uint8_t (*cmap)[3] = NULL;
+            size_t   cmap_n    = 0;
+            if (info && info->class != TrueColor && info->class != DirectColor && info->colormap_size > 0) {
+                cmap_n = (size_t) info->colormap_size;
+                XColor* colors = calloc(cmap_n, sizeof(XColor));
+                cmap = calloc(cmap_n, sizeof(*cmap));
+                if (colors && cmap) {
+                    for (size_t i = 0; i < cmap_n; ++i) colors[i].pixel = i;
+                    XQueryColors(d, DefaultColormap(d, DefaultScreen(d)), colors, (int) cmap_n);
+                    for (size_t i = 0; i < cmap_n; ++i) {
+                        cmap[i][0] = (uint8_t) (colors[i].red   >> 8);
+                        cmap[i][1] = (uint8_t) (colors[i].green >> 8);
+                        cmap[i][2] = (uint8_t) (colors[i].blue  >> 8);
+                    }
+                } else {
+                    free(cmap);
+                    cmap   = NULL;
+                    cmap_n = 0;
                 }
+                free(colors);
             }
-    
-            glTexSubImage2D(GL_TEXTURE_2D, 0, cx - x, cy - y, cw, ch, GL_RGBA, GL_UNSIGNED_BYTE, buf);
+            if (buf) {
+                ximage_to_rgba(image, info ? info->red_mask : 0, info ? info->green_mask : 0,
+                               info ? info->blue_mask : 0, (const uint8_t (*)[3]) cmap, cmap_n, buf);
+                glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
+                glTexSubImage2D(GL_TEXTURE_2D, 0, cx - x, cy - y, cw, ch, GL_RGBA, GL_UNSIGNED_BYTE, buf);
+                glPixelStorei(GL_UNPACK_ALIGNMENT, 4);
+            }
+            free(cmap);
             free(buf);
         } else {
             /* Use image data directly. The alpha value is garbage/unassigned data, but

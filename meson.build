@@ -123,7 +123,8 @@ libglava = shared_library(
   sources: files(
     'glava/autogain.c', 'glava/bands.c', 'glava/bench.c', 'glava/cli_info.c', 'glava/fifo.c', 'glava/glad.c', 'glava/glava.c',
     'glava/glfw_wcb.c', 'glava/glsl_ext.c', 'glava/glsl_version.c', 'glava/glx_wcb.c',
-    'glava/pulse_input.c', 'glava/render.c', 'glava/status.c', 'glava/xwin.c') + [completions_h, version_h],
+    'glava/pulse_input.c', 'glava/render.c', 'glava/status.c', 'glava/xwin.c', 'glava/ximage.c')
+    + [completions_h, version_h],
   dependencies: glava_dependencies,
   install:      true,
   install_dir:  glava_libdir,
@@ -228,6 +229,14 @@ bands_test = executable('bands_test',
   dependencies: cc.find_library('m', required: false),
   install:      false)
 test('bands', bands_test, protocol: 'tap')
+
+# The fallback for X images whose pixel format OpenGL cannot take (setopacity "xroot"; C, no display)
+ximage_test = executable('ximage_test',
+  sources:      ['tests/ximage_test.c', 'glava/ximage.c'],
+  include_directories: include_directories('glava'),
+  dependencies: dependency('x11'),
+  install:      false)
+test('ximage', ximage_test, protocol: 'tap')
 
 # setautogain's peak follower (C, no GL)
 autogain_test = executable('autogain_test',

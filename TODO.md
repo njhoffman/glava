@@ -582,10 +582,14 @@ Reviewed: 2026-12-08
 - [x] **Small C issues.** (p3) [bug] (added 2026-12-08) (done 2026-12-08 23:37) 2026-12-08 rescan
     Done: the exit event's status for the audio backends' exit(); colors take 3, 6 or 8 digits; request integers
     are decimal (0x for hex); the give-up path frees gl->monitor; no read past a source ending in `#`.
-- [ ] **X and GL edge cases from the rescan.** (p3) [bug] (added 2026-12-08) Split from "Small C issues".
-    xwin_copyglbg (xwin.c:690) aborts for 8- or 24-bpp images, leaves depth 32 at 32 bpp with no GL type (black),
-    and an X error on a stale _XROOTPMAP_ID is untrapped (unconfirmed). glx_wcb.c:574 still aborts when context
-    creation fails. VLAs of up to 4 MiB (render.c nlb, fifo.c) on OBS threads (unconfirmed).
+- [x] **X and GL edge cases from the rescan.** (p3) [bug] (added 2026-12-08) (done 2026-12-09 00:50) Split from "Small C
+    issues". Done: xwin_copyglbg converts formats with no GL type (ximage.c, unit tested) and takes depth 32; a stale
+    _XROOTPMAP_ID falls back to the root (confirmed: BadDrawable before); a context the driver cannot create is a
+    config error, not an X error (confirmed: BadMatch before).
+- [ ] **Large VLAs on OBS threads (unconfirmed).** (p3) [bug] (added 2026-12-09) Split from "X and GL edge cases".
+    render.c's nlb and fifo.c's buffers are VLAs of up to 4 MiB; OBS runs glava on threads with smaller stacks than
+    the main thread's 8 MiB. Measure the largest size a config can ask for, and move them to the heap if it can pass
+    a thread's stack.
 - [x] **graph's JOIN_CHANNELS joins the wrong bins.** (p3) [bug] (added 2026-12-08) (done 2026-12-08 23:37) 2026-12-08 rescan graph/1.frag: `middle` samples the
     left channel at idx 1 (its highest bin) and the right at 0, so the joined center pulls toward half the right's
     bass whatever DIRECTION is (upstream 140d98b). Compute it under `#if JOIN_CHANNELS` only (6 smoothed samples a
