@@ -175,10 +175,11 @@ Reviewed: 2026-12-08
     and master and tags no longer cancel a run in progress (each release commit gets a full run); the dist job installs
     only what it builds and tests with (`ci.sh deps dist`); bash completes --define= and --config-dir=, bash and fish
     offer --monitor none; zsh_complete.zsh's shebang uses `env -S`.
-- [ ] **Version stamping and display races.** (p3) [chore] (added 2026-12-08) Split from "CI and version details".
-    The version is fixed at configure (meson.build:4): build-dev's --version goes stale; `vcs_tag()` would drop the
-    Justfile's reconfigure workarounds. Parallel suites each start `xvfb-run -a`, which races for a display
-    (unconfirmed): `Xvfb -displayfd`.
+- [x] **Version stamping and display races.** (p3) [chore] (added 2026-12-08) (done 2026-12-09 00:30) Split from "CI and
+    version details". Done: vcs_tag stamps --version from version.sh at each build (5a5a612); the race is its own item.
+- [ ] **Parallel suites race for an Xvfb display (unconfirmed).** (p3) [test] (added 2026-12-09) Each suite starts
+    `xvfb-run -a`, which picks a free display number by probing: two at once can pick the same one. Confirm (many
+    parallel runs) before changing; the fix would be `Xvfb -displayfd`.
 - [ ] **Benchmarks are behind.** (p3) [perf] (added 2026-12-08) 2026-12-08 rescan The last result is 1.30.0 and the baseline 1.8.0: 1.32's
     window tables, 1.34's bloom stage and the vu module were never measured. Run `just bench-compare` and record.
 
