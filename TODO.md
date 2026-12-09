@@ -1085,7 +1085,7 @@ cycle crashed, raw `abort()`s and the OBS audio-buffer leak. The rest, each trac
 - [x] **`setbufscale` above 1 with `setaccelfft false` alternates spectrum and wave.** (p2) [bug] (added 2026-12-09) (done 2026-12-09 13:38)
     `render.c:3554-3583`: the scaled buffer is rebuilt from the raw samples every frame, but the CPU FFT runs only on
     frames with new audio, so frames between audio updates upload the waveform. Scale only when modified.
-- [ ] **xroot: MIT-SHM errors are not trapped.** (p2) [bug] (added 2026-12-09) `xwin.c:640-657`: `XShmAttach` fails with
+- [x] **xroot: MIT-SHM errors are not trapped.** (p2) [bug] (added 2026-12-09) (done 2026-12-09 13:39) `xwin.c:640-657`: `XShmAttach` fails with
     BadAccess over SSH forwarding or across IPC namespaces (Xvfb in Docker), and Xlib's default handler exits glava.
     Trap it and fall back to `XGetImage`.
 - [ ] **Completions: `--stdin TYPE` and zsh's exclusions.** (p2) [bug] (added 2026-12-09) `-i`/`--stdin` takes its value

@@ -1056,6 +1056,16 @@ SH
     done
 }
 
+@test "setopacity xroot where the server cannot see glava's shared memory falls back, without BadAccess" {
+    [ "$DISPLAY_MODE" = xvfb ] || skip "needs its own Xvfb display"
+    # glava in an IPC namespace of its own: its segment is not the server's to attach, as with Xvfb in a container
+    # or a display forwarded over SSH, though the server has MIT-SHM
+    unshare --user --ipc true 2>/dev/null || skip "needs unprivileged user namespaces (unshare --user --ipc)"
+    GLAVA_BENCH_FRAMES=10 GLAVA_BENCH_WARMUP=2 run on_display timeout -k 10 60 unshare --user --ipc "$GLAVA" \
+        "${AUDIO[@]}" -r 'setopacity xroot' -r 'setgeometry 0 0 200 150'
+    [ "$status" -eq 0 ] && [[ $output != *"X Error"* ]] || { echo "$status: $output"; return 1; }
+}
+
 @test "setopacity xroot with a stale _XROOTPMAP_ID (its pixmap gone) copies the root, without BadDrawable" {
     [ "$DISPLAY_MODE" = xvfb ] || skip "needs its own Xvfb display"
     command -v "${CC:-cc}" >/dev/null || skip "needs a C compiler for the stale pixmap"

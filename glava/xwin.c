@@ -648,13 +648,43 @@ unsigned int xwin_copyglbg(struct glava_renderer* rd, unsigned int tex) {
         } else {
             image->data = shminfo.shmaddr;
             shminfo.readOnly = false;
+            /* The server can refuse the segment though it has the extension (BadAccess: forwarded over SSH, or in
+               another IPC namespace, as Xvfb in a container), and Xlib's default handler would end glava: trap it,
+               and take the plain request below instead */
+            XSync(d, false);
+            trapped_errors = 0;
+            int (*old)(Display*, XErrorEvent*) = XSetErrorHandler(trap_handler);
             XShmAttach(d, &shminfo);
-            XShmGetImage(d, src, image, cx, cy, AllPlanes);
+            XSync(d, false);
+            if (!trapped_errors) {
+                XShmGetImage(d, src, image, cx, cy, AllPlanes);
+                XSync(d, false);
+            }
+            if (trapped_errors) {
+                XShmDetach(d, &shminfo); /* an error of its own when the attach failed: trapped too */
+                XSync(d, false);
+                shmdt(shminfo.shmaddr);
+                shmctl(shminfo.shmid, IPC_RMID, NULL);
+                XDestroyImage(image);
+                image   = NULL;
+                use_shm = false;
+            }
+            XSetErrorHandler(old);
         }
     }
     if (!use_shm) {
+        /* trapped as well: the root's pixmap can go (a wallpaper change) between get_drawable and here */
+        XSync(d, false);
+        trapped_errors = 0;
+        int (*old)(Display*, XErrorEvent*) = XSetErrorHandler(trap_handler);
         image = XGetImage(d, src, cx, cy, (unsigned int) cw, (unsigned int) ch,
                           AllPlanes, ZPixmap);
+        XSync(d, false);
+        XSetErrorHandler(old);
+        if (trapped_errors && image) {
+            XDestroyImage(image);
+            image = NULL;
+        }
     }
 
     /* Try to convert pixel bit depth to OpenGL storage format. The following formats\

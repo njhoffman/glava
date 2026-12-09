@@ -17,6 +17,8 @@ Upstream releases up to `v1.6.3` (plus 90 later upstream commits, through `6fc0e
   being freed while its options change.
 - `setbufscale` above 1 with `setaccelfft false`: frames between audio updates drew the raw wave instead of the
   spectrum, so the visualizer flickered between the two whenever the frame rate outran the audio. An upstream bug.
+- `setopacity xroot` ended glava with "BadAccess" where the X server has MIT-SHM but cannot attach glava's shared
+  memory (a display forwarded over SSH, Xvfb in a container): it copies the root without shared memory then.
 
 ## [1.42.0] - 2026-12-09
 
