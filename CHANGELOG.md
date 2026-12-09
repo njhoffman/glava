@@ -26,7 +26,8 @@ Upstream releases up to `v1.6.3` (plus 90 later upstream commits, through `6fc0e
 
 ### Fixed
 - A `SIGTERM` (or `SIGUSR1`) during a `--pipe` `#reload` was lost, or written to the renderer being freed: glava kept
-  running. It now waits for the next renderer.
+  running. It now waits for the next renderer. (1.38.0: also when it came just before the main loop read the
+  `#reload`: a terminate is always recorded, and wins over a pending reload.)
 - An idle glava (`setidle`, silent input) or one paused behind a fullscreen window no longer stops following
   monitor changes, forced geometry, `setforceraised` and the desktop-layer raise.
 - `graph` premultiplies its alpha for native transparency without `ANTI_ALIAS` too.

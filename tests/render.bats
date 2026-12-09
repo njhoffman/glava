@@ -1639,8 +1639,12 @@ PY
 
 @test "SIGTERM during a --pipe #reload ends glava (the signal waits for the new renderer, not the old one)" {
     [ "$DISPLAY_MODE" = xvfb ] || skip "needs its own Xvfb display"
-    # a window setting changes, so the reload makes a new window (the slow path): TERM lands while it runs
-    cat > "$SANDBOX/term.sh" <<SH
+    # a window setting changes, so the reload makes a new window (the slow path). TERM lands before the main loop has
+    # read the #reload (0), while the reload runs, or after it; each time glava must end
+    local delay
+    for delay in 0 0.1 0.4; do
+        rm -f "$SANDBOX/in" "$SANDBOX/result"
+        cat > "$SANDBOX/term.sh" <<SH
 mkfifo "$SANDBOX/in"
 GLAVA_WM_WAIT=0 "$GLAVA" -a fifo -s "$SANDBOX/audio.fifo" -r 'setgeometry 0 0 200 150' --pipe=x:float \
     --status-fd=3 3> "$SANDBOX/status.jsonl" < "$SANDBOX/in" > "$SANDBOX/glava.log" 2>&1 &
@@ -1648,16 +1652,17 @@ glava=\$!
 exec 5> "$SANDBOX/in"
 for _ in \$(seq 150); do grep -q '"event":"ready"' "$SANDBOX/status.jsonl" && break; sleep 0.1; done
 printf '#request setopacity "none"\n#reload\n' >&5
-sleep 0.1
+sleep $delay
 kill -TERM \$glava
 for _ in \$(seq 100); do kill -0 \$glava 2>/dev/null || break; sleep 0.1; done
 if kill -0 \$glava 2>/dev/null; then echo running > "$SANDBOX/result"; kill -KILL \$glava; fi
 wait \$glava; echo "rc \$?" >> "$SANDBOX/result"
 exec 5>&-
 SH
-    xvfb_run 320x240x24 bash "$SANDBOX/term.sh" > /dev/null 2>&1
-    run cat "$SANDBOX/result"
-    [ "$output" = "rc 0" ] || { echo "$output"; cat "$SANDBOX/glava.log" "$SANDBOX/status.jsonl"; return 1; }
+        xvfb_run 320x240x24 bash "$SANDBOX/term.sh" > /dev/null 2>&1
+        run cat "$SANDBOX/result"
+        [ "$output" = "rc 0" ] || { echo "TERM $delay s after: $output"; cat "$SANDBOX/glava.log" "$SANDBOX/status.jsonl"; return 1; }
+    done
 }
 
 @test "--pipe: a #define the preprocessor refuses fails the reload, and glava keeps running" {

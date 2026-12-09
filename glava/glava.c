@@ -502,11 +502,12 @@ void glava_sizereq(glava_handle r, int x, int y, int w, int h) {
 /* Atomic terminate request */
 __attribute__((visibility("default")))
 void glava_terminate(glava_handle* ref) {
+    /* always recorded, first: the renderer's `alive` alone reads the same as a reload's, so a reload piped just
+       before this (rd->reload_request) would go ahead and the terminate would be lost */
+    __atomic_store_n(&pending, PENDING_TERMINATE, __ATOMIC_SEQ_CST);
     glava_handle store = __atomic_exchange_n(ref, NULL, __ATOMIC_SEQ_CST);
     if (store)
         __atomic_store_n(&store->alive, false, __ATOMIC_SEQ_CST);
-    else
-        __atomic_store_n(&pending, PENDING_TERMINATE, __ATOMIC_SEQ_CST);
 }
 
 /* Atomic reload request */
@@ -1128,6 +1129,8 @@ renderer_ready: {}
         __atomic_store_n(ret, NULL, __ATOMIC_SEQ_CST);
     bool reloading = __atomic_exchange_n(&reload, false, __ATOMIC_SEQ_CST)
         | __atomic_exchange_n(&rd->reload_request, false, __ATOMIC_SEQ_CST);
+    if (glava_terminate_pending())
+        reloading = false; /* a terminate wins over a reload asked for before it */
     if (reloading) {
         /* A soft reload first: the new renderer takes the window and GL context when it would make the same
            window, and the audio keeps running when its settings did not change */
