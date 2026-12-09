@@ -6,6 +6,8 @@ Upstream releases up to `v1.6.3` (plus 90 later upstream commits, through `6fc0e
 
 ## [Unreleased]
 
+## [1.40.0] - 2026-12-09
+
 ### Added
 - Gallery presets: `bars-bloom-tinted` (`BLOOM_COLOR`), `vu-stacked` (`LAYOUT STACK` with `PEAK_NEEDLE`) and `wave-mix`
   (`CHANNEL MIX`).
