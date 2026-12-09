@@ -64,18 +64,18 @@ sandbox_procs() {
 # ignored its TERM) would run on and pile up across runs: given 2 s to finish on its own, any still there is
 # stopped and fails the test.
 glava_teardown() {
-    local left= status=0
+    local left=() status=0
     for _ in $(seq 20); do
-        left=$(sandbox_procs)
-        [ -z "$left" ] && break
+        mapfile -t left < <(sandbox_procs)
+        (( ${#left[@]} )) || break
         sleep 0.1
     done
-    if [ -n "$left" ]; then
+    if (( ${#left[@]} )); then
         echo "left running after the test:"
-        ps -o pid=,args= -p "$(echo $left | tr ' ' ,)" | cut -c1-160
-        kill -TERM $left 2>/dev/null
+        ps -o pid=,args= -p "$(IFS=,; echo "${left[*]}")" | cut -c1-160
+        kill -TERM "${left[@]}" 2>/dev/null
         for _ in $(seq 20); do [ -z "$(sandbox_procs)" ] && break; sleep 0.1; done
-        kill -KILL $left 2>/dev/null
+        kill -KILL "${left[@]}" 2>/dev/null
         status=1
     fi
     cd / && rm -rf "$SANDBOX"

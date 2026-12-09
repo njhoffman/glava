@@ -69,13 +69,13 @@ descendants() {
 # xvfb-run to end, which takes its Xvfb down. GLAVA_PID may be a subshell bats forks around xvfb-run (its DEBUG trap
 # keeps bash from exec'ing it): signalling that one's children would end xvfb-run alone, leaving glava and Xvfb behind.
 stop_glava() {
-    local pid=$GLAVA_PID g p
+    local pid=$GLAVA_PID g=() p
     GLAVA_PID=
-    for p in $(descendants "$pid"); do [ "$(cat "/proc/$p/comm" 2>/dev/null)" = glava ] && g+=" $p"; done
-    [ -n "$g" ] && kill -TERM $g 2>/dev/null
+    for p in $(descendants "$pid"); do [ "$(cat "/proc/$p/comm" 2>/dev/null)" = glava ] && g+=("$p"); done
+    (( ${#g[@]} )) && kill -TERM "${g[@]}" 2>/dev/null
     for _ in $(seq 50); do kill -0 "$pid" 2>/dev/null || break; sleep 0.1; done
     if kill -0 "$pid" 2>/dev/null; then
-        [ -n "$g" ] && kill -KILL $g 2>/dev/null
+        (( ${#g[@]} )) && kill -KILL "${g[@]}" 2>/dev/null
         wait "$pid" 2>/dev/null
         return 1
     fi
