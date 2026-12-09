@@ -181,9 +181,11 @@ Reviewed: 2026-12-08
     "--pipe #request: the buffer settings are checked against each other" hit xvfb_run's 120 s limit (5 lines, 5 s
     of sleeps); 15 runs alone in the same container passed. Watch for it; if it returns, keep glava.log and a ps of
     the sandbox when xvfb_run times out.
-- [ ] **Parallel suites race for an Xvfb display (unconfirmed).** (p3) [test] (added 2026-12-09) Each suite starts
-    `xvfb-run -a`, which picks a free display number by probing: two at once can pick the same one. Confirm (many
-    parallel runs) before changing; the fix would be `Xvfb -displayfd`.
+- [x] **Parallel suites race for an Xvfb display.** (p3) [test] (added 2026-12-09) (done 2026-12-09 07:58) Each suite
+    starts `xvfb-run -a`, which picks a free display number by probing: two at once can pick the same one.
+    Confirmed: 15 of 480 runs failed with 32 in parallel ("unable to open display", "Authorization required").
+    Done: tests/bin/xvfb-run (linked into each sandbox's PATH) starts Xvfb -displayfd, with the cookie for every
+    display number in its auth file; 0 of 480 failed. It may also be test 108's clang timeout (the item above).
 - [ ] **Benchmarks are behind.** (p3) [perf] (added 2026-12-08) 2026-12-08 rescan The last result is 1.30.0 and the baseline 1.8.0: 1.32's
     window tables, 1.34's bloom stage and the vu module were never measured. Run `just bench-compare` and record.
 

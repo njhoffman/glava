@@ -1,0 +1,62 @@
+#!/usr/bin/env bash
+# xvfb-run for the test suites: the options they use (-a, -s ARGS) with a display no other run can take.
+#
+# The real xvfb-run -a picks the first number without a /tmp/.X*-lock file and starts Xvfb on it; two started at
+# once can pick the same number (15 of 480 runs failed with 32 in parallel), and the loser's client then fails to
+# open the display or to authenticate. Here Xvfb picks the number itself (-displayfd: it binds the first free one
+# and reports it), so the choice and the claim are one step. The cookie is in the auth file for every display
+# number before the server starts, since the number is only known after.
+#
+# The command runs as this script's child (render.bats finds glava with pgrep -P), with this script's stdin.
+# Its exit status is this script's; TERM or INT ends the command and the server.
+set -u
+
+server_args=
+while (( $# )); do
+    case $1 in
+        -a|--auto-servernum) shift ;;
+        -s) server_args=$2; shift 2 ;;
+        --server-args=*) server_args=${1#*=}; shift ;;
+        --) shift; break ;;
+        -*) echo "xvfb-run (tests/bin): unsupported option $1" >&2; exit 2 ;;
+        *) break ;;
+    esac
+done
+(( $# )) || { echo "usage: xvfb-run [-a] [-s SERVER_ARGS] COMMAND [ARG...]" >&2; exit 2; }
+
+dir=$(mktemp -d "${TMPDIR:-/tmp}/glava-xvfb.XXXXXX") || exit 1
+server='' child=''
+# shellcheck disable=SC2329 # called by the EXIT trap
+cleanup() {
+    [ -n "$child" ] && kill -TERM "$child" 2>/dev/null
+    if [ -n "$server" ]; then
+        kill -TERM "$server" 2>/dev/null
+        wait "$server" 2>/dev/null
+    fi
+    rm -rf "$dir"
+}
+trap cleanup EXIT
+trap 'exit 143' TERM
+trap 'exit 130' INT
+
+cookie=$(od -An -N16 -tx1 /dev/urandom | tr -d ' \n')
+for n in $(seq 0 999); do echo "add :$n . $cookie"; done | xauth -q -f "$dir/auth" source - 2>/dev/null
+
+mkfifo "$dir/displayfd"
+# shellcheck disable=SC2086 # the server arguments are words, as xvfb-run's -s takes them
+Xvfb -displayfd 9 -nolisten tcp -auth "$dir/auth" $server_args 9> "$dir/displayfd" 2> "$dir/server.log" 3>&- &
+server=$!
+num=
+read -r -t 30 num < "$dir/displayfd"
+if [[ ! $num =~ ^[0-9]+$ ]]; then
+    echo "xvfb-run (tests/bin): Xvfb did not start:" >&2
+    cat "$dir/server.log" >&2
+    exit 1
+fi
+
+DISPLAY=:$num XAUTHORITY=$dir/auth "$@" <&0 &
+child=$!
+wait "$child"
+status=$?
+child=
+exit "$status"

@@ -80,6 +80,11 @@ glava_setup() {
     mkdir -p "$SANDBOX/run" "$SANDBOX/shaders" "$SANDBOX/bin" "$SANDBOX/config/glava"
     ln -s "$SRCDIR/shaders/glava" "$SANDBOX/shaders/glava"
     ln -s "$GLAVA" "$SANDBOX/bin/glava"
+    # xvfb-run with a display no parallel run can take (tests/bin/xvfb-run: Xvfb -displayfd), where Xvfb is installed;
+    # the real one's -a races for a display number when suites run at once
+    if command -v Xvfb >/dev/null && command -v xauth >/dev/null; then
+        ln -s "$SRCDIR/tests/bin/xvfb-run" "$SANDBOX/bin/xvfb-run"
+    fi
     export XDG_CONFIG_HOME=$SANDBOX/config
     export XDG_CONFIG_DIRS=$SANDBOX/xdg  # never the host's /etc/xdg
     export PATH=$SANDBOX/bin:$PATH
