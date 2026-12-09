@@ -2035,7 +2035,9 @@ PY
 }
 
 # The peak of a 440 Hz tone at AMP (0 to 1) on the FIFO after three seconds, as glava's audio texture holds it
-# (0-255, from a stage drawing the peak over 256 samples), run with ARGS
+# (0-255, from a stage drawing the peak over 256 samples), run with ARGS. SHOT_MODULE (gain), SHOT_GEOMETRY
+# ("100 100"), SHOT_SCREEN (the Xvfb screen, 200x200x24) and SHOT_PIXEL ("50 50", printed as R,G,B when set) run
+# another module instead
 gain_shot() {
     command -v xwd >/dev/null && command -v convert >/dev/null && python3 -c 'import PIL' 2>/dev/null \
         || skip "needs xwd, ImageMagick and python3 PIL"
@@ -2076,19 +2078,84 @@ except BrokenPipeError:
 ' &
 writer=\$!
 GLAVA_WM_WAIT=0 timeout 30 "$GLAVA" -a fifo -s "$SANDBOX/audio.fifo" -r 'setsamplerate 44100' -r 'setidle 0' \
-    -r 'setgeometry 0 0 100 100' -r 'setprintframes true' -m gain $args > "$SANDBOX/glava.log" 2>&1 &
+    -r 'setgeometry 0 0 ${SHOT_GEOMETRY:-100 100}' -r 'setprintframes true' -m ${SHOT_MODULE:-gain} $args > "$SANDBOX/glava.log" 2>&1 &
 glava=\$!
 . "$SRCDIR/tests/shoot.bash"
 wait_frames "$SANDBOX/glava.log" 2 \$glava && sleep 3 && shoot "$SANDBOX/shot.png"
 kill \$glava \$writer 2>/dev/null
 wait
 SH
-    xvfb_run 200x200x24 bash "$SANDBOX/gain.sh" > /dev/null 2>&1
+    xvfb_run "${SHOT_SCREEN:-200x200x24}" bash "$SANDBOX/gain.sh" > /dev/null 2>&1
     [ -f "$SANDBOX/shot.png" ] || { cat "$SANDBOX/glava.log"; return 1; }
-    python3 -I - "$SANDBOX/shot.png" <<'PY'
+    python3 -I - "$SANDBOX/shot.png" ${SHOT_PIXEL:-} <<'PY'
 import sys
 from PIL import Image
-print(Image.open(sys.argv[1]).convert("RGB").getpixel((50, 50))[0])
+img = Image.open(sys.argv[1]).convert("RGB")
+if len(sys.argv) > 2:
+    print("%d,%d,%d" % img.getpixel((int(sys.argv[2]), int(sys.argv[3]))))
+else:
+    print(img.getpixel((50, 50))[0])
+PY
+}
+
+@test "vu_l, vu_r, peak_l, peak_r: a channel's VU level and held peak in dBFS" {
+    [ "$DISPLAY_MODE" = xvfb ] || skip "measures pixels on its own Xvfb display"
+    "$GLAVA" --copy-config >/dev/null
+    mkdir -p "$USERDIR/vuprobe"
+    # red the VU level and green the peak, from -60 dBFS (0) to 0 (255); blue the right channel's VU
+    cat > "$USERDIR/vuprobe/1.frag" <<'GLSL'
+#request uniform "vu_l" vu_l
+uniform float vu_l;
+#request uniform "vu_r" vu_r
+uniform float vu_r;
+#request uniform "peak_l" peak_l
+uniform float peak_l;
+out vec4 fragColor;
+void main() { fragColor = vec4(vec3(vu_l, peak_l, vu_r) / 60.0 + 1.0, 1.0); }
+GLSL
+    # a sine of amplitude 0.5 is -6.02 dBFS: (60 - 6.02) / 60 of 255 = 229
+    SHOT_MODULE=vuprobe SHOT_PIXEL="50 50" run gain_shot 0.5
+    near 229,229,229 "${lines[0]}" || { echo "$output"; cat "$SANDBOX/glava.log"; return 1; }
+}
+
+@test "BLOOM: the last stage glows around what the module drew; 0 leaves the image as it was" {
+    [ "$DISPLAY_MODE" = xvfb ] || skip "measures pixels on its own Xvfb display"
+    "$GLAVA" --copy-config >/dev/null
+    # the 12-pixel gap between the two LED ladders (x 194 to 206) is empty without bloom
+    local plain glow
+    SHOT_MODULE=vu SHOT_GEOMETRY="400 40" SHOT_SCREEN=640x480x24 SHOT_PIXEL="200 20" run gain_shot 0.5 -D STYLE=LEDS -D VU_REFERENCE=-6.02 -D 'PALETTE=#00ff00'
+    plain=${lines[0]}
+    SHOT_MODULE=vu SHOT_GEOMETRY="400 40" SHOT_SCREEN=640x480x24 SHOT_PIXEL="200 20" run gain_shot 0.5 -D STYLE=LEDS -D VU_REFERENCE=-6.02 \
+        -D 'PALETTE=#00ff00' -D BLOOM=100 -D BLOOM_REACT=0
+    glow=${lines[0]}
+    plain=${plain#*,} glow=${glow#*,}
+    (( ${plain%,*} < 10 && ${glow%,*} > 40 )) || { echo "gap green: plain $plain, bloom $glow"; cat "$SANDBOX/glava.log"; return 1; }
+}
+
+@test "the vu module: LEDS light up to the level, NEEDLE moves its needle with it" {
+    [ "$DISPLAY_MODE" = xvfb ] || skip "measures pixels on its own Xvfb display"
+    "$GLAVA" --copy-config >/dev/null
+    # -6.02 dBFS with VU_REFERENCE -6.02 reads 0 VU: of 24 segments from -30 to +3, segment 21 (from -1.1 VU) is the
+    # last lit. The left meter is 194 wide, 8.08 a segment: segment 21's center is at x 173, segment 23's at x 189
+    local lit off
+    SHOT_MODULE=vu SHOT_GEOMETRY="400 40" SHOT_PIXEL="173 20" run gain_shot 0.5 -D STYLE=LEDS -D VU_REFERENCE=-6.02 -D 'PALETTE=#00ff00'
+    lit=${lines[0]}
+    SHOT_MODULE=vu SHOT_GEOMETRY="400 40" SHOT_PIXEL="189 20" run gain_shot 0.5 -D STYLE=LEDS -D VU_REFERENCE=-6.02 -D 'PALETTE=#00ff00'
+    off=${lines[0]}
+    near 0,255,0 "$lit" && (( ${off#*,} < 80 )) || { echo "lit $lit, off $off"; cat "$SANDBOX/glava.log"; return 1; }
+    # NEEDLE: at 0 VU the needle points at scale_pos(0) = 0.708 of the way across its 100 degrees, right of center;
+    # silence leaves it at the left end. Compare the needle's column a little above its pivot: 300x150 meters
+    SHOT_MODULE=vu SHOT_GEOMETRY="612 150" SHOT_SCREEN=640x480x24 SHOT_PIXEL="0 0" run gain_shot 0.5 -D VU_REFERENCE=-6.02 -D 'NEEDLE_COLOR=#ff0000' \
+        -D 'FACE=vec4(0.0)' -D 'SCALE_COLOR=vec4(0.0)' -D 'RED_ZONE=vec4(0.0)' -D 'PEAK_COLOR=vec4(0.0)'
+    python3 -I - "$SANDBOX/shot.png" <<'PY' || { cat "$SANDBOX/glava.log"; return 1; }
+import math, sys
+from PIL import Image
+img = Image.open(sys.argv[1]).convert("RGB")
+# the needle crosses the row 60 px above the face's bottom (y 89 in the image) at x = 150 + (60 + 22.5) tan(angle)
+angle = (0.708 * 2 - 1) * math.radians(50)
+want = 150 + (60 + 22.5) * math.tan(angle)
+row = [x for x in range(300) if img.getpixel((x, 89))[0] > 128]
+assert row and abs(sum(row) / len(row) - want) < 4, (row, want)
 PY
 }
 
@@ -2181,13 +2248,16 @@ check() {
     out=$(timeout 60 "$GLAVA" -a fifo -r "setsource $SANDBOX/audio.fifo" --check "$@" 2>&1) \
         || echo "FAILED $*: $out"
 }
-for m in bars radial graph circle wave; do
+for m in bars radial graph circle wave vu; do
     check -m "$m" -D BEAT_FLASH=0.5
+    check -m "$m" -D BLOOM=50 -D BLOOM_REACT=0
     for mode in HEIGHT SPECTRUM LEVEL CYCLE HUE DRIFT; do check -m "$m" -D 'PALETTE=#ff0000' -D COLOR_MODE=$mode; done
     check -m "$m" -D "PALETTE=#ff0000" -D COLOR_MODE=DRIFT -D DRIFT_STOPS=1
     check -m "$m" -D "PALETTE=#ff0000, #00ff00" -D COLOR_MODE=DRIFT -D DRIFT_STOPS=1
 done
 check -m radial -D 'BASS_PULSE=PX(20)'
+for m in bars graph wave; do check -m "$m" -D MIRROR_YX=1; done
+check -m graph -D MIRROR_YX=1 -D INVERT=1
 echo done
 SH
     run on_display env GLAVA="$GLAVA" SANDBOX="$SANDBOX" bash "$SANDBOX/cases.sh"

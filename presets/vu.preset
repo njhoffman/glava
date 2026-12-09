@@ -1,0 +1,4 @@
+# title: VU meters
+# shows: the vu module: two analog VU dials, left and right, with a red zone above 0 VU (VU_REFERENCE, -18 dBFS) and a peak lamp
+-m vu
+-r setgeometry 0 0 600 200

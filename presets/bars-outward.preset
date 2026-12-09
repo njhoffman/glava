@@ -1,0 +1,4 @@
+# title: Bars, lows in the middle
+# shows: DIRECTION 1: low frequencies in the middle, highs at the edges. The default (DIRECTION 0) puts the highs in the middle and mirrors the lows to the sides; either way the left half is the left channel and the right half the right
+-m bars
+-D DIRECTION=1

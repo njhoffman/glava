@@ -45,6 +45,7 @@ uniform int audio_sz;
 #include "@graph.glsl"
 #include ":graph.glsl"
 #include ":util/palette.glsl"
+#include ":util/orient.glsl"
 
 #request uniform "audio_l" audio_l
 #request transform audio_l "fft"
@@ -57,20 +58,20 @@ uniform sampler1D audio_r;
 out vec4 fragment;
 
 /* distance from center */
-#define CDIST (abs((screen.x / 2) - gl_FragCoord.x) / screen.x)
+#define CDIST (abs((AREA.x / 2) - AREA_POS.x) / AREA.x)
 /* distance from sides (far) */
-#define FDIST (min(gl_FragCoord.x, screen.x - gl_FragCoord.x) / screen.x)
+#define FDIST (min(AREA_POS.x, AREA.x - AREA_POS.x) / AREA.x)
 
 #if DIRECTION < 0
-#define LEFT_IDX (gl_FragCoord.x)
-#define RIGHT_IDX (-gl_FragCoord.x + screen.x)
+#define LEFT_IDX (AREA_POS.x)
+#define RIGHT_IDX (-AREA_POS.x + AREA.x)
 /* distance from base frequencies */
 #define BDIST FDIST
 /* distance from high frequencies */
 #define HDIST CDIST
 #else
-#define LEFT_IDX (half_w - gl_FragCoord.x)
-#define RIGHT_IDX (gl_FragCoord.x - half_w)
+#define LEFT_IDX (half_w - AREA_POS.x)
+#define RIGHT_IDX (AREA_POS.x - half_w)
 #define BDIST CDIST
 #define HDIST FDIST
 #endif
@@ -79,7 +80,7 @@ out vec4 fragment;
 
 float half_w;
 float middle;
-highp float pixel = 1.0F / float(screen.x);
+highp float pixel = 1.0F / float(AREA.x);
 
 float get_line_height(in sampler1D tex, float idx) {
     float s = smooth_audio_adj(tex, audio_sz, idx / half_w, pixel);
@@ -87,7 +88,7 @@ float get_line_height(in sampler1D tex, float idx) {
     s *= VSCALE;
     /* clamp far ends of the screen down to make the ends of the graph smoother */
 
-    float fact = clamp((abs((screen.x / 2) - gl_FragCoord.x) / screen.x) * 48, 0.0F, 1.0F);
+    float fact = clamp((abs((AREA.x / 2) - AREA_POS.x) / AREA.x) * 48, 0.0F, 1.0F);
     #if JOIN_CHANNELS > 0
     fact = -2 * pow(fact, 3) + 3 * pow(fact, 2);    /* To avoid spikes */
     s = fact * s + (1 - fact) * middle;
@@ -95,7 +96,7 @@ float get_line_height(in sampler1D tex, float idx) {
     s *= fact;
     #endif
 
-    s *= clamp((min(gl_FragCoord.x, screen.x - gl_FragCoord.x) / screen.x) * 48, 0.0F, 1.0F);
+    s *= clamp((min(AREA_POS.x, AREA.x - AREA_POS.x) / AREA.x) * 48, 0.0F, 1.0F);
 
     return s;
 }
@@ -105,9 +106,9 @@ void render_side(in sampler1D tex, float idx) {
 
     /* and finally set fragment color if we are in range */
     #if INVERT > 0
-    float d = float(screen.y) - gl_FragCoord.y;
+    float d = float(AREA.y) - AREA_POS.y;
     #else
-    float d = gl_FragCoord.y;
+    float d = AREA_POS.y;
     #endif
     #define pos d
     if (pos + 1.5 <= s) {
@@ -118,11 +119,11 @@ void render_side(in sampler1D tex, float idx) {
 }
 
 void main() {
-    half_w = (screen.x / 2);
+    half_w = (AREA.x / 2);
 
     middle = VSCALE * (smooth_audio_adj(audio_l, audio_sz, 1, pixel) + smooth_audio_adj(audio_r, audio_sz, 0, pixel)) / 2;
 
-    if (gl_FragCoord.x < half_w) {
+    if (AREA_POS.x < half_w) {
         render_side(audio_l, LEFT_IDX);
     } else {
         render_side(audio_r, RIGHT_IDX);

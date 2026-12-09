@@ -495,6 +495,17 @@ Reviewed: 2026-12-08
     finds nothing and delete_gl_objects matches every glGen*. The NVIDIA driver was not measured (no window on the
     real display here).
 
+- [ ] **The vu meters freeze with a stale peak when glava goes idle.** (p3) [bug] (added 2026-12-08) found in the 1.34.0 review
+    Rendering stops after `setidle` (3 s) of silence, while the held peak is still falling (1.5 s hold, then 20 dB/s):
+    the last frame keeps a peak segment lit around -18 VU. Options: render until vu and peak reach BANDS_SILENT_DB
+    before going idle when a module uses them (wants_bands), or let peak fall to silence at once on idle.
+- [ ] **wave has no premultiply stage, and its color math raises alpha.** (p3) [bug] (added 2026-12-08) 1.34.0 review
+    Every other module premultiplies for native transparency; wave's translucent OUTLINE or PALETTE colors reach the
+    compositor as straight alpha. `BASE_COLOR + scalar` (wave/1.frag) also adds to alpha, so a translucent wave turns
+    opaque away from its center line. Add the stage and add the brightening to rgb only.
+- [ ] **graph's COLOR_MODE comment describes bars.** (p3) [docs] (added 2026-12-08) graph.glsl:16-19, copied from bars.glsl
+    ("a gradient along each bar"); say what each mode does to the graph.
+
 ## 3. Features
 
 - [ ] **Wayland backend.** (p2) [feature] (added 2026-12-04) upstream #250, #257, #244
@@ -536,8 +547,45 @@ Reviewed: 2026-12-08
     entries for `glava/` before the compiled-in default.
     1.15.0, choice (a): search order user, $XDG_CONFIG_DIRS/glava..., install path (kept last, since rd_new takes
     the last path as the defaults). Needed the : include and util/ fallback to the defaults (glsl_ext.c, render.c).
-- [ ] **Shader ideas from upstream.** (p3) [feature] (added 2026-12-04) mirrored/split bars (#191, #178), axis rotation (#217),
+- [x] **Shader ideas from upstream.** (p3) [feature] (added 2026-12-04) (done 2026-12-08 20:34) mirrored/split bars (#191, #178), axis rotation (#217),
     VU meter (#208), volume bloom (#204), auto color cycling (#169), alternate radial (#58)
+    2026-12-08 review: #178 (left channel on the left half) and #191 (highs in the center, lows mirrored at the
+    sides: bars' DIRECTION 0) already work in bars and graph; bars has MIRROR_YX/FLIP for vertical; #169 is done
+    (CYCLE, HUE, DRIFT). Decided 2026-12-08: (1) a "Layouts" section in configuration.md and gallery presets for
+    split, mirrored and vertical layouts; (2) MIRROR_YX and FLIP in graph and wave, with bars' names and meaning;
+    (3) a VU meter module: L/R levels with VU ballistics (300 ms) and peak hold computed in C, as uniforms; analog
+    needles and an LED ladder, one STYLE setting; (4) bloom: util/bloom.frag as a last stage in bars, graph,
+    radial, circle and wave, off by default (BLOOM 0.0 disables the stage), a blur of the bright parts added back,
+    scaled by BLOOM and the music's level. #58 is its own item.
+    Done in 1.34.0: graph's existing INVERT is its flip (FLIP would have duplicated it); wave, symmetric about its
+    axis, needs none. Bloom blurs the whole image rather than only its bright parts: modules draw on black, so the
+    result is the same, with one pass fewer.
+- [ ] **Decide: should the vu meters read the level before setautogain?** (p3) [feature] (added 2026-12-08) 1.34.0
+    autogain_apply (glava.c) runs before rd_update, so vu_l/vu_r/peak_* read the gained signal: they agree with what
+    the other modules draw, but a meter no longer shows the real level. Documented as is in configuration.md. The
+    alternative: bands_update measures the levels before the gain (a copy, or the gain factor kept to divide by).
+- [ ] **Module parity: setmirror, channels and offsets.** (p3) [feature] (added 2026-12-08) 1.34.0 review
+    Only bars honours `_CHANNELS` (setmirror's mono) with DISABLE_MONO; graph, radial and circle draw two identical
+    halves. circle lacks radial's CENTER_OFFSET_X/Y and BASS_PULSE. wave reads only audio_l: a `CHANNEL` (L, R, mid)
+    or stereo (two waves). vu could show one meter when `_CHANNELS == 1`. Small each; graph's mono layout is medium.
+- [ ] **Move bars onto util/orient.glsl.** (p3) [refactor] (added 2026-12-08) bars/1.frag:33-43 keeps its own AREA macros, which
+    orient.glsl took from it; one implementation for bars, graph and wave.
+- [ ] **vu: layout and needle peak.** (p3) [feature] (added 2026-12-08) 1.34.0 review
+    `LAYOUT AUTO|SIDE|STACK` (today the window's aspect ratio decides, which surprises near square), `FLIP` for the
+    ladder's direction, and a thin second needle at the held peak in NEEDLE. Small each.
+- [ ] **Bloom: tint and quality.** (p3) [feature] (added 2026-12-08) 1.34.0 review
+    `BLOOM_COLOR` (default: the source's color) for a neon glow; 32 nearest-filtered taps at a large radius may look
+    dotted around 1-pixel lines (wave, circle, graph's outline): check, and sample with linear filtering or a
+    two-pass separable blur if so.
+- [ ] **An @fg2 binding for the gradient's second color.** (p2) [feature] (added 2026-12-08) asked by backdrop
+    So `--pipe=fg2:vec4` keeps its default until the first value, as fg does (1.21), and backdrop can bind fg, fg2 and
+    background from the start rather than replace COLOR (a restart the first time a gradient is set). Design open:
+    bind the palette's colors (`PALETTE @fg:#3366b2, @fg2:#a0a0b2`: HEIGHT is then the fg-to-fg2 gradient and every
+    COLOR_MODE keeps working, but a piped fg stops meaning the whole COLOR), or a separate gradient expression.
+    Ask the user; tell backdrop the version (GLAVA_FEATURES `fg2Binding`).
+- [ ] **Alternate radial module.** (p3) [feature] (added 2026-12-08) upstream #58
+    Smoke and beat-driven particles around a ring (the video in #58). Trails need state between frames: the image
+    textures (1.32.0) or the previous frame's output. Design after the other shader ideas.
 - [x] **CPU FFT path still in render.c.** (p3) [refactor] (added 2026-12-04) (done 2026-12-05 07:10) `glava/render.c:2176` marked for replacement by GLSL FFT
     Keep it if it is the fallback for GL < 4.3; otherwise remove.
     1.19.0 dropped GLFFT, so the CPU FFT is the only FFT: kept; the replacement marker went with GLFFT.

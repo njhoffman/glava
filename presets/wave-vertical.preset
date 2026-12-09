@@ -1,0 +1,5 @@
+# title: A vertical wave
+# shows: MIRROR_YX 1: the waveform runs down the window instead of across it
+-m wave
+-D MIRROR_YX=1
+-r setgeometry 0 0 300 600

@@ -30,3 +30,9 @@
 /* Whether to apply a post-processing image smoothing effect
    1 to enable, 0 to disable. Improves performance if disabled. */
 #define C_SMOOTH 1
+/* Bloom: a glow around what the module draws, BLOOM percent strong (a whole number, 0 to 100; 0 is off, and on it
+   costs one more pass), reaching
+   BLOOM_RADIUS pixels; BLOOM_REACT percent of it follows the music's level (0 glows steadily) */
+#define BLOOM 0
+#define BLOOM_RADIUS PX(@bloom_radius:14)
+#define BLOOM_REACT @bloom_react:60

@@ -1,0 +1,6 @@
+# title: Graph down the right side
+# shows: MIRROR_YX 1 with INVERT 1: the graph runs along the window's height and grows from its right edge
+-m graph
+-D MIRROR_YX=1
+-D INVERT=1
+-r setgeometry 0 0 300 600

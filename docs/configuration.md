@@ -102,6 +102,45 @@ itself and keeps its own colors; copy it again (`glava -C`) or change its `COLOR
 `util/palette.glsl` holds the code, for your own modules: define the three settings, include it, and call
 `palette_color(height, spectrum, level)` with each from 0 to 1.
 
+## Layouts
+
+`bars` and `graph` draw each channel on its own half of the window, the left channel on the left. `bars`'
+`DIRECTION 0` (the default) puts the high frequencies in the middle and mirrors the lows out to the sides;
+`DIRECTION 1` puts the lows in the middle. `INVERT` swaps the channels in `bars`; `setmirror` in `rc.glsl` shows one
+channel (or both mixed) on both halves.
+
+`MIRROR_YX 1` turns `bars`, `graph` and `wave` on their side: they run along the window's height, `bars` and `graph`
+growing from its left edge (`bars`' `FLIP 1` and `graph`'s `INVERT 1` grow them from the right edge instead) and the
+wave down the middle. With `setmonitor` and a
+percentage geometry, a vertical module stays along a monitor's edge:
+
+```glsl
+#request setmonitor "primary"
+#request setgeometry 92% 0 8% 100%   /* along the primary monitor's right edge */
+```
+
+Gallery presets (`just gallery`) show them: `bars-outward`, `bars-vertical`,
+`graph-vertical`, `wave-vertical`.
+
+## Bloom
+
+Every installed module ends with a glow around what it draws: `BLOOM` is its strength in percent (a whole number, since
+the shader tests it with `#if`; 0, the default, skips the pass), `BLOOM_RADIUS` how far it reaches (pixels, `PX`), and
+`BLOOM_REACT` the percent of it that follows the music's level (0 glows steadily, 100 only while the music is loud).
+`BLOOM_RADIUS` and `BLOOM_REACT` are `--pipe` bindings (`bloom_radius`, `bloom_react`). It works with every
+`setopacity` mode.
+
+## VU meters
+
+The `vu` module shows two VU meters, the left channel and the right, side by side (above each other in a window
+taller than it is wide). `STYLE NEEDLE` draws analog dials with a red zone above 0 VU and a peak lamp that lights
+while the held peak is at or over `PEAK_LAMP` dBFS; `STYLE LEDS` draws segmented ladders from `LED_FLOOR` to +3 VU,
+colored along `PALETTE` (green to red by default), with the held peak as one lit segment. `VU_REFERENCE` is the level
+in dBFS that reads 0 VU (-18, the usual alignment for digital audio; lower it for quiet sources). `PALETTE`,
+`COLOR_MODE` and `BEAT_FLASH` color the LEDs; the needle style takes its fixed colors (`FACE`, `SCALE_COLOR`,
+`RED_ZONE`, `NEEDLE_COLOR`, `PEAK_COLOR`), any of which can be `palette_color(0.0, 0.0, 0.0)`. With `setautogain` the
+meters read the gained signal, as the other modules draw it, not the level captured.
+
 ## Monitors and percentages
 
 `setgeometry` takes pixels or percentages of the monitor, and `setmonitor` (or `--monitor`) picks the monitor: an
@@ -248,6 +287,10 @@ uniform float mid;
 uniform float high;
 #request uniform "beat" beat /* 1 on a beat (a rise in the bass), fading to 0 in about a tenth of a second */
 uniform float beat;
+#request uniform "vu_l" vu_l     /* the left channel's level, dBFS (a full-scale sine is 0), as a VU meter shows it */
+uniform float vu_l;
+#request uniform "peak_l" peak_l /* its peak, dBFS, held 1.5 s and then falling 20 dB a second; vu_r, peak_r: right */
+uniform float peak_l;
 ```
 
 Each band runs from 0 to 1 against its own peak of the last few seconds, so a quiet track moves as much as a loud one,

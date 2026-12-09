@@ -10,6 +10,7 @@ out vec4 fragment; /* output */
 
 #include "@wave.glsl"
 #include ":wave.glsl"
+#include ":util/orient.glsl"
 
 void main() {
     fragment = texelFetch(tex, ivec2(gl_FragCoord.x, gl_FragCoord.y), 0);
@@ -27,7 +28,8 @@ void main() {
 
     vec4 avg = (a0 + a1 + a2 + a3 + a4 + a5 + a6 + a7) / 8.0;
     if (avg.a > 0){
-        if (fragment.a <= 0 || gl_FragCoord.x == 0 || gl_FragCoord.x == screen.x - 1)
+        /* the ends of the wave: the window's left and right edges, or its bottom and top with MIRROR_YX */
+        if (fragment.a <= 0 || AREA_POS.x == 0 || AREA_POS.x == AREA.x - 1)
             fragment = OUTLINE;
     }
 }

@@ -687,7 +687,11 @@ and the music's level as floats from 0 to 1:
 .BR bass ", " mid ", " high
 (each band against its own recent peak) and
 .B beat
-(1 on a beat, fading).
+(1 on a beat, fading); and each channel's level in dBFS (a full-scale sine is 0):
+.BR vu_l ", " vu_r
+with a VU meter's ballistics (300 ms to 99%), and
+.BR peak_l ", " peak_r ,
+the peak held 1.5 s, then falling 20 dB a second.
 .TP
 .BI "transform " "uniform name"
 Apply a transform to an audio uniform:
@@ -715,7 +719,37 @@ A module is a directory of fragment shaders,
 run in order, each receiving the previous result. Its settings live in
 .IB module .glsl
 next to it. Installed modules:
-.BR bars ", " circle ", " graph ", " radial ", " wave .
+.BR bars ", " circle ", " graph ", " radial ", " wave ,
+and
+.B vu
+(two VU meters, left and right:
+.B STYLE NEEDLE
+analog dials or
+.B LEDS
+segmented ladders, 0 VU at
+.B VU_REFERENCE
+dBFS).
+.BR bars ", " graph " and " wave
+draw along the window's height instead of its width with
+.B MIRROR_YX
+1:
+.B bars
+and
+.B graph
+on the left (with
+.BR bars '
+.B FLIP
+or
+.BR graph 's
+.BR INVERT ,
+on the right), the wave down the middle.
+Every module ends with a glow,
+.B BLOOM
+percent strong (a whole number; 0, the default, skips the pass), reaching
+.B BLOOM_RADIUS
+pixels, of which
+.B BLOOM_REACT
+percent follows the music's level.
 .B glava \-\-list=modules
 shows what is available, including your own.
 .PP

@@ -11,6 +11,7 @@ out vec4 fragment; /* output */
 
 #include "@graph.glsl"
 #include ":graph.glsl"
+#include ":util/orient.glsl"
 
 #if ANTI_ALIAS == 0
 #error __disablestage
@@ -23,9 +24,9 @@ float get_col_height_up(float x, float oy) {
     #if INVERT > 0
     while (y >= 0) {
     #else
-    while (y < screen.y) {
+    while (y < AREA.y) {
     #endif
-        vec4 f = texelFetch(tex, ivec2(x, y), 0);
+        vec4 f = texelFetch(tex, AREA_TEXEL(vec2(x, y)), 0);
         if (f.a <= 0) {
             #if INVERT > 0
             y += 1;
@@ -49,11 +50,11 @@ float get_col_height_up(float x, float oy) {
 float get_col_height_down(float x, float oy) {
     float y = oy;
     #if INVERT > 0
-    while (y < screen.y) {
+    while (y < AREA.y) {
     #else
     while (y >= 0) {
     #endif
-        vec4 f = texelFetch(tex, ivec2(x, y), 0);
+        vec4 f = texelFetch(tex, AREA_TEXEL(vec2(x, y)), 0);
         if (f.a > 0) {
             break;
         }
@@ -68,7 +69,7 @@ float get_col_height_down(float x, float oy) {
 }
 
 void main() {
-    fragment = texelFetch(tex, ivec2(gl_FragCoord.x, gl_FragCoord.y), 0);
+    fragment = texelFetch(tex, ivec2(gl_FragCoord.xy), 0);
 
     #if ANTI_ALIAS > 0
 
@@ -77,23 +78,23 @@ void main() {
         float h2;
         float a_fact = 0;
 
-        if (texelFetch(tex, ivec2(gl_FragCoord.x - 1, gl_FragCoord.y), 0).a > 0) {
-            float h1 = get_col_height_up(gl_FragCoord.x - 1, gl_FragCoord.y);
-            h2 = get_col_height_down(gl_FragCoord.x, gl_FragCoord.y);
-            fragment = texelFetch(tex, ivec2(gl_FragCoord.x, h2), 0);
+        if (texelFetch(tex, AREA_TEXEL(vec2(AREA_POS.x - 1, AREA_POS.y)), 0).a > 0) {
+            float h1 = get_col_height_up(AREA_POS.x - 1, AREA_POS.y);
+            h2 = get_col_height_down(AREA_POS.x, AREA_POS.y);
+            fragment = texelFetch(tex, AREA_TEXEL(vec2(AREA_POS.x, h2)), 0);
 
-            a_fact = clamp(abs((h1 - gl_FragCoord.y) / (h2 - h1)), 0.0, 1.0);
+            a_fact = clamp(abs((h1 - AREA_POS.y) / (h2 - h1)), 0.0, 1.0);
 
             left_done = true;
         }
-        if (texelFetch(tex, ivec2(gl_FragCoord.x + 1, gl_FragCoord.y), 0).a > 0) {
+        if (texelFetch(tex, AREA_TEXEL(vec2(AREA_POS.x + 1, AREA_POS.y)), 0).a > 0) {
             if (!left_done) {
-                h2 = get_col_height_down(gl_FragCoord.x, gl_FragCoord.y);
-                fragment = texelFetch(tex, ivec2(gl_FragCoord.x, h2), 0);
+                h2 = get_col_height_down(AREA_POS.x, AREA_POS.y);
+                fragment = texelFetch(tex, AREA_TEXEL(vec2(AREA_POS.x, h2)), 0);
             }
-            float h3 = get_col_height_up(gl_FragCoord.x + 1, gl_FragCoord.y);
+            float h3 = get_col_height_up(AREA_POS.x + 1, AREA_POS.y);
 
-            a_fact = max(a_fact, clamp(abs((h3 - gl_FragCoord.y) / (h2 - h3)), 0.0, 1.0));
+            a_fact = max(a_fact, clamp(abs((h3 - AREA_POS.y) / (h2 - h3)), 0.0, 1.0));
         }
         
         fragment.a *= a_fact;

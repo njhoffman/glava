@@ -13,8 +13,11 @@ out vec4 fragment;
 #include "@wave.glsl"
 #include ":wave.glsl"
 #include ":util/palette.glsl"
+#include ":util/orient.glsl"
 
-#define index(offset) ((texture(audio_l, (gl_FragCoord.x + offset) / screen.x).r - 0.5) * AMPLIFY) + 0.5F
+/* the sample under a column; the first and last columns' neighbours stay inside the window, where the texture would
+   wrap to the other end and draw a line across */
+#define index(offset) ((texture(audio_l, clamp(AREA_POS.x + offset, 0.0, AREA.x - 1.0) / AREA.x).r - 0.5) * AMPLIFY) + 0.5F
 
 void main() {
     float
@@ -28,11 +31,11 @@ void main() {
         dmax = max(s0, s1),
         dmin = min(s0, s1);
     
-    float s = (os + (screen.y * 0.5F) - 0.5F); /* center to screen coords */
-    float diff = gl_FragCoord.y - s;
-    if (abs(diff) < clamp(abs(s - (screen.y * 0.5)) * 6, MIN_THICKNESS, MAX_THICKNESS)
+    float s = (os + (AREA.y * 0.5F) - 0.5F); /* center to screen coords */
+    float diff = AREA_POS.y - s;
+    if (abs(diff) < clamp(abs(s - (AREA.y * 0.5)) * 6, MIN_THICKNESS, MAX_THICKNESS)
         || (diff <= dmax && diff >= dmin)) {
-        fragment = BASE_COLOR + (abs((screen.y * 0.5F) - s) * 0.02);
+        fragment = BASE_COLOR + (abs((AREA.y * 0.5F) - s) * 0.02);
     } else {
         fragment = vec4(0, 0, 0, 0);
     }

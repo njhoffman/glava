@@ -6,6 +6,16 @@ Upstream releases up to `v1.6.3` (plus 90 later upstream commits, through `6fc0e
 
 ## [Unreleased]
 
+### Added
+- A `vu` module: two VU meters, the left channel and the right. `STYLE NEEDLE` draws analog dials with a red zone above 0 VU and a peak lamp; `STYLE LEDS` draws segmented ladders colored along `PALETTE` (green to red), with a held peak segment. `VU_REFERENCE` sets the level that reads 0 VU (-18 dBFS by default) (upstream #208).
+- Shader uniforms `vu_l`, `vu_r` (each channel's level in dBFS with a VU meter's 300 ms ballistics) and `peak_l`, `peak_r` (its peak, held 1.5 s, then falling 20 dB a second), for modules of your own.
+- Bloom in every module: `BLOOM` (percent, 0 is off and skips the stage) adds a glow around what the module draws, reaching `BLOOM_RADIUS` pixels; `BLOOM_REACT` is how much of it follows the music's level; both are `--pipe` bindings (upstream #204).
+- `graph` and `wave` take `MIRROR_YX 1`, as `bars` does: they run along the window's height. `graph`'s `INVERT 1` then grows it from the right edge (upstream #217).
+- Configuration docs: a "Bloom" section, a "Layouts" section (split, mirrored and vertical layouts, and keeping a vertical module along a monitor's edge) and a "VU meters" section; gallery presets `bars-outward`, `bars-vertical`, `graph-vertical`, `wave-vertical`, `vu` and `vu-leds` (upstream #191, #178).
+
+### Fixed
+- `wave` drew a stray vertical line in its first and last columns: their neighbouring samples wrapped to the other end of the audio.
+
 ## [1.33.0] - 2026-12-08
 
 ### Added

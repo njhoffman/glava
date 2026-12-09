@@ -1,0 +1,5 @@
+# title: Bars down the left side
+# shows: MIRROR_YX 1: the bars run along the window's height, growing from its left edge (FLIP 1 grows them from the right)
+-m bars
+-D MIRROR_YX=1
+-r setgeometry 0 0 300 600

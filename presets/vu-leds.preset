@@ -1,0 +1,5 @@
+# title: LED level meters
+# shows: the vu module's STYLE LEDS: two segmented ladders colored along PALETTE (green to red), with a held peak segment
+-m vu
+-D STYLE=LEDS
+-r setgeometry 0 0 600 120
