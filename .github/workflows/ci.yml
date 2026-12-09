@@ -11,10 +11,12 @@ on:
 permissions:
   contents: read
 
-# a newer push to the same branch or tag supersedes a run still going
+# a newer push to the same branch supersedes a run still going, except on master, where each release commit needs
+# its own full run before it is tagged; the weekly run has a group of its own, so it neither cancels nor is
+# cancelled by a push
 concurrency:
-  group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  group: ci-${{ github.ref }}-${{ github.event_name }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/master' && !startsWith(github.ref, 'refs/tags/') }}
 
 jobs:
   test:
@@ -39,7 +41,7 @@ jobs:
         # actions/checkout needs git in the container for full history (the version comes from git describe)
         run: |
           if command -v apt-get >/dev/null; then apt-get update -qq && apt-get install -y -qq git ca-certificates;
-          else pacman -Sy --noconfirm --needed git; fi
+          else pacman -Syu --noconfirm --needed git; fi  # -Syu: -Sy alone is a partial upgrade
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
@@ -73,7 +75,7 @@ jobs:
         with:
           fetch-depth: 0
       - name: Dependencies
-        run: tools/ci.sh deps
+        run: tools/ci.sh deps dist
       - name: Tarball
         run: |
           git config --global --add safe.directory "$GITHUB_WORKSPACE"

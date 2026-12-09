@@ -97,4 +97,4 @@ complete -c glava -l strict           -d 'with --check, fail on an unused --defi
 complete -c glava -l print-window     -d 'print the X window id once it is mapped'
 complete -c glava -l config-dir       -x -a '(__fish_complete_directories)' -d 'user configuration directory'
 complete -c glava -l status-fd        -x -d 'events as JSON lines on descriptor FD'
-complete -c glava -l monitor          -x -a 'primary (__glava_list monitors | string replace \t\t \t)' -d 'put the window on this monitor'
+complete -c glava -l monitor          -x -a 'primary none (__glava_list monitors | string replace \t\t \t)' -d 'put the window on this monitor'

@@ -1,4 +1,4 @@
-#!/usr/bin/env zsh -f
+#!/usr/bin/env -S zsh -f
 # usage: zsh_complete.zsh COMPLETION_DIR LINE
 # Print the matches zsh offers for LINE (completion at its end), one per line.
 # Runs an interactive `zsh -f` in a zpty with history off, so nothing reaches

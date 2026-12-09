@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # CI steps, shared by .github/workflows/ci.yml and local runs in a container:
 #
-#   tools/ci.sh deps           install build and test dependencies (apt or pacman, as root)
+#   tools/ci.sh deps [dist]    install build and test dependencies (apt or pacman, as root); dist: only what the
+#                              tarball job builds and tests with (apt)
 #   tools/ci.sh build [ASAN]   configure and build build-ci/ (standalone, debug); ASAN=asan adds AddressSanitizer
 #   tools/ci.sh test           meson test (bats suites, C unit tests, render tests on Xvfb)
 #   tools/ci.sh asan           tests/asan.bats against build-ci/ (built with `build asan`), then every suite
@@ -23,6 +24,16 @@ set -euo pipefail
 BUILD="build-ci"
 
 deps() {
+    if [[ ${1:-} == dist ]] && command -v apt-get >/dev/null; then
+        # the tarball job: build from the tarball and run its man and units suites only
+        export DEBIAN_FRONTEND=noninteractive
+        apt-get update -qq
+        apt-get install -y -qq --no-install-recommends \
+            build-essential meson ninja-build pkg-config git ca-certificates python3 \
+            libpulse-dev libx11-dev libxext-dev libxrandr-dev libxrender-dev libgl-dev \
+            bats groff man-db bsdutils >/dev/null
+        return
+    fi
     if command -v apt-get >/dev/null; then
         export DEBIAN_FRONTEND=noninteractive
         apt-get update -qq
@@ -197,7 +208,7 @@ dist() {
 }
 
 case ${1:-} in
-    deps)  deps ;;
+    deps)  deps "${2:-}" ;;
     build) build "${2:-}" ;;
     test)  test_ ;;
     asan)  asan ;;

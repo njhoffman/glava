@@ -141,6 +141,16 @@ bash_complete() {
 @test "bash: long options with a required argument get '='" {
     run bash_complete glava --col
     assert_line_in_output --color=
+    run bash_complete glava --defi
+    assert_line_in_output --define=
+    run bash_complete glava --config-d
+    assert_line_in_output --config-dir=
+}
+
+@test "bash: --monitor completes primary and none" {
+    run bash_complete glava --monitor ''
+    assert_line_in_output primary
+    assert_line_in_output none
 }
 
 @test "bash: -a and -b complete this build's backends" {
@@ -171,6 +181,13 @@ fish_complete() {
     assert_line_in_output mymod
     run fish_complete 'glava --list='
     assert_line_in_output --list=requests
+}
+
+@test "fish: --monitor completes primary and none" {
+    command -v fish >/dev/null || skip "fish not installed"
+    run fish_complete 'glava --monitor '
+    assert_line_in_output primary
+    assert_line_in_output none
 }
 
 @test "fish: -D completes NAME= from -m's module" {

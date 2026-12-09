@@ -168,14 +168,15 @@ Reviewed: 2026-12-08
     kinds (misses defines, monitors): read them from glava. A check that every shipped module's stages have no gap
     (`--check -v`, "there is no N.frag"; d605aee, pushed, left wave without stage 3 for one commit). A check that
     every tests/*.bats but asan is in meson.build's suite list.
-- [ ] **CI and version details.** (p3) [chore] (added 2026-12-08) 2026-12-08 rescan
+- [x] **CI and version details.** (p3) [chore] (added 2026-12-08) (done 2026-12-08 23:47) 2026-12-08 rescan
+    Done: version.sh matches only v[0-9]* tags; Arch's git step is -Syu; the weekly run has its own concurrency group,
+    and master and tags no longer cancel a run in progress (each release commit gets a full run); the dist job installs
+    only what it builds and tests with (`ci.sh deps dist`); bash completes --define= and --config-dir=, bash and fish
+    offer --monitor none; zsh_complete.zsh's shebang uses `env -S`.
+- [ ] **Version stamping and display races.** (p3) [chore] (added 2026-12-08) Split from "CI and version details".
     The version is fixed at configure (meson.build:4): build-dev's --version goes stale; `vcs_tag()` would drop the
-    Justfile's reconfigure workarounds. version.sh's `git describe --tags` takes any tag (`--match 'v[0-9]*'`).
-    ci.yml: Arch's `pacman -Sy ... git` is a partial upgrade before deps' -Syu; the weekly schedule shares the push
-    runs' concurrency group (cancel-in-progress cancels one or the other); the dist job installs every test
-    dependency. Completions: glava.bash's `=` list misses define and config-dir; bash and fish's --monitor values
-    miss `none`. zsh_complete.zsh's `#!/usr/bin/env zsh -f` only works through `zsh -f`.
-    Parallel suites each start `xvfb-run -a`, which races for a display (unconfirmed): `Xvfb -displayfd`.
+    Justfile's reconfigure workarounds. Parallel suites each start `xvfb-run -a`, which races for a display
+    (unconfirmed): `Xvfb -displayfd`.
 - [ ] **Benchmarks are behind.** (p3) [perf] (added 2026-12-08) 2026-12-08 rescan The last result is 1.30.0 and the baseline 1.8.0: 1.32's
     window tables, 1.34's bloom stage and the vu module were never measured. Run `just bench-compare` and record.
 

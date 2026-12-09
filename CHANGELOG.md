@@ -6,6 +6,12 @@ Upstream releases up to `v1.6.3` (plus 90 later upstream commits, through `6fc0e
 
 ## [Unreleased]
 
+### Changed
+- CI: a push to master no longer cancels the run in progress (each release commit gets a full run before its tag);
+  the weekly run no longer cancels or is cancelled by a push; the tarball job installs only its own dependencies.
+- Completions: bash completes `--define=` and `--config-dir=`; bash and fish offer `--monitor none`.
+- The version from git describes only `v1.2.3` tags.
+
 ### Fixed
 - Docs: the `--pipe` binding example shows the palette (`@fg`, `@fg2`); `glava -h`'s `setsamplesize` is bytes of
   16-bit stereo (1024 = 256 frames) for PulseAudio and the FIFO; `nativeonly` skips its shader stage; the man page

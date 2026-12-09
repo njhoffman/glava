@@ -84,7 +84,7 @@ _glava() {
         --color)
             mapfile -t COMPREPLY < <(compgen -W "auto always never" -- "$cur"); return ;;
         --monitor)
-            mapfile -t COMPREPLY < <(compgen -W "primary $(_glava_list monitors)" -- "$cur"); return ;;
+            mapfile -t COMPREPLY < <(compgen -W "primary none $(_glava_list monitors)" -- "$cur"); return ;;
         --list)
             mapfile -t COMPREPLY < <(compgen -W "modules requests backends audio types entries options defines monitors" -- "$cur"); return ;;
         --completion)
@@ -118,7 +118,7 @@ _glava() {
         [[ -n $opts ]] || opts="--help --version --verbose --desktop --request --force-mod --entry --backend --audio --source --pipe --stdin --copy-config --color --list --completion --check --strict --print-window --define --config-dir --status-fd --monitor"
         mapfile -t COMPREPLY < <(compgen -W "$opts" -- "$cur")
         # options with a required argument take it after '='
-        if [[ ${#COMPREPLY[@]} -eq 1 && ${COMPREPLY[0]} == --@(request|force-mod|entry|backend|audio|source|color|list|completion|status-fd|monitor) ]]; then
+        if [[ ${#COMPREPLY[@]} -eq 1 && ${COMPREPLY[0]} == --@(request|force-mod|entry|backend|audio|source|color|list|completion|status-fd|monitor|define|config-dir) ]]; then
             COMPREPLY=("${COMPREPLY[0]}=")
             compopt -o nospace 2>/dev/null
         fi
