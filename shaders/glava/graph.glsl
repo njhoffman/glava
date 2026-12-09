@@ -9,17 +9,17 @@
 
 /* Color gradient scale, (optionally) used in `COLOR` macro */
 #define GRADIENT PX(@gradient:75)
-/* Color definition. By default this is a gradient formed by mixing two colors.
-   `pos` represents the pixel position relative to the visualizer baseline. */
-#define COLOR @fg:palette_color(pos / GRADIENT, idx / half_w, s / GRADIENT)
-/* How COLOR takes its colors from PALETTE (see util/palette.glsl): HEIGHT, a gradient along each bar;
-   SPECTRUM, each bar by its frequency, low to high; LEVEL, each bar by its height; CYCLE, all bars one
-   color moving through the palette; HUE, the HEIGHT gradient with its hue turning; DRIFT, all bars one
-   color easing to a new random one each period. A copied config with
-   its own COLOR keeps it. */
+/* Color definition: by default from PALETTE as COLOR_MODE says. `pos` is the pixel's distance from the baseline,
+   `idx / half_w` its column's place in the spectrum (0 to 1), `s` the graph's height there. */
+#define COLOR palette_color(pos / GRADIENT, idx / half_w, s / GRADIENT)
+/* How COLOR takes its colors from PALETTE (see util/palette.glsl): HEIGHT, a gradient up from the baseline;
+   SPECTRUM, each column by its frequency, low to high; LEVEL, each column by the graph's height there; CYCLE, the
+   whole graph one color moving through the palette; HUE, the HEIGHT gradient with its hue turning; DRIFT, the whole
+   graph one color easing to a new random one each period. A copied config with its own COLOR keeps it. */
 #define COLOR_MODE HEIGHT
-/* One to eight colors, comma separated, in order */
-#define PALETTE #802A2A, #4F4F92
+/* One to eight colors, comma separated, in order. The first two are --pipe bindings, fg and fg2: piped fg alone is
+   one color (fg2 follows fg until it has a value of its own), fg and fg2 a two-color palette */
+#define PALETTE @fg:#802A2A, @fg2:(@fg:#4F4F92)
 /* Seconds for CYCLE and HUE to come round, and DRIFT's seconds per color */
 #define PALETTE_PERIOD 30
 /* DRIFT: 0 drifts between vivid random colors, 1 between the PALETTE colors in a shuffled order */

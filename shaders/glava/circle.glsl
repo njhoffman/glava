@@ -6,13 +6,13 @@
 /* center line thickness (pixels) */
 #define C_LINE PX(@c_line:1.5)
 /* outline color */
-#define OUTLINE @fg:palette_color(0.0, 0.0, 0.0)
+#define OUTLINE palette_color(0.0, 0.0, 0.0)
 /* How OUTLINE changes (see util/palette.glsl): HEIGHT keeps the first PALETTE color; CYCLE moves
    through the palette and HUE turns the color's hue, once every PALETTE_PERIOD seconds; DRIFT eases to a
    new random color every PALETTE_PERIOD seconds */
 #define COLOR_MODE HEIGHT
-/* One to eight colors, comma separated, in order */
-#define PALETTE #333333
+/* One to eight colors, comma separated, in order. The first is the --pipe binding fg */
+#define PALETTE @fg:#333333
 /* Seconds for CYCLE and HUE to come round, and DRIFT's seconds per color */
 #define PALETTE_PERIOD 30
 /* DRIFT: 0 drifts between vivid random colors, 1 between the PALETTE colors in a shuffled order */

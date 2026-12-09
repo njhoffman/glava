@@ -45,7 +45,9 @@ float palette_phase() {
 #request uniform "beat" beat
 uniform float beat; /* 1 on a beat, decaying to 0 */
 
-const vec4 _palette[] = vec4[](PALETTE);
+/* The palette, declared in each function that reads it: PALETTE's colors may be --pipe bindings (`@fg:#3366b2`),
+   which are uniforms, and a global initializer must be constant. The local array's length is still constant. */
+#define _PALETTE_ARRAY vec4 _palette[] = vec4[](PALETTE)
 
 /* Every index is kept inside the array, even on a path a one-color palette never takes: a compiler that folds the
    constant length (NVIDIA's) rejects an index it can prove out of bounds, such as _palette[-1] */
@@ -53,6 +55,7 @@ const vec4 _palette[] = vec4[](PALETTE);
 
 /* along the palette, t in [0, 1] from the first color to the last */
 vec4 palette_at(float t) {
+    _PALETTE_ARRAY;
     float f = clamp(t, 0.0, 1.0) * float(_PALETTE_LAST);
     int i = clamp(int(f), 0, max(_PALETTE_LAST - 1, 0));
     return mix(_palette[i], _palette[min(i + 1, _PALETTE_LAST)], clamp(f - float(i), 0.0, 1.0));
@@ -60,6 +63,7 @@ vec4 palette_at(float t) {
 
 /* around the palette, t in [0, 1): the last color leads back to the first */
 vec4 palette_loop(float t) {
+    _PALETTE_ARRAY;
     float f = fract(t) * float(_palette.length());
     int i = clamp(int(f), 0, _PALETTE_LAST);
     return mix(_palette[i], _palette[(i + 1) % _palette.length()], f - floor(f));
@@ -97,6 +101,7 @@ uint palette_hash(uint x) {
 /* the stop shown in period k: the stops shuffled once a round of n periods; a round that would start with the stop
    the last one ended with swaps its first two */
 int palette_drift_stop(float k) {
+    _PALETTE_ARRAY;
     int n = _palette.length();
     if (n == 1) return 0;
     if (n == 2) return int(mod(k + float(palette_hash(7U) & 1U), 2.0));
@@ -129,6 +134,7 @@ vec4 palette_drift() {
     float k, f;
     palette_periods(k, f);
     #if DRIFT_STOPS == 1
+    _PALETTE_ARRAY;
     vec4 a = _palette[palette_drift_stop(k)], b = _palette[palette_drift_stop(k + 1.0)];
     #else
     vec4 a = palette_drift_hue(k), b = palette_drift_hue(k + 1.0);

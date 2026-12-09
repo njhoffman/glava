@@ -138,8 +138,8 @@ while the held peak is at or over `PEAK_LAMP` dBFS; `STYLE LEDS` draws segmented
 colored along `PALETTE` (green to red by default), with the held peak as one lit segment. `VU_REFERENCE` is the level
 in dBFS that reads 0 VU (-18, the usual alignment for digital audio; lower it for quiet sources). `PALETTE`,
 `COLOR_MODE` and `BEAT_FLASH` color the LEDs; the needle style takes its fixed colors (`FACE`, `SCALE_COLOR`,
-`RED_ZONE`, `NEEDLE_COLOR`, `PEAK_COLOR`), any of which can be `palette_color(0.0, 0.0, 0.0)`. With `setautogain` the
-meters read the gained signal, as the other modules draw it, not the level captured.
+`RED_ZONE`, `NEEDLE_COLOR`, `PEAK_COLOR`), any of which can be `palette_color(0.0, 0.0, 0.0)`. The meters read the
+level captured: `setautogain` scales what the other modules draw, not them.
 
 ## Monitors and percentages
 

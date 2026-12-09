@@ -16,15 +16,16 @@
 /* How quickly the gradient transitions, in pixels */
 #define GRADIENT PX(@gradient:80)
 /* Bar color. By default this provides a blue-white gradient. */
-#define COLOR @fg:palette_color(d / GRADIENT, p, v / GRADIENT)
+#define COLOR palette_color(d / GRADIENT, p, v / GRADIENT)
 /* How COLOR takes its colors from PALETTE (see util/palette.glsl): HEIGHT, a gradient along each bar;
    SPECTRUM, each bar by its frequency, low to high; LEVEL, each bar by its height; CYCLE, all bars one
    color moving through the palette; HUE, the HEIGHT gradient with its hue turning; DRIFT, all bars one
    color easing to a new random one each period. A copied config with
    its own COLOR keeps it. */
 #define COLOR_MODE HEIGHT
-/* One to eight colors, comma separated, in order */
-#define PALETTE #3366b2, #a0a0b2
+/* One to eight colors, comma separated, in order. The first two are --pipe bindings, fg and fg2: piped fg alone is
+   one color (fg2 follows fg until it has a value of its own), fg and fg2 a two-color palette */
+#define PALETTE @fg:#3366b2, @fg2:(@fg:#a0a0b2)
 /* Seconds for CYCLE and HUE to come round, and DRIFT's seconds per color */
 #define PALETTE_PERIOD 30
 /* DRIFT: 0 drifts between vivid random colors, 1 between the PALETTE colors in a shuffled order */

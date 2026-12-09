@@ -35,7 +35,9 @@ void main() {
     float diff = AREA_POS.y - s;
     if (abs(diff) < clamp(abs(s - (AREA.y * 0.5)) * 6, MIN_THICKNESS, MAX_THICKNESS)
         || (diff <= dmax && diff >= dmin)) {
-        fragment = BASE_COLOR + (abs((AREA.y * 0.5F) - s) * 0.02);
+        /* brighter away from the center line; the color's alpha stays its own */
+        vec4 base = BASE_COLOR;
+        fragment = vec4(base.rgb + abs((AREA.y * 0.5F) - s) * 0.02, base.a);
     } else {
         fragment = vec4(0, 0, 0, 0);
     }

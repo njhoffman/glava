@@ -6,6 +6,18 @@ Upstream releases up to `v1.6.3` (plus 90 later upstream commits, through `6fc0e
 
 ## [Unreleased]
 
+### Added
+- An `fg2` binding: the first two palette colors of `bars`, `graph` and `radial` are `@fg` and `@fg2` (`PALETTE @fg:#3366b2, @fg2:(@fg:#a0a0b2)`), so `--pipe=fg --pipe=fg2` gives a two-color palette in every `COLOR_MODE`, each color keeping its default until its first value. `fg` alone still draws one color: `fg2` follows it until it has a value of its own. `circle`'s and `wave`'s one palette color is `@fg`.
+
+### Changed
+- `fg` binds the first palette color, not the whole `COLOR`: a piped `fg` now goes through `COLOR_MODE` (and `BEAT_FLASH`) like the palette's own colors. With `fg` alone the result is the same one color as before. A copied config with its own `COLOR @fg:...` keeps it.
+- The `vu_l`, `vu_r`, `peak_l` and `peak_r` uniforms (and the `vu` module) read the level as captured: `setautogain` no longer moves them.
+
+### Fixed
+- A `--pipe` binding whose default holds another binding (`@fg2:(@fg:#a0a0b2)`, `@level:(@amp:1.0)`) never bound the outer one: its name was read up to the inner binding's `:`, so values piped to it were ignored.
+- The `vu` meters no longer freeze partway down when glava goes idle: it keeps drawing until the levels and the held peak have come to rest.
+- `wave` with a translucent color: it had no premultiply stage for native transparency, and its brightening away from the center line raised the color's alpha.
+
 ## [1.34.0] - 2026-12-08
 
 ### Added

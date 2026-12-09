@@ -495,15 +495,15 @@ Reviewed: 2026-12-08
     finds nothing and delete_gl_objects matches every glGen*. The NVIDIA driver was not measured (no window on the
     real display here).
 
-- [ ] **The vu meters freeze with a stale peak when glava goes idle.** (p3) [bug] (added 2026-12-08) found in the 1.34.0 review
+- [x] **The vu meters freeze with a stale peak when glava goes idle.** (p3) [bug] (added 2026-12-08) (done 2026-12-08 21:18) found in the 1.34.0 review
     Rendering stops after `setidle` (3 s) of silence, while the held peak is still falling (1.5 s hold, then 20 dB/s):
     the last frame keeps a peak segment lit around -18 VU. Options: render until vu and peak reach BANDS_SILENT_DB
     before going idle when a module uses them (wants_bands), or let peak fall to silence at once on idle.
-- [ ] **wave has no premultiply stage, and its color math raises alpha.** (p3) [bug] (added 2026-12-08) 1.34.0 review
+- [x] **wave has no premultiply stage, and its color math raises alpha.** (p3) [bug] (added 2026-12-08) (done 2026-12-08 21:18) 1.34.0 review
     Every other module premultiplies for native transparency; wave's translucent OUTLINE or PALETTE colors reach the
     compositor as straight alpha. `BASE_COLOR + scalar` (wave/1.frag) also adds to alpha, so a translucent wave turns
     opaque away from its center line. Add the stage and add the brightening to rgb only.
-- [ ] **graph's COLOR_MODE comment describes bars.** (p3) [docs] (added 2026-12-08) graph.glsl:16-19, copied from bars.glsl
+- [x] **graph's COLOR_MODE comment describes bars.** (p3) [docs] (added 2026-12-08) (done 2026-12-08 21:18) graph.glsl:16-19, copied from bars.glsl
     ("a gradient along each bar"); say what each mode does to the graph.
 
 ## 3. Features
@@ -560,10 +560,11 @@ Reviewed: 2026-12-08
     Done in 1.34.0: graph's existing INVERT is its flip (FLIP would have duplicated it); wave, symmetric about its
     axis, needs none. Bloom blurs the whole image rather than only its bright parts: modules draw on black, so the
     result is the same, with one pass fewer.
-- [ ] **Decide: should the vu meters read the level before setautogain?** (p3) [feature] (added 2026-12-08) 1.34.0
+- [x] **Decide: should the vu meters read the level before setautogain?** (p3) [feature] (added 2026-12-08) (done 2026-12-08 21:18) 1.34.0
     autogain_apply (glava.c) runs before rd_update, so vu_l/vu_r/peak_* read the gained signal: they agree with what
     the other modules draw, but a meter no longer shows the real level. Documented as is in configuration.md. The
     alternative: bands_update measures the levels before the gain (a copy, or the gain factor kept to divide by).
+    Decided 2026-12-08: the captured level. Done in 1.35.0 (bands.input_gain, divided out).
 - [ ] **Module parity: setmirror, channels and offsets.** (p3) [feature] (added 2026-12-08) 1.34.0 review
     Only bars honours `_CHANNELS` (setmirror's mono) with DISABLE_MONO; graph, radial and circle draw two identical
     halves. circle lacks radial's CENTER_OFFSET_X/Y and BASS_PULSE. wave reads only audio_l: a `CHANNEL` (L, R, mid)
@@ -577,12 +578,14 @@ Reviewed: 2026-12-08
     `BLOOM_COLOR` (default: the source's color) for a neon glow; 32 nearest-filtered taps at a large radius may look
     dotted around 1-pixel lines (wave, circle, graph's outline): check, and sample with linear filtering or a
     two-pass separable blur if so.
-- [ ] **An @fg2 binding for the gradient's second color.** (p2) [feature] (added 2026-12-08) asked by backdrop
+- [x] **An @fg2 binding for the gradient's second color.** (p2) [feature] (added 2026-12-08) (done 2026-12-08 21:18) asked by backdrop
     So `--pipe=fg2:vec4` keeps its default until the first value, as fg does (1.21), and backdrop can bind fg, fg2 and
     background from the start rather than replace COLOR (a restart the first time a gradient is set). Design open:
     bind the palette's colors (`PALETTE @fg:#3366b2, @fg2:#a0a0b2`: HEIGHT is then the fg-to-fg2 gradient and every
     COLOR_MODE keeps working, but a piped fg stops meaning the whole COLOR), or a separate gradient expression.
     Ask the user; tell backdrop the version (GLAVA_FEATURES `fg2Binding`).
+    Decided 2026-12-08: bind the palette, with `@fg2:(@fg:...)` so fg alone stays one color. Done in 1.35.0; it
+    needed a glsl_ext fix (a binding in a binding's default left the outer unbound).
 - [ ] **Alternate radial module.** (p3) [feature] (added 2026-12-08) upstream #58
     Smoke and beat-driven particles around a ring (the video in #58). Trails need state between frames: the image
     textures (1.32.0) or the previous frame's output. Design after the other shader ideas.

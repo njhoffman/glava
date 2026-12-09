@@ -1220,9 +1220,9 @@ CHECK_MATRIX=(
     [ "$DISPLAY_MODE" = xvfb ] || skip "needs its own Xvfb display"
     local m names script=$SANDBOX/piped.sh total=0
     echo 'cd "$1"; shift; failed=0' > "$script"
-    for m in bars circle graph radial wave; do
-        # every @name: in a value, but the colors (fg, bg), which are vec4
-        names=$("$GLAVA" --list=defines -m "$m" | cut -f2 | grep -o '@[a-z_][a-z0-9_]*:' | tr -d '@:' | grep -vx 'fg\|bg' | sort -u)
+    for m in bars circle graph radial wave vu; do
+        # every @name: in a value, but the colors (fg, fg2, bg), which are vec4
+        names=$("$GLAVA" --list=defines -m "$m" | cut -f2 | grep -o '@[a-z_][a-z0-9_]*:' | tr -d '@:' | grep -vx 'fg\|fg2\|bg' | sort -u)
         [ -n "$names" ] || { echo "$m: no numeric bindings in --list=defines"; return 1; }
         total=$((total + $(wc -l <<< "$names")))
         printf 'out=$(GLAVA_WM_WAIT=0 timeout 20 "$@" --check -m %s %s 2>&1 </dev/null); rc=$?\n' "$m" "$(sed 's/.*/--pipe=&:float/' <<< "$names" | tr '\n' ' ')" >> "$script"
@@ -1257,6 +1257,27 @@ CHECK_MATRIX=(
     eval "$again"
     PIPE_ARGS='--pipe=level:float --pipe=amp:float' run pipe_brightness ''
     (( output > 200 )) || { echo "nested, no value: brightness $output; $(cat "$SANDBOX/glava.log")"; return 1; }
+    # the outer binding's own value (the name ends at the first ':', not the inner binding's)
+    eval "$again"
+    PIPE_ARGS='--pipe=level:float --pipe=amp:float' run pipe_brightness $'level = 0.0\n'
+    (( output < 30 )) || { echo "nested, outer value: brightness $output; $(cat "$SANDBOX/glava.log")"; return 1; }
+}
+
+@test "fg2 follows a piped fg until it has a value of its own (the modules' PALETTE @fg:..., @fg2:(@fg:...))" {
+    [ "$DISPLAY_MODE" = xvfb ] || skip "measures pixels on its own Xvfb display"
+    pipe_module
+    local again='rm -f "$SANDBOX/stdin.fifo" "$SANDBOX/shot.png" "$SANDBOX/glava.log"'
+    # a quarter of the first color's red, three quarters of the second's
+    printf 'out vec4 fragColor;\nvoid main() {\n    vec4 a = @fg:#000000;\n    vec4 b = @fg2:(@fg:#ffffff);\n    fragColor = vec4(vec3(a.r * 0.25 + b.r * 0.75), 1.0);\n}\n' \
+        > "$USERDIR/pipe2/2.frag"
+    PIPE_ARGS='--pipe=fg --pipe=fg2' run pipe_brightness ''
+    (( output > 170 && output < 210 )) || { echo "no values: brightness $output; $(cat "$SANDBOX/glava.log")"; return 1; }
+    eval "$again"
+    PIPE_ARGS='--pipe=fg --pipe=fg2' run pipe_brightness $'fg = #ffffff\n'
+    (( output > 240 )) || { echo "fg alone: brightness $output; $(cat "$SANDBOX/glava.log")"; return 1; }
+    eval "$again"
+    PIPE_ARGS='--pipe=fg --pipe=fg2' run pipe_brightness $'fg = #ffffff\nfg2 = #000000\n'
+    (( output > 45 && output < 85 )) || { echo "fg and fg2: brightness $output; $(cat "$SANDBOX/glava.log")"; return 1; }
 }
 
 # status_events: run glava with --status-fd=7 to $SANDBOX/status.jsonl on Xvfb, a SIGUSR1 reload once it is ready,
@@ -2098,7 +2119,7 @@ else:
 PY
 }
 
-@test "vu_l, vu_r, peak_l, peak_r: a channel's VU level and held peak in dBFS" {
+@test "vu_l, vu_r, peak_l, peak_r: a channel's VU level and held peak in dBFS, as captured (before setautogain)" {
     [ "$DISPLAY_MODE" = xvfb ] || skip "measures pixels on its own Xvfb display"
     "$GLAVA" --copy-config >/dev/null
     mkdir -p "$USERDIR/vuprobe"
@@ -2116,6 +2137,9 @@ GLSL
     # a sine of amplitude 0.5 is -6.02 dBFS: (60 - 6.02) / 60 of 255 = 229
     SHOT_MODULE=vuprobe SHOT_PIXEL="50 50" run gain_shot 0.5
     near 229,229,229 "${lines[0]}" || { echo "$output"; cat "$SANDBOX/glava.log"; return 1; }
+    # setautogain scales the audio the modules draw, not the levels: still -6.02 dBFS
+    SHOT_MODULE=vuprobe SHOT_PIXEL="50 50" run gain_shot 0.5 -r 'setautogain 0.95'
+    near 229,229,229 "${lines[0]}" || { echo "with setautogain: $output"; cat "$SANDBOX/glava.log"; return 1; }
 }
 
 @test "BLOOM: the last stage glows around what the module drew; 0 leaves the image as it was" {

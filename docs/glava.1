@@ -691,7 +691,8 @@ and the music's level as floats from 0 to 1:
 .BR vu_l ", " vu_r
 with a VU meter's ballistics (300 ms to 99%), and
 .BR peak_l ", " peak_r ,
-the peak held 1.5 s, then falling 20 dB a second.
+the peak held 1.5 s, then falling 20 dB a second; both of the audio as captured, before
+.BR setautogain .
 .TP
 .BI "transform " "uniform name"
 Apply a transform to an audio uniform:
@@ -793,6 +794,26 @@ take to come round, and
 .BR DRIFT 's
 seconds per color:
 .BR "\-D COLOR_MODE=SPECTRUM \-D 'PALETTE=#ff0000, #00ff00, #0000ff'" .
+The first two palette colors of
+.BR bars ", " graph " and " radial
+are the
+.B \-\-pipe
+bindings
+.B fg
+and
+.B fg2
+(the one color of
+.BR circle " and " wave ,
+.BR fg ):
+.B \-\-pipe=fg
+alone draws one color, since
+.B fg2
+follows
+.B fg
+until it has a value of its own, and
+.B "\-\-pipe=fg \-\-pipe=fg2"
+a two-color palette in every
+.BR COLOR_MODE .
 .B BEAT_FLASH
 (0 to 1, default 0) flashes the color toward white on each beat, and
 .BR radial 's

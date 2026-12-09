@@ -6,13 +6,13 @@
 /* Max (vertical) line thickness */
 #define MAX_THICKNESS PX(@max_thickness:6)
 /* Base color to use, distance from center will multiply the RGB components */
-#define BASE_COLOR @fg:palette_color(0.0, 0.0, 0.0)
+#define BASE_COLOR palette_color(0.0, 0.0, 0.0)
 /* How BASE_COLOR changes (see util/palette.glsl): HEIGHT keeps the first PALETTE color; CYCLE moves
    through the palette and HUE turns the color's hue, once every PALETTE_PERIOD seconds; DRIFT eases to a
    new random color every PALETTE_PERIOD seconds */
 #define COLOR_MODE HEIGHT
-/* One to eight colors, comma separated, in order */
-#define PALETTE vec4(0.7, 0.2, 0.45, 1)
+/* One to eight colors, comma separated, in order. The first is the --pipe binding fg */
+#define PALETTE @fg:vec4(0.7, 0.2, 0.45, 1)
 /* Seconds for CYCLE and HUE to come round, and DRIFT's seconds per color */
 #define PALETTE_PERIOD 30
 /* DRIFT: 0 drifts between vivid random colors, 1 between the PALETTE colors in a shuffled order */
