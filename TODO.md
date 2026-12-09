@@ -177,6 +177,10 @@ Reviewed: 2026-12-08
     offer --monitor none; zsh_complete.zsh's shebang uses `env -S`.
 - [x] **Version stamping and display races.** (p3) [chore] (added 2026-12-08) (done 2026-12-09 00:30) Split from "CI and
     version details". Done: vcs_tag stamps --version from version.sh at each build (5a5a612); the race is its own item.
+- [ ] **CI flake: a --pipe buffer test timed out under clang.** (p3) [test] (added 2026-12-09) 6f5c786's clang job:
+    "--pipe #request: the buffer settings are checked against each other" hit xvfb_run's 120 s limit (5 lines, 5 s
+    of sleeps); 15 runs alone in the same container passed. Watch for it; if it returns, keep glava.log and a ps of
+    the sandbox when xvfb_run times out.
 - [ ] **Parallel suites race for an Xvfb display (unconfirmed).** (p3) [test] (added 2026-12-09) Each suite starts
     `xvfb-run -a`, which picks a free display number by probing: two at once can pick the same one. Confirm (many
     parallel runs) before changing; the fix would be `Xvfb -displayfd`.
@@ -586,10 +590,10 @@ Reviewed: 2026-12-08
     issues". Done: xwin_copyglbg converts formats with no GL type (ximage.c, unit tested) and takes depth 32; a stale
     _XROOTPMAP_ID falls back to the root (confirmed: BadDrawable before); a context the driver cannot create is a
     config error, not an X error (confirmed: BadMatch before).
-- [ ] **Large VLAs on OBS threads (unconfirmed).** (p3) [bug] (added 2026-12-09) Split from "X and GL edge cases".
-    render.c's nlb and fifo.c's buffers are VLAs of up to 4 MiB; OBS runs glava on threads with smaller stacks than
-    the main thread's 8 MiB. Measure the largest size a config can ask for, and move them to the heap if it can pass
-    a thread's stack.
+- [x] **Large VLAs on OBS threads (unconfirmed).** (p3) [bug] (added 2026-12-09) (done 2026-12-09 01:23) Split from "X and GL
+    edge cases". Confirmed: a 1 MiB setsamplesize segfaulted on a 512 KiB stack (fifo.c's buffer). Done: fifo.c's
+    buffer and render.c's nlb/nrb are on the heap (nlb's width is capped by GL_MAX_TEXTURE_SIZE, which is now a
+    config error instead of "Error in frambuffer state").
 - [x] **graph's JOIN_CHANNELS joins the wrong bins.** (p3) [bug] (added 2026-12-08) (done 2026-12-08 23:37) 2026-12-08 rescan graph/1.frag: `middle` samples the
     left channel at idx 1 (its highest bin) and the right at 0, so the joined center pulls toward half the right's
     bass whatever DIRECTION is (upstream 140d98b). Compute it under `#if JOIN_CHANNELS` only (6 smoothed samples a

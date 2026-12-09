@@ -1091,6 +1091,16 @@ C
     [ "$status" -eq 0 ] && [[ $output != *"X Error"* ]] || { echo "$status: $output"; return 1; }
 }
 
+@test "a 1 MiB setsamplesize runs on a 512 KiB stack (the FIFO input's update buffer is on the heap)" {
+    # the FIFO thread held one update (setsamplesize bytes) on its stack: past the stack's size (a thread inside
+    # another program, OBS, or a low ulimit) that was a crash. 384 kHz makes an update 0.7 s; setbufscale 16 keeps
+    # the texture at 16384
+    GLAVA_BENCH_FRAMES=10 GLAVA_BENCH_WARMUP=2 run on_display bash -c 'ulimit -s 512 && exec "$@"' _ \
+        timeout -k 10 60 "$GLAVA" "${AUDIO[@]}" -r 'setgeometry 0 0 200 150' -r 'setswap 0' -r 'setidle 0' \
+        -r 'setsamplerate 384000' -r 'setbufsize 262144' -r 'setbufscale 16' -r 'setsamplesize 1048576'
+    [ "$status" -eq 0 ] || { echo "status $status: $output"; return 1; }
+}
+
 @test "a wall clock step back does not stop frames (the frame limiter uses the monotonic clock)" {
     command -v "${CC:-cc}" >/dev/null || skip "needs a C compiler for the clock shim"
     # an LD_PRELOAD shim: CLOCK_REALTIME jumps back an hour 2 s in (NTP, resume, date -s)
@@ -1507,7 +1517,7 @@ SH
 
 @test "setversion the driver lacks: a config error naming the version, not an X protocol error" {
     run on_display timeout 60 "$GLAVA" "${AUDIO[@]}" --check -r 'setversion 9 9' --status-fd=1 < /dev/null
-    [ "$status" -eq 1 ] || { echo "status $status: $output"; return 1; }
+    [ "$status" -eq 2 ] || { echo "status $status: $output"; return 1; }
     [[ $output == *'Failed to create an OpenGL 9.9 core context'* ]] || { echo "$output"; return 1; }
     [[ $output == *'{"event":"error","kind":"config"'*'OpenGL 9.9'* ]] || { echo "$output"; return 1; }
     [[ $output != *'X Error of failed request'* ]] || { echo "$output"; return 1; }
@@ -1916,6 +1926,14 @@ PY
     [ "$status" -eq 0 ] || { echo "$status $output"; return 1; }
     run on_display timeout 60 "$GLAVA" "${AUDIO[@]}" --check -r 'setbufsize 64'
     [ "$status" -eq 2 ] || { echo "$status $output"; return 1; }
+}
+
+@test "setbufsize / setbufscale wider than GL_MAX_TEXTURE_SIZE is a config error naming the limit" {
+    run on_display timeout 60 "$GLAVA" "${AUDIO[@]}" --check -r 'setbufsize 1048576' -r 'setbufscale 2' < /dev/null
+    [ "$status" -eq 2 ] || { echo "status $status: $output"; return 1; }
+    [[ $output == *'is 524288 samples a texture, more than this driver'"'"'s GL_MAX_TEXTURE_SIZE'* ]] \
+        || { echo "$output"; return 1; }
+    [[ $output != *'frambuffer'* ]] || { echo "$output"; return 1; }
 }
 
 @test "--pipe #request: the buffer settings are checked against each other and those already kept" {

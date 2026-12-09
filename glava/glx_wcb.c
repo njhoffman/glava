@@ -585,7 +585,7 @@ static void* create_and_bind(const char* name, const char* class,
     if (!w->context || context_errors) {
         status_config_error("Failed to create an OpenGL %d.%d core context: the driver does not offer it "
                             "(setversion asks for a version it lacks?)", version_major, version_minor);
-        glava_abort();
+        glava_config_abort();
     }
     
     XSync(display, False);

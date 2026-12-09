@@ -99,7 +99,12 @@ static void* entry(void* data) {
     /* One update is `sample_sz` bytes of interleaved s16 stereo: sample_sz / 4 frames */
     size_t ssz    = audio->sample_sz;
     size_t frames = ssz / 4;
-    int16_t buf[ssz / 2];
+    /* on the heap: up to 4 MiB, too much for the stack of a thread inside another program (OBS) */
+    int16_t* buf = malloc(ssz);
+    if (!buf) {
+        fprintf(stderr, "FIFO backend: out of memory for a %zu-byte update\n", ssz);
+        return NULL;
+    }
     size_t have = 0; /* bytes of `buf` filled so far; reads can return part of an update */
 
     /* Silence handling. The FIFO carries no rate, so the expected time between updates comes from
@@ -139,10 +144,10 @@ static void* entry(void* data) {
                 silent = true;
                 break;
             default: {
-                ssize_t n = read(pfd.fd, (char*) buf + have, sizeof(buf) - have);
+                ssize_t n = read(pfd.fd, (char*) buf + have, ssz - have);
                 if (n > 0) {
                     have += (size_t) n;
-                    if (have == sizeof(buf)) {
+                    if (have == ssz) {
                         push(audio, buf, frames);
                         have   = 0;
                         silent = false;
@@ -168,6 +173,7 @@ static void* entry(void* data) {
 
     if (pfd.fd >= 0)
         close(pfd.fd);
+    free(buf);
     return 0;
 }
 

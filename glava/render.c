@@ -213,6 +213,8 @@ struct gl_data {
     struct overlay_data overlay;
     GLuint audio_tex_r, audio_tex_l, bg_tex, sm_prog, av_prog, gr_prog, p_prog;
     size_t stages_sz, bufscale, avg_frames;
+    float* scaled;      /* setbufscale's averaged left then right buffers, scaled_sz floats each (on the heap: */
+    size_t scaled_sz;   /* up to 2 MiB each, too much for the stack of a thread inside another program, OBS) */
     void* w;
     struct gl_wcb* wcb;
     int lww, lwh, lwx, lwy; /* last window dimensions */
@@ -2629,6 +2631,19 @@ struct glava_renderer* rd_new(const char**    paths,        const char* entry,
                 gl->bufscale, r->bufsize_request);
         glava_config_abort();
     }
+    /* the audio textures are setbufsize / setbufscale samples wide: past the driver's limit the framebuffer
+       setup fails later with only "Error in frambuffer state" */
+    {
+        GLint  max_tex = 0;
+        size_t width   = gl->bufscale > 1 ? r->bufsize_request / gl->bufscale : r->bufsize_request;
+        glGetIntegerv(GL_MAX_TEXTURE_SIZE, &max_tex);
+        if (max_tex > 0 && width > (size_t) max_tex) {
+            status_config_error("Invalid buffer size: setbufsize %zu / setbufscale %zu is %zu samples a texture, more "
+                                "than this driver's GL_MAX_TEXTURE_SIZE (%d): raise setbufscale or lower setbufsize",
+                                r->bufsize_request, gl->bufscale, width, (int) max_tex);
+            glava_config_abort();
+        }
+    }
 
     /* target seconds per update */
     gl->target_spu = (float) (r->samplesize_request / 4) / (float) r->rate_request;
@@ -3511,8 +3526,15 @@ bool rd_update(struct glava_renderer* r, float* lb, float* rb, size_t bsz, bool 
 
     /* Perform buffer scaling */
     size_t nsz = gl->bufscale > 1 ? (bsz / gl->bufscale) : 0;
-    float nlb[nsz], nrb[nsz];
-    if (gl->bufscale > 1) {
+    if (nsz > gl->scaled_sz) {
+        float* grown = realloc(gl->scaled, nsz * 2 * sizeof(float));
+        if (grown) {
+            gl->scaled    = grown;
+            gl->scaled_sz = nsz;
+        }
+    }
+    if (nsz > 0 && nsz <= gl->scaled_sz) { /* without the memory, this frame is drawn unscaled */
+        float* nlb = gl->scaled, * nrb = gl->scaled + nsz;
         float accum;
         for (t = 0; t < nsz; ++t) {
             accum = 0.0F;
@@ -4155,6 +4177,7 @@ void rd_destroy(struct glava_renderer* r) {
     free(r->gl->images);
     free(r->gl->monitor);
     free(r->gl->fft_window);
+    free(r->gl->scaled);
     free(r->gl->avg_weights);
     free(r->gl->stages);
     if (!r->gl->given_away)
