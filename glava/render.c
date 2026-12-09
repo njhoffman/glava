@@ -244,6 +244,7 @@ struct gl_data {
        height for Y and HEIGHT), from the monitor's corner when setmonitor names one */
     struct geom_value { float v; bool pct; } geometry_spec[4];
     char* monitor;          /* setmonitor: an output name, "primary" or an index; NULL for the whole screen */
+    bool verbose;           /* -v: report where the window goes */
     bool monitor_missing;   /* it was not found: warned once, until it is back */
     int stdin_type;
     struct rd_bind* binds;
@@ -1327,7 +1328,7 @@ static bool geometry_resolve(struct gl_data* gl, bool use_monitor, int out[4]) {
             gl->monitor_missing = true;
             return false;
         }
-        if (gl->monitor_missing && gl->debug_verbose)
+        if (gl->monitor_missing && gl->verbose)
             printf("Monitor \"%s\" is back\n", gl->monitor);
         gl->monitor_missing = false;
         ox = found.x; oy = found.y; w = found.w; h = found.h;
@@ -1457,6 +1458,7 @@ struct glava_renderer* rd_new(const char**    paths,        const char* entry,
             .binds      = NULL,
             .binds_sz   = 0
         },
+        .verbose           = verbose,
         #ifdef GLAVA_DEBUG
         .test_eval_color   = { 0.0F, 0.0F, 0.0F, 0.0F },
         .debug_verbose     = verbose,
@@ -2732,7 +2734,7 @@ static bool place_window(struct gl_data* gl) {
     if (memcmp(g, gl->geometry, sizeof(g))) {
         memcpy(gl->geometry, g, sizeof(g));
         gl->wcb->set_geometry(gl->w, g[0], g[1], g[2], g[3]);
-        if (gl->debug_verbose)
+        if (gl->verbose)
             printf("Window placed at %dx%d+%d+%d%s%s\n", g[2], g[3], g[0], g[1],
                    gl->monitor ? " on monitor " : "", gl->monitor ? gl->monitor : "");
         status_event("placed", "siiii", "monitor", gl->monitor, "x", g[0], "y", g[1], "width", g[2], "height", g[3]);
