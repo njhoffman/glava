@@ -98,30 +98,45 @@ uint palette_hash(uint x) {
     return x;
 }
 
-/* the stop shown in period k: the stops shuffled once a round of n periods; a round that would start with the stop
-   the last one ended with swaps its first two. The first 8 stops of a longer PALETTE (`order` holds 8: a constant
-   index past it is a compile error on some drivers) */
-int palette_drift_stop(float k) {
+/* Round r's order of the first n stops (Fisher-Yates, seeded by r) */
+void palette_shuffle(float r, int n, out int order[8]) {
+    uint seed = palette_hash(uint(int(r)) * 2654435761U + 1U);
+    for (int i = 0; i < 8; ++i) order[i] = i;
+    for (int i = n - 1; i > 0; --i) {
+        seed = palette_hash(seed + uint(i));
+        int j = int(seed % uint(i + 1));
+        int t = order[i]; order[i] = order[j]; order[j] = t;
+    }
+}
+
+/* The stops shown in periods k and k + 1: the stops shuffled once a round of n periods; a round that would start
+   with the stop the last one ended with swaps its first two (which leaves its own last stop as it was, n > 2). The
+   first 8 stops of a longer PALETTE (`order` holds 8: a constant index past it is a compile error on some drivers).
+   Two shuffles, three when k + 1 starts the next round */
+void palette_drift_stops(float k, out int a, out int b) {
     _PALETTE_ARRAY;
     int n = min(_palette.length(), 8);
-    if (n == 1) return 0;
-    if (n == 2) return int(mod(k + float(palette_hash(7U) & 1U), 2.0));
+    if (n == 1) { a = 0; b = 0; return; }
+    if (n == 2) {
+        a = int(mod(k + float(palette_hash(7U) & 1U), 2.0));
+        b = 1 - a;
+        return;
+    }
     float round_ = floor(k / float(n));
     int pos = int(k - round_ * float(n));
-    int order[8], last[8];
-    for (int r = 0; r < 2; ++r) {
-        uint seed = palette_hash(uint(int(round_) - r) * 2654435761U + 1U);
-        for (int i = 0; i < 8; ++i) order[i] = i;
-        for (int i = n - 1; i > 0; --i) { /* Fisher-Yates */
-            seed = palette_hash(seed + uint(i));
-            int j = int(seed % uint(i + 1));
-            int t = order[i]; order[i] = order[j]; order[j] = t;
-        }
-        if (r == 0) for (int i = 0; i < 8; ++i) last[i] = order[i];
+    int before[8], cur[8];
+    palette_shuffle(round_ - 1.0, n, before);
+    palette_shuffle(round_, n, cur);
+    int prev_last = before[n - 1], cur_last = cur[n - 1];
+    if (cur[0] == prev_last) { int t = cur[0]; cur[0] = cur[1]; cur[1] = t; }
+    a = cur[pos];
+    if (pos + 1 < n) {
+        b = cur[pos + 1];
+    } else {
+        int next[8];
+        palette_shuffle(round_ + 1.0, n, next);
+        b = next[0] == cur_last ? next[1] : next[0];
     }
-    /* last holds this round, order the one before */
-    if (last[0] == order[n - 1]) { int t = last[0]; last[0] = last[1]; last[1] = t; }
-    return last[pos];
 }
 
 /* a vivid random color for period k: the hue moves on by about a golden-ratio turn, so two in a row never look alike */
@@ -136,7 +151,9 @@ vec4 palette_drift() {
     palette_periods(k, f);
     #if DRIFT_STOPS == 1
     _PALETTE_ARRAY;
-    vec4 a = _palette[palette_drift_stop(k)], b = _palette[palette_drift_stop(k + 1.0)];
+    int sa, sb;
+    palette_drift_stops(k, sa, sb);
+    vec4 a = _palette[sa], b = _palette[sb];
     #else
     vec4 a = palette_drift_hue(k), b = palette_drift_hue(k + 1.0);
     #endif

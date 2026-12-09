@@ -6,6 +6,9 @@ Upstream releases up to `v1.6.3` (plus 90 later upstream commits, through `6fc0e
 
 ## [Unreleased]
 
+### Changed
+- `DRIFT_STOPS 1` shuffles its stops two or three times a pixel instead of four (the same sequence).
+
 ## [1.38.0] - 2026-12-09
 
 1.37.0 was not released: its CI failed on a terminate/reload race that this release fixes. Its changes are here.
