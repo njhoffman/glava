@@ -507,11 +507,13 @@ Reviewed: 2026-12-08
     cannot pass: port the capture to the async API (pa_stream). The same check showed `setsource auto` already follows
     the default sink on both servers, so upstream #21 (2018, PulseAudio 11) needs no code; that item was dropped.
     1.16.5: capture ported to pa_stream on a threaded mainloop; a named source gets PA_STREAM_DONT_MOVE, auto follows the default. A gone source or server is waited for with silence (as the FIFO backend). tests/pulse.bats runs a private PulseAudio server.
-- [ ] **JACK input.** (p3) [feature] (added 2026-12-04) upstream branch `jack_support_revision` (2018), fork deonspengler/glava
-    Both stalled. A native PipeWire input (which would have covered JACK clients) was dropped 2026-12-08: the
-    audio comes from one application, which pipewire-pulse captures well.
-- [ ] **Pick the monitor.** (p3) [feature] (added 2026-12-04) upstream #243; geometry percentages, upstream #146
+- [x] **Pick the monitor.** (p3) [feature] (added 2026-12-04) (done 2026-12-08 19:20) upstream #243; geometry percentages, upstream #146
     Allow `setgeometry` relative to a named output (XRandR) and in percent.
+    Done (decided 2026-12-08: a setmonitor request, percent of the monitor else the screen, re-placed on change):
+    `setmonitor NAME|primary|INDEX|none` and `--monitor`, `setgeometry` in pixels or N%, `--list=monitors`; both
+    live on --pipe. XRRGetMonitors (RandR 1.5) once a second while a monitor or a percentage is in use; a monitor
+    that is gone warns once (status event `monitor`) and the window stays; `placed` events. Tests use an
+    LD_PRELOAD XRRGetMonitors shim, since Xvfb and Xephyr ignore xrandr --setmonitor. New build dep: libXrandr.
 - [x] **--define on the command line.** (p3) [feature] (done 2026-12-04 22:01) upstream #254
     Like `--request`, but for `#define` overrides (colors etc.) without copying shader files.
     1.14.0: `-D/--define NAME=VALUE` rewrites every object-like `#define NAME` before parsing (colors and binds

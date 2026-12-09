@@ -31,4 +31,20 @@ bool xwin_compositing(struct gl_wcb* wcb);
 /* Whether the root window names a wallpaper pixmap (_XROOTPMAP_ID), which setopacity "xroot" copies */
 bool xwin_has_root_pixmap(struct gl_wcb* wcb);
 
+/* A monitor (an XRandR 1.5 monitor: an output, or several joined): its name and its rectangle on the screen */
+struct xwin_monitor {
+    char name[64];
+    int x, y, w, h;
+    bool primary;
+};
+/* The active monitors of the default screen, left to right (then top to bottom), up to max; returns how many
+   found (0 without RandR 1.5). display is a Display*, or NULL for the window backend's (or, without a
+   backend, a connection of its own for the call) */
+int xwin_monitors(struct gl_wcb* wcb, void* display, struct xwin_monitor* out, int max);
+/* The default screen's size, as it is now (it changes when monitors are added or resized) */
+bool xwin_screen_size(struct gl_wcb* wcb, int* w, int* h);
+/* The monitor `spec` names: an output name, "primary" (the first monitor without one) or an index from 0
+   (left to right). false when there is none */
+bool xwin_find_monitor(const struct xwin_monitor* m, int n, const char* spec, struct xwin_monitor* out);
+
 #endif

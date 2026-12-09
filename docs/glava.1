@@ -268,6 +268,13 @@ in its
 above it, the names
 .B \-D
 overrides
+.TP
+.B monitors
+the X display's monitors, left to right: name,
+.IB width x height + x + y
+and
+.B primary
+for the primary one
 .RE
 .TP
 .BI \-\-completion= shell
@@ -330,6 +337,12 @@ searching for its title. To leave the stacking to the caller entirely, use
 .BR "setxwintype \(dq!\(dq" ,
 an unmanaged window that GLava neither raises nor lowers.
 .TP
+.BI \-\-monitor= monitor
+Put the window on
+.IR monitor ,
+as
+.BR "\-r 'setmonitor \(dq\fImonitor\fP\(dq'" .
+.TP
 .BI \-\-status\-fd= fd
 Write events to file descriptor
 .IR fd ,
@@ -361,6 +374,17 @@ a compile error with several lines sends one event for each.
 .B waiting
 its
 .BR reason .
+.TP
+.B placed
+the monitors changed, or
+.BR setgeometry " or " setmonitor
+came on the pipe, and the window moved: its
+.BR monitor " (null for the screen), " x ", " y ", " width " and " height .
+.TP
+.B monitor
+.BR state " (" missing ") and " name :
+.B setmonitor
+names a monitor that is not there.
 .TP
 .B reload
 a
@@ -397,7 +421,32 @@ is
 Module to load.
 .TP
 .BI "setgeometry " "x y width height"
-Window position and size.
+Window position and size, each in pixels or as a percentage
+.RI ( 50% ,
+.IR 12.5% )
+of the monitor's width
+.RI ( x ", " width )
+or height
+.RI ( y ", " height ).
+With
+.BR setmonitor ,
+.I x
+and
+.I y
+count from that monitor's corner; without it, from the screen's, and percentages are of the whole screen.
+When a monitor or a percentage is in use, GLava checks the monitors each second and places the window again
+when they change (a monitor plugged in, removed or resized).
+.TP
+.BI "setmonitor " monitor
+The monitor
+.B setgeometry
+is relative to: an XRandR output name
+.RB ( "glava \-\-list=monitors" ),
+.B primary
+(the first monitor when none is primary), or an index from 0, left to right;
+.B none
+(the default) for the whole screen. A monitor that is not there is a warning: the window goes on the whole
+screen, or stays where it is while it runs, until the monitor is back.
 .TP
 .BI "settitle " title
 Window title.
@@ -718,7 +767,7 @@ a line
 .BI "#request " "name args"
 applies a request to the running glava, as in
 .IR rc.glsl :
-.BR setgeometry " (moves and resizes the window), " setbg ", " setidle ", " setidlehide ", " setchannel ,
+.BR setgeometry " and " setmonitor " (move and resize the window), " setbg ", " setidle ", " setidlehide ", " setchannel ,
 .BR setautogain ", " setautogainattack ", " setautogainrelease ,
 .BR setprintframes ", " setfullscreencheck ", " setforcegeometry " and " setforceraised .
 A reload keeps it, as if it had been given with

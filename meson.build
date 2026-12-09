@@ -27,7 +27,8 @@ glava_dependencies = [
   dl_dep,
   cc.find_library('m', required: false),
   dependency('x11'),
-  dependency('xext')
+  dependency('xext'),
+  dependency('xrandr')
 ]
 
 if cc.get_id() == 'clang'

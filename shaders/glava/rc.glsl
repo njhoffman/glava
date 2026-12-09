@@ -56,8 +56,17 @@
 /* Window title */
 #request settitle "GLava"
 
-/* Window geometry (x, y, width, height) */
+/* Window geometry (x, y, width, height), each in pixels or as a
+   percentage of the monitor (`0 75% 100% 25%`: along the bottom
+   quarter). Relative to the monitor `setmonitor` names, otherwise to
+   the whole screen. */
 #request setgeometry 0 0 800 600
+
+/* The monitor `setgeometry` is relative to: an output name (`glava
+   --list=monitors`), "primary", an index from 0 (left to right), or
+   "none" for the whole screen. GLava follows the monitor when the
+   layout changes. */
+#request setmonitor "none"
 
 /* The window height that module sizes (`PX(...)` in the module
    settings: bar width, radius, amplify, ...) are written for. The

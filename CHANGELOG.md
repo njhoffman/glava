@@ -6,6 +6,12 @@ Upstream releases up to `v1.6.3` (plus 90 later upstream commits, through `6fc0e
 
 ## [Unreleased]
 
+### Added
+- Pick the monitor: `#request setmonitor NAME` (an XRandR output, `primary`, or an index from 0, left to right), or `--monitor NAME`, makes `setgeometry` relative to that monitor; `glava --list=monitors` lists them. `setgeometry` also takes percentages of the monitor (or of the screen without one): `setgeometry 0 75% 100% 25%` is a strip along the bottom quarter. GLava follows monitor changes (plugged in, removed, resized), and both requests work live on `--pipe`; `--status-fd` reports `placed` and `monitor` events (upstream #243, #146).
+
+### Changed
+- Building needs libXrandr (`libxrandr-dev`, Arch `libxrandr`).
+
 ## [1.32.0] - 2026-12-08
 
 ### Added

@@ -1356,7 +1356,7 @@ command_run() {
     command -v xwininfo >/dev/null || skip "needs xwininfo"
     printf -v lines '%q ' "$@"
     cat > "$SANDBOX/commands.sh" <<SH
-GLAVA_WM_WAIT=0 "$GLAVA" -v -a fifo -s "$SANDBOX/audio.fifo" ${COMMAND_GEOMETRY--r 'setgeometry 10 20 200 150'} -r 'setidle 0' \
+${COMMAND_ENV-} GLAVA_WM_WAIT=0 "$GLAVA" -v -a fifo -s "$SANDBOX/audio.fifo" ${COMMAND_GEOMETRY--r 'setgeometry 10 20 200 150'} -r 'setidle 0' \
     --pipe=fg --status-fd=7 < "$SANDBOX/stdin.fifo" 7> "$SANDBOX/status.jsonl" > "$SANDBOX/glava.log" 2>&1 &
 pid=\$!
 exec 5> "$SANDBOX/stdin.fifo"
@@ -1375,6 +1375,105 @@ exec 5>&-
 kill -TERM \$pid; wait \$pid
 SH
     xvfb_run 640x480x24 bash "$SANDBOX/commands.sh" > /dev/null 2>&1
+}
+
+# monitor_shim: an LD_PRELOAD shim whose XRRGetMonitors lists the monitors in $GLAVA_TEST_MONITORS ("NAME X Y W H
+# [primary]" a line), read on each call: Xvfb has one monitor and ignores xrandr --setmonitor
+monitor_shim() {
+    command -v "${CC:-cc}" >/dev/null || skip "needs a C compiler for the XRandR shim"
+    cat > "$SANDBOX/monitors.c" <<'C'
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <X11/Xlib.h>
+#include <X11/extensions/Xrandr.h>
+XRRMonitorInfo* XRRGetMonitors(Display* d, Window w, Bool active, int* n) {
+    (void) w; (void) active;
+    XRRMonitorInfo* m = calloc(16, sizeof(*m));
+    FILE* f = fopen(getenv("GLAVA_TEST_MONITORS"), "r");
+    char name[64], extra[16];
+    char line[256];
+    *n = 0;
+    while (f && *n < 16 && fgets(line, sizeof(line), f)) {
+        XRRMonitorInfo* i = &m[*n];
+        extra[0] = '\0';
+        if (sscanf(line, "%63s %d %d %d %d %15s", name, &i->x, &i->y, &i->width, &i->height, extra) < 5)
+            continue;
+        i->name    = XInternAtom(d, name, False);
+        i->primary = !strcmp(extra, "primary");
+        ++*n;
+    }
+    if (f) fclose(f);
+    return m;
+}
+void XRRFreeMonitors(XRRMonitorInfo* m) { free(m); }
+C
+    "${CC:-cc}" -shared -fPIC -o "$SANDBOX/monitors.so" "$SANDBOX/monitors.c" -lX11 \
+        || skip "the XRandR shim does not build (no Xrandr headers)"
+}
+
+@test "setmonitor: setgeometry counts from the monitor, in pixels or percent, and follows monitor changes" {
+    [ "$DISPLAY_MODE" = xvfb ] || skip "needs its own Xvfb display, without a window manager"
+    monitor_shim
+    printf 'L 0 0 160 240\nR 160 0 160 240 primary\n' > "$SANDBOX/monitors"
+    local mon="$SANDBOX/monitors"
+    COMMAND_ENV="LD_PRELOAD=$SANDBOX/monitors.so GLAVA_TEST_MONITORS=$mon" \
+        COMMAND_GEOMETRY="--monitor R -r 'setgeometry 10 10 50% 50%'" \
+        command_run "SH:printf 'R 0 0 320 240\n' > $mon" "SH:sleep 1" \
+            "SH:: > $mon" "SH:sleep 1" '#request setmonitor primary' \
+            "SH:printf 'L 0 0 160 240\nR 160 0 160 240 primary\n' > $mon" "SH:sleep 1" \
+            '#request setmonitor 0' '#request setgeometry 25% 0 100% 50%' '#request setmonitor nosuch'
+    [ -f "$SANDBOX/alive" ] || { cat "$SANDBOX/glava.log"; return 1; }
+    run python3 -I - "$SANDBOX/status.jsonl" <<'PY'
+import json, sys
+events = [json.loads(line) for line in open(sys.argv[1])]
+geo = lambda e: (e["x"], e["y"], e["width"], e["height"])
+ready = [e for e in events if e["event"] == "ready"]
+assert geo(ready[0]) == (170, 10, 80, 120), ready[0]          # 10 10 50% 50% of R (160 0 160 240)
+placed = [(e["monitor"], geo(e)) for e in events if e["event"] == "placed"]
+assert placed == [("R", (10, 10, 160, 120)),                    # R grew to the whole screen
+                  ("R", (170, 10, 80, 120)),                    # R is back where it was
+                  ("0", (10, 10, 80, 120)),                     # the leftmost monitor, L
+                  ("0", (40, 0, 160, 120))], placed             # 25% 0 100% 50% of L
+missing = [e for e in events if e["event"] == "monitor"]
+assert missing and all(e == {"event": "monitor", "state": "missing", "name": n}
+                       for e, n in zip(missing, ["R", "primary"])), missing
+PY
+    [ "$status" -eq 0 ] || { echo "$output"; cat "$SANDBOX/status.jsonl" "$SANDBOX/glava.log"; return 1; }
+    grep -qF 'Warning: setmonitor: no monitor "R" (no RandR 1.5 monitors)' "$SANDBOX/glava.log" \
+        && grep -qF 'Warning: setmonitor: no monitor "nosuch" (monitors: L, R)' "$SANDBOX/glava.log" \
+        || { cat "$SANDBOX/glava.log"; return 1; }
+    # the window is where the last placed event says: setmonitor nosuch left it there
+    grep -q "Absolute upper-left X: *40$" "$SANDBOX/xwininfo" && grep -q "Width: 160$" "$SANDBOX/xwininfo" \
+        || { cat "$SANDBOX/xwininfo"; return 1; }
+}
+
+@test "setgeometry in percent of the screen; --list=monitors and --monitor with Xvfb's own monitor" {
+    [ "$DISPLAY_MODE" = xvfb ] || skip "needs its own Xvfb display, without a window manager"
+    cat > "$SANDBOX/mon.sh" <<SH
+"$GLAVA" --list=monitors > "$SANDBOX/list"
+GLAVA_WM_WAIT=0 "$GLAVA" -a fifo -s "$SANDBOX/audio.fifo" "\$@" --status-fd=7 7> "$SANDBOX/status.jsonl" \
+    > "$SANDBOX/glava.log" 2>&1 &
+pid=\$!
+for _ in \$(seq 150); do grep -q '"event":"ready"' "$SANDBOX/status.jsonl" && break; sleep 0.1; done
+kill -TERM \$pid; wait \$pid
+SH
+    local args want
+    for args in "-r|setgeometry 25% 50% 50% 25%" "--monitor|0|-r|setgeometry 25% 50% 50% 25%" \
+                "--monitor|nosuch|-r|setgeometry 30 40 100 50"; do
+        IFS='|' read -r -a a <<< "$args"
+        xvfb_run 320x240x24 bash "$SANDBOX/mon.sh" "${a[@]}" > /dev/null 2>&1
+        case $args in
+            *nosuch*) want='"x":30,"y":40,"width":100,"height":50' ;;
+            *)        want='"x":80,"y":120,"width":160,"height":60' ;;
+        esac
+        grep -qF "$want" "$SANDBOX/status.jsonl" || { echo "$args"; cat "$SANDBOX/status.jsonl" "$SANDBOX/glava.log"; return 1; }
+    done
+    grep -qF 'no monitor "nosuch" (monitors: screen)' "$SANDBOX/glava.log" || { cat "$SANDBOX/glava.log"; return 1; }
+    [ "$(cat "$SANDBOX/list")" = "$(printf 'screen\t320x240+0+0\t')" ] || { cat -A "$SANDBOX/list"; return 1; }
+    run on_display timeout 30 "$GLAVA" "${AUDIO[@]}" --check -r 'setgeometry 0 0 50%x 10'
+    [ "$status" -eq 2 ] && [[ $output == *"setgeometry: WIDTH is not a percentage: '50%x'"* ]] \
+        || { echo "$status: $output"; return 1; }
 }
 
 @test "--pipe: a #define that does not compile leaves the running shaders, and is dropped; live requests stay" {
@@ -1491,8 +1590,8 @@ PY
     for want in "#request setopacity: \"bogus\" is not one of: native xroot none" \
                 "#request nosuchrequest: no such request (glava --list=requests lists them)" \
                 "#request setgeometry takes 4 arguments, got 3" \
-                "#request setgeometry: argument 1 is not int: \"a\"" \
-                "#request setgeometry needs a width and height above 0" \
+                "#request setgeometry: X is not a number of pixels or a percentage: 'a'" \
+                "#request setgeometry: WIDTH must be above 0, got '0'" \
                 "#request setchannel: \"sideways\" is not left, right, mono or both" \
                 "#request setbg: unterminated quote" \
                 "#request needs a request name" \

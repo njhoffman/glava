@@ -10,6 +10,7 @@
 #include "fifo.h"
 #include "render.h"
 #include "completions.h"
+#include "xwin.h"
 
 /* Requests accepted by `#request` and `--request`. Keep in sync with the
    `handlers[]` table in render.c (tests/cli.bats checks the names match).
@@ -42,7 +43,8 @@ static const struct cli_request cli_requests[] = {
     { "setmaximized",       "BOOL",             BOOL_CHOICES,   "window hint: maximized" },
     { "setversion",         "MAJOR MINOR",      NULL,           "OpenGL context version" },
     { "setshaderversion",   "VERSION",          NULL,           "GLSL version for shaders (e.g. 330)" },
-    { "setgeometry",        "X Y WIDTH HEIGHT", NULL,           "window position and size" },
+    { "setgeometry",        "X Y WIDTH HEIGHT", NULL,           "window position and size: pixels or N% of the monitor" },
+    { "setmonitor",         "MONITOR",          "primary none", "monitor for setgeometry: an output, primary or an index" },
     { "setxwintype",        "TYPE",             "desktop dock toolbar menu utility splash dialog normal !",
       "EWMH window type (X11); ! leaves the window unmanaged" },
     { "addxwinstate",       "STATE",            "modal sticky maximized_vert maximized_horz shaded skip_taskbar "
@@ -88,7 +90,7 @@ static const struct cli_request cli_requests[] = {
 #define ARRAY_LEN(a) (sizeof(a) / sizeof((a)[0]))
 
 const char* const cli_list_kinds[] = {
-    "modules", "requests", "backends", "audio", "types", "entries", "options", "defines", NULL
+    "modules", "requests", "backends", "audio", "types", "entries", "options", "defines", "monitors", NULL
 };
 
 /* Options, in help order. `arg` is the metavariable; `opt_arg` marks an
@@ -124,6 +126,7 @@ static const struct cli_option cli_options[] = {
     { '\0', "print-window", NULL,          false, "print the X window id once it is mapped" },
     { '\0', "config-dir",  "DIR",          false, "user configuration directory (see FILES)" },
     { '\0', "status-fd",   "FD",           false, "events as JSON lines on descriptor FD" },
+    { '\0', "monitor",     "MONITOR",      false, "put the window on this monitor (see monitors)" },
 };
 
 /* Colors match the other njhoffman CLIs (argparse-style help) */
@@ -450,6 +453,13 @@ enum cli_list_result cli_list(FILE* f, const char* kind, const char* audio_defau
             fprintf(f, "--%s\t%s\t%s\t%s\n", o->long_name, o->short_name ? s : "",
                     o->arg ? (o->opt_arg ? "optional" : "required") : "none", o->desc);
         }
+    } else if (!strcmp(kind, "monitors")) {
+        /* the X display's monitors, left to right: NAME, WIDTHxHEIGHT+X+Y, primary */
+        struct xwin_monitor m[32];
+        int n = xwin_monitors(NULL, NULL, m, 32);
+        for (int t = 0; t < n; ++t)
+            fprintf(f, "%s\t%dx%d+%d+%d\t%s\n", m[t].name, m[t].w, m[t].h, m[t].x, m[t].y,
+                    m[t].primary ? "primary" : "");
     } else if (!strcmp(kind, "defines")) {
         if (!list_defines(f, module ? module : "bars", paths)) {
             fprintf(stderr, "Error: no settings file %s.glsl in any shader directory (the module is chosen with -m)\n",

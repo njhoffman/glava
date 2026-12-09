@@ -44,6 +44,11 @@ function __glava_request
                 for m in (__glava_list modules | cut -f1)
                     echo "$name $m"
                 end
+            case setmonitor
+                printf '%s %s\n' $name primary $name none
+                for m in (__glava_list monitors | cut -f1)
+                    echo "$name $m"
+                end
             case setsource
                 echo "$name auto"
                 if command -q pactl
@@ -85,10 +90,11 @@ complete -c glava -s p -l pipe        -d 'read @BIND values from stdin (--pipe=B
 complete -c glava -s i -l stdin       -x -a '(__glava_list types)' -d 'read one value from stdin (deprecated)'
 complete -c glava -s C -l copy-config -d 'copy the installed config to the user directory'
 complete -c glava -l color            -x -a 'auto always never' -d 'color help output'
-complete -c glava -l list             -x -a 'modules requests backends audio types entries options defines' -d 'list names for completion'
+complete -c glava -l list             -x -a 'modules requests backends audio types entries options defines monitors' -d 'list names for completion'
 complete -c glava -l completion       -x -a 'zsh bash fish' -d 'print a completion script'
 complete -c glava -l check            -d 'compile the shaders offscreen; exit 2 on errors'
 complete -c glava -l strict           -d 'with --check, fail on an unused --define'
 complete -c glava -l print-window     -d 'print the X window id once it is mapped'
 complete -c glava -l config-dir       -x -a '(__fish_complete_directories)' -d 'user configuration directory'
 complete -c glava -l status-fd        -x -d 'events as JSON lines on descriptor FD'
+complete -c glava -l monitor          -x -a 'primary (__glava_list monitors | string replace \t\t \t)' -d 'put the window on this monitor'

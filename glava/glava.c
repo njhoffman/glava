@@ -424,7 +424,8 @@ static void copy_cfg(const char* path, const char* dest, bool verbose) {
 #define GLAVA_VERSION_STRING "GLava (glava) " GLAVA_VERSION " (" GLAVA_RELEASE_TYPE ")"
 
 /* long-only options */
-enum { OPT_COLOR = 256, OPT_LIST, OPT_COMPLETION, OPT_CHECK, OPT_PRINT_WINDOW, OPT_CONFIG_DIR, OPT_STRICT, OPT_STATUS_FD };
+enum { OPT_COLOR = 256, OPT_LIST, OPT_COMPLETION, OPT_CHECK, OPT_PRINT_WINDOW, OPT_CONFIG_DIR, OPT_STRICT, OPT_STATUS_FD,
+       OPT_MONITOR };
 
 static const char* opt_str = "dhvVe:Cm:b:r:a:s:D:i::p::";
 static struct option p_opts[] = {
@@ -450,6 +451,7 @@ static struct option p_opts[] = {
     {"config-dir",  required_argument, 0, OPT_CONFIG_DIR},
     {"strict",      no_argument,       0, OPT_STRICT},
     {"status-fd",   required_argument, 0, OPT_STATUS_FD},
+    {"monitor",     required_argument, 0, OPT_MONITOR},
     #ifdef GLAVA_DEBUG
     {"run-tests",   no_argument,       0, 'T'},
     #endif
@@ -564,6 +566,19 @@ void glava_entry(int argc, char** argv, glava_handle* ret) {
                 size_t sz = strlen(optarg) + sizeof("setsource \"\"");
                 char* req = malloc(sz);
                 snprintf(req, sz, "setsource \"%s\"", optarg);
+                append_buf(requests, &requests_sz, req);
+                append_buf(owned, &owned_sz, req);
+                break;
+            }
+            case OPT_MONITOR: {
+                /* Same as -r 'setmonitor "MONITOR"', in command-line order with the other requests */
+                if (!optarg[0] || strpbrk(optarg, "\"\n")) {
+                    fprintf(stderr, "Error: --monitor needs a monitor name, without '\"' or a newline\n");
+                    glava_config_abort();
+                }
+                size_t sz = strlen(optarg) + sizeof("setmonitor \"\"");
+                char* req = malloc(sz);
+                snprintf(req, sz, "setmonitor \"%s\"", optarg);
                 append_buf(requests, &requests_sz, req);
                 append_buf(owned, &owned_sz, req);
                 break;

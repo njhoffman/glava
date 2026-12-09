@@ -239,7 +239,12 @@ struct gl_data {
         float r, g, b, a;
     } clear_color;
     float* interpolate_buf[6];
-    int geometry[4];
+    int geometry[4];   /* the window's position and size on the screen, as last placed */
+    /* setgeometry as given: pixels or percentages (of the monitor's or the screen's width for X and WIDTH,
+       height for Y and HEIGHT), from the monitor's corner when setmonitor names one */
+    struct geom_value { float v; bool pct; } geometry_spec[4];
+    char* monitor;          /* setmonitor: an output name, "primary" or an index; NULL for the whole screen */
+    bool monitor_missing;   /* it was not found: warned once, until it is back */
     int stdin_type;
     struct rd_bind* binds;
     struct glsl_define* defines; /* --define overrides, NULL-terminated, or NULL */
@@ -1255,6 +1260,91 @@ static struct gl_bind_src* lookup_bind_src(const char* str) {
 }
 
 /* Append a line to the window-defining settings, until the window exists */
+/* setgeometry's arguments: each a whole number of pixels, or a percentage (`50%`, `12.5%`); the width and height
+   above 0. false with the reason in err */
+static bool geometry_parse(const char* const v[4], struct geom_value out[4], char* err, size_t err_sz) {
+    static const char* what[4] = { "X", "Y", "WIDTH", "HEIGHT" };
+    struct geom_value g[4];
+    for (int t = 0; t < 4; ++t) {
+        char* end;
+        errno = 0;
+        const char* pct = strchr(v[t], '%');
+        if (pct) {
+            float f = strtof(v[t], &end);
+            if (end == v[t] || end != pct || pct[1] != '\0' || !isfinite(f) || fabsf(f) > 10000.0F) {
+                snprintf(err, err_sz, "%s is not a percentage: '%s'", what[t], v[t]);
+                return false;
+            }
+            g[t] = (struct geom_value) { f, true };
+        } else {
+            long l = strtol(v[t], &end, 0);
+            if (end == v[t] || *end != '\0' || errno == ERANGE || l < -1000000 || l > 1000000) {
+                snprintf(err, err_sz, "%s is not a number of pixels or a percentage: '%s'", what[t], v[t]);
+                return false;
+            }
+            g[t] = (struct geom_value) { (float) l, false };
+        }
+        if (t >= 2 && !(g[t].v > 0.0F)) {
+            snprintf(err, err_sz, "%s must be above 0, got '%s'", what[t], v[t]);
+            return false;
+        }
+    }
+    memcpy(out, g, sizeof(g));
+    return true;
+}
+
+/* setmonitor's argument: NULL ("none", or empty) for the whole screen */
+static char* monitor_spec(const char* v) {
+    return !v[0] || !strcmp(v, "none") ? NULL : strdup(v);
+}
+
+/* Whether the placement depends on the monitors (a monitor named, or a percentage): checked again each second */
+static bool geometry_dynamic(const struct gl_data* gl) {
+    if (gl->monitor) return true;
+    for (int t = 0; t < 4; ++t)
+        if (gl->geometry_spec[t].pct) return true;
+    return false;
+}
+
+/* The window's position and size from setgeometry and setmonitor, as the monitors are now. With use_monitor
+   false, or without a monitor named, relative to the whole screen. false when the monitor is not there (warned
+   once until it is back) or the screen cannot be measured */
+static bool geometry_resolve(struct gl_data* gl, bool use_monitor, int out[4]) {
+    int ox = 0, oy = 0, w = 0, h = 0;
+    if (use_monitor && gl->monitor) {
+        struct xwin_monitor m[32], found;
+        int n = xwin_monitors(gl->wcb, NULL, m, 32);
+        if (!xwin_find_monitor(m, n, gl->monitor, &found)) {
+            if (!gl->monitor_missing) {
+                char names[256] = "";
+                size_t len = 0;
+                for (int t = 0; t < n && len < sizeof(names); ++t)
+                    len += (size_t) snprintf(names + len, sizeof(names) - len, "%s%s", t ? ", " : "", m[t].name);
+                fprintf(stderr, "Warning: setmonitor: no monitor \"%s\" (%s%s)\n", gl->monitor,
+                        n ? "monitors: " : "no RandR 1.5 monitors", names);
+                status_event("monitor", "ss", "state", "missing", "name", gl->monitor);
+            }
+            gl->monitor_missing = true;
+            return false;
+        }
+        if (gl->monitor_missing && gl->debug_verbose)
+            printf("Monitor \"%s\" is back\n", gl->monitor);
+        gl->monitor_missing = false;
+        ox = found.x; oy = found.y; w = found.w; h = found.h;
+    } else if (geometry_dynamic(gl) && !xwin_screen_size(gl->wcb, &w, &h)) {
+        return false;
+    }
+    for (int t = 0; t < 4; ++t) {
+        const struct geom_value* g = &gl->geometry_spec[t];
+        float base = (float) (t % 2 == 0 ? w : h);
+        long v = g->pct ? lroundf(g->v * base / 100.0F) : (long) g->v;
+        if (t < 2) v += t == 0 ? ox : oy;
+        else if (v < 1) v = 1;
+        out[t] = (int) v;
+    }
+    return true;
+}
+
 static void wincfg_addf(struct gl_data* gl, const char* fmt, ...) {
     if (gl->wincfg_done) return;
     va_list ap;
@@ -1346,6 +1436,7 @@ struct glava_renderer* rd_new(const char**    paths,        const char* entry,
         .fft_scale         = 10.2F,
         .fft_cutoff        = 0.3F,
         .geometry          = { 0, 0, 500, 400 },
+        .geometry_spec     = { { 0, false }, { 0, false }, { 500, false }, { 400, false } },
         .clear_color       = { 0.0F, 0.0F, 0.0F, 0.0F },
         .interpolate_buf   = { [0] = NULL },
         .clickthrough      = false,
@@ -1576,12 +1667,20 @@ struct glava_renderer* rd_new(const char**    paths,        const char* entry,
                   context_version_minor = *(int*) args[1];
               })
         },
-        { .name = "setgeometry", .fmt = "iiii",
+        { .name = "setgeometry", .fmt = "ssss",
           .handler = RHANDLER(name, args, {
-                  gl->geometry[0] = *(int*) args[0];
-                  gl->geometry[1] = *(int*) args[1];
-                  gl->geometry[2] = *(int*) args[2];
-                  gl->geometry[3] = *(int*) args[3];
+                  const char* v[4] = { args[0], args[1], args[2], args[3] };
+                  char err[160];
+                  if (!geometry_parse(v, gl->geometry_spec, err, sizeof(err))) {
+                      status_config_error("setgeometry: %s", err);
+                      glava_config_abort();
+                  }
+              })
+        },
+        { .name = "setmonitor", .fmt = "s",
+          .handler = RHANDLER(name, args, {
+                  free(gl->monitor);
+                  gl->monitor = monitor_spec(args[0]);
               })
         },
         { .name = "addxwinstate", .fmt = "s",
@@ -2069,6 +2168,13 @@ struct glava_renderer* rd_new(const char**    paths,        const char* entry,
     wincfg_addf(gl, "version %d.%d", context_version_major, context_version_minor);
     wincfg_addf(gl, "clickthrough %d offscreen %d", (int) gl->clickthrough, (int) (test_mode || check));
     gl->wincfg_done = true;
+
+    /* where the window goes: on the monitor setmonitor names, or on the whole screen while it is not there */
+    {
+        int g[4];
+        if (geometry_resolve(gl, true, g) || geometry_resolve(gl, false, g))
+            memcpy(gl->geometry, g, sizeof(g));
+    }
 
     if (reuse) {
         struct gl_data* rg = reuse->gl;
@@ -2618,16 +2724,54 @@ struct live_request {
     bool (*apply)(struct glava_renderer* r, const union pipe_parsed* args, char** str);
 };
 
+/* Move the window to where setgeometry and setmonitor put it now; false when the monitor is not there */
+static bool place_window(struct gl_data* gl) {
+    int g[4];
+    if (!geometry_resolve(gl, true, g))
+        return false;
+    if (memcmp(g, gl->geometry, sizeof(g))) {
+        memcpy(gl->geometry, g, sizeof(g));
+        gl->wcb->set_geometry(gl->w, g[0], g[1], g[2], g[3]);
+        if (gl->debug_verbose)
+            printf("Window placed at %dx%d+%d+%d%s%s\n", g[2], g[3], g[0], g[1],
+                   gl->monitor ? " on monitor " : "", gl->monitor ? gl->monitor : "");
+        status_event("placed", "siiii", "monitor", gl->monitor, "x", g[0], "y", g[1], "width", g[2], "height", g[3]);
+    }
+    return true;
+}
+
 static bool live_setgeometry(struct glava_renderer* r, const union pipe_parsed* a, char** s) {
-    (void) s;
+    (void) a;
     struct gl_data* gl = r->gl;
-    if (a[2].i <= 0 || a[3].i <= 0) {
-        fprintf(stderr, "--pipe: #request setgeometry needs a width and height above 0\n");
+    const char* v[4] = { s[0], s[1], s[2], s[3] };
+    char err[160];
+    struct geom_value old[4];
+    memcpy(old, gl->geometry_spec, sizeof(old));
+    if (!geometry_parse(v, gl->geometry_spec, err, sizeof(err))) {
+        fprintf(stderr, "--pipe: #request setgeometry: %s\n", err);
         return false;
     }
-    for (int t = 0; t < 4; ++t)
-        gl->geometry[t] = a[t].i;
-    gl->wcb->set_geometry(gl->w, a[0].i, a[1].i, a[2].i, a[3].i);
+    if (!place_window(gl) && !gl->monitor_missing) {
+        memcpy(gl->geometry_spec, old, sizeof(old));
+        return false;
+    }
+    return true;
+}
+static bool live_setmonitor(struct glava_renderer* r, const union pipe_parsed* a, char** s) {
+    (void) a;
+    struct gl_data* gl = r->gl;
+    char* old = gl->monitor;
+    bool old_missing = gl->monitor_missing;
+    gl->monitor = monitor_spec(s[0]);
+    gl->monitor_missing = false;
+    if (!place_window(gl)) {
+        /* the warning named the monitors there are: keep the window where it is */
+        free(gl->monitor);
+        gl->monitor = old;
+        gl->monitor_missing = old_missing;
+        return false;
+    }
+    free(old);
     return true;
 }
 static bool live_setbg(struct glava_renderer* r, const union pipe_parsed* a, char** s) {
@@ -2699,7 +2843,8 @@ LIVE_BOOL(live_setforceraised,     force_raised)
 #undef LIVE_BOOL
 
 static const struct live_request live_requests[] = {
-    { "setgeometry",        "iiii", live_setgeometry        },
+    { "setgeometry",        "ssss", live_setgeometry        },
+    { "setmonitor",         "s",    live_setmonitor         },
     { "setbg",              "s",    live_setbg              },
     { "setidle",            "f",    live_setidle            },
     { "setidlehide",        "b",    live_setidlehide        },
@@ -3711,6 +3856,11 @@ bool rd_update(struct glava_renderer* r, float* lb, float* rb, size_t bsz, bool 
         gl->fcounter = 0;                     /* reset frame counter  */
         gl->ucounter = 0;                     /* reset update counter */
         
+        /* a monitor added, removed or resized: place the window again (a monitor that is gone warns once,
+           and the window stays where it is until it is back) */
+        if (geometry_dynamic(gl))
+            place_window(gl);
+
         /* Refresh window position and size if we are forcing it */
         if (gl->force_geometry) {
             gl->wcb->set_geometry(gl->w,
@@ -3847,6 +3997,7 @@ void rd_destroy(struct glava_renderer* r) {
     for (t = 0; t < r->gl->images_sz; ++t)
         free(r->gl->images[t].name);
     free(r->gl->images);
+    free(r->gl->monitor);
     free(r->gl->fft_window);
     free(r->gl->avg_weights);
     free(r->gl->stages);

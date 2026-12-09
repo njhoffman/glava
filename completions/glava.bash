@@ -16,6 +16,7 @@ _glava_request_values() {
             echo auto
             command -v pactl >/dev/null && pactl list short sources 2>/dev/null | cut -f2
             return ;;
+        setmonitor) printf '%s\n' primary none; _glava_list monitors; return ;;
     esac
     while IFS=$'\t' read -r name _ choices _; do
         if [[ $name == "$1" ]]; then
@@ -82,8 +83,10 @@ _glava() {
             return ;;
         --color)
             mapfile -t COMPREPLY < <(compgen -W "auto always never" -- "$cur"); return ;;
+        --monitor)
+            mapfile -t COMPREPLY < <(compgen -W "primary $(_glava_list monitors)" -- "$cur"); return ;;
         --list)
-            mapfile -t COMPREPLY < <(compgen -W "modules requests backends audio types entries options defines" -- "$cur"); return ;;
+            mapfile -t COMPREPLY < <(compgen -W "modules requests backends audio types entries options defines monitors" -- "$cur"); return ;;
         --completion)
             mapfile -t COMPREPLY < <(compgen -W "zsh bash fish" -- "$cur"); return ;;
         --pipe|--stdin)
@@ -112,10 +115,10 @@ _glava() {
     if [[ $cur == -* ]]; then
         local opts
         opts=$("${COMP_WORDS[0]:-glava}" --list=options 2>/dev/null | cut -f1,2 | tr '\t' '\n')
-        [[ -n $opts ]] || opts="--help --version --verbose --desktop --request --force-mod --entry --backend --audio --source --pipe --stdin --copy-config --color --list --completion --check --strict --print-window --define --config-dir --status-fd"
+        [[ -n $opts ]] || opts="--help --version --verbose --desktop --request --force-mod --entry --backend --audio --source --pipe --stdin --copy-config --color --list --completion --check --strict --print-window --define --config-dir --status-fd --monitor"
         mapfile -t COMPREPLY < <(compgen -W "$opts" -- "$cur")
         # options with a required argument take it after '='
-        if [[ ${#COMPREPLY[@]} -eq 1 && ${COMPREPLY[0]} == --@(request|force-mod|entry|backend|audio|source|color|list|completion|status-fd) ]]; then
+        if [[ ${#COMPREPLY[@]} -eq 1 && ${COMPREPLY[0]} == --@(request|force-mod|entry|backend|audio|source|color|list|completion|status-fd|monitor) ]]; then
             COMPREPLY=("${COMPREPLY[0]}=")
             compopt -o nospace 2>/dev/null
         fi

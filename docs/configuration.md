@@ -102,6 +102,21 @@ itself and keeps its own colors; copy it again (`glava -C`) or change its `COLOR
 `util/palette.glsl` holds the code, for your own modules: define the three settings, include it, and call
 `palette_color(height, spectrum, level)` with each from 0 to 1.
 
+## Monitors and percentages
+
+`setgeometry` takes pixels or percentages of the monitor, and `setmonitor` (or `--monitor`) picks the monitor: an
+XRandR output name (`glava --list=monitors`), `primary`, or an index from 0, left to right. Without a monitor, the
+position counts from the screen's corner and percentages are of the whole screen.
+
+```glsl
+#request setmonitor "primary"
+#request setgeometry 0 75% 100% 25%   /* a strip along the bottom quarter of the primary monitor */
+```
+
+When a monitor or a percentage is in use, GLava checks the monitors each second and moves the window when they
+change: a monitor plugged in or resized puts it back in the same place on that monitor. A monitor that is not there
+is a warning, and the window stays where it is (at start: on the whole screen) until it is back.
+
 ## Loudness that adapts
 
 Each module's `amplify` is a fixed gain, so a quiet track barely moves the bars and a loud one clips them.
@@ -156,7 +171,7 @@ $ while true; do echo fg = \#$(mpc | head -n 1 | md5sum | cut -c 1-6); sleep 0.3
 ```
 
 The same pipe takes commands: `#request NAME ARGS` applies a request to the running GLava, as in `rc.glsl`.
-`setgeometry` moves and resizes the window; `setbg`, `setidle`, `setidlehide`, `setchannel`, `setautogain`,
+`setgeometry` and `setmonitor` move and resize the window; `setbg`, `setidle`, `setidlehide`, `setchannel`, `setautogain`,
 `setautogainattack`, `setautogainrelease`, `setprintframes`,
 `setfullscreencheck`, `setforcegeometry` and `setforceraised` change at once too. A reload keeps them, as if given with
 `-r`. The other requests set up the window, audio or shaders: one sent this way is checked against the limits `rc.glsl`

@@ -179,7 +179,7 @@ ESC=$'\033'
 @test "--list rejects unknown kinds and names the valid ones" {
     run "$GLAVA" --list=shaders
     [ "$status" -eq 2 ]
-    [[ $output == *'unknown --list kind "shaders" (modules, requests, backends, audio, types, entries, options, defines)'* ]]
+    [[ $output == *'unknown --list kind "shaders" (modules, requests, backends, audio, types, entries, options, defines, monitors)'* ]]
 }
 
 @test "unknown options fail" {

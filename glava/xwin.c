@@ -21,6 +21,7 @@
 #include <X11/Xutil.h>
 #include <X11/Xatom.h>
 #include <X11/extensions/XShm.h>
+#include <X11/extensions/Xrandr.h>
 
 #include "glad.h"
 
@@ -322,6 +323,75 @@ const char* xwin_detect_wm(struct gl_wcb* wcb) {
 
 
 /* The X window id once the window is viewable (mapped, and its parents too), else 0 */
+static int monitor_cmp(const void* a, const void* b) {
+    const struct xwin_monitor* m = a, * n = b;
+    if (m->x != n->x) return m->x < n->x ? -1 : 1;
+    if (m->y != n->y) return m->y < n->y ? -1 : 1;
+    return strcmp(m->name, n->name);
+}
+
+int xwin_monitors(struct gl_wcb* wcb, void* display, struct xwin_monitor* out, int max) {
+    Display* d = display ? display : (wcb ? wcb->get_x11_display() : NULL);
+    bool opened = false;
+    if (!d && !wcb && (d = XOpenDisplay(NULL)))
+        opened = true;
+    int ev, er, major = 0, minor = 0, n = 0;
+    XRRMonitorInfo* info = NULL;
+    if (d && XRRQueryExtension(d, &ev, &er) && XRRQueryVersion(d, &major, &minor)
+        && (major > 1 || (major == 1 && minor >= 5)))
+        info = XRRGetMonitors(d, DefaultRootWindow(d), True, &n);
+    if (!info) {
+        if (opened) XCloseDisplay(d);
+        return 0;
+    }
+    int kept = 0;
+    for (int t = 0; t < n && kept < max; ++t) {
+        struct xwin_monitor* m = &out[kept++];
+        char* name = info[t].name != None ? XGetAtomName(d, info[t].name) : NULL;
+        snprintf(m->name, sizeof(m->name), "%s", name ? name : "");
+        if (name) XFree(name);
+        m->x       = info[t].x;
+        m->y       = info[t].y;
+        m->w       = info[t].width;
+        m->h       = info[t].height;
+        m->primary = info[t].primary;
+    }
+    XRRFreeMonitors(info);
+    qsort(out, (size_t) kept, sizeof(*out), monitor_cmp);
+    if (opened) XCloseDisplay(d);
+    return kept;
+}
+
+bool xwin_screen_size(struct gl_wcb* wcb, int* w, int* h) {
+    Display* d = wcb->get_x11_display();
+    XWindowAttributes a;
+    /* asked of the server: DisplayWidth() keeps the size the connection started with */
+    if (!d || !XGetWindowAttributes(d, DefaultRootWindow(d), &a))
+        return false;
+    *w = a.width;
+    *h = a.height;
+    return true;
+}
+
+bool xwin_find_monitor(const struct xwin_monitor* m, int n, const char* spec, struct xwin_monitor* out) {
+    if (n <= 0) return false;
+    if (!strcmp(spec, "primary")) {
+        for (int t = 0; t < n; ++t)
+            if (m[t].primary) { *out = m[t]; return true; }
+        *out = m[0];
+        return true;
+    }
+    for (int t = 0; t < n; ++t)
+        if (!strcmp(m[t].name, spec)) { *out = m[t]; return true; }
+    char* end;
+    long i = strtol(spec, &end, 10);
+    if (end != spec && *end == '\0' && i >= 0 && i < n) {
+        *out = m[i];
+        return true;
+    }
+    return false;
+}
+
 unsigned long xwin_viewable_geometry(struct gl_wcb* wcb, void* impl, int* x, int* y, int* w, int* h) {
     Display* d = wcb->get_x11_display();
     Window   win = wcb->get_x11_window(impl), child;
