@@ -14,6 +14,9 @@ uniform float peak_r;
 
 #define NEEDLE 0
 #define LEDS   1
+#define AUTO   0
+#define SIDE   1
+#define STACK  2
 
 #include "@vu.glsl"
 #include ":vu.glsl"
@@ -78,6 +81,20 @@ vec4 needle_meter(vec2 p, vec2 size, float vu, float peak_db) {
         }
     }
 
+    #if PEAK_NEEDLE == 1
+    /* a thin needle at the held peak, under the level's; none while it rests at the scale's left end */
+    float pv = scale_pos(peak_db - float(VU_REFERENCE));
+    if (pv > 0.01) {
+        float pa = (pv * 2.0 - 1.0) * span;
+        vec2 pdir = vec2(sin(pa), cos(pa));
+        float palong = dot(d, pdir);
+        if (palong > radius * 0.35 && palong < radius * 1.06) {
+            vec4 pc = PEAK_COLOR;
+            c = over(c, vec4(pc.rgb, pc.a * band(d.x * pdir.y - d.y * pdir.x, NEEDLE_WIDTH * 0.5)));
+        }
+    }
+    #endif
+
     /* the needle: from the pivot to past the scale */
     float na = (scale_pos(vu) * 2.0 - 1.0) * span;
     vec2 dir = vec2(sin(na), cos(na));
@@ -101,11 +118,15 @@ vec4 led_meter(vec2 p, vec2 size, float vu, float peak_vu, float level) {
     /* the ladder runs along the longer side */
     bool vertical = size.y >= size.x;
     float along = vertical ? p.y : p.x, length_ = vertical ? size.y : size.x;
+    #if FLIP == 1
+    along = length_ - along; /* from the top, or from the right */
+    #endif
     float seg = length_ / float(SEGMENTS);
     int i = int(floor(along / seg));
     if (i < 0 || i >= SEGMENTS) return vec4(0.0);
     float in_seg = along - float(i) * seg;
-    float cover = clamp(in_seg - SEGMENT_GAP * 0.5 + 0.5, 0.0, 1.0) * clamp(seg - SEGMENT_GAP * 0.5 - in_seg + 0.5, 0.0, 1.0);
+    float cover = clamp(in_seg - SEGMENT_GAP * 0.5 + 0.5, 0.0, 1.0)
+        * clamp(seg - SEGMENT_GAP * 0.5 - in_seg + 0.5, 0.0, 1.0);
     float t = (float(i) + 0.5) / float(SEGMENTS);
     float lo = mix(float(LED_FLOOR), 3.0, float(i) / float(SEGMENTS));
     float hi = mix(float(LED_FLOOR), 3.0, float(i + 1) / float(SEGMENTS));
@@ -118,7 +139,23 @@ vec4 led_meter(vec2 p, vec2 size, float vu, float peak_vu, float level) {
 
 void main() {
     vec2 s = vec2(screen);
+    #if _CHANNELS == 1 && DISABLE_MONO == 0
+    /* setmirror mixed the channels: one meter, the whole window */
+    float mvu = vu_l - float(VU_REFERENCE);
+    #if STYLE == NEEDLE
+    fragment = needle_meter(gl_FragCoord.xy, s, mvu, peak_l);
+    #else
+    fragment = led_meter(gl_FragCoord.xy, s, mvu, peak_l - float(VU_REFERENCE), scale_pos(mvu));
+    #endif
+    return;
+    #endif
+    #if LAYOUT == SIDE
+    bool side = true;
+    #elif LAYOUT == STACK
+    bool side = false;
+    #else
     bool side = s.x >= s.y;
+    #endif
     float gap = METER_GAP;
     /* each meter's rectangle */
     vec2 size = side ? vec2((s.x - gap) * 0.5, s.y) : vec2(s.x, (s.y - gap) * 0.5);

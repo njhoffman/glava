@@ -3,6 +3,12 @@
 
 /* center radius (pixels) */
 #define C_RADIUS PX(@c_radius:128)
+/* how far the center radius grows with the bass (pixels at full bass; 0 is still), as radial's */
+#define BASS_PULSE PX(@bass_pulse:0)
+/* Offset (Y) of the visualization, as radial's */
+#define CENTER_OFFSET_Y @center_offset_y:0
+/* Offset (X) of the visualization */
+#define CENTER_OFFSET_X @center_offset_x:0
 /* center line thickness (pixels) */
 #define C_LINE PX(@c_line:1.5)
 /* outline color */
@@ -31,8 +37,11 @@
    1 to enable, 0 to disable. Improves performance if disabled. */
 #define C_SMOOTH 1
 /* Bloom: a glow around what the module draws, BLOOM percent strong (a whole number, 0 to 100; 0 is off, and on it
-   costs one more pass), reaching
-   BLOOM_RADIUS pixels; BLOOM_REACT percent of it follows the music's level (0 glows steadily) */
+   costs one more pass), reaching BLOOM_RADIUS pixels; BLOOM_REACT percent of it follows the music's level (0 glows
+   steadily) */
 #define BLOOM 0
 #define BLOOM_RADIUS PX(@bloom_radius:14)
 #define BLOOM_REACT @bloom_react:60
+/* A color to tint the glow with, by its alpha (#00ffff all cyan, #00ffff80 halfway); vec4(0.0) keeps the
+   colors drawn */
+#define BLOOM_COLOR vec4(0.0)

@@ -8,6 +8,14 @@ uniform ivec2     screen; /* screen dimensions */
 #request transform audio_l "wrange"
 uniform sampler1D audio_l;
 
+#request uniform "audio_r" audio_r
+#request transform audio_r "wrange"
+uniform sampler1D audio_r;
+
+#define LEFT  0
+#define RIGHT 1
+#define MIX   2
+
 out vec4 fragment;
 
 #include "@wave.glsl"
@@ -15,9 +23,25 @@ out vec4 fragment;
 #include ":util/palette.glsl"
 #include ":util/orient.glsl"
 
+#ifndef CHANNEL
+#define CHANNEL LEFT
+#endif
+
+/* the channel's sample at u (0 to 1 across the window), 0 to 1 around 0.5 */
+float sample_at(float u) {
+    #if CHANNEL == RIGHT
+    return texture(audio_r, u).r;
+    #elif CHANNEL == MIX
+    return 0.5 * (texture(audio_l, u).r + texture(audio_r, u).r);
+    #else
+    return texture(audio_l, u).r;
+    #endif
+}
+
 /* the sample under a column; the first and last columns' neighbours stay inside the window, where the texture would
    wrap to the other end and draw a line across */
-#define index(offset) ((texture(audio_l, clamp(AREA_POS.x + offset, 0.0, AREA.x - 1.0) / AREA.x).r - 0.5) * AMPLIFY) + 0.5F
+#define index(offset) \
+    ((sample_at(clamp(AREA_POS.x + offset, 0.0, AREA.x - 1.0) / AREA.x) - 0.5) * AMPLIFY) + 0.5F
 
 void main() {
     float

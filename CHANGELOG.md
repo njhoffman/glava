@@ -6,6 +6,21 @@ Upstream releases up to `v1.6.3` (plus 90 later upstream commits, through `6fc0e
 
 ## [Unreleased]
 
+### Added
+- `vu`: `LAYOUT` (`AUTO`, `SIDE`, `STACK`), `FLIP` for the LED ladders' direction, `PEAK_NEEDLE` (a thin needle at the held peak), and one meter under `setmirror`'s mono (`DISABLE_MONO 1` keeps two).
+- `BLOOM_COLOR` tints the glow (`#00ffff`, or `#00ffff80` halfway); the default keeps the colors drawn.
+- `graph` draws one spectrum across the window under `setmirror`'s mono, as `bars` does: lows on the left, highs with `DIRECTION -1` (`DISABLE_MONO 1` keeps the two halves).
+- `wave`'s `CHANNEL`: `LEFT` (as before), `RIGHT` or `MIX`.
+- `circle` takes `radial`'s `CENTER_OFFSET_X`, `CENTER_OFFSET_Y` and `BASS_PULSE`.
+
+### Changed
+- Bloom's taps turn by a different angle at each pixel: a large `BLOOM_RADIUS` no longer draws faint copies of a thin line (wave, circle), only a fine grain. One rotation per pixel keeps it as cheap as before.
+- `bars` uses the shared `util/orient.glsl` for `MIRROR_YX`, as `graph` and `wave` do.
+
+### Fixed
+- Bloom glowed with the opposite edge for a tap landing exactly on the right or top edge.
+- Configuration docs: a piped `fg` binds the installed palettes' first color (a `PALETTE` of your own binds nothing unless it writes `@fg:`), and `circle` has `BASS_PULSE`.
+
 ## [1.35.0] - 2026-12-08
 
 ### Added

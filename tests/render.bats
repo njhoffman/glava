@@ -1179,13 +1179,18 @@ CHECK_MATRIX=(
     "radial -D BAR_OUTLINE_WIDTH=1" "radial -D INVERT=1"
     "circle -D C_FILL=1" "circle -D C_SMOOTH=0" "circle -D INVERT=1"
     "graph -D ANTI_ALIAS=1" "graph -D DIRECTION=-1" "graph -D DRAW_HIGHLIGHT=0" "graph -D DRAW_OUTLINE=1"
-    "graph -D INVERT=1" "graph -D JOIN_CHANNELS=1"
+    "graph -D INVERT=1" "graph -D JOIN_CHANNELS=1" "graph -D DISABLE_MONO=1 -r setmirror\ true"
+    "graph -D DIRECTION=-1 -r setmirror\ true" "circle -D BASS_PULSE=20 -D CENTER_OFFSET_X=30"
+    "wave -D CHANNEL=RIGHT" "wave -D CHANNEL=MIX" "wave -D MIRROR_YX=1"
+    "vu -D STYLE=LEDS" "vu -D LAYOUT=SIDE" "vu -D LAYOUT=STACK -D STYLE=LEDS" "vu -D FLIP=1 -D STYLE=LEDS"
+    "vu -D PEAK_NEEDLE=1" "vu -D DISABLE_MONO=1 -r setmirror\ true"
+    "bars -D BLOOM=50 -D BLOOM_COLOR=#00ffff80" "vu -D BLOOM=50 -r setopacity\ none"
 )
 
 @test "every #if branch of the shipped modules compiles, and so do the request-selected paths" {
     [ "$DISPLAY_MODE" = xvfb ] || skip "needs its own Xvfb display"
     local m runs=("${CHECK_MATRIX[@]}")
-    for m in bars circle graph radial wave; do
+    for m in bars circle graph radial wave vu; do
         runs+=("$m -r setaccelfft\ false -r setinterpolate\ true -r setsmoothpass\ false"
                "$m -r setopacity\ none -r setmirror\ true -r setchannel\ mono")
     done
@@ -2280,6 +2285,7 @@ for m in bars radial graph circle wave vu; do
     check -m "$m" -D "PALETTE=#ff0000, #00ff00" -D COLOR_MODE=DRIFT -D DRIFT_STOPS=1
 done
 check -m radial -D 'BASS_PULSE=PX(20)'
+check -m circle -D 'BASS_PULSE=PX(20)' -D CENTER_OFFSET_X=40 -D CENTER_OFFSET_Y=-20
 for m in bars graph wave; do check -m "$m" -D MIRROR_YX=1; done
 check -m graph -D MIRROR_YX=1 -D INVERT=1
 echo done

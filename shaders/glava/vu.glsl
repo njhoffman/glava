@@ -11,6 +11,11 @@
 #define VU_REFERENCE @vu_reference:-18
 /* The peak lamp (NEEDLE) lights while a channel's held peak is at or over this, in dBFS */
 #define PEAK_LAMP @peak_lamp:-1
+/* AUTO: the meters side by side in a window wider than tall, else above each other (left on top); SIDE or STACK
+   always */
+#define LAYOUT AUTO
+/* With setmirror's mono (both channels mixed), one meter in the whole window; 1 keeps two */
+#define DISABLE_MONO 0
 /* The gap between the two meters, pixels */
 #define METER_GAP PX(@meter_gap:12)
 
@@ -20,6 +25,8 @@
 #define RED_ZONE #e03030
 #define NEEDLE_COLOR @fg:#f2f2f2
 #define PEAK_COLOR #ff3030
+/* NEEDLE: 1 adds a thin needle in PEAK_COLOR at the held peak */
+#define PEAK_NEEDLE 0
 /* NEEDLE: line widths of the scale and the needle, pixels */
 #define SCALE_WIDTH PX(@scale_width:2)
 #define NEEDLE_WIDTH PX(@needle_width:2.5)
@@ -30,6 +37,8 @@
 #define SEGMENT_GAP PX(@segment_gap:2)
 #define LED_FLOOR @led_floor:-30
 #define LED_OFF @led_off:0.12
+/* LEDS: 1 runs the ladders the other way, from the top (or the right) */
+#define FLIP 0
 
 /* Colors from PALETTE (see util/palette.glsl), and BEAT_FLASH, apply to LEDS, and to NEEDLE's parts whose color is
    palette_color(...) (none by default). LEDS color each segment by its place on the ladder (HEIGHT, green
@@ -44,8 +53,11 @@
 /* How far colors flash toward white on a beat (0 to 1; 0 is off) */
 #define BEAT_FLASH 0.0
 /* Bloom: a glow around what the module draws, BLOOM percent strong (a whole number, 0 to 100; 0 is off, and on it
-   costs one more pass), reaching
-   BLOOM_RADIUS pixels; BLOOM_REACT percent of it follows the music's level (0 glows steadily) */
+   costs one more pass), reaching BLOOM_RADIUS pixels; BLOOM_REACT percent of it follows the music's level (0 glows
+   steadily) */
 #define BLOOM 0
 #define BLOOM_RADIUS PX(@bloom_radius:14)
 #define BLOOM_REACT @bloom_react:60
+/* A color to tint the glow with, by its alpha (#00ffff all cyan, #00ffff80 halfway); vec4(0.0) keeps the
+   colors drawn */
+#define BLOOM_COLOR vec4(0.0)

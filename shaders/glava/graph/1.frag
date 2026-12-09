@@ -78,6 +78,16 @@ out vec4 fragment;
 
 #define TWOPI 6.28318530718
 
+#ifndef DISABLE_MONO
+#define DISABLE_MONO 0
+#endif
+/* setmirror's mono (both channels mixed): one spectrum across the whole width, lows on the left, as bars */
+#if _CHANNELS == 1 && DISABLE_MONO == 0
+#define _MONO 1
+#else
+#define _MONO 0
+#endif
+
 float half_w;
 float middle;
 highp float pixel = 1.0F / float(AREA.x);
@@ -88,7 +98,11 @@ float get_line_height(in sampler1D tex, float idx) {
     s *= VSCALE;
     /* clamp far ends of the screen down to make the ends of the graph smoother */
 
+    #if _MONO == 1
+    float fact = 1.0F; /* no middle, where two halves would meet */
+    #else
     float fact = clamp((abs((AREA.x / 2) - AREA_POS.x) / AREA.x) * 48, 0.0F, 1.0F);
+    #endif
     #if JOIN_CHANNELS > 0
     fact = -2 * pow(fact, 3) + 3 * pow(fact, 2);    /* To avoid spikes */
     s = fact * s + (1 - fact) * middle;
@@ -123,9 +137,18 @@ void main() {
 
     middle = VSCALE * (smooth_audio_adj(audio_l, audio_sz, 1, pixel) + smooth_audio_adj(audio_r, audio_sz, 0, pixel)) / 2;
 
+    #if _MONO == 1
+    /* idx / half_w: lows at the left edge to highs at the right; DIRECTION -1 the other way, as bars' DIRECTION 1 */
+    #if DIRECTION < 0
+    render_side(audio_l, (AREA.x - AREA_POS.x) * 0.5);
+    #else
+    render_side(audio_l, AREA_POS.x * 0.5);
+    #endif
+    #else
     if (AREA_POS.x < half_w) {
         render_side(audio_l, LEFT_IDX);
     } else {
         render_side(audio_r, RIGHT_IDX);
     }
+    #endif
 }

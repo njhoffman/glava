@@ -11,6 +11,18 @@ uniform int audio_sz;
 #include ":circle.glsl"
 #include ":util/palette.glsl"
 
+#ifndef BASS_PULSE
+#define BASS_PULSE 0.0
+#endif
+#ifndef CENTER_OFFSET_X
+#define CENTER_OFFSET_X 0
+#endif
+#ifndef CENTER_OFFSET_Y
+#define CENTER_OFFSET_Y 0
+#endif
+#request uniform "bass" bass
+uniform float bass; /* 0-1 */
+
 #request uniform "audio_l" audio_l
 #request transform audio_l "fft"
 uniform sampler1D audio_l;
@@ -47,15 +59,15 @@ float apply_smooth(float theta) {
 void main() {
     fragment = vec4(0, 0, 0, 0);
     float
-        dx = gl_FragCoord.x - (screen.x / 2),
-        dy = gl_FragCoord.y - (screen.y / 2);
+        dx = gl_FragCoord.x - (screen.x / 2) + CENTER_OFFSET_X,
+        dy = gl_FragCoord.y - (screen.y / 2) + CENTER_OFFSET_Y;
     float theta = atan(dy, dx);
     float d = sqrt((dx * dx) + (dy * dy));
     float adv = (1.0F / d) * (C_LINE * 0.5);
     float
         adj0 = theta + adv,
         adj1 = theta - adv;
-    d -= C_RADIUS;
+    d -= C_RADIUS + bass * float(BASS_PULSE); /* the center, grown with the bass */
     if (d >= -(float(C_LINE) / 2.0F)) {
         float v = apply_smooth(theta);
         

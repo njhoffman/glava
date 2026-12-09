@@ -750,7 +750,9 @@ percent strong (a whole number; 0, the default, skips the pass), reaching
 .B BLOOM_RADIUS
 pixels, of which
 .B BLOOM_REACT
-percent follows the music's level.
+percent follows the music's level, tinted by
+.B BLOOM_COLOR
+(by its alpha; the default keeps the colors drawn).
 .B glava \-\-list=modules
 shows what is available, including your own.
 .PP
@@ -817,8 +819,10 @@ a two-color palette in every
 .B BEAT_FLASH
 (0 to 1, default 0) flashes the color toward white on each beat, and
 .BR radial 's
+and
+.BR circle 's
 .B BASS_PULSE
-(pixels, default 0) grows its center with the bass.
+(pixels, default 0) grows the center with the bass.
 .PP
 .B glava \-\-list=defines \-m
 .I module

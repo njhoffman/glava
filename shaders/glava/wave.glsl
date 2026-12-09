@@ -21,13 +21,18 @@
 #define BEAT_FLASH 0.0
 /* Amplitude */
 #define AMPLIFY PX(@amplify:500)
+/* The channel drawn: LEFT, RIGHT, or MIX (both, averaged) */
+#define CHANNEL LEFT
 /* 1 to draw along the window's height instead of its width (a vertical wave), as bars' MIRROR_YX */
 #define MIRROR_YX 0
 /* Outline color */
 #define OUTLINE @bg:vec4(0.15, 0.15, 0.15, 1)
 /* Bloom: a glow around what the module draws, BLOOM percent strong (a whole number, 0 to 100; 0 is off, and on it
-   costs one more pass), reaching
-   BLOOM_RADIUS pixels; BLOOM_REACT percent of it follows the music's level (0 glows steadily) */
+   costs one more pass), reaching BLOOM_RADIUS pixels; BLOOM_REACT percent of it follows the music's level (0 glows
+   steadily) */
 #define BLOOM 0
 #define BLOOM_RADIUS PX(@bloom_radius:14)
 #define BLOOM_REACT @bloom_react:60
+/* A color to tint the glow with, by its alpha (#00ffff all cyan, #00ffff80 halfway); vec4(0.0) keeps the
+   colors drawn */
+#define BLOOM_COLOR vec4(0.0)

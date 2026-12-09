@@ -85,7 +85,7 @@ the pipe:
 - `BEAT_FLASH`: how far every mode's color flashes toward white on a beat, 0 to 1 (0, off). The flash fades in about a
   tenth of a second.
 
-`radial` also grows its center with the bass: `BASS_PULSE` is the pixels the radius gains at full bass (0, still).
+`radial` and `circle` also grow their center with the bass: `BASS_PULSE` is the pixels the radius gains at full bass (0, still).
 
 `wave` and `circle` draw one color: `CYCLE`, `HUE` and `DRIFT` change it over time, the other modes show the first color.
 
@@ -97,7 +97,9 @@ $ glava -m radial -D BEAT_FLASH=0.6 -D 'BASS_PULSE=PX(24)'
 ```
 
 The same settings work in a module's settings file, and with `#define` lines on the `--pipe` input followed by
-`#reload`. A piped `fg` still replaces the palette while it is set. A settings file copied before 1.24.0 sets `COLOR`
+`#reload`. The installed palettes' first two colors are the `--pipe` bindings `fg` and `fg2` (`PALETTE @fg:#3366b2,
+@fg2:(@fg:#a0a0b2)`): a piped `fg` alone draws one color, `fg` and `fg2` a two-color palette, in every mode. A
+`PALETTE` of your own binds nothing unless it writes `@fg:` and `@fg2:` itself, so a piped `fg` is then unused. A settings file copied before 1.24.0 sets `COLOR`
 itself and keeps its own colors; copy it again (`glava -C`) or change its `COLOR` to the installed one to use palettes.
 `util/palette.glsl` holds the code, for your own modules: define the three settings, include it, and call
 `palette_color(height, spectrum, level)` with each from 0 to 1.
@@ -107,7 +109,11 @@ itself and keeps its own colors; copy it again (`glava -C`) or change its `COLOR
 `bars` and `graph` draw each channel on its own half of the window, the left channel on the left. `bars`'
 `DIRECTION 0` (the default) puts the high frequencies in the middle and mirrors the lows out to the sides;
 `DIRECTION 1` puts the lows in the middle. `INVERT` swaps the channels in `bars`; `setmirror` in `rc.glsl` shows one
-channel (or both mixed) on both halves.
+channel (or both mixed) on both halves; with it, `bars` and `graph` draw one spectrum across the window, lows on the
+left (highs with `bars`' `DIRECTION 1` or `graph`'s `DIRECTION -1`; `DISABLE_MONO 1` keeps the halves). `wave`'s `CHANNEL` is `LEFT` (the default), `RIGHT` or `MIX`; `circle` takes
+`radial`'s `CENTER_OFFSET_X`, `CENTER_OFFSET_Y` (pixels; positive values move the center left and down) and
+`BASS_PULSE`. `wave`'s `CHANNEL` picks among the channels captured; `setchannel` in `rc.glsl` chooses what is captured
+for every module.
 
 `MIRROR_YX 1` turns `bars`, `graph` and `wave` on their side: they run along the window's height, `bars` and `graph`
 growing from its left edge (`bars`' `FLIP 1` and `graph`'s `INVERT 1` grow them from the right edge instead) and the
@@ -127,6 +133,8 @@ Gallery presets (`just gallery`) show them: `bars-outward`, `bars-vertical`,
 Every installed module ends with a glow around what it draws: `BLOOM` is its strength in percent (a whole number, since
 the shader tests it with `#if`; 0, the default, skips the pass), `BLOOM_RADIUS` how far it reaches (pixels, `PX`), and
 `BLOOM_REACT` the percent of it that follows the music's level (0 glows steadily, 100 only while the music is loud).
+`BLOOM_COLOR` tints the glow by its alpha: `#00ffff` a cyan glow, `#00ffff80` halfway, `vec4(0.0)` (the default) the
+colors drawn.
 `BLOOM_RADIUS` and `BLOOM_REACT` are `--pipe` bindings (`bloom_radius`, `bloom_react`). It works with every
 `setopacity` mode.
 
@@ -135,7 +143,9 @@ the shader tests it with `#if`; 0, the default, skips the pass), `BLOOM_RADIUS` 
 The `vu` module shows two VU meters, the left channel and the right, side by side (above each other in a window
 taller than it is wide). `STYLE NEEDLE` draws analog dials with a red zone above 0 VU and a peak lamp that lights
 while the held peak is at or over `PEAK_LAMP` dBFS; `STYLE LEDS` draws segmented ladders from `LED_FLOOR` to +3 VU,
-colored along `PALETTE` (green to red by default), with the held peak as one lit segment. `VU_REFERENCE` is the level
+colored along `PALETTE` (green to red by default), with the held peak as one lit segment (`FLIP 1` runs them the
+other way). `LAYOUT` is `AUTO` (side by side in a wide window, else stacked), `SIDE` or `STACK`; with `setmirror`'s
+mono there is one meter (`DISABLE_MONO 1` keeps two). `PEAK_NEEDLE 1` adds a thin needle at the held peak. `VU_REFERENCE` is the level
 in dBFS that reads 0 VU (-18, the usual alignment for digital audio; lower it for quiet sources). `PALETTE`,
 `COLOR_MODE` and `BEAT_FLASH` color the LEDs; the needle style takes its fixed colors (`FACE`, `SCALE_COLOR`,
 `RED_ZONE`, `NEEDLE_COLOR`, `PEAK_COLOR`), any of which can be `palette_color(0.0, 0.0, 0.0)`. The meters read the
