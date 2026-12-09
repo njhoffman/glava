@@ -65,6 +65,9 @@
 #define ROTATE @rotate:(PI / 2)
 /* Whether to swap left/right audio buffers, set to 1 to enable */
 #define INVERT 0
+/* Whether the ring and the particles' rise shrink to fit a window too small for them, all by one factor (1), or
+   run off its edges (0). A window that holds them draws them as set either way */
+#define FIT 1
 /* Offset of the ring's center (pixels) */
 #define CENTER_OFFSET_Y @center_offset_y:0
 #define CENTER_OFFSET_X @center_offset_x:0

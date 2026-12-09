@@ -2479,7 +2479,7 @@ PY
     }
     for tone in 0 25; do
         SHOT_MODULE=halo SHOT_GEOMETRY="400 400" SHOT_SCREEN=640x480x24 SHOT_PIXEL="0 0" SHOT_TONE=$tone \
-            run gain_shot 0.5 -D SMOKE=0 -D BLOOM=0 -r 'setidle 0'
+            run gain_shot 0.5 -D SMOKE=0 -D BLOOM=0 -D FIT=0 -r 'setidle 0'
         [ "$status" -eq 0 ] || { echo "$output"; cat "$SANDBOX/glava.log"; return 1; }
         if (( tone )); then loud=$(count); else quiet=$(count); fi
     done
@@ -2511,7 +2511,7 @@ PY
     for m in radial:left circle:right halo:right; do
         want=${m#*:}; m=${m%%:*}
         opts=()
-        [ "$m" = halo ] && opts=(-D SMOKE=0 -D BLOOM=0)
+        [ "$m" = halo ] && opts=(-D SMOKE=0 -D BLOOM=0 -D FIT=0)
         SHOT_MODULE=$m SHOT_GEOMETRY="400 400" SHOT_SCREEN=640x480x24 SHOT_PIXEL="0 0" SHOT_RIGHT=0 \
             run gain_shot 0.5 "${opts[@]}"
         [ "$status" -eq 0 ] || { echo "$m: $output"; return 1; }
@@ -2520,12 +2520,45 @@ PY
     done
 }
 
+@test "halo: FIT shrinks it into a window too small for it; FIT 0 runs off the edges" {
+    [ "$DISPLAY_MODE" = xvfb ] || skip "measures pixels on its own Xvfb display"
+    need_shots
+    "$GLAVA" --copy-config >/dev/null
+    # 250 px: the ring alone (radius 128) is wider. Lit pixels on the window's border, and in all
+    count() {
+        python3 -I - "$SANDBOX/shot.png" <<'PY'
+import sys
+from PIL import Image
+img = Image.open(sys.argv[1]).convert("RGB")
+edge = lit = 0
+for y in range(250):
+    for x in range(250):
+        if max(img.getpixel((x, y))) > 40:
+            lit += 1
+            if x < 2 or y < 2 or x > 247 or y > 247: edge += 1
+print(edge, lit)
+PY
+    }
+    local fit got
+    for fit in 1 0; do
+        SHOT_MODULE=halo SHOT_GEOMETRY="250 250" SHOT_SCREEN=640x480x24 SHOT_PIXEL="0 0" \
+            run gain_shot 0.5 -D SMOKE=0 -D BLOOM=0 -D FIT=$fit
+        [ "$status" -eq 0 ] || { echo "$output"; cat "$SANDBOX/glava.log"; return 1; }
+        got=$(count)
+        if (( fit )); then
+            (( ${got% *} == 0 && ${got#* } > 100 )) || { echo "FIT 1: on the edge, lit: $got"; return 1; }
+        else
+            (( ${got% *} > 0 )) || { echo "FIT 0: on the edge, lit: $got"; return 1; }
+        fi
+    done
+}
+
 @test "halo: RISE INWARD sends the particles toward the center, none past the ring" {
     [ "$DISPLAY_MODE" = xvfb ] || skip "measures pixels on its own Xvfb display"
     need_shots
     "$GLAVA" --copy-config >/dev/null
     SHOT_MODULE=halo SHOT_GEOMETRY="400 400" SHOT_SCREEN=640x480x24 SHOT_PIXEL="0 0" \
-        run gain_shot 0.5 -D SMOKE=0 -D BLOOM=0 -D RISE=INWARD
+        run gain_shot 0.5 -D SMOKE=0 -D BLOOM=0 -D FIT=0 -D RISE=INWARD
     [ "$status" -eq 0 ] || { echo "$output"; cat "$SANDBOX/glava.log"; return 1; }
     # lit pixels well inside the ring (radius 128) and well beyond it (its bass pulse reaches 138)
     run python3 -I - "$SANDBOX/shot.png" <<'PY'
@@ -2550,7 +2583,7 @@ PY
     need_shots
     "$GLAVA" --copy-config >/dev/null
     SHOT_MODULE=halo SHOT_GEOMETRY="400 400" SHOT_SCREEN=640x480x24 SHOT_PIXEL="0 0" \
-        run gain_shot 0.5 -D SMOKE=0 -D BLOOM=0
+        run gain_shot 0.5 -D SMOKE=0 -D BLOOM=0 -D FIT=0
     [ "$status" -eq 0 ] || { echo "$output"; cat "$SANDBOX/glava.log"; return 1; }
     # lit pixels beyond the ring in each quarter. The low end is at the bottom, the left channel to one side and the
     # right to the other, and the tone is the same in both, so the lower quarters match; a particle's angle runs on

@@ -86,6 +86,20 @@ vec4 over(vec4 src, vec4 dst) {
 void main() {
     vec2 at = vec2(gl_FragCoord.x - float(screen.x) / 2.0 + float(CENTER_OFFSET_X),
                    gl_FragCoord.y - float(screen.y) / 2.0 + float(CENTER_OFFSET_Y));
+    #if FIT > 0
+    /* a window too small for the ring and the particles' whole rise draws them all smaller, by one factor, so they
+       keep their proportions and stay on it; one that holds them draws them as set */
+    {
+        #if RISE == INWARD
+        float extent = float(C_RADIUS) + float(BASS_PULSE);
+        #else
+        float extent = float(C_RADIUS) + float(BASS_PULSE) + float(SPREAD);
+        #endif
+        extent += float(PARTICLE_SIZE) * (1.0 + float(BEAT_SWELL));
+        float room = 0.5 * float(min(screen.x, screen.y)) - max(abs(float(CENTER_OFFSET_X)), abs(float(CENTER_OFFSET_Y)));
+        at /= clamp(room / max(extent, 1.0), 0.05, 1.0);
+    }
+    #endif
     float d = length(at);
     float radius = float(C_RADIUS) + bass * float(BASS_PULSE);
     vec4 result = vec4(0.0);
