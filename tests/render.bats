@@ -2438,6 +2438,24 @@ PY
         || { echo "lit $lit, off $off, gap $gap"; cat "$SANDBOX/glava.log"; return 1; }
 }
 
+@test "an audio texture no stage reads is not uploaded (wave's other channel), and the channel read still draws" {
+    [ "$DISPLAY_MODE" = xvfb ] || skip "measures pixels on its own Xvfb display"
+    local c want
+    for c in LEFT RIGHT MIX; do
+        case $c in LEFT) want="'audio_r'" ;; RIGHT) want="'audio_l'" ;; MIX) want= ;; esac
+        run xvfb_run 320x240x24 "$GLAVA" "${AUDIO[@]}" -m wave -D CHANNEL=$c --check -v
+        [ "$status" -eq 0 ] || { echo "$c: $output"; return 1; }
+        local dropped
+        dropped=$(grep -o "'audio_[lr]' is not read" <<< "$output" | cut -d' ' -f1 | tr '\n' ' ')
+        [ "${dropped% }" = "$want" ] || { echo "$c: dropped '$dropped', want '$want'"; return 1; }
+        # the tone fills the window's height with the wave; without the dropped bind's transform state the one
+        # kept would read the wrong slot
+        SHOT_MODULE=wave SHOT_GEOMETRY="200 100" SHOT_PIXEL=bbox run gain_shot 0.5 -D CHANNEL=$c
+        [[ ${lines[-1]} =~ ^[0-9]+\ ([0-9]+)\ [0-9]+\ ([0-9]+)$ ]] && (( BASH_REMATCH[2] - BASH_REMATCH[1] > 80 )) \
+            || { echo "$c: bbox ${lines[-1]}"; cat "$SANDBOX/glava.log"; return 1; }
+    done
+}
+
 @test "setidle: the vu meters come to rest before glava stops drawing (the frame left on screen is the silent one)" {
     [ "$DISPLAY_MODE" = xvfb ] || skip "measures pixels on its own Xvfb display"
     local vu=(-D STYLE=LEDS -D VU_REFERENCE=-6.02 -D 'PALETTE=#00ff00') rest tone settled fps

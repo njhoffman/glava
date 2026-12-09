@@ -612,11 +612,12 @@ Reviewed: 2026-12-08
 - [x] **Shader cost left from the rescan.** (p3) [perf] (added 2026-12-08) (done 2026-12-09 00:29) DRIFT_STOPS 1 shuffled
     twice for k and twice for k + 1 on every lit pixel. Done: k and k + 1 share their rounds (2 shuffles, 3 at a
     round's end), the same sequence (checked against the old code over 300 periods, 1-10 stops).
-- [ ] **wave uploads audio_r with CHANNEL LEFT.** (p3) [perf] (added 2026-12-09) Split from "Shader cost left from
+- [x] **wave uploads audio_r with CHANNEL LEFT.** (p3) [perf] (added 2026-12-09) (done 2026-12-09 09:18) Split from "Shader cost left from
     the rescan". wave requests audio_r (a wrange transform and a texture upload a frame) even with CHANNEL LEFT:
     glsl_ext does not evaluate #if, so the request cannot be made conditional in the shader. Needs #if support
     around #request (design: which subset of the preprocessor glsl_ext evaluates), or a request dropped when no
     stage reads the uniform after compiling (glGetUniformLocation -1).
+    Done (chosen 2026-12-09): after linking, a 1D sampler bind whose location is -1 is dropped; -v names it.
 - [ ] **Wayland backend.** (p3) [feature] (added 2026-12-04) upstream #250, #257, #244
     Fork Teenarp2003/glava-wayland (10 commits, 2026-06) adds `glava/wayland_wcb.c` with wlr-layer-shell
     (background layer, input passthrough), plus `docs/WAYLAND.md` and a pywal contrib. Review it as the base rather than

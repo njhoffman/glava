@@ -2476,6 +2476,23 @@ struct glava_renderer* rd_new(const char**    paths,        const char* entry,
                                 for (b = 0; b < s->binds_sz; ++b) {
                                     s->binds[b].uniform = glGetUniformLocation(id, s->binds[b].name);
                                 }
+                                /* An audio texture the compiled stage does not read (its code removed by an #if,
+                                   as wave's audio_r with CHANNEL LEFT) is dropped: no transforms or upload each
+                                   frame. #request cannot be conditional, since glsl_ext does not evaluate #if.
+                                   The frame loop finds each transform's state by walking the binds, so the state
+                                   slots counted for a dropped bind are only left unused. */
+                                for (b = 0; b < s->binds_sz;) {
+                                    struct gl_bind* bd = &s->binds[b];
+                                    if (bd->type != BIND_SAMPLER1D || (GLint) bd->uniform != -1) {
+                                        ++b;
+                                        continue;
+                                    }
+                                    if (verbose) printf("%s: '%s' is not read, not uploaded\n", d->d_name, bd->name);
+                                    free(bd->transformations);
+                                    free((char*) bd->name); /* strdup */
+                                    memmove(bd, bd + 1, (s->binds_sz - b - 1) * sizeof(*bd));
+                                    --s->binds_sz;
+                                }
                                 if (gl->stdin_type != STDIN_TYPE_NONE) {
                                     s->stdin_uniform = glGetUniformLocation(id, "STDIN");
                                 }

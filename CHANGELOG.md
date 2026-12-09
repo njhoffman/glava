@@ -6,6 +6,10 @@ Upstream releases up to `v1.6.3` (plus 90 later upstream commits, through `6fc0e
 
 ## [Unreleased]
 
+### Changed
+- An audio texture a stage requests but its compiled code does not read (as `wave`'s other channel with `CHANNEL LEFT`
+  or `RIGHT`) is no longer transformed and uploaded every frame; `-v` names each one.
+
 ## [1.40.0] - 2026-12-09
 
 ### Added
