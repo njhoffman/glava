@@ -1055,6 +1055,7 @@ renderer_ready: {}
         if (can_idle && rd->idle_delay <= 0.0F && rd->idle) {
             rd->idle = false; /* setidle 0 (from the pipe) while idle */
             if (verbose) { printf("Idle: off, rendering\n"); fflush(stdout); }
+            status_event("idle", "s", "state", "off");
         }
         if (can_idle && rd->idle_delay > 0.0F) {
             clock_gettime(CLOCK_MONOTONIC, &now);
@@ -1073,6 +1074,7 @@ renderer_ready: {}
             bool idle = silent >= rd->idle_delay;
             if (idle != rd->idle) {
                 rd->idle = idle;
+                status_event("idle", "s", "state", idle ? "on" : "off");
                 if (verbose) {
                     if (idle) printf("Idle: input silent for %.1fs, rendering paused\n", (double) rd->idle_delay);
                     else      printf("Idle: input resumed, rendering\n");

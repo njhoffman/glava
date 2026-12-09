@@ -390,9 +390,15 @@ came on the pipe, and the window moved: its
 .BR monitor " (null for the screen), " x ", " y ", " width " and " height .
 .TP
 .B monitor
-.BR state " (" missing ") and " name :
+.BR state " (" missing " or " present ") and " name :
 .B setmonitor
-names a monitor that is not there.
+names a monitor that is not there, or one that was missing is back.
+.TP
+.B idle
+.BR state " (" on " or " off "):"
+the input has been silent for
+.B setidle
+seconds and drawing pauses, or drawing resumes.
 .TP
 .B pipe
 .BR state " (" unused ") and " name :
@@ -851,6 +857,7 @@ a line
 applies a request to the running glava, as in
 .IR rc.glsl :
 .BR setgeometry " and " setmonitor " (move and resize the window), " setbg ", " setidle ", " setidlehide ", " setchannel ,
+.BR setframerate ,
 .BR setautogain ", " setautogainattack ", " setautogainrelease ,
 .BR setprintframes ", " setfullscreencheck ", " setforcegeometry " and " setforceraised .
 A reload keeps it, as if it had been given with

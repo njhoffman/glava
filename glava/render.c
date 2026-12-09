@@ -1359,8 +1359,10 @@ static bool geometry_resolve(struct gl_data* gl, bool use_monitor, int out[4]) {
             gl->monitor_missing = true;
             return false;
         }
-        if (gl->monitor_missing && gl->verbose)
-            printf("Monitor \"%s\" is back\n", gl->monitor);
+        if (gl->monitor_missing) {
+            if (gl->verbose) printf("Monitor \"%s\" is back\n", gl->monitor);
+            status_event("monitor", "ss", "state", "present", "name", gl->monitor);
+        }
         gl->monitor_missing = false;
         ox = found.x; oy = found.y; w = found.w; h = found.h;
     } else if (geometry_dynamic(gl) && !xwin_screen_size(gl->wcb, &w, &h)) {
@@ -2919,6 +2921,11 @@ static bool live_setidle(struct glava_renderer* r, const union pipe_parsed* a, c
     r->idle_delay = a[0].f[0];
     return true;
 }
+static bool live_setframerate(struct glava_renderer* r, const union pipe_parsed* a, char** s) {
+    (void) s;
+    r->gl->rate = a[0].i;
+    return true;
+}
 static bool live_setautogain(struct glava_renderer* r, const union pipe_parsed* a, char** s) {
     (void) s;
     r->autogain = a[0].f[0];
@@ -2971,6 +2978,7 @@ static const struct live_request live_requests[] = {
     { "setbg",              "s",    live_setbg              },
     { "setidle",            "f",    live_setidle            },
     { "setidlehide",        "b",    live_setidlehide        },
+    { "setframerate",       "i",    live_setframerate       },
     { "setautogain",        "f",    live_setautogain        },
     { "setautogainattack",  "f",    live_setautogainattack  },
     { "setautogainrelease", "f",    live_setautogainrelease },

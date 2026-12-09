@@ -6,6 +6,11 @@ Upstream releases up to `v1.6.3` (plus 90 later upstream commits, through `6fc0e
 
 ## [Unreleased]
 
+### Added
+- `--pipe`: `#request setframerate` applies at once.
+- `--status-fd`: an `idle` event (`state` `on` or `off`) when drawing pauses for silent input and when it resumes,
+  and a `monitor` event with `state` `present` when the monitor glava follows comes back.
+
 ## [1.38.0] - 2026-12-09
 
 ### Added

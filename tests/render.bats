@@ -1658,9 +1658,9 @@ assert placed == [("R", (10, 10, 160, 120)),                    # R grew to the 
                   ("R", (170, 10, 80, 120)),                    # R is back where it was
                   ("0", (10, 10, 80, 120)),                     # the leftmost monitor, L
                   ("0", (40, 0, 160, 120))], placed             # 25% 0 100% 50% of L
-missing = [e for e in events if e["event"] == "monitor"]
-assert missing and all(e == {"event": "monitor", "state": "missing", "name": n}
-                       for e, n in zip(missing, ["R", "primary"])), missing
+# R goes; a live setmonitor primary is refused (no monitors), so R stays followed and is what comes back
+monitor = [(e["state"], e["name"]) for e in events if e["event"] == "monitor"]
+assert monitor == [("missing", "R"), ("missing", "primary"), ("present", "R"), ("missing", "nosuch")], monitor
 PY
     [ "$status" -eq 0 ] || { echo "$output"; cat "$SANDBOX/status.jsonl" "$SANDBOX/glava.log"; return 1; }
     grep -qF 'Warning: setmonitor: no monitor "R" (no RandR 1.5 monitors)' "$SANDBOX/glava.log" \
@@ -1844,6 +1844,23 @@ PY
     grep -q "Idle: input silent for 0.5s" "$SANDBOX/glava.log" || { echo "not idle:"; cat "$SANDBOX/glava.log"; return 1; }
     grep -q "Idle: off, rendering" "$SANDBOX/glava.log" || { echo "setidle 0 did not wake it:"; cat "$SANDBOX/glava.log"; return 1; }
     ! grep -q "Bad\|not bound" "$SANDBOX/glava.log" || { cat "$SANDBOX/glava.log"; return 1; }
+    # the same as status events, in order
+    run grep -o '"event":"idle","state":"[a-z]*"' "$SANDBOX/status.jsonl"
+    [ "$output" = $'"event":"idle","state":"on"\n"event":"idle","state":"off"' ] || { cat "$SANDBOX/status.jsonl"; return 1; }
+}
+
+@test "--pipe #request setframerate applies live: the frame limiter follows it" {
+    [ "$DISPLAY_MODE" = xvfb ] || skip "needs its own Xvfb display, without a window manager"
+    command_run '#request setframerate 0' '#request setprintframes true' 'SH:sleep 2' '#request setframerate 5' \
+        'SH:sleep 3'
+    [ -f "$SANDBOX/alive" ] || { cat "$SANDBOX/glava.log"; return 1; }
+    # one FPS line a second: unlimited (llvmpipe draws hundreds), then 5
+    run python3 -I - "$SANDBOX/glava.log" <<'PY'
+import re, sys
+fps = [float(m.group(1)) for m in re.finditer(r"^FPS: ([0-9.]+)", open(sys.argv[1]).read(), re.M)]
+assert len(fps) >= 4 and max(fps[:2]) > 30 and 3 <= fps[-1] <= 7, fps
+PY
+    [ "$status" -eq 0 ] || { echo "$output"; cat "$SANDBOX/glava.log"; return 1; }
 }
 
 @test "--pipe #request: an unknown request, or bad arguments, only warn" {

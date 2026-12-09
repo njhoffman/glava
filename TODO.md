@@ -694,8 +694,10 @@ Reviewed: 2026-12-08
     Ask the user; tell backdrop the version (GLAVA_FEATURES `fg2Binding`).
     Decided 2026-12-08: bind the palette, with `@fg2:(@fg:...)` so fg alone stays one color. Done in 1.35.0; it
     needed a glsl_ext fix (a binding in a binding's default left the outer unbound).
-- [ ] **Live requests and status events from the rescan.** (p3) [feature] (added 2026-12-08) 2026-12-08 rescan setframerate and setmirror
-    as live --pipe requests; status events `idle` (on, off) and `monitor` present again (only `missing` is sent).
+- [x] **Live requests and status events from the rescan.** (p3) [feature] (added 2026-12-08) (done 2026-12-09 01:45)
+    Done: setframerate is live; status events `idle` (on, off) and `monitor` present. setmirror stays a reload
+    request: it sets the audio input's channel count when it opens and the shaders' _CHANNELS, so applying it means
+    a reload (which reopens the audio when it changes); `#request setmirror true`, then `#reload`, does that.
 - [ ] **Module ideas from the rescan.** (p3) [feature] (added 2026-12-08) 2026-12-08 rescan vu's LAYOUT AUTO by STYLE (LEDS stack in a wide
     window; the vu-leds preset gets two short ladders side by side); circle's SPECTRUM and LEVEL by angle and level
     (today the first color); a @bg binding in circle (every other module binds bg); gallery presets for BLOOM_COLOR,
