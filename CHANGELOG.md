@@ -17,6 +17,13 @@ Upstream releases up to `v1.6.3` (plus 90 later upstream commits, through `6fc0e
 - `BLOOM` with `setopacity none` or `xroot`: translucent pixels (anti-aliased edges, translucent colors) came out
   far darker, a 25% opaque color at about 1/16 of its brightness, since blending was on while the stages drew into
   their textures. The stages store what they draw now; circle's second pass gets the same fix.
+- `setsmoothpass false` (with `setaccelfft true`, the default) drew nothing: the stage drew with the GPU FFT's
+  averaging program into its one-row texture. An upstream bug.
+- An `#include` cycle (a file including itself, directly or through another) crashed with a stack overflow; it is a
+  configuration error now, naming the include, once nested 32 deep.
+- A failed framebuffer or shader program, and a failed start of the audio thread, end through glava's own error
+  path, so the OBS plugin recovers instead of OBS aborting; and the OBS plugin no longer leaks the audio buffers
+  each time a source stops on an error.
 
 ## [1.41.0] - 2026-12-09
 

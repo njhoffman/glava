@@ -280,6 +280,7 @@ static bool same_audio(const glava_renderer* a, const glava_renderer* b) {
 /* The running audio thread and its state (glava_entry's locals), for glava_stop_audio */
 static struct audio_data* live_audio = NULL;
 static pthread_t          live_audio_thread;
+static float*             live_audio_bufs[4]; /* b0, b1, lb, rb */
 
 static void stop_audio(struct audio_data* audio, pthread_t thread, float* b0, float* b1, float* lb, float* rb) {
     int status;
@@ -492,6 +493,13 @@ void glava_stop_audio(void) {
     audio->terminate = 1;
     int status = pthread_join(live_audio_thread, NULL);
     if (status) fprintf(stderr, "Failed to join with audio thread: %s\n", strerror(status));
+    /* glava_entry is left by a jump (the OBS plugin), so its stop_audio never runs: free what it would */
+    free(audio->source);
+    audio->source = NULL;
+    for (size_t t = 0; t < sizeof(live_audio_bufs) / sizeof(*live_audio_bufs); ++t) {
+        free(live_audio_bufs[t]);
+        live_audio_bufs[t] = NULL;
+    }
 }
 
 __attribute__((visibility("default")))
@@ -1026,10 +1034,18 @@ renderer_ready: {}
 
         if (verbose) printf("Using audio source: %s\n", audio.source);
 
-        pthread_create(&thread, NULL, impl->entry, (void*) &audio);
-        audio_running     = true;
-        live_audio        = &audio;
-        live_audio_thread = thread;
+        int status = pthread_create(&thread, NULL, impl->entry, (void*) &audio);
+        if (status) {
+            fprintf(stderr, "Failed to start the audio thread: %s\n", strerror(status));
+            glava_abort();
+        }
+        audio_running      = true;
+        live_audio         = &audio;
+        live_audio_thread  = thread;
+        live_audio_bufs[0] = b0;
+        live_audio_bufs[1] = b1;
+        live_audio_bufs[2] = lb;
+        live_audio_bufs[3] = rb;
     }
     struct bench bench;
     bench_init(&bench, bench_t_entry);

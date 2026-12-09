@@ -803,7 +803,7 @@ static GLuint shaderlink_f(const char* name, GLuint* arr) {
 
     if ((p = glCreateProgram()) == 0) {
         fprintf(stderr, "failed to create program\n");
-        abort();
+        glava_abort();
     }
     
     while ((f = arr[i++]) != 0) {
@@ -937,8 +937,8 @@ static void setup_sfbo(struct gl_sfbo* s, int w, int h) {
     switch (glCheckFramebufferStatus(GL_FRAMEBUFFER)) {
         case GL_FRAMEBUFFER_COMPLETE: break;
         default:
-            fprintf(stderr, "error in frambuffer state\n");
-            abort();
+            fprintf(stderr, "error in framebuffer state\n");
+            glava_abort();
     }
     glBindFramebuffer(GL_FRAMEBUFFER, 0);
 }
