@@ -1068,7 +1068,7 @@ renderer_ready: {}
         
         bool modified; /* if the audio buffer has been updated by the streaming thread */
 
-        if (__atomic_load_n(&audio.failed, __ATOMIC_SEQ_CST)) {
+        if (audio.failed) { /* _Atomic: a sequentially consistent load (clang refuses __atomic_load_n on one) */
             fprintf(stderr, "The audio input stopped: glava ends\n");
             glava_abort();
         }
@@ -1183,8 +1183,10 @@ renderer_ready: {}
        longer matters and which may already be freed */
     if (ret)
         __atomic_store_n(ret, NULL, __ATOMIC_SEQ_CST);
-    bool reloading = __atomic_exchange_n(&reload, false, __ATOMIC_SEQ_CST)
-        | __atomic_exchange_n(&rd->reload_request, false, __ATOMIC_SEQ_CST);
+    /* both flags are cleared: || would leave the second set when the first was */
+    bool reload_signal  = __atomic_exchange_n(&reload, false, __ATOMIC_SEQ_CST);
+    bool reload_request = __atomic_exchange_n(&rd->reload_request, false, __ATOMIC_SEQ_CST);
+    bool reloading      = reload_signal || reload_request;
     if (glava_terminate_pending())
         reloading = false; /* a terminate wins over a reload asked for before it */
     if (reloading) {

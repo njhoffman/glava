@@ -292,7 +292,7 @@ static void* entry(void* data) {
         /* the capture thread: the main thread ends glava when it sees this */
         free(c.chunk);
         if (c.loop) pa_threaded_mainloop_free(c.loop);
-        __atomic_store_n(&audio->failed, 1, __ATOMIC_SEQ_CST);
+        audio->failed = 1; /* _Atomic: a sequentially consistent store */
         return NULL;
     }
 
