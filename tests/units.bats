@@ -30,6 +30,8 @@ run_unit() {
 
 @test "X images OpenGL cannot take, as RGBA" { run_unit ximage_test; }
 
+@test "the options the OBS source passes to GLava" { run_unit obs_options_test; }
+
 @test "setautogain's peak follower" { run_unit autogain_test; }
 
 @test "--status-fd event lines" { run_unit status_test; }

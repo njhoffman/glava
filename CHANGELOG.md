@@ -8,6 +8,9 @@ Upstream releases up to `v1.6.3` (plus 90 later upstream commits, through `6fc0e
 
 ### Added
 - `--pipe`: `#request setframerate` applies at once.
+- OBS: the source's "GLava options" property is passed to GLava (it was ignored), quoted as in a shell. Options that
+  exit, print or open a window are refused with a log line, and an error in the options or the configuration stops
+  the source instead of closing OBS.
 - `--status-fd`: an `idle` event (`state` `on` or `off`) when drawing pauses for silent input and when it resumes,
   and a `monitor` event with `state` `present` when the monitor glava follows comes back.
 

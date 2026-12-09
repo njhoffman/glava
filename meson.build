@@ -152,7 +152,7 @@ if obs_dep.found()
     install:     true,
     install_dir: obs_plugin_dir,
     install_rpath: glava_rpath,
-    sources:     'glava-obs/entry.c',
+    sources:     ['glava-obs/entry.c', 'glava-obs/options.c'],
     link_with:   libglava,
     dependencies: [
       dependency('threads'),
@@ -237,6 +237,13 @@ ximage_test = executable('ximage_test',
   dependencies: dependency('x11'),
   install:      false)
 test('ximage', ximage_test, protocol: 'tap')
+
+# The OBS source's option check (C, no libobs: the plugin itself only builds with it)
+obs_options_test = executable('obs_options_test',
+  sources:      ['tests/obs_options_test.c', 'glava-obs/options.c'],
+  include_directories: include_directories('glava-obs'),
+  install:      false)
+test('obs_options', obs_options_test, protocol: 'tap')
 
 # setautogain's peak follower (C, no GL)
 autogain_test = executable('autogain_test',

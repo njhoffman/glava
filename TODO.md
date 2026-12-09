@@ -556,9 +556,14 @@ Reviewed: 2026-12-08
     glava_entry consumes it and destroys the renderer, leaving the handle dangling for later glava_sizereq and
     terminate. Done: glava_join terminates only a GLava that started, and glava_entry clears `pending` when it
     returns (not at its start: a TERM before the first renderer must still end the CLI).
-- [ ] **The OBS plugin ignores its "GLava options" property.** (p3) [feature] (added 2026-12-08) glava-obs/entry.c:
-    work_thread always passes argv {"glava"}. Split s->cfg.opts (wordexp with WRDE_NOCMD, so quotes work) into argv.
-    Unbuilt here and in CI (no libobs): a CI job with libobs-dev would cover the plugin.
+- [x] **The OBS plugin ignores its "GLava options" property.** (p3) [feature] (added 2026-12-08) (done 2026-12-09 05:14)
+    Done: wordexp (WRDE_NOCMD) splits the property into argv; options.c allows -v -a -s -D -r -e -m --config-dir
+    --strict (unit tested, no libobs); the plugin replaces glava_abort/glava_return so an error stops the source
+    instead of OBS, and glava_wait_until gives up when it stopped. Built in an Arch container with obs-studio; not
+    run inside OBS (an untested runtime path: try it on a host with OBS).
+- [ ] **Errors on GLava's audio thread still close OBS.** (p3) [bug] (added 2026-12-09) Split from the OBS options
+    item. fifo.c and pulse_input.c call exit() (status_set_exit first) on fatal audio errors; inside OBS that ends
+    OBS. They could stop their thread and report to the renderer, which ends the source.
 - [x] **A pipe `#define` or `#request` can still end glava at a soft reload.** (p2) [bug] (added 2026-12-08) (done 2026-12-08 23:37) 2026-12-08 rescan
     pipe_define accepts any value; at #reload a bad one (`#define COLOR #zz`, `@nosuch` without a default) reaches
     ext_process's parse_error, which exits 2: 1.29.0's undo only counts GLSL compile failures. Likewise

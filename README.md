@@ -150,7 +150,7 @@ Note the `22050` sample rate -- this is the reccommended setting for GLava. Rest
 
 GLava installs a plugin for rendering directly to an OBS scene, if support was enabled at compile-time. Meson builds it whenever `libobs` is found (`-Dobs=disabled` skips it); the compatibility `Makefile` always disables it.
 
-To use the plugin, simply select `GLava Direct Source` from the source list in OBS and position the output accordingly. You can provide options to GLava in the source properties.
+To use the plugin, simply select `GLava Direct Source` from the source list in OBS and position the output accordingly. The source's "GLava options" property takes GLava's options, quoted as in a shell (`-m radial -r 'setbg #00000000'`): `-v`, `-a`, `-s`, `-D`, `-r`, `-e`, `-m`, `--config-dir` and `--strict`. The others (`--help`, `--list`, `--pipe`, `--desktop`, ...) are refused with a line in OBS's log. An error in the options or the configuration stops the source (OBS logs why) instead of closing OBS; fix the options to start it again.
 
 Note that this only works for the default GLX builds of both OBS and GLava. This feature will not work if OBS was compiled with EGL for context creation, or if GLava is using GLFW.
 

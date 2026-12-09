@@ -480,6 +480,30 @@ static struct option p_opts[] = {
 
 /* Wait for glava_renderer target texture to be initialized and valid */
 __attribute__((visibility("default")))
+bool glava_wait_until(glava_handle* ref, const volatile bool* give_up) {
+    struct timespec step = { .tv_sec = 0, .tv_nsec = 10 * 1000000 };
+    while (__atomic_load_n(ref, __ATOMIC_SEQ_CST) == NULL) {
+        if (*give_up) return false;
+        nanosleep(&step, NULL);
+    }
+    struct glava_renderer* r = *ref;
+    pthread_mutex_lock(&r->lock);
+    while (r->flag == false) {
+        if (*give_up) {
+            pthread_mutex_unlock(&r->lock);
+            return false;
+        }
+        struct timespec until;
+        clock_gettime(CLOCK_REALTIME, &until);
+        until.tv_nsec += 50 * 1000000;
+        if (until.tv_nsec >= 1000000000) { until.tv_sec += 1; until.tv_nsec -= 1000000000; }
+        pthread_cond_timedwait(&r->cond, &r->lock, &until);
+    }
+    pthread_mutex_unlock(&r->lock);
+    return true;
+}
+
+__attribute__((visibility("default")))
 void glava_wait(glava_handle* ref) {
     while(__atomic_load_n(ref, __ATOMIC_SEQ_CST) == NULL) {
         /* Edge case: handle has not been assigned */

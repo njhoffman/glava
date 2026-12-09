@@ -1,12 +1,15 @@
 #include <stdlib.h>
 #include <string.h>
 #include <unistd.h> /* optind */
+#include <setjmp.h>
+#include <wordexp.h>
 #include <obs/obs-module.h>
 #include <obs/obs.h>
 #include <obs/util/threading.h>
 #include <obs/util/platform.h>
 
 #include "../glava/glava.h"
+#include "options.h"
 #include <X11/Xlib.h>
 
 #pragma GCC visibility push(default)
@@ -75,6 +78,7 @@ struct mod_state {
     obs_source_t* source;
     pthread_t     thread;
     bool          initialized;
+    volatile bool stopped;     /* GLava ended on its own (an error, a refused option): nothing to terminate */
     gs_texture_t* gs_tex;
     unsigned int  old_tex;
     struct {
@@ -110,13 +114,82 @@ static uint32_t get_height(void* data) {
     return (uint32_t) s->cfg.h;
 }
 
-static void* work_thread(void* _) {
-    UNUSED_PARAMETER(_);
+/* GLava ends the process on an error (glava_abort) and after --help and the like (glava_return): inside OBS that
+   would close OBS. On GLava's thread these return to work_thread instead, which ends the source. */
+static jmp_buf          work_return;
+static volatile bool    work_return_set = false;
+static pthread_t        work_tid;
+static void (*builtin_abort)(void);
+static void (*builtin_return)(void);
+
+__attribute__((noreturn)) static void plugin_abort(void) {
+    if (work_return_set && pthread_equal(pthread_self(), work_tid)) {
+        work_return_set = false;
+        longjmp(work_return, 1);
+    }
+    blog(LOG_ERROR, "GLava: a fatal error outside the source's thread (the audio input): OBS exits");
+    builtin_abort();
+    __builtin_unreachable();
+}
+__attribute__((noreturn)) static void plugin_return(void) {
+    if (work_return_set && pthread_equal(pthread_self(), work_tid)) {
+        work_return_set = false;
+        longjmp(work_return, 2);
+    }
+    builtin_return();
+    __builtin_unreachable();
+}
+
+static void* work_thread(void* data) {
+    struct mod_state* s = (struct mod_state*) data;
+    wordexp_t we = { 0 };
+    const char* opts = s->cfg.opts ? s->cfg.opts : "";
+    /* WRDE_NOCMD: quotes and escapes work, $(...) and backquotes are refused, not run */
+    int werr = wordexp(opts, &we, WRDE_NOCMD | WRDE_UNDEF);
+    if (werr) {
+        blog(LOG_ERROR, "GLava options: cannot split \"%s\" (%s)", opts,
+             werr == WRDE_CMDSUB ? "command substitution is refused" :
+             werr == WRDE_BADCHAR ? "an unquoted |, &, ;, <, >, (, ), { or }" :
+             werr == WRDE_BADVAL ? "an undefined variable" :
+             werr == WRDE_SYNTAX ? "unbalanced quotes" : "out of memory");
+        if (werr == WRDE_NOSPACE) wordfree(&we);
+        s->stopped = true;
+        return NULL;
+    }
+    char why_not[256];
+    if (!obs_options_allowed(we.we_wordv, we.we_wordc, why_not, sizeof(why_not))) {
+        blog(LOG_ERROR, "GLava options: %s", why_not);
+        wordfree(&we);
+        s->stopped = true;
+        return NULL;
+    }
+    char** argv = calloc(we.we_wordc + 2, sizeof(char*));
+    if (!argv) {
+        wordfree(&we);
+        s->stopped = true;
+        return NULL;
+    }
+    static char name[] = "glava";
+    argv[0] = name;
+    for (size_t t = 0; t < we.we_wordc; ++t) argv[t + 1] = we.we_wordv[t];
+
     /* getopt reads argv up to its NULL end; it keeps state between runs, so start it over */
-    static char  name[] = "glava";
-    static char* argv[] = { name, NULL };
-    optind = 0;
-    glava_entry(1, argv, &handle);
+    optind   = 0;
+    work_tid = pthread_self();
+    int why  = setjmp(work_return);
+    if (why == 0) {
+        work_return_set = true;
+        glava_entry((int) we.we_wordc + 1, argv, &handle);
+        work_return_set = false;
+    } else {
+        /* the renderer GLava was building is abandoned (leaked): its state is unknown */
+        blog(LOG_ERROR, "GLava stopped: %s (see the messages above)",
+             why == 1 ? "an error in its options or configuration" : "an option that only prints");
+        __atomic_store_n(&handle, NULL, __ATOMIC_SEQ_CST);
+        s->stopped = true;
+    }
+    free(argv);
+    wordfree(&we);
     return NULL;
 }
 
@@ -126,7 +199,8 @@ static void glava_join(void* data) {
     /* only a GLava that started: with none, glava_terminate would leave a terminate pending, which the next
        start's first frame takes */
     if (s->initialized) {
-        glava_terminate(&handle);
+        if (!s->stopped)
+            glava_terminate(&handle);
         if (pthread_join(s->thread, NULL)) {
             blog(LOG_ERROR, "Failed to join GLava thread");
             return;
@@ -153,6 +227,7 @@ static void glava_start(void* data) {
         return;
     }
     
+    s->stopped = false;
     if (pthread_create(&s->thread, NULL, work_thread, s) != 0) {
         blog(LOG_ERROR, "Failed to create GLava thread");
         return;
@@ -162,7 +237,10 @@ static void glava_start(void* data) {
     
     /* Obtain GLava's texture handle */
     blog(LOG_INFO, "Waiting for GLava GL texture...");
-    glava_wait(&handle);
+    if (!glava_wait_until(&handle, &s->stopped)) {
+        blog(LOG_ERROR, "GLava did not start: the source stays empty until its options change");
+        return;
+    }
     unsigned int g_tex = glava_tex(handle);
     glava_sizereq(handle, 0, 0, s->cfg.w, s->cfg.h);
     obs_enter_graphics();
@@ -200,7 +278,7 @@ static void update(void* data, obs_data_t* settings) {
         blog(LOG_INFO, "Updating GLava state");
         glava_join(s);
         glava_start(s);
-    } else if (s->gs_tex != NULL) { /* NULL: GLava did not start */
+    } else if (s->gs_tex != NULL && !s->stopped) { /* NULL: GLava did not start; stopped: it ended */
         glava_sizereq(handle, 0, 0, s->cfg.w, s->cfg.h);
         ((struct gs_texture_2d_internal*) s->gs_tex)->width  = s->cfg.w;
         ((struct gs_texture_2d_internal*) s->gs_tex)->height = s->cfg.h;
@@ -267,6 +345,11 @@ static struct obs_source_info glava_src = {
 };
 
 __attribute__((visibility("default"))) bool obs_module_load(void) {
+    /* GLava's exits end the source, not OBS (plugin_abort) */
+    builtin_abort  = glava_abort;
+    builtin_return = glava_return;
+    glava_abort    = plugin_abort;
+    glava_return   = plugin_return;
     obs_register_source(&glava_src);
     return true;
 }
