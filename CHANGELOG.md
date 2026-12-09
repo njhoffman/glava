@@ -6,15 +6,6 @@ Upstream releases up to `v1.6.3` (plus 90 later upstream commits, through `6fc0e
 
 ## [Unreleased]
 
-### Added
-- `circle`: `COLOR_MODE SPECTRUM` colors the line by angle and `LEVEL` by how far it reaches out (they drew the first
-  color), and `INNER`, the `--pipe` binding `bg`, fills the inside of the ring (transparent by default).
-
-### Fixed
-- `presets/two-pass-glow` (the user module example): the glow no longer wraps round to the window's far edges, and
-  it is summed with premultiplied alpha, so it no longer darkens toward transparent pixels; it is added to the image
-  as `BLOOM` does.
-
 ## [1.39.0] - 2026-12-09
 
 ### Added
@@ -24,11 +15,16 @@ Upstream releases up to `v1.6.3` (plus 90 later upstream commits, through `6fc0e
   the source instead of closing OBS.
 - `--status-fd`: an `idle` event (`state` `on` or `off`) when drawing pauses for silent input and when it resumes,
   and a `monitor` event with `state` `present` when the monitor glava follows comes back.
+- `circle`: `COLOR_MODE SPECTRUM` colors the line by angle and `LEVEL` by how far it reaches out (they drew the first
+  color), and `INNER`, the `--pipe` binding `bg`, fills the inside of the ring (transparent by default).
 
 ### Fixed
 - Audio input errors (no PulseAudio server, a FIFO source that is not a FIFO, the capture mainloop failing to
   start) end glava through its error path: inside OBS they stop the source rather than OBS, and a source stopped
   this way first ends its audio thread.
+- `presets/two-pass-glow` (the user module example): the glow no longer wraps round to the window's far edges, and
+  it is summed with premultiplied alpha, so it no longer darkens toward transparent pixels; it is added to the image
+  as `BLOOM` does.
 
 ## [1.38.0] - 2026-12-09
 
