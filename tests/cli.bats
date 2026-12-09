@@ -483,3 +483,40 @@ PY
     done
     (( ${#missing[@]} == 0 )) || { echo "not in meson.build: ${missing[*]}"; return 1; }
 }
+
+# check_settings DIR MODULE...: each module's settings (--list=defines) have a comment, and each appears in its
+# shaders (DIR/MODULE/*) or the shared util/ files they include; prints "MODULE NAME: why" for each that does not
+check_settings() {
+    python3 -I - "$GLAVA" "$@" <<'PY'
+import glob, re, subprocess, sys
+glava, root, mods = sys.argv[1], sys.argv[2], sys.argv[3:]
+util = "".join(open(f).read() for f in glob.glob(root + "/util/*"))
+for m in mods:
+    out = subprocess.run([glava, "--list=defines", "-m", m], capture_output=True, text=True).stdout
+    code = "".join(open(f).read() for f in glob.glob("%s/%s/*" % (root, m)))
+    for line in out.splitlines():
+        name, _, comment = line.split("\t")
+        if not comment.strip():
+            print("%s %s: no comment in %s.glsl" % (m, name, m))
+        word = re.compile(r"\b%s\b" % re.escape(name))
+        if not word.search(code) and not word.search(util):
+            print("%s %s: no shader of the module reads it" % (m, name))
+PY
+}
+
+@test "every setting of the shipped modules has a comment and is read by the module's shaders" {
+    [ "$STANDALONE" = 1 ] || skip "the system modules are only in a known place in standalone builds"
+    local mods
+    mods=$("$GLAVA" --list=modules | cut -f1 | grep -vx test | sort -u)
+    [ -n "$mods" ]
+    run check_settings "$SRCDIR/shaders/glava" $mods
+    [ "$status" -eq 0 ] && [ -z "$output" ] || { echo "$output"; return 1; }
+    # the check itself: a setting with no comment, and one nothing reads, are both named
+    make_user_module mine
+    printf '/* read */\n#define USED 1\n\n#define BARE 2\n/* never read */\n#define IDLE 3\n' > "$USERDIR/mine.glsl"
+    printf 'out vec4 fragment;\nvoid main() { fragment = vec4(float(USED + BARE)); }\n' > "$USERDIR/mine/1.frag"
+    run check_settings "$USERDIR" mine
+    assert_line_in_output "mine BARE: no comment in mine.glsl"
+    assert_line_in_output "mine IDLE: no shader of the module reads it"
+    [ "$(wc -l <<< "$output")" -eq 2 ] || { echo "$output"; return 1; }
+}

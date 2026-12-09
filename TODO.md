@@ -1109,5 +1109,7 @@ cycle crashed, raw `abort()`s and the OBS audio-buffer leak. The rest, each trac
 - [ ] **One ring index for the circular modules.** (p3) [refactor] (added 2026-12-09) radial, circle and halo each fold
     an angle into the spectrum their own way (halo's broke past PI). A `util/ring.glsl` `ring_index(angle)`, and a
     pixel test per module that a low tone lights the expected side (radial and circle orient differently today).
-- [ ] **Lint: every module setting documented and used.** (p3) [test] (added 2026-12-09) A test that each `#define`
+- [x] **Lint: every module setting documented and used.** (p3) [test] (added 2026-12-09) (done 2026-12-09 14:03) A test that each `#define`
     in `<module>.glsl` has a comment and appears in the module's `.frag` files, so a setting that does nothing shows.
+    Done (cli.bats): every shipped setting passes today; the test also runs its check on a user module with one
+    uncommented and one unread setting.
