@@ -6,6 +6,8 @@ Upstream releases up to `v1.6.3` (plus 90 later upstream commits, through `6fc0e
 
 ## [Unreleased]
 
+## [1.39.0] - 2026-12-09
+
 ### Added
 - `--pipe`: `#request setframerate` applies at once.
 - OBS: the source's "GLava options" property is passed to GLava (it was ignored), quoted as in a shell. Options that
