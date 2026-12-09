@@ -149,18 +149,20 @@ Reviewed: 2026-12-08
     push). (review 2026-12-05)
 
     1.18.0: .gitignore has the ci.sh directories; ci.sh's header clones; Makefile PREFIX (default /usr, part of the reconfigure state; make.bats); ci.yml read-only token, per-ref concurrency cancel, weekly Monday run.
-- [ ] **README and the PKGBUILD lack libXrandr.** (p2) [chore] (added 2026-12-08) 2026-12-08 rescan
+- [x] **README and the PKGBUILD lack libXrandr.** (p2) [chore] (added 2026-12-08) (done 2026-12-08 22:33) 2026-12-08 rescan
     meson.build needs `xrandr` since 1.33.0; README.md's dependency lists (Debian and Arch) and
     packaging/arch/glava-njhoffman/PKGBUILD's `depends` omit it (tools/pkgbuild.sh only rewrites the version), so a
     build from the README fails and the package misses a runtime dependency. README's test dependencies also lack
     x11-apps, x11-utils, pulseaudio, fish and desktop-file-utils.
-- [ ] **Tests: flaky waits and silent skips.** (p2) [test] (added 2026-12-08) 2026-12-08 rescan
-    Fixed sleeps for the window (render.bats `sleep 2.5` twice, `sleep 3`; zsh_complete.zsh `sleep 1`, run against
-    the ASan build in CI): poll instead. `skip` inside a helper run with `run` (pipe_brightness, module_brightness,
-    gain_shot) exits 0 with no output, so a missing PIL or xwd fails confusingly or passes a "dark" check: check the
-    tools before `run`. A CI switch that fails on tool-missing skips. Parallel suites each start `xvfb-run -a`, which
-    races for a display (unconfirmed): `Xvfb -displayfd`. sandbox_procs misses kwin_x11, dbus-daemon, fakedesk and
-    the python writers.
+- [x] **Tests: flaky waits and silent skips.** (p2) [test] (added 2026-12-08) (done 2026-12-08 22:33) 2026-12-08 rescan
+    The --print-window tests poll for the ids, zsh_complete.zsh waits for a marker (^U, not ^C, which interrupted the
+    completion: 2:36 to 11 s), and tests check their screenshot tools (need_shots) before `run HELPER`.
+- [ ] **Tests: Xvfb outlives its test on loaded runners; display races; skips CI does not see.** (p2) [test] (added 2026-12-08)
+    v1.35.0's tag run failed both ASan jobs in teardown: xvfb-run TERMs its Xvfb without waiting, and the Xvfb was
+    still there after the 5 s grace (the time-uniform test, 4 xvfb-runs). xvfb_run should wait for its sandbox's
+    Xvfb. Parallel suites each start `xvfb-run -a`, which races for a display (unconfirmed): `Xvfb -displayfd`.
+    A CI switch that fails on tool-missing skips. sandbox_procs misses kwin_x11, dbus-daemon, fakedesk and the
+    python writers.
 - [ ] **Tests: coverage gaps.** (p3) [test] (added 2026-12-08) 2026-12-08 rescan
     MIRROR_YX is only compiled, never drawn: a pixel test that bars, graph and wave draw along the height. The idle
     settle (1.35.0) has a unit test only: a vu render with `setidle 1` that ends dark. man.bats hardcodes the --list
@@ -534,35 +536,38 @@ Reviewed: 2026-12-08
 - [x] **graph's COLOR_MODE comment describes bars.** (p3) [docs] (added 2026-12-08) (done 2026-12-08 21:18) graph.glsl:16-19, copied from bars.glsl
     ("a gradient along each bar"); say what each mode does to the graph.
 
-- [ ] **A signal during a `--pipe` #reload is lost, or lands in freed memory.** (p1) [bug] (added 2026-12-08) 2026-12-08 rescan
+- [x] **A signal during a `--pipe` #reload is lost, or lands in freed memory.** (p1) [bug] (added 2026-12-08) (done 2026-12-08 22:33) 2026-12-08 rescan
     glava.c:1124-1164: the handle (`*ret`) still points at the old renderer while `rd_new(..., rd)` compiles and
     after `rd_destroy` on the hard path. SIGTERM during a soft reload sets the old renderer's `alive`, which
     `next` replaces: the terminate is lost (a systemd stop waits for its KILL). On the hard path, a signal during
     `goto instantiate` writes to the freed renderer. SIGUSR1 during a good soft reload leaves `reload` set, so the
     next terminate reloads. Fix: store NULL in the handle before `rd_new(reuse)` and `rd_destroy`, so signals go to
     `pending`.
-- [ ] **The OBS plugin ends its own first start.** (p2) [bug] (added 2026-12-08) 2026-12-08 rescan glava-obs/entry.c: create, then update,
+- [x] **The OBS plugin ends its own first start.** (p2) [bug] (added 2026-12-08) (done 2026-12-08 22:33) 2026-12-08 rescan glava-obs/entry.c: create, then update,
     then glava_join, then glava_terminate with a NULL handle sets `pending` = PENDING_TERMINATE, never reset;
     glava_entry consumes it and destroys the renderer, leaving the handle dangling for later glava_sizereq and
-    terminate. Reset `pending` at glava_entry's start and skip terminate when nothing runs. The "GLava options"
-    property is never passed (argv is always {"glava"}).
+    terminate. Done: glava_join terminates only a GLava that started, and glava_entry clears `pending` when it
+    returns (not at its start: a TERM before the first renderer must still end the CLI).
+- [ ] **The OBS plugin ignores its "GLava options" property.** (p3) [feature] (added 2026-12-08) glava-obs/entry.c:
+    work_thread always passes argv {"glava"}. Split s->cfg.opts (wordexp with WRDE_NOCMD, so quotes work) into argv.
+    Unbuilt here and in CI (no libobs): a CI job with libobs-dev would cover the plugin.
 - [ ] **A pipe `#define` or `#request` can still end glava at a soft reload.** (p2) [bug] (added 2026-12-08) 2026-12-08 rescan
     pipe_define accepts any value; at #reload a bad one (`#define COLOR #zz`, `@nosuch` without a default) reaches
     ext_process's parse_error, which exits 2: 1.29.0's undo only counts GLSL compile failures. Likewise
     `#request mod` of an image module on GL 3.3 (images_setup). The man page says glava keeps running. Make
     preprocessor and request errors recoverable while a soft reload runs (an error flag counted as
-    check_failures does), or check a #define's value when it arrives. Validate setversion and setshaderversion in
-    pipe_request_valid too.
-- [ ] **Monitor following and the desktop raise stop while idle.** (p2) [bug] (added 2026-12-08) 2026-12-08 rescan render.c: the idle return
+    check_failures does), or check a #define's value when it arrives. (setversion and setshaderversion are checked
+    on arrival since 1.37.0.)
+- [x] **Monitor following and the desktop raise stop while idle.** (p2) [bug] (added 2026-12-08) (done 2026-12-08 22:33) 2026-12-08 rescan render.c: the idle return
     (3314-3345) skips the once-a-second block (place_window, force_geometry, the KWin raise). After setidle's
     silence an unplugged monitor or a plasmashell restart leaves glava misplaced or covered until sound returns.
     Run that block on the idle and hidden paths too. Tests pass `setidle 0`, so they miss it.
-- [ ] **graph never premultiplies.** (p2) [bug] (added 2026-12-08) 2026-12-08 rescan graph/4.frag (premultiply) is disabled when
+- [x] **graph never premultiplies.** (p2) [bug] (added 2026-12-08) (done 2026-12-08 22:33) 2026-12-08 rescan graph/4.frag (premultiply) is disabled when
     ANTI_ALIAS is 0, the default, and ANTI_ALIAS asks for xroot or none, where premultiply disables itself: a
     translucent PALETTE or 2.frag's highlight reaches the compositor straight (upstream #198, fixed for bars), and
     bloom (5.frag) takes it as premultiplied. Make 4.frag unconditional; then the AA note in graph.glsl goes. The
     done item "bars now premultiplies like graph" was wrong about graph.
-- [ ] **A piped name no stage uses is silently ignored.** (p2) [bug] (added 2026-12-08) 2026-12-08 rescan Since 1.35.0 `-D PALETTE=... 
+- [x] **A piped name no stage uses is silently ignored.** (p2) [bug] (added 2026-12-08) (done 2026-12-08 22:33) 2026-12-08 rescan Since 1.35.0 `-D PALETTE=... 
     --pipe=fg` binds nothing (the installed palettes carry @fg; a custom one does not) and fg's values go nowhere,
     with no warning; the same for any misspelled --pipe name. Warn (and a status event) when a --pipe name matches
     no _IN_ uniform in any stage (render.c around 2400).
