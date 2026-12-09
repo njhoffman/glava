@@ -6,6 +6,8 @@ Upstream releases up to `v1.6.3` (plus 90 later upstream commits, through `6fc0e
 
 ## [Unreleased]
 
+## [1.42.0] - 2026-12-09
+
 ### Added
 - The `halo` module (upstream #58): a ring with particles rising off it, each as bright as the spectrum at its angle
   and swelling on the beat, over smoke drifting outward (`SMOKE`) with a glow. It keeps no state between frames, so
