@@ -13,12 +13,13 @@
 
 # GLAVA_TEST_TOOLS_REQUIRED=1 (tools/ci.sh sets it): a skip because a tool is missing ("needs xwd", "fish not
 # installed") fails the test instead, so a dependency CI lost does not turn its tests into silent skips. Skips for the
-# display mode, the kind of build or a running PipeWire stay skips.
+# display mode, the kind of build or a running PipeWire stay skips, and so does a reason ending in "(optional)": a
+# tool CI does not install on purpose (KWin, which brings much of KDE).
 if [[ ${GLAVA_TEST_TOOLS_REQUIRED:-} == 1 ]] && declare -F skip >/dev/null && ! declare -F bats_skip_tool >/dev/null; then
     eval "bats_skip_tool$(declare -f skip | sed '1s/^skip//')"
     skip() {
         local why=${1:-}
-        if [[ $why =~ (^needs\ |\ not\ installed$|\ does\ not\ build) && ! $why =~ ^needs\ (its\ own|a\ standalone|a\ running) ]]; then
+        if [[ $why =~ (^needs\ |\ not\ installed$|\ does\ not\ build) && ! $why =~ ^needs\ (its\ own|a\ standalone|a\ running) && ! $why =~ \(optional\)$ ]]; then
             echo "GLAVA_TEST_TOOLS_REQUIRED: would skip: $why" >&2
             return 1
         fi
