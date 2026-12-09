@@ -10,6 +10,7 @@ uniform int audio_sz;
 #include "@radial.glsl"
 #include ":radial.glsl"
 #include ":util/palette.glsl"
+#include ":util/ring.glsl"
 
 #ifndef BASS_PULSE
 #define BASS_PULSE 0.0
@@ -62,10 +63,7 @@ void main() {
         float m = mod(theta, section);                 /* position in section (radians) */
         float ym = d * sin(center - m);                /* distance from center line (cartesian coords) */
         if (abs(ym) < BAR_WIDTH / 2) {                 /* if within width, draw audio */
-            float idx = theta + ROTATE;                /* position (radians) in texture */
-            float dir = mod(abs(idx), TWOPI);          /* absolute position, [0, 2pi) */
-            if (dir > PI)
-                idx = -sign(idx) * (TWOPI - dir);      /* Re-correct position values to [-pi, pi) */
+            float idx = ring_index(theta, ROTATE);     /* position (radians) in texture, [-pi, pi) */
             #if INVERT == 0
             idx = -idx;                                /* Invert if needed */
             #endif

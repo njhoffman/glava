@@ -10,6 +10,7 @@ uniform int audio_sz;
 #include "@circle.glsl"
 #include ":circle.glsl"
 #include ":util/palette.glsl"
+#include ":util/ring.glsl"
 
 #ifndef BASS_PULSE
 #define BASS_PULSE 0.0
@@ -40,10 +41,7 @@ out vec4 fragment;
 
 /* the signed angle from the rotation's start, -PI to PI: positive is the left channel */
 float circle_idx(float theta) {
-    float idx = theta + ROTATE;
-    float dir = mod(abs(idx), TWOPI);
-    if (dir > PI)
-        idx = -sign(idx) * (TWOPI - dir);
+    float idx = ring_index(theta, ROTATE);
     if (INVERT > 0)
         idx = -idx;
     return idx;

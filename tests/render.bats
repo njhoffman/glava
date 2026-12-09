@@ -2315,7 +2315,7 @@ try:
         frames = []
         for i in range(n):
             v = int(32767 * $amp * math.sin(2 * math.pi * 440 * (t + i) / rate)) if t < rate * ${SHOT_TONE:-25} else 0
-            frames.append(struct.pack("<hh", v, v))
+            frames.append(struct.pack("<hh", v, int(v * ${SHOT_RIGHT:-1})))
         os.write(fd, b"".join(frames))
         t += n
         time.sleep(max(0, start + t / rate - time.time()))
@@ -2485,6 +2485,39 @@ PY
     done
     local qb=${quiet% *} qr=${quiet#* } lb=${loud% *} lr=${loud#* }
     (( qb < 5 && qr > 300 && lb > 30 && lr > 300 )) || { echo "silence: $quiet, tone: $loud (beyond the ring, on it)"; return 1; }
+}
+
+@test "radial, circle and halo: which side of the low end each channel draws on (one channel at a time)" {
+    [ "$DISPLAY_MODE" = xvfb ] || skip "measures pixels on its own Xvfb display"
+    need_shots
+    "$GLAVA" --copy-config >/dev/null
+    # the tone in the left channel alone: the lower left or the lower right quarter (beyond the ring, toward the
+    # low end at the bottom) holds most of what it lights. Pins each module's orientation
+    side() {
+        python3 -I - "$SANDBOX/shot.png" <<'PY'
+import math, sys
+from PIL import Image
+img = Image.open(sys.argv[1]).convert("RGB")
+left = right = 0
+for y in range(200, 400):
+    for x in range(400):
+        if max(img.getpixel((x, y))) > 40 and math.hypot(x - 200, y - 200) > 140:
+            if x < 200: left += 1
+            else: right += 1
+print("left" if left > 2 * right else "right" if right > 2 * left else "both:%d:%d" % (left, right))
+PY
+    }
+    local m want got opts
+    for m in radial:left circle:right halo:right; do
+        want=${m#*:}; m=${m%%:*}
+        opts=()
+        [ "$m" = halo ] && opts=(-D SMOKE=0 -D BLOOM=0)
+        SHOT_MODULE=$m SHOT_GEOMETRY="400 400" SHOT_SCREEN=640x480x24 SHOT_PIXEL="0 0" SHOT_RIGHT=0 \
+            run gain_shot 0.5 "${opts[@]}"
+        [ "$status" -eq 0 ] || { echo "$m: $output"; return 1; }
+        got=$(side)
+        [ "$got" = "$want" ] || { echo "$m, left channel: $got, not $want"; return 1; }
+    done
 }
 
 @test "halo: particles light on both sides of the bottom alike, the left channel on one, the right on the other" {

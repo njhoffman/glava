@@ -1106,9 +1106,12 @@ cycle crashed, raw `abort()`s and the OBS audio-buffer leak. The rest, each trac
 - [ ] **halo options.** (p3) [feature] (added 2026-12-09) `SMOKE_SPEED` and `SMOKE_SCALE` as bindings (hard-coded now),
     `PARTICLE_SHAPE` (dots, streaks as in upstream #58's video), `RISE` inward, a ring off, and gallery presets for
     its `SPECTRUM` and `DRIFT` palettes.
-- [ ] **One ring index for the circular modules.** (p3) [refactor] (added 2026-12-09) radial, circle and halo each fold
+- [x] **One ring index for the circular modules.** (p3) [refactor] (added 2026-12-09) (done 2026-12-09 14:11) radial, circle and halo each fold
     an angle into the spectrum their own way (halo's broke past PI). A `util/ring.glsl` `ring_index(angle)`, and a
     pixel test per module that a low tone lights the expected side (radial and circle orient differently today).
+    Done: util/ring.glsl's ring_index (the same arithmetic as the old fold for atan's angles, so nothing moved), and a
+    test feeding the left channel alone pins each side: radial draws it on the left, circle and halo on the right
+    (radial's INVERT 0 flips it). Left as they are: making them agree would move existing setups.
 - [x] **Lint: every module setting documented and used.** (p3) [test] (added 2026-12-09) (done 2026-12-09 14:03) A test that each `#define`
     in `<module>.glsl` has a comment and appears in the module's `.frag` files, so a setting that does nothing shows.
     Done (cli.bats): every shipped setting passes today; the test also runs its check on a user module with one

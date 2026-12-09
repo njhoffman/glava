@@ -10,6 +10,7 @@ uniform int audio_sz;
 #include "@halo.glsl"
 #include ":halo.glsl"
 #include ":util/palette.glsl"
+#include ":util/ring.glsl"
 
 #request uniform "bass" bass
 uniform float bass; /* 0-1 */
@@ -35,7 +36,7 @@ float hash(float n) {
    one way is the left channel and the other way the right, up to the high end opposite. pos is the place on the
    spectrum, 0 to 1. Any angle works: a particle's runs from 0 past 2 PI, outside atan's -PI to PI */
 float spectrum_at(float angle, out float pos) {
-    float idx = mod(angle + ROTATE + PI, TWOPI) - PI; /* -PI to PI */
+    float idx = ring_index(angle, ROTATE);
     #if INVERT > 0
     idx = -idx;
     #endif
