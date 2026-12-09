@@ -6,6 +6,8 @@ Upstream releases up to `v1.6.3` (plus 90 later upstream commits, through `6fc0e
 
 ## [Unreleased]
 
+## [1.31.0] - 2026-12-08
+
 ### Added
 - `COLOR_MODE DRIFT`: every bar one color, easing to a new vivid random color each `PALETTE_PERIOD`; `DRIFT_STOPS 1` drifts between the `PALETTE` colors in a shuffled order instead (each once a round, never the same twice in a row). Instances with the same period drift alike, and a reload goes on from the same color. A `bars-drift` preset shows it.
 - `setautogain LEVEL` scales the captured audio so its peak follows LEVEL (0 to 1; off by default), for every module: a quiet track is raised and a loud one lowered, holding through silence. `setautogainattack` and `setautogainrelease` set how fast the gain falls and rises (0.1 s and 4 s). All three also apply live on the `--pipe` input.
