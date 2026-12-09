@@ -149,6 +149,34 @@ Reviewed: 2026-12-08
     push). (review 2026-12-05)
 
     1.18.0: .gitignore has the ci.sh directories; ci.sh's header clones; Makefile PREFIX (default /usr, part of the reconfigure state; make.bats); ci.yml read-only token, per-ref concurrency cancel, weekly Monday run.
+- [ ] **README and the PKGBUILD lack libXrandr.** (p2) [chore] (added 2026-12-08) 2026-12-08 rescan
+    meson.build needs `xrandr` since 1.33.0; README.md's dependency lists (Debian and Arch) and
+    packaging/arch/glava-njhoffman/PKGBUILD's `depends` omit it (tools/pkgbuild.sh only rewrites the version), so a
+    build from the README fails and the package misses a runtime dependency. README's test dependencies also lack
+    x11-apps, x11-utils, pulseaudio, fish and desktop-file-utils.
+- [ ] **Tests: flaky waits and silent skips.** (p2) [test] (added 2026-12-08) 2026-12-08 rescan
+    Fixed sleeps for the window (render.bats `sleep 2.5` twice, `sleep 3`; zsh_complete.zsh `sleep 1`, run against
+    the ASan build in CI): poll instead. `skip` inside a helper run with `run` (pipe_brightness, module_brightness,
+    gain_shot) exits 0 with no output, so a missing PIL or xwd fails confusingly or passes a "dark" check: check the
+    tools before `run`. A CI switch that fails on tool-missing skips. Parallel suites each start `xvfb-run -a`, which
+    races for a display (unconfirmed): `Xvfb -displayfd`. sandbox_procs misses kwin_x11, dbus-daemon, fakedesk and
+    the python writers.
+- [ ] **Tests: coverage gaps.** (p3) [test] (added 2026-12-08) 2026-12-08 rescan
+    MIRROR_YX is only compiled, never drawn: a pixel test that bars, graph and wave draw along the height. The idle
+    settle (1.35.0) has a unit test only: a vu render with `setidle 1` that ends dark. man.bats hardcodes the --list
+    kinds (misses defines, monitors): read them from glava. A check that every shipped module's stages have no gap
+    (`--check -v`, "there is no N.frag"; d605aee, pushed, left wave without stage 3 for one commit). A check that
+    every tests/*.bats but asan is in meson.build's suite list.
+- [ ] **CI and version details.** (p3) [chore] (added 2026-12-08) 2026-12-08 rescan
+    The version is fixed at configure (meson.build:4): build-dev's --version goes stale; `vcs_tag()` would drop the
+    Justfile's reconfigure workarounds. version.sh's `git describe --tags` takes any tag (`--match 'v[0-9]*'`).
+    ci.yml: Arch's `pacman -Sy ... git` is a partial upgrade before deps' -Syu; the weekly schedule shares the push
+    runs' concurrency group (cancel-in-progress cancels one or the other); the dist job installs every test
+    dependency. Completions: glava.bash's `=` list misses define and config-dir; bash and fish's --monitor values
+    miss `none`. zsh_complete.zsh's `#!/usr/bin/env zsh -f` only works through `zsh -f`.
+- [ ] **Benchmarks are behind.** (p3) [perf] (added 2026-12-08) 2026-12-08 rescan The last result is 1.30.0 and the baseline 1.8.0: 1.32's
+    window tables, 1.34's bloom stage and the vu module were never measured. Run `just bench-compare` and record.
+
 ## 2. Runtime bugs
 
 - [x] **Use after free in rd_new / glsl_ext.** (p1) [bug] (done 2026-12-04 18:38) upstream #150, causes upstream #147 (`-m <module>` segfaults)
@@ -506,6 +534,57 @@ Reviewed: 2026-12-08
 - [x] **graph's COLOR_MODE comment describes bars.** (p3) [docs] (added 2026-12-08) (done 2026-12-08 21:18) graph.glsl:16-19, copied from bars.glsl
     ("a gradient along each bar"); say what each mode does to the graph.
 
+- [ ] **A signal during a `--pipe` #reload is lost, or lands in freed memory.** (p1) [bug] (added 2026-12-08) 2026-12-08 rescan
+    glava.c:1124-1164: the handle (`*ret`) still points at the old renderer while `rd_new(..., rd)` compiles and
+    after `rd_destroy` on the hard path. SIGTERM during a soft reload sets the old renderer's `alive`, which
+    `next` replaces: the terminate is lost (a systemd stop waits for its KILL). On the hard path, a signal during
+    `goto instantiate` writes to the freed renderer. SIGUSR1 during a good soft reload leaves `reload` set, so the
+    next terminate reloads. Fix: store NULL in the handle before `rd_new(reuse)` and `rd_destroy`, so signals go to
+    `pending`.
+- [ ] **The OBS plugin ends its own first start.** (p2) [bug] (added 2026-12-08) 2026-12-08 rescan glava-obs/entry.c: create, then update,
+    then glava_join, then glava_terminate with a NULL handle sets `pending` = PENDING_TERMINATE, never reset;
+    glava_entry consumes it and destroys the renderer, leaving the handle dangling for later glava_sizereq and
+    terminate. Reset `pending` at glava_entry's start and skip terminate when nothing runs. The "GLava options"
+    property is never passed (argv is always {"glava"}).
+- [ ] **A pipe `#define` or `#request` can still end glava at a soft reload.** (p2) [bug] (added 2026-12-08) 2026-12-08 rescan
+    pipe_define accepts any value; at #reload a bad one (`#define COLOR #zz`, `@nosuch` without a default) reaches
+    ext_process's parse_error, which exits 2: 1.29.0's undo only counts GLSL compile failures. Likewise
+    `#request mod` of an image module on GL 3.3 (images_setup). The man page says glava keeps running. Make
+    preprocessor and request errors recoverable while a soft reload runs (an error flag counted as
+    check_failures does), or check a #define's value when it arrives. Validate setversion and setshaderversion in
+    pipe_request_valid too.
+- [ ] **Monitor following and the desktop raise stop while idle.** (p2) [bug] (added 2026-12-08) 2026-12-08 rescan render.c: the idle return
+    (3314-3345) skips the once-a-second block (place_window, force_geometry, the KWin raise). After setidle's
+    silence an unplugged monitor or a plasmashell restart leaves glava misplaced or covered until sound returns.
+    Run that block on the idle and hidden paths too. Tests pass `setidle 0`, so they miss it.
+- [ ] **graph never premultiplies.** (p2) [bug] (added 2026-12-08) 2026-12-08 rescan graph/4.frag (premultiply) is disabled when
+    ANTI_ALIAS is 0, the default, and ANTI_ALIAS asks for xroot or none, where premultiply disables itself: a
+    translucent PALETTE or 2.frag's highlight reaches the compositor straight (upstream #198, fixed for bars), and
+    bloom (5.frag) takes it as premultiplied. Make 4.frag unconditional; then the AA note in graph.glsl goes. The
+    done item "bars now premultiplies like graph" was wrong about graph.
+- [ ] **A piped name no stage uses is silently ignored.** (p2) [bug] (added 2026-12-08) 2026-12-08 rescan Since 1.35.0 `-D PALETTE=... 
+    --pipe=fg` binds nothing (the installed palettes carry @fg; a custom one does not) and fg's values go nowhere,
+    with no warning; the same for any misspelled --pipe name. Warn (and a status event) when a --pipe name matches
+    no _IN_ uniform in any stage (render.c around 2400).
+- [ ] **Small C issues.** (p3) [bug] (added 2026-12-08) 2026-12-08 rescan
+    --status-fd's exit event says 0 when glava leaves through exit() (fifo.c:34, pulse_input.c:51, 94, 291).
+    ext_parse_color (glsl_ext.c:117) takes `#fff` as red and a lone `#` as black: require 3 (expand), 6 or 8
+    digits, as the pipe does. xwin_copyglbg (xwin.c:690) aborts for 8- or 24-bpp images, leaves depth 32 at 32 bpp
+    with no GL type (black), and an X error on a stale _XROOTPMAP_ID is untrapped (unconfirmed). glx_wcb.c:574
+    still aborts when context creation fails. The soft-reuse give-up path leaks gl->monitor. glsl_ext reads one past
+    an mmapped source ending in `#` (page-multiple sizes). VLAs of up to 4 MiB (render.c nlb, fifo.c) on OBS threads
+    (unconfirmed). rc.glsl integers parse in base 0 (`010` is 8), the pipe's in base 10.
+- [ ] **graph's JOIN_CHANNELS joins the wrong bins.** (p3) [bug] (added 2026-12-08) 2026-12-08 rescan graph/1.frag: `middle` samples the
+    left channel at idx 1 (its highest bin) and the right at 0, so the joined center pulls toward half the right's
+    bass whatever DIRECTION is (upstream 140d98b). Compute it under `#if JOIN_CHANNELS` only (6 smoothed samples a
+    pixel otherwise).
+- [ ] **Shader portability and cost.** (p3) [perf] (added 2026-12-08) 2026-12-08 rescan A PALETTE of 9 or more colors makes
+    palette_drift_stop's `order[n - 1]` a provably out-of-bounds constant index on NVIDIA (unconfirmed): a clear
+    `#error` past 8. DRIFT_STOPS 1 shuffles twice for k and k + 1 on every lit pixel, in local arrays, for a value
+    constant over the frame: hoist it. graph/1.frag:94 initializes a global from a uniform, which palette.glsl's
+    comment says GLSL forbids: check NVIDIA. wave requests audio_r (a wrange transform and upload a frame) even
+    with CHANNEL LEFT.
+
 ## 3. Features
 
 - [ ] **Wayland backend.** (p2) [feature] (added 2026-12-04) upstream #250, #257, #244
@@ -565,19 +644,25 @@ Reviewed: 2026-12-08
     the other modules draw, but a meter no longer shows the real level. Documented as is in configuration.md. The
     alternative: bands_update measures the levels before the gain (a copy, or the gain factor kept to divide by).
     Decided 2026-12-08: the captured level. Done in 1.35.0 (bands.input_gain, divided out).
-- [ ] **Module parity: setmirror, channels and offsets.** (p3) [feature] (added 2026-12-08) 1.34.0 review
+- [x] **Module parity: setmirror, channels and offsets.** (p3) [feature] (added 2026-12-08) (done 2026-12-08 21:36) 1.34.0 review
     Only bars honours `_CHANNELS` (setmirror's mono) with DISABLE_MONO; graph, radial and circle draw two identical
     halves. circle lacks radial's CENTER_OFFSET_X/Y and BASS_PULSE. wave reads only audio_l: a `CHANNEL` (L, R, mid)
     or stereo (two waves). vu could show one meter when `_CHANNELS == 1`. Small each; graph's mono layout is medium.
-- [ ] **Move bars onto util/orient.glsl.** (p3) [refactor] (added 2026-12-08) bars/1.frag:33-43 keeps its own AREA macros, which
+    Done in 1.36.0: circle's offsets and pulse, wave's CHANNEL (LEFT, RIGHT, MIX; stereo left out), vu and graph mono.
+    radial and circle stay mirrored under mono: their halves are symmetric already, and a one-spectrum ring would be a
+    layout of its own.
+- [x] **Move bars onto util/orient.glsl.** (p3) [refactor] (added 2026-12-08) (done 2026-12-08 21:36) bars/1.frag:33-43 keeps its own AREA macros, which
     orient.glsl took from it; one implementation for bars, graph and wave.
-- [ ] **vu: layout and needle peak.** (p3) [feature] (added 2026-12-08) 1.34.0 review
+- [x] **vu: layout and needle peak.** (p3) [feature] (added 2026-12-08) (done 2026-12-08 21:36) 1.34.0 review
     `LAYOUT AUTO|SIDE|STACK` (today the window's aspect ratio decides, which surprises near square), `FLIP` for the
     ladder's direction, and a thin second needle at the held peak in NEEDLE. Small each.
-- [ ] **Bloom: tint and quality.** (p3) [feature] (added 2026-12-08) 1.34.0 review
+- [x] **Bloom: tint and quality.** (p3) [feature] (added 2026-12-08) (done 2026-12-08 21:36) 1.34.0 review
     `BLOOM_COLOR` (default: the source's color) for a neon glow; 32 nearest-filtered taps at a large radius may look
     dotted around 1-pixel lines (wave, circle, graph's outline): check, and sample with linear filtering or a
     two-pass separable blur if so.
+    Done in 1.36.0: BLOOM_COLOR (by its alpha). The taps did draw copies of a thin line at radius 24: they now turn
+    by a per-pixel noise angle (fine grain instead); a separable blur would need a stage that can see the image
+    before it.
 - [x] **An @fg2 binding for the gradient's second color.** (p2) [feature] (added 2026-12-08) (done 2026-12-08 21:18) asked by backdrop
     So `--pipe=fg2:vec4` keeps its default until the first value, as fg does (1.21), and backdrop can bind fg, fg2 and
     background from the start rather than replace COLOR (a restart the first time a gradient is set). Design open:
@@ -586,6 +671,13 @@ Reviewed: 2026-12-08
     Ask the user; tell backdrop the version (GLAVA_FEATURES `fg2Binding`).
     Decided 2026-12-08: bind the palette, with `@fg2:(@fg:...)` so fg alone stays one color. Done in 1.35.0; it
     needed a glsl_ext fix (a binding in a binding's default left the outer unbound).
+- [ ] **Live requests and status events from the rescan.** (p3) [feature] (added 2026-12-08) 2026-12-08 rescan setframerate and setmirror
+    as live --pipe requests; status events `idle` (on, off) and `monitor` present again (only `missing` is sent).
+- [ ] **Module ideas from the rescan.** (p3) [feature] (added 2026-12-08) 2026-12-08 rescan vu's LAYOUT AUTO by STYLE (LEDS stack in a wide
+    window; the vu-leds preset gets two short ladders side by side); circle's SPECTRUM and LEVEL by angle and level
+    (today the first color); a @bg binding in circle (every other module binds bg); gallery presets for BLOOM_COLOR,
+    vu PEAK_NEEDLE and STACK, wave CHANNEL MIX; presets/two-pass-glow wraps at the edges and treats straight alpha
+    as premultiplied, as bloom did (an example users copy).
 - [ ] **Alternate radial module.** (p3) [feature] (added 2026-12-08) upstream #58
     Smoke and beat-driven particles around a ring (the video in #58). Trails need state between frames: the image
     textures (1.32.0) or the previous frame's output. Design after the other shader ideas.
@@ -748,6 +840,15 @@ Reviewed: 2026-12-08
     with non-vec4 types, setopacity xroot. (review 2026-12-05)
 
     1.18.0: render.bats compiles every module with each #if setting turned from its default (-D), and each with setaccelfft false / setinterpolate true / setsmoothpass false and setopacity none / setmirror true / setchannel mono, all on one Xvfb (about 6 s). A broken FLIP branch fails it. Not covered: --pipe=NAME:TYPE for non-vec4 types, setopacity xroot.
+- [ ] **Stale docs from the rescan.** (p3) [docs] (added 2026-12-08) 2026-12-08 rescan
+    configuration.md's `#define COLOR @fg:#3C3CA8` example "in bars.glsl" (now palette_color and PALETTE @fg/@fg2).
+    README: `sudo ldconfig` (libglava is private since 1.19) and a "configuration tool" that is gone.
+    CONTRIBUTING.md names upstream's reviewers and none of just test, lint, test-asan. glava.1: the pipe commands
+    refused also include `image`; the `reload` event is sent after a reload, also for #reload, not when SIGUSR1
+    begins one. cli_info: setsamplesize is bytes of s16 stereo (1024 = 256 frames) and applies to the FIFO too;
+    nativeonly skips the shader stage, not "the following requests". Justfile:1 "Three build directories" lists
+    four; meson_options.txt "reproducable".
+
 ## 5. Other forks (reference)
 
 - [x] **Compare with the GitLab maintenance fork.** (p3) [chore] (done 2026-12-04 22:33) gitlab.com/wild-turtles-publicly-release/glava/glava
