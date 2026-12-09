@@ -59,14 +59,23 @@ start_glava() {
     GLAVA_PID=$!
 }
 
-# stop_glava: TERM this test's glava (xvfb-run's child, not another suite's glava from the same binary)
+# descendants PID: every process under PID
+descendants() {
+    local c
+    for c in $(pgrep -P "$1"); do echo "$c"; descendants "$c"; done
+}
+
+# stop_glava: TERM this test's glava (under xvfb-run, not another suite's glava from the same binary), and wait for
+# xvfb-run to end, which takes its Xvfb down. GLAVA_PID may be a subshell bats forks around xvfb-run (its DEBUG trap
+# keeps bash from exec'ing it): signalling that one's children would end xvfb-run alone, leaving glava and Xvfb behind.
 stop_glava() {
-    local pid=$GLAVA_PID
+    local pid=$GLAVA_PID g p
     GLAVA_PID=
-    pkill -TERM -P "$pid" 2>/dev/null
+    for p in $(descendants "$pid"); do [ "$(cat "/proc/$p/comm" 2>/dev/null)" = glava ] && g+=" $p"; done
+    [ -n "$g" ] && kill -TERM $g 2>/dev/null
     for _ in $(seq 50); do kill -0 "$pid" 2>/dev/null || break; sleep 0.1; done
     if kill -0 "$pid" 2>/dev/null; then
-        pkill -KILL -P "$pid" 2>/dev/null
+        [ -n "$g" ] && kill -KILL $g 2>/dev/null
         wait "$pid" 2>/dev/null
         return 1
     fi

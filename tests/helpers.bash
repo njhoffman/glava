@@ -51,9 +51,36 @@ glava_setup() {
     mkdir -p "$USERDIR"
 }
 
+# sandbox_procs: the glava, X servers and PulseAudio daemons this test started that still run, found by the sandbox's
+# XDG_CONFIG_HOME in their environment (every process a test starts inherits it, and keeps it once orphaned)
+sandbox_procs() {
+    local p
+    for p in $(pgrep -u "$(id -u)" -x 'glava|Xvfb|xvfb-run|pulseaudio'); do
+        tr '\0' '\n' < "/proc/$p/environ" 2>/dev/null | grep -qxF "XDG_CONFIG_HOME=$SANDBOX/config" && echo "$p"
+    done
+}
+
+# glava_teardown: remove the sandbox. A process the test left running (one a harness signalled wrongly, or that
+# ignored its TERM) would run on and pile up across runs: given 2 s to finish on its own, any still there is
+# stopped and fails the test.
 glava_teardown() {
+    local left= status=0
+    for _ in $(seq 20); do
+        left=$(sandbox_procs)
+        [ -z "$left" ] && break
+        sleep 0.1
+    done
+    if [ -n "$left" ]; then
+        echo "left running after the test:"
+        ps -o pid=,args= -p "$(echo $left | tr ' ' ,)" | cut -c1-160
+        kill -TERM $left 2>/dev/null
+        for _ in $(seq 20); do [ -z "$(sandbox_procs)" ] && break; sleep 0.1; done
+        kill -KILL $left 2>/dev/null
+        status=1
+    fi
     cd / && rm -rf "$SANDBOX"
     test_progress end
+    return $status
 }
 
 # Create a user module named $1 (a directory with 1.frag)
