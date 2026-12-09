@@ -1819,7 +1819,13 @@ struct glava_renderer* rd_new(const char**    paths,        const char* entry,
         { .name = "setidlehide", .fmt = "b",
           .handler = RHANDLER(name, args, { gl->idle_hide = *(bool*) args[0]; })            },
         { .name = "setidle", .fmt = "f",
-          .handler = RHANDLER(name, args, { r->idle_delay = *(float*) args[0]; })          },
+          .handler = RHANDLER(name, args, {
+                  float v = *(float*) args[0];
+                  if (!(v >= 0.0F) || isinf(v)) {
+                      status_config_error("Invalid idle delay: %g s (0 or more; 0 turns idling off)", (double) v);
+                      glava_config_abort();
+                  }
+                  r->idle_delay = v; })                                                    },
         { .name = "setautogain", .fmt = "f",
           .handler = RHANDLER(name, args, {
                   float v = *(float*) args[0];
@@ -1845,7 +1851,13 @@ struct glava_renderer* rd_new(const char**    paths,        const char* entry,
                   }
                   r->autogain_release = v; })                                              },
         { .name = "setframerate", .fmt = "i",
-          .handler = RHANDLER(name, args, { gl->rate = *(int*) args[0]; })                 },
+          .handler = RHANDLER(name, args, {
+                  int v = *(int*) args[0];
+                  if (v < 0) {
+                      status_config_error("Invalid frame rate: %d (0 or more; 0 is uncapped)", v);
+                      glava_config_abort();
+                  }
+                  gl->rate = v; })                                                         },
         { .name = "setprintframes", .fmt = "b",
           .handler = RHANDLER(name, args, { gl->print_fps = *(bool*) args[0]; })           },
         { .name = "settitle", .fmt = "s",
@@ -3065,6 +3077,8 @@ static bool pipe_request_valid(struct glava_renderer* r, const char* name, const
         { "setsamplesize",  4,    INT_MAX },
         { "setavgframes",   1,    16      },
         { "setsmoothratio", 1,    HUGE_VAL },
+        { "setframerate",   0,    INT_MAX },
+        { "setidle",        0,    HUGE_VAL },
     };
     for (size_t t = 0; t < sizeof(ranges) / sizeof(*ranges); ++t) {
         if (strcmp(name, ranges[t].name)) continue;

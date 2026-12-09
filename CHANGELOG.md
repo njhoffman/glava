@@ -22,6 +22,8 @@ Upstream releases up to `v1.6.3` (plus 90 later upstream commits, through `6fc0e
 - Completions: bash and fish offered `--stdin`'s type as the next word, which glava does not take (only
   `--stdin=TYPE`); zsh offered no other option after `-C`, `--list` or `--help`, though they read `--config-dir`,
   `-m`, `-v` and `--color`.
+- `setframerate` below 0 and `setidle` below 0, infinite or NaN are configuration errors (and refused through
+  `--pipe`), as the other numeric requests are, instead of being taken as they came.
 
 ## [1.42.0] - 2026-12-09
 

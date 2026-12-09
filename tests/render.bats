@@ -1913,6 +1913,7 @@ PY
         '#request setbufsize 5' '#request setsamplerate 0' '#request setsmoothratio 0.5' '#request timecycle -1' \
         '#request setreference -1' '#request setavgframes 17' '#request setsamplesize 6' '#request setlatency 9999' \
         '#request setautogain 2' '#request setautogainrelease -1' '#request setbg nothex' '#request mod nosuch' \
+        '#request setframerate -1' '#request setidle -1' \
         '#request setversion 2 1' '#request setversion 4 7' '#request setshaderversion 120' '#reload'
     [ -f "$SANDBOX/alive" ] || { cat "$SANDBOX/glava.log"; return 1; }
     local want
@@ -1924,6 +1925,7 @@ PY
                 "#request setreference: -1 is out of range" "#request setavgframes: 17 is out of range" \
                 "#request setsamplesize: 6 is out of range" "#request setlatency: 9999 is out of range" \
                 "#request setautogain: 2 is out of range" "#request setautogainrelease: -1 is out of range" \
+                "#request setframerate: -1 is out of range" "#request setidle: -1 is out of range" \
                 "#request setbg: not a color: \"nothex\"" "#request mod: no module 'nosuch'" \
                 "#request setversion 2 1: not an OpenGL version GLava runs on (3.3, 4.0-4.6)" \
                 "#request setversion 4 7: not an OpenGL version" \
@@ -1939,13 +1941,13 @@ PY
     local req
     for req in 'setbufsize 5' 'setsamplerate 0' 'setsmoothratio 0.5' 'timecycle -1' 'setreference -1' \
                'setavgframes 17' 'setsamplesize 6' 'setlatency 9999' 'setbg nothex' 'setautogain 2' \
-               'setautogainattack 61' 'setautogainrelease -1'; do
+               'setautogainattack 61' 'setautogainrelease -1' 'setframerate -1' 'setidle -1' 'setidle inf'; do
         run on_display timeout 60 "$GLAVA" "${AUDIO[@]}" --check -r "$req"
         [ "$status" -eq 2 ] || { echo "-r $req: $status $output"; return 1; }
     done
     for req in 'setsamplerate 1000' 'setsmoothratio 1' 'timecycle 0' 'setreference 0' 'setavgframes 16' \
                'setsamplesize 4' 'setlatency 2000' 'setbg #ff0000' 'setautogain 1' 'setautogainattack 60' \
-               'setautogainrelease 0'; do
+               'setautogainrelease 0' 'setframerate 0' 'setidle 0'; do
         run on_display timeout 60 "$GLAVA" "${AUDIO[@]}" --check -r "$req"
         [ "$status" -eq 0 ] || { echo "-r $req: $status $output"; return 1; }
     done

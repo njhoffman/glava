@@ -1091,7 +1091,7 @@ cycle crashed, raw `abort()`s and the OBS audio-buffer leak. The rest, each trac
 - [x] **Completions: `--stdin TYPE` and zsh's exclusions.** (p2) [bug] (added 2026-12-09) (done 2026-12-09 13:41) `-i`/`--stdin` takes its value
     attached only, but bash (`glava.bash:96`) and fish (`glava.fish:90`) offer types as the next word. zsh's
     `'(- *)'` on `-C`, `--list` and `--help` hides options they use (`--config-dir`, `-m`, `-v`, `--color`).
-- [ ] **Request ranges: `setframerate`, `setidle`.** (p3) [bug] (added 2026-12-09) `render.c:1821`, `:1847`, `:2941`:
+- [x] **Request ranges: `setframerate`, `setidle`.** (p3) [bug] (added 2026-12-09) (done 2026-12-09 13:42) `render.c:1821`, `:1847`, `:2941`:
     negative or non-finite values pass both the rc and the live handlers; check them as autogain's are.
 - [ ] **Small robustness gaps.** (p3) [bug] (added 2026-12-09) `status.c:56-62` cuts a line mid UTF-8 character at its
     limit (strict JSON readers reject it: back up to a lead byte); `glsl_version.c:52` overflows on a huge `#version`;
