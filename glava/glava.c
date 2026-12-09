@@ -1032,7 +1032,7 @@ renderer_ready: {}
 
         impl->init(&audio);
 
-        if (verbose) printf("Using audio source: %s\n", audio.source);
+        if (verbose) printf("Using audio source: %s\n", audio.source ? audio.source : "the default sink's monitor");
 
         int status = pthread_create(&thread, NULL, impl->entry, (void*) &audio);
         if (status) {

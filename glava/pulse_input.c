@@ -13,94 +13,13 @@
 #include "glava.h"
 #include "status.h"
 
-static pa_mainloop* m_pulseaudio_mainloop;
 static bool source_named = false; /* setsource named the source: pin it; auto follows the default sink */
 
-static void cb(__attribute__((unused)) pa_context* pulseaudio_context,
-               const pa_server_info* i,
-               void* userdata) {
-
-	/* Obtain default sink name */
-    struct audio_data* audio = (struct audio_data*) userdata;
-    /* The default sink's monitor source: the sink name with a `.monitor` suffix. A server without
-       sinks has no default: then the stream records the default source. */
-    if (i && i->default_sink_name) {
-        size_t sz = strlen(i->default_sink_name) + sizeof(".monitor");
-        audio->source = malloc(sz);
-        snprintf(audio->source, sz, "%s.monitor", i->default_sink_name);
-    }
-
-    /* init() frees the context and the mainloop once pa_mainloop_run has returned: freeing them
-       here, inside the loop's own callback, was a use-after-free */
-    pa_mainloop_quit(m_pulseaudio_mainloop, 0);
-}
-
-
-static void pulseaudio_context_state_callback(pa_context* pulseaudio_context, void* userdata) {
-
-	/* Ensure loop is ready	*/
-	switch (pa_context_get_state(pulseaudio_context)) {
-        case PA_CONTEXT_UNCONNECTED:  break;
-        case PA_CONTEXT_CONNECTING:   break;
-        case PA_CONTEXT_AUTHORIZING:  break;
-        case PA_CONTEXT_SETTING_NAME: break;
-        case PA_CONTEXT_READY: /* extract default sink name */
-            pa_operation_unref(pa_context_get_server_info(pulseaudio_context, cb, userdata));
-            break;
-        case PA_CONTEXT_FAILED:
-            printf("failed to connect to pulseaudio server\n");
-            glava_abort(); /* init's mainloop runs on glava_entry's thread: an embedder (OBS) catches it */
-            break;
-        case PA_CONTEXT_TERMINATED:
-            pa_mainloop_quit(m_pulseaudio_mainloop, 0);
-            break;	  
-    }
-}
-
-
+/* Nothing to ask the server here: the capture thread finds the default sink's monitor once a server is there,
+   which it waits for (a query here exited glava when it started before the server, as from a session's
+   autostart before pipewire-pulse) */
 static void init(struct audio_data* audio) {
-
     source_named = audio->source != NULL;
-    if (audio->source) return;
-    
-	pa_mainloop_api* mainloop_api;
-	pa_context* pulseaudio_context;
-	int ret;
-
-	/* Create a mainloop API and connection to the default server */
-	m_pulseaudio_mainloop = pa_mainloop_new();
-
-	mainloop_api = pa_mainloop_get_api(m_pulseaudio_mainloop);
-	pulseaudio_context = pa_context_new(mainloop_api, "glava device list");
-
-
-	/* Connect to the PA server */
-	pa_context_connect(pulseaudio_context, NULL, PA_CONTEXT_NOFLAGS,
-                       NULL);
-
-	/* Define a callback so the server will tell us its state */
-	pa_context_set_state_callback(pulseaudio_context,
-                                  pulseaudio_context_state_callback,
-                                  (void*)audio);
-
-	/* Start mainloop to get default sink */
-
-	/* Start with one non blocking iteration in case pulseaudio is not able to run */
-	if (!(ret = pa_mainloop_iterate(m_pulseaudio_mainloop, 0, &ret))){
-        printf("Could not open pulseaudio mainloop to "
-               "find default device name: %d\n"
-               "check if pulseaudio is running\n",
-               ret);
-
-        glava_abort();
-    }
-    
-	pa_mainloop_run(m_pulseaudio_mainloop, &ret);
-    pa_context_set_state_callback(pulseaudio_context, NULL, NULL);
-    pa_context_disconnect(pulseaudio_context);
-    pa_context_unref(pulseaudio_context);
-    pa_mainloop_free(m_pulseaudio_mainloop);
-    m_pulseaudio_mainloop = NULL;
 }
 
 /* Sample format for native 'float' type */
@@ -131,6 +50,9 @@ struct capture {
     size_t chunk_len; /* floats in chunk */
     size_t chunk_at;
     bool streaming;   /* the stream is recording */
+    char target[256]; /* the source the stream records: the named one, or the default sink's monitor ("" for the
+                         server's default source, when it has no sinks) */
+    bool server_changed; /* the server's defaults changed (auto: see that the stream is on the default sink) */
 };
 
 /* Shift the buffers left by one update and append `src` (interleaved stereo), or silence */
@@ -176,17 +98,21 @@ static void stream_read_cb(pa_stream* s, size_t nbytes, void* userdata) {
     }
 }
 
-/* The server's name and the source's rate, for capture_rate */
+/* The server's name, its default sink's monitor and the source's rate */
 struct source_query {
     pa_threaded_mainloop* loop;
-    bool     pipewire; /* PipeWire's pulse server, which resamples streams without moving the device */
-    uint32_t rate;     /* the source's rate, 0 when unknown */
+    bool     pipewire;     /* PipeWire's pulse server, which resamples streams without moving the device */
+    char     monitor[256]; /* the default sink's monitor source, "" when the server has no sinks */
+    uint32_t rate;         /* the source's rate, 0 when unknown */
 };
 
 static void query_server_cb(pa_context* ctx, const pa_server_info* i, void* userdata) {
     (void) ctx;
     struct source_query* q = userdata;
     q->pipewire = i && i->server_name && strstr(i->server_name, "PipeWire");
+    q->monitor[0] = '\0';
+    if (i && i->default_sink_name && *i->default_sink_name)
+        snprintf(q->monitor, sizeof(q->monitor), "%s.monitor", i->default_sink_name);
     pa_threaded_mainloop_signal(q->loop, 0);
 }
 
@@ -234,6 +160,17 @@ static void state_cb_signal(void* userdata) {
     pa_threaded_mainloop_signal(((struct capture*) userdata)->loop, 0);
 }
 static void ctx_state_cb(pa_context* ctx, void* userdata)  { (void) ctx; state_cb_signal(userdata); }
+static void ctx_event_cb(pa_context* ctx, pa_subscription_event_type_t t, uint32_t idx, void* userdata) {
+    (void) ctx; (void) t; (void) idx;
+    ((struct capture*) userdata)->server_changed = true; /* the mainloop thread, its lock held */
+}
+
+/* The default sink's monitor ("" without sinks), asked of the server; the mainloop lock held */
+static void default_monitor(struct capture* c, char* out, size_t sz) {
+    struct source_query q = { .loop = c->loop };
+    query_wait(c->loop, pa_context_get_server_info(c->ctx, query_server_cb, &q));
+    snprintf(out, sz, "%s", q.monitor);
+}
 static void stream_state_cb(pa_stream* s, void* userdata)  { (void) s;   state_cb_signal(userdata); }
 
 static void drop_stream(struct capture* c) {
@@ -328,19 +265,43 @@ static void* entry(void* data) {
             pa_stream_state_t st = pa_stream_get_state(c.stream);
             if (st == PA_STREAM_READY && !c.streaming) {
                 c.streaming = true;
+                /* the device it got (with auto, a stream the server moved may be on another than asked for) */
+                const char* dev = pa_stream_get_device_name(c.stream);
+                if (dev) snprintf(c.target, sizeof(c.target), "%s", dev);
                 if (reported)
-                    fprintf(stderr, "PulseAudio source \"%s\" opened\n", audio->source);
+                    fprintf(stderr, "PulseAudio source \"%s\" opened\n", c.target[0] ? c.target : "default");
                 reported = false;
-                status_event("audio", "sss", "state", "opened", "backend", "pulseaudio", "source", audio->source);
+                status_event("audio", "sss", "state", "opened", "backend", "pulseaudio", "source",
+                             c.target[0] ? c.target : NULL);
             } else if (st == PA_STREAM_FAILED || st == PA_STREAM_TERMINATED) {
                 why = st == PA_STREAM_FAILED ? pa_strerror(pa_context_errno(c.ctx))
                                              : "the source went away";
                 drop_stream(&c);
             }
         }
+        /* auto: the default sink changed, and the server did not move the stream to its monitor (PulseAudio
+           moves it; a server that does not leaves it on the old one): record the new one */
+        if (c.ctx && c.stream && c.streaming && !source_named && c.server_changed) {
+            c.server_changed = false;
+            char now[sizeof(c.target)];
+            default_monitor(&c, now, sizeof(now));
+            const char* dev = pa_stream_get_device_name(c.stream);
+            if (now[0] && dev && strcmp(now, dev) != 0) {
+                fprintf(stderr, "PulseAudio: the default sink changed, recording \"%s\"\n", now);
+                drop_stream(&c);
+            }
+        }
         if (c.ctx && !c.stream && pa_context_get_state(c.ctx) == PA_CONTEXT_READY) {
+            if (!source_named) {
+                default_monitor(&c, c.target, sizeof(c.target));
+                c.server_changed = false;
+                pa_context_set_subscribe_callback(c.ctx, ctx_event_cb, &c);
+                pa_operation* op = pa_context_subscribe(c.ctx, PA_SUBSCRIPTION_MASK_SERVER, NULL, NULL);
+                if (op) pa_operation_unref(op);
+            } else snprintf(c.target, sizeof(c.target), "%s", audio->source);
+            const char* source = c.target[0] ? c.target : NULL;
             pa_sample_spec rss = ss;
-            rss.rate = capture_rate(c.ctx, c.loop, audio->source, ss.rate);
+            rss.rate = capture_rate(c.ctx, c.loop, source, ss.rate);
             if (rss.rate != audio->rate_used && rss.rate != ss.rate)
                 fprintf(stderr, "PulseAudio: capturing at %u Hz rather than %u Hz, which would move the device to "
                         "another rate (setsamplerate %u avoids this)\n", rss.rate, ss.rate, rss.rate);
@@ -352,7 +313,7 @@ static void* entry(void* data) {
                 pa_stream_flags_t flags = PA_STREAM_NOFLAGS;
                 if (source_named)
                     flags |= PA_STREAM_DONT_MOVE; /* keep the named source when the default sink changes */
-                if (pa_stream_connect_record(c.stream, audio->source, &pb, flags) < 0) {
+                if (pa_stream_connect_record(c.stream, source, &pb, flags) < 0) {
                     why = pa_strerror(pa_context_errno(c.ctx));
                     drop_stream(&c);
                 }
@@ -364,9 +325,9 @@ static void* entry(void* data) {
 
         if (!streaming) {
             if (!reported && why) {
-                fprintf(stderr, "waiting for PulseAudio source \"%s\": %s\n",
-                        audio->source ? audio->source : "default", why);
-                status_event("audio", "ssss", "state", "waiting", "backend", "pulseaudio", "source", audio->source,
+                const char* name = source_named ? audio->source : c.target[0] ? c.target : NULL;
+                fprintf(stderr, "waiting for PulseAudio source \"%s\": %s\n", name ? name : "default", why);
+                status_event("audio", "ssss", "state", "waiting", "backend", "pulseaudio", "source", name,
                              "reason", why);
                 reported = true;
             }

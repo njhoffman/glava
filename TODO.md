@@ -1065,12 +1065,15 @@ Three reviews (C core; audio, X11, CLI and OBS; shaders, docs, tests and CI). Fi
 its ring past the spectrum's end, its smoke jumped each minute, `setsmoothpass false` drew nothing, an `#include`
 cycle crashed, raw `abort()`s and the OBS audio-buffer leak. The rest, each traced in the code:
 
-- [ ] **PulseAudio: the default source aborts when no server is up yet.** (p1) [bug] (added 2026-12-09)
+- [x] **PulseAudio: the default source aborts when no server is up yet.** (p1) [bug] (added 2026-12-09) (done 2026-12-09 13:32)
     `pulse_input.c:50-78`: with no source named, `init()` connects without `PA_CONTEXT_NOFAIL` and aborts on
     `PA_CONTEXT_FAILED`, so glava started before pipewire-pulse (autostart, the systemd unit) exits at once; a named
     source waits as intended. `auto` also resolves `<default sink>.monitor` once at startup and never follows a sink
     change (headphones in: silence), and `pa_mainloop_iterate`'s result is read inverted (`:89`, 0 is normal). Record
     from `@DEFAULT_MONITOR@` when no source is named and drop the init query: all three go.
+    Done: init asks nothing; the capture thread, which waits for a server, finds the default sink's monitor, and a
+    server-event subscription moves the stream when the default sink changes and the server left it (PulseAudio
+    moves it itself). An explicit monitor name rather than @DEFAULT_MONITOR@, which works on both servers.
 - [ ] **OBS: a second GLava source breaks the first.** (p1) [bug] (added 2026-12-09) `glava-obs/entry.c:110-114`:
     `handle`, `work_tid` and glava.c's `live_audio`/`pending` are process-wide: B's thread overwrites `work_tid`, so an
     error in A reaches `builtin_abort` (OBS exits), and removing A terminates B. Refuse a second source with a `blog`

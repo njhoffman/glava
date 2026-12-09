@@ -6,6 +6,12 @@ Upstream releases up to `v1.6.3` (plus 90 later upstream commits, through `6fc0e
 
 ## [Unreleased]
 
+### Fixed
+- PulseAudio with no `setsource` (or `auto`): glava started before the sound server (a session autostart ahead of
+  pipewire-pulse) exited with "Could not open pulseaudio mainloop"; it waits for the server now, as a named source
+  always did. The default sink's monitor is looked up once the server is there, and when the default sink changes
+  the stream follows it on any server (PulseAudio moved it itself; one that does not now gets it moved).
+
 ## [1.42.0] - 2026-12-09
 
 ### Added

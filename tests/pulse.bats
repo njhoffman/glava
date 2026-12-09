@@ -133,3 +133,15 @@ stop_glava() {
     stop_glava || { cat "$SANDBOX/glava.log"; return 1; }
     [ "$(rate)" = 48000Hz ] || { echo "sinkc at $(rate) after"; return 1; }
 }
+
+@test "setsource auto waits for a server that is not up yet, then records the default sink's monitor" {
+    kill "$PULSE_PID"; wait "$PULSE_PID" 2>/dev/null
+    start_glava auto
+    sleep 2
+    kill -0 "$GLAVA_PID" || { echo "glava exited without a server"; cat "$SANDBOX/glava.log"; return 1; }
+    HOME=$SANDBOX pulseaudio -n -F "$SANDBOX/pulse.pa" --daemonize=no --exit-idle-time=-1 --use-pid-file=no \
+        --disallow-exit --log-target=file:"$SANDBOX/pulse.log" 3>&- &
+    PULSE_PID=$!
+    wait_source sinka.monitor
+    stop_glava || { echo "no exit on TERM"; cat "$SANDBOX/glava.log"; return 1; }
+}
