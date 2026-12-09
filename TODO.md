@@ -849,7 +849,7 @@ Reviewed: 2026-12-08
     with non-vec4 types, setopacity xroot. (review 2026-12-05)
 
     1.18.0: render.bats compiles every module with each #if setting turned from its default (-D), and each with setaccelfft false / setinterpolate true / setsmoothpass false and setopacity none / setmirror true / setchannel mono, all on one Xvfb (about 6 s). A broken FLIP branch fails it. Not covered: --pipe=NAME:TYPE for non-vec4 types, setopacity xroot.
-- [ ] **Stale docs from the rescan.** (p3) [docs] (added 2026-12-08) 2026-12-08 rescan
+- [x] **Stale docs from the rescan.** (p3) [docs] (added 2026-12-08) (done 2026-12-08 23:41) 2026-12-08 rescan
     configuration.md's `#define COLOR @fg:#3C3CA8` example "in bars.glsl" (now palette_color and PALETTE @fg/@fg2).
     README: `sudo ldconfig` (libglava is private since 1.19) and a "configuration tool" that is gone.
     CONTRIBUTING.md names upstream's reviewers and none of just test, lint, test-asan. glava.1: the pipe commands

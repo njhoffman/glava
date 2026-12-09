@@ -194,14 +194,15 @@ type defaults to `vec4`, a color. Each input line is `BIND = VALUE`; a line with
 in it; a faster writer is read over the following frames. A value must parse whole (`1,0,0,1` for a `vec4`, not
 `1,0`), or the line is reported on standard error and ignored.
 
-Bindings work in most `#define`s, for example in `bars.glsl`:
+Bindings work in most `#define`s, for example the palette in `bars.glsl`:
 
 ```glsl
-#define COLOR @fg:#3C3CA8
+#define PALETTE @fg:#3366b2, @fg2:(@fg:#a0a0b2)
 ```
 
-This is `#3C3CA8` without `--pipe=fg`; with it, `#3C3CA8` until the first `fg` value arrives, then that value. A default is a single symbol after the colon;
-brackets take an expression, and bindings nest:
+Without `--pipe=fg`, the first color is `#3366b2`; with it, `#3366b2` until the first `fg` value arrives, then that
+value. A default is a single symbol after the colon; brackets take an expression, and bindings nest: the second color
+is `fg2` once it is piped, until then the `fg` value, and `#a0a0b2` before either. Another example:
 
 ```glsl
 #define BACKGROUND @bg:(@fg:#3C3CA8 * 0.4)

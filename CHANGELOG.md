@@ -6,6 +6,12 @@ Upstream releases up to `v1.6.3` (plus 90 later upstream commits, through `6fc0e
 
 ## [Unreleased]
 
+### Fixed
+- Docs: the `--pipe` binding example shows the palette (`@fg`, `@fg2`); `glava -h`'s `setsamplesize` is bytes of
+  16-bit stereo (1024 = 256 frames) for PulseAudio and the FIFO; `nativeonly` skips its shader stage; the man page
+  lists `image` among the requests the pipe refuses and says when the `reload` event comes; CONTRIBUTING names
+  the checks to run.
+
 ## [1.38.0] - 2026-12-08
 
 1.37.0 was not released: its CI failed on a terminate/reload race that this release fixes. Its changes are here.

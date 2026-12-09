@@ -1,4 +1,4 @@
-# Three build directories:
+# Four build directories:
 #   build-dev/    standalone debug build for running from the checkout and for tests
 #   build-bench/  standalone release build that the benchmark measures
 #   build/        release build that `just install` installs into ~/.local

@@ -39,7 +39,9 @@ The only exception to this is a hard rule for builtin prefixes. Variables should
 
 ## Pull Requests
 
-You are free to make pull requests for any change, even if you are not sure if the proposed changes are appropriate. @jarcode-foss and/or @coderobe will be able to suggest changes or commentary on the PR if there is a reason it is not acceptable.
+You are free to make pull requests for any change, even if you are not sure if the proposed changes are appropriate. This is a fork of [jarcode-foss/glava](https://github.com/jarcode-foss/glava): its maintainer reviews pull requests here, and changes that suit upstream are kept upstreamable (one concern per commit).
+
+Before opening one, run `just test` and `just lint`; after changes to `glava/glsl_ext.c` or the request code in `glava/render.c`, also `just test-asan`. A C change should build with no new warnings. `CLAUDE.md` describes the layout, the test suites and CI.
 
 ## Conduct
 

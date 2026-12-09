@@ -401,9 +401,11 @@ no shader stage reads that
 binding, so its values are ignored (a warning goes to standard error too).
 .TP
 .B reload
-a
-.B SIGUSR1
-reload began.
+a reload
+.RB ( SIGUSR1 " or " #reload )
+went ahead: the new shaders took over the window, or a new window is about to be made;
+.B ready
+follows.
 .TP
 .B reload_failed
 a reload that kept the window failed to compile or had a configuration error (the
@@ -518,10 +520,13 @@ Pause rendering while a fullscreen window is focused.
 Deprecated: keep re-applying the geometry or raising the window.
 .TP
 .BI "nativeonly " BOOL
-Skip the requests that follow unless
+In a module's shader stage: skip that stage unless
 .B setopacity
 is
 .BR native .
+Deprecated: test
+.B "#if PREMULTIPLY_ALPHA == 1"
+instead.
 .SS Rendering
 .TP
 .BI "setswap " interval
@@ -638,7 +643,8 @@ PulseAudio (not PipeWire) moves an idle device to a rate a stream asks for, and 
 one, glava captures at the closest rate that divides it instead (24000), and says so.
 .TP
 .BI "setsamplesize " samples
-Samples per read; sets the update rate (1024 at 22050 Hz gives about 86 UPS).
+Bytes per audio read, PulseAudio or FIFO, of 16-bit stereo: 1024 is 256 frames; sets the update rate (1024 at
+22050 Hz gives about 86 UPS).
 A positive multiple of 4, and at most four times
 .BR setbufsize .
 .TP
@@ -856,7 +862,7 @@ has, and kept, and the next reload applies it, so
 then
 .B #reload
 switches the module in the same window.
-.BR uniform ", " transform " and " nativeonly
+.BR uniform ", " transform ", " nativeonly " and " image
 only work inside a module, so the pipe refuses them.
 .PP
 A line

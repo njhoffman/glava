@@ -5,7 +5,7 @@ option('glx', type: 'boolean', value: true,
 option('standalone', type: 'boolean', value: false,
        description: 'Configure build to run without installation')
 option('glad', type: 'boolean', value: false,
-       description: 'Download and build GLAD headers (non-reproducable)')
+       description: 'Download and build GLAD headers (non-reproducible)')
 option('obs', type: 'feature', value: 'auto',
        description: 'Build the OBS Studio source plugin (auto: when libobs is installed)')
 option('shader_install_dir', type: 'string', value: '',
