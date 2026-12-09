@@ -56,6 +56,15 @@ static void put_str(struct line* l, const char* s) {
                 else esc[0] = (char) c; /* UTF-8 passes through */
         }
         if (l->at + n + 1 > LINE_LIMIT) { /* keep room for the closing quote */
+            /* not in the middle of a UTF-8 character: strict JSON readers refuse the line. Back over its
+               continuation bytes to its lead byte, and drop the character when it is not all there */
+            size_t lead = l->at;
+            while (lead > 0 && lead + 3 > l->at && ((unsigned char) l->buf[lead - 1] & 0xC0) == 0x80) --lead;
+            if (lead > 0 && (unsigned char) l->buf[lead - 1] >= 0xC0) {
+                unsigned char b = (unsigned char) l->buf[lead - 1];
+                size_t need = b >= 0xF0 ? 4 : b >= 0xE0 ? 3 : 2;
+                if (l->at - (lead - 1) < need) l->at = lead - 1;
+            }
             l->buf[l->at++] = '"';
             l->full = true;
             return;

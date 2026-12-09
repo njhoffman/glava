@@ -38,6 +38,8 @@ int main(void) {
     check("a #define first is code", "#define X 1\n#version 330\n", 0, "", "#define X 1\n#version 330\n");
     check("#versionx is not #version", "#versionx 330\n", 0, "", "#versionx 330\n");
     check("#version with no number is left alone", "#version core\n", 0, "", "#version core\n");
+    check("a #version number no int holds is left alone", "#version 99999999999999999999\n", 0, "",
+          "#version 99999999999999999999\n");
     check("unterminated comment", "/* x\n#version 330\n", 0, "", "/* x\n#version 330\n");
     check("CRLF line ending kept", "#version 330 core\r\nx\r\n", 330, "core", "                 \r\nx\r\n");
     return failures ? 1 : 0;

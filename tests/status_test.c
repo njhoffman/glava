@@ -84,5 +84,28 @@ int main(void) {
     for (size_t k = strlen(head); whole && k < n - 2; k += 2)
         whole = l[k] == '\\' && l[k + 1] == '"';
     check_true("a value too long for a line is cut at a whole escape, and the line is closed", whole, l);
+
+    /* cut through multibyte characters at each offset: the line holds whole ones (3-byte, then 2- and 4-byte) */
+    static const char* chars[] = { "\xe2\x82\xac", "\xc3\xa9", "\xf0\x9f\x8e\xb5" };
+    for (size_t c = 0; c < sizeof(chars) / sizeof(*chars); ++c) {
+        size_t cl = strlen(chars[c]);
+        for (size_t lead = 0; lead < 4; ++lead) {
+            char text[12000];
+            size_t at = 0;
+            for (; at < lead; ++at) text[at] = 'a';
+            while (at + cl < sizeof(text)) { memcpy(text + at, chars[c], cl); at += cl; }
+            text[at] = '\0';
+            status_event("long", "s", "v", text);
+            l = next_line();
+            n = strlen(l);
+            bool ok = n > 1000 && !strcmp(l + n - 2, "\"}");
+            size_t k = strlen(head) + lead;
+            for (; ok && k < n - 2; k += cl) ok = !memcmp(l + k, chars[c], cl) || k == n - 2;
+            ok = ok && k == n - 2;
+            char name[96];
+            snprintf(name, sizeof(name), "a cut value ends on a whole %zu-byte character (%zu bytes before)", cl, lead);
+            check_true(name, ok, l);
+        }
+    }
     return failures ? 1 : 0;
 }

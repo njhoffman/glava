@@ -404,9 +404,9 @@ static int pick_config(GLXFBConfig* fbc, int fb_sz, bool want_alpha) {
         bool ok = fmt ? (want_alpha == (fmt->direct.alphaMask != 0)) : !want_alpha;
         XFree(xvi);
         if (!ok) continue;
-        int samp_buf, samples;
-        glXGetFBConfigAttrib(display, fbc[t], GLX_SAMPLE_BUFFERS, &samp_buf);
-        glXGetFBConfigAttrib(display, fbc[t], GLX_SAMPLES,        &samples );
+        int samp_buf = 0, samples = 0; /* left 0 when the server does not answer: no multisampling */
+        if (glXGetFBConfigAttrib(display, fbc[t], GLX_SAMPLE_BUFFERS, &samp_buf) != Success) samp_buf = 0;
+        if (glXGetFBConfigAttrib(display, fbc[t], GLX_SAMPLES,        &samples ) != Success) samples  = 0;
         if (pick < 0 || (samp_buf && samples > samp)) {
             pick = t;
             samp = samples;

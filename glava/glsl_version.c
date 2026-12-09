@@ -51,7 +51,10 @@ int glsl_take_version(char* src, size_t len, char* profile, size_t profile_sz) {
     while (q < eol && (*q == ' ' || *q == '\t')) ++q;
     int version = 0;
     if (q >= eol || !isdigit((unsigned char) *q)) return 0;
-    while (q < eol && isdigit((unsigned char) *q)) version = version * 10 + (*q++ - '0');
+    while (q < eol && isdigit((unsigned char) *q)) {
+        if (version > 100000) return 0; /* no such version, and the int would overflow */
+        version = version * 10 + (*q++ - '0');
+    }
     while (q < eol && (*q == ' ' || *q == '\t')) ++q;
 
     size_t n = 0;

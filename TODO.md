@@ -1093,10 +1093,11 @@ cycle crashed, raw `abort()`s and the OBS audio-buffer leak. The rest, each trac
     `'(- *)'` on `-C`, `--list` and `--help` hides options they use (`--config-dir`, `-m`, `-v`, `--color`).
 - [x] **Request ranges: `setframerate`, `setidle`.** (p3) [bug] (added 2026-12-09) (done 2026-12-09 13:42) `render.c:1821`, `:1847`, `:2941`:
     negative or non-finite values pass both the rc and the live handlers; check them as autogain's are.
-- [ ] **Small robustness gaps.** (p3) [bug] (added 2026-12-09) `status.c:56-62` cuts a line mid UTF-8 character at its
+- [x] **Small robustness gaps.** (p3) [bug] (added 2026-12-09) (done 2026-12-09 13:43) `status.c:56-62` cuts a line mid UTF-8 character at its
     limit (strict JSON readers reject it: back up to a lead byte); `glsl_version.c:52` overflows on a huge `#version`;
     `xwin_should_render` dereferences a failed `XOpenDisplay` (`xwin.c:452`); `glXGetFBConfigAttrib` results unchecked
     (`glx_wcb.c:409`); pulse prints a NULL source when the server has no sinks (`pulse_input.c:325`).
+    Done; the pulse one went with the default-source rework (it names the device the stream got).
 - [ ] **CI: pacman has no retries.** (p3) [chore] (added 2026-12-09) Arch's `pacman -Syu` (`ci.yml:43`, `tools/ci.sh:78`,
     `:180`) fails a run on a mirror hiccup, as apt did before 928dfb8; give it the same backoff.
 - [ ] **halo: a bench baseline, and sizes for small windows.** (p3) [perf] (added 2026-12-09) halo has no baseline in

@@ -452,6 +452,7 @@ bool xwin_should_render(struct gl_wcb* wcb, void* impl) {
     Display* d = wcb->get_x11_display();
     if (!d) {
         d = XOpenDisplay(0);
+        if (!d) return true; /* nothing to ask: draw */
         should_close = true;
     }
     

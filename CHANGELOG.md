@@ -24,6 +24,8 @@ Upstream releases up to `v1.6.3` (plus 90 later upstream commits, through `6fc0e
   `-m`, `-v` and `--color`.
 - `setframerate` below 0 and `setidle` below 0, infinite or NaN are configuration errors (and refused through
   `--pipe`), as the other numeric requests are, instead of being taken as they came.
+- `--status-fd`: a value cut at the line's limit could end in the middle of a UTF-8 character, which strict JSON
+  readers refuse; it ends on a whole one now.
 
 ## [1.42.0] - 2026-12-09
 
