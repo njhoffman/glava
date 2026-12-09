@@ -6,6 +6,8 @@ Upstream releases up to `v1.6.3` (plus 90 later upstream commits, through `6fc0e
 
 ## [Unreleased]
 
+## [1.36.0] - 2026-12-08
+
 ### Added
 - `vu`: `LAYOUT` (`AUTO`, `SIDE`, `STACK`), `FLIP` for the LED ladders' direction, `PEAK_NEEDLE` (a thin needle at the held peak), and one meter under `setmirror`'s mono (`DISABLE_MONO 1` keeps two).
 - `BLOOM_COLOR` tints the glow (`#00ffff`, or `#00ffff80` halfway); the default keeps the colors drawn.
