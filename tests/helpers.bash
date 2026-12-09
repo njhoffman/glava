@@ -38,17 +38,27 @@ xvfb-run() {
 }
 
 # xvfb_reap: wait (up to 15 s) for the X servers this test's xvfb-runs started to exit. xvfb-run TERMs its Xvfb
-# and returns without waiting, and on a loaded runner (CI's ASan jobs) the server can outlive glava_teardown's grace
+# and returns without waiting, and on a loaded runner (CI's ASan jobs) the server can outlive glava_teardown's grace.
+# One still there after that was never told to exit (its xvfb-run killed first): it is stopped, with a note
 xvfb_reap() {
     local p xs
     for _ in $(seq 150); do
         xs=
         for p in $(pgrep -u "$(id -u)" -x Xvfb); do
-            tr '\0' '\n' 2>/dev/null < "/proc/$p/environ" | grep -qxF "XDG_CONFIG_HOME=$SANDBOX/config" && xs=1 && break
+            tr '\0' '\n' 2>/dev/null < "/proc/$p/environ" | grep -qxF "XDG_CONFIG_HOME=$SANDBOX/config" && xs+=" $p"
         done
         [ -z "$xs" ] && return 0
         sleep 0.1
     done
+    # still there after 15 s, idle: its xvfb-run was killed before its cleanup (seen in CI under ASan, the server
+    # in ep_poll). Not glava's: stop it, and say so
+    for p in $xs; do
+        echo "xvfb_reap: stopping Xvfb $p, left by an xvfb-run that did not clean up ($(ps -o stat=,wchan= -p "$p" 2>/dev/null))" >&2
+        kill -TERM "$p" 2>/dev/null
+    done
+    sleep 1
+    for p in $xs; do kill -KILL "$p" 2>/dev/null; done
+    return 0
 }
 
 # GLAVA_TEST_PROGRESS=FILE: each test appends a timestamped start and end line to FILE. meson keeps none of a
