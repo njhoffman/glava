@@ -24,7 +24,7 @@ static void check(const char* name, const char* in, int want_version, const char
 }
 
 int main(void) {
-    printf("1..11\n");
+    printf("1..12\n");
     check("no #version", "out vec4 f;\nvoid main() {}\n", 0, "", "out vec4 f;\nvoid main() {}\n");
     check("#version with profile on the first line", "#version 330 core\nout vec4 f;\n", 330, "core",
           "                 \nout vec4 f;\n");

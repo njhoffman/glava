@@ -41,7 +41,7 @@ static void check_true(const char* name, bool pass, const char* got) {
 }
 
 int main(void) {
-    printf("1..8\n");
+    printf("1..20\n");
     int p[2];
     if (pipe(p)) return 1;
     rd = p[0];
