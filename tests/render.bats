@@ -2440,21 +2440,33 @@ PY
     (( settled == rest )) || { echo "left on screen: $settled, at rest $rest (tone $tone)"; return 1; }
 }
 
-@test "presets/two-pass-glow: the glow stays off the window's far edges (its taps do not wrap)" {
+@test "presets/two-pass-glow: the glow surrounds what the first pass drew and stays off the far edges (no wrapping)" {
     [ "$DISPLAY_MODE" = xvfb ] || skip "measures pixels on its own Xvfb display"
     "$GLAVA" --copy-config >/dev/null
     cp -r "$SRCDIR/presets/two-pass-glow/glow" "$USERDIR/"
-    # a 440 Hz tone: bars along the bottom, at the left; the top rows and the right edge only glow if taps wrap
+    # the preset's 2.frag over a fixed first pass, not the audio (a loaded machine stutters the tone, and bars can
+    # reach any edge): a 40 px white square in the bottom-left corner. Taps that wrapped would light the top rows
+    # and the right edge
+    cat > "$USERDIR/glow/1.frag" <<'GLSL'
+out vec4 fragment;
+void main() {
+    fragment = all(lessThan(gl_FragCoord.xy, vec2(40.0))) ? vec4(1.0) : vec4(0.0);
+}
+GLSL
     SHOT_MODULE=glow SHOT_GEOMETRY="200 100" SHOT_PIXEL=bbox run gain_shot 0.5
-    [ "$status" -eq 0 ] && [[ ${lines[-1]} =~ ^0\ [0-9]+\ [0-9]+\ 100$ ]] || { echo "bbox: $output"; return 1; }
+    [ "$status" -eq 0 ] || { echo "$output"; return 1; }
     run python3 -I - "$SANDBOX/shot.png" <<'PY'
 import sys
 from PIL import Image
 img = Image.open(sys.argv[1]).convert("RGB")
+h = 100  # the window's height: the shot is larger, with the window at its top left
 top = [img.getpixel((x, y)) for x in range(200) for y in range(4)]
 right = [img.getpixel((199, y)) for y in range(100)]
 assert max(map(max, top)) < 4, ("top rows lit", max(top))
 assert max(map(max, right)) < 4, ("right edge lit", max(right))
+assert min(img.getpixel((20, h - 20))) > 250, ("the square", img.getpixel((20, h - 20)))
+glow = img.getpixel((44, h - 20))
+assert 8 < min(glow) and max(glow) < 250, ("no glow beside the square", glow)
 PY
     [ "$status" -eq 0 ] || { echo "$output"; return 1; }
 }
