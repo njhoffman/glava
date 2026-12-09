@@ -23,11 +23,23 @@ set -euo pipefail
 
 BUILD="build-ci"
 
+# apt-get update, again after a pause when a mirror is mid-sync ("File has unexpected size"): -o
+# APT::Update::Error-Mode=any makes such a failure an error instead of a warning with old indexes
+apt_update() {
+    local i
+    for i in 1 2 3; do
+        apt-get update -qq -o APT::Update::Error-Mode=any && return 0
+        echo "apt-get update failed (try $i of 3)" >&2
+        sleep 20
+    done
+    return 1
+}
+
 deps() {
     if [[ ${1:-} == dist ]] && command -v apt-get >/dev/null; then
         # the tarball job: build from the tarball and run its man and units suites only
         export DEBIAN_FRONTEND=noninteractive
-        apt-get update -qq
+        apt_update
         apt-get install -y -qq --no-install-recommends \
             build-essential meson ninja-build pkg-config git ca-certificates python3 \
             libpulse-dev libx11-dev libxext-dev libxrandr-dev libxrender-dev libgl-dev \
@@ -36,7 +48,7 @@ deps() {
     fi
     if command -v apt-get >/dev/null; then
         export DEBIAN_FRONTEND=noninteractive
-        apt-get update -qq
+        apt_update
         apt-get install -y -qq --no-install-recommends \
             build-essential clang libblocksruntime-dev libclang-rt-dev meson ninja-build pkg-config git ca-certificates \
             libpulse-dev libx11-dev libxext-dev libxrandr-dev libxrender-dev libgl-dev \

@@ -13,8 +13,11 @@ zpty -w z "unsetopt zle_bracketed_paste 2>/dev/null; PS1=''; HISTFILE=; HISTSIZE
 zpty -w z "fpath=(${(q)compdir} \$fpath); autoload -U compinit; compinit -u -D"
 zpty -w z "compadd() { local -a __m; builtin compadd -O __m \"\$@\"; print -rl -- \$__m >> ${(q)out}; builtin compadd \"\$@\"; }"
 zpty -w z "zstyle ':completion:*' list-prompt ''; zstyle ':completion:*' menu no; print -r -- __READY__"
-local buf
-while zpty -r -t z buf 2>/dev/null || sleep 0.05; do
+# each wait gives up after about 30 s (600 empty reads): a loaded CI runner can take seconds for compinit, or for
+# a completion that runs glava (--list=types)
+local buf waited=0
+while (( waited < 600 )); do
+  zpty -r -t z buf 2>/dev/null || { sleep 0.05; (( waited++ )); continue; }
   [[ $buf == *__READY__* ]] && break
 done
 zpty -w -n z "${line}"$'\t'
@@ -22,9 +25,9 @@ zpty -w -n z "${line}"$'\t'
 # input; ^C would be a signal, sent at once, and would interrupt the completion
 zpty -w -n z $'\C-u'
 zpty -w z "print -r -- __DO''NE__"
-local waited=0
-while (( waited++ < 200 )); do
-  zpty -r -t z buf 2>/dev/null || { sleep 0.05; continue; }
+waited=0
+while (( waited < 600 )); do
+  zpty -r -t z buf 2>/dev/null || { sleep 0.05; (( waited++ )); continue; }
   [[ $buf == *__DONE__* ]] && break
 done
 zpty -d z
