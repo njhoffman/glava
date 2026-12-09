@@ -2411,6 +2411,24 @@ GLSL
     done
 }
 
+@test "setbufscale with setaccelfft false: frames without new audio draw the spectrum, not the wave" {
+    [ "$DISPLAY_MODE" = xvfb ] || skip "measures pixels on its own Xvfb display"
+    need_shots
+    "$GLAVA" --copy-config >/dev/null
+    local scale sum=()
+    # uncapped, so most frames come between audio updates; the CPU FFT runs only on those with new audio, and the
+    # scaled buffers were rebuilt from the raw samples on the others: the wave, lighting every bar (2.3 to 2.9
+    # times as bright as with setbufscale 1, which keeps the transformed buffer)
+    for scale in 1 2; do
+        SHOT_MODULE=bars SHOT_PIXEL=sum SHOT_GEOMETRY="200 100" SHOT_SCREEN=320x240x24 run gain_shot 0.5 \
+            -r 'setaccelfft false' -r "setbufscale $scale" -r 'setframerate 0' -r 'setswap 0'
+        [ "$status" -eq 0 ] || { echo "$output"; return 1; }
+        sum+=("$output")
+    done
+    (( sum[0] > 100000 && sum[1] < sum[0] * 3 / 2 )) \
+        || { echo "brightness with setbufscale 1: ${sum[0]}, with 2: ${sum[1]}"; return 1; }
+}
+
 @test "setsmoothpass false: the GPU FFT passes hand the stage back its program and framebuffer, so it draws" {
     [ "$DISPLAY_MODE" = xvfb ] || skip "measures pixels on its own Xvfb display"
     need_shots

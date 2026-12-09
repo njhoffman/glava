@@ -15,6 +15,8 @@ Upstream releases up to `v1.6.3` (plus 90 later upstream commits, through `6fc0e
   removing one stopped the other); it is refused now, with a message in OBS's log, until the first is removed.
   A new source starts at 512x256 rather than 0x0 (which never showed), and the source no longer draws a texture
   being freed while its options change.
+- `setbufscale` above 1 with `setaccelfft false`: frames between audio updates drew the raw wave instead of the
+  spectrum, so the visualizer flickered between the two whenever the frame rate outran the audio. An upstream bug.
 
 ## [1.42.0] - 2026-12-09
 

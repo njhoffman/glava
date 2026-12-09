@@ -215,6 +215,7 @@ struct gl_data {
     size_t stages_sz, bufscale, avg_frames;
     float* scaled;      /* setbufscale's averaged left then right buffers, scaled_sz floats each (on the heap: */
     size_t scaled_sz;   /* up to 2 MiB each, too much for the stack of a thread inside another program, OBS) */
+    size_t scaled_n;    /* the samples a channel the scaled buffers hold now (0: not built) */
     void* w;
     struct gl_wcb* wcb;
     int lww, lwh, lwx, lwy; /* last window dimensions */
@@ -3561,6 +3562,12 @@ bool rd_update(struct glava_renderer* r, float* lb, float* rb, size_t bsz, bool 
     if (nsz > 0 && nsz <= gl->scaled_sz) { /* without the memory, this frame is drawn unscaled */
         float* nlb = gl->scaled, * nrb = gl->scaled + nsz;
         float accum;
+        /* Only with new audio: the CPU transforms below work in place and run only then, so between audio
+           updates the scaled buffers keep the last transformed result (rebuilt from the raw samples, they
+           drew the waveform on those frames: a spectrum flickering with the wave, setaccelfft false) */
+        bool rebuild = modified || gl->scaled_n != nsz;
+        gl->scaled_n = nsz;
+        if (rebuild)
         for (t = 0; t < nsz; ++t) {
             accum = 0.0F;
             for (a = 0; a < gl->bufscale; ++a) {
@@ -3569,6 +3576,7 @@ bool rd_update(struct glava_renderer* r, float* lb, float* rb, size_t bsz, bool 
             accum /= (float) gl->bufscale;
             nlb[t] = accum;
         }
+        if (rebuild)
         for (t = 0; t < nsz; ++t) {
             accum = 0.0F;
             for (a = 0; a < gl->bufscale; ++a) {

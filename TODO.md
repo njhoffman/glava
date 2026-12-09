@@ -1082,7 +1082,7 @@ cycle crashed, raw `abort()`s and the OBS audio-buffer leak. The rest, each trac
     Done: create refuses a second source (logged); defaults of 512x256 and sizes of at least 1; the texture is cleared
     and resized inside the graphics section. Per-source state would lift the limit, but glava.c's globals (the
     handle, the audio thread, the abort hooks) would have to move into the handle first.
-- [ ] **`setbufscale` above 1 with `setaccelfft false` alternates spectrum and wave.** (p2) [bug] (added 2026-12-09)
+- [x] **`setbufscale` above 1 with `setaccelfft false` alternates spectrum and wave.** (p2) [bug] (added 2026-12-09) (done 2026-12-09 13:38)
     `render.c:3554-3583`: the scaled buffer is rebuilt from the raw samples every frame, but the CPU FFT runs only on
     frames with new audio, so frames between audio updates upload the waveform. Scale only when modified.
 - [ ] **xroot: MIT-SHM errors are not trapped.** (p2) [bug] (added 2026-12-09) `xwin.c:640-657`: `XShmAttach` fails with
