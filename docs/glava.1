@@ -540,7 +540,7 @@ debug builds only).
 .BI "timecycle " seconds
 Period after which the
 .B time
-uniform wraps (default 60, more than 0).
+uniform wraps (default 60; 0 never wraps, as upstream did).
 .B time
 is the seconds since the first frame, so it runs at the same speed at any frame rate, and a reload carries it on.
 The
@@ -630,6 +630,23 @@ and the music's level as floats from 0 to 1:
 .BI "transform " "uniform name"
 Apply a transform to an audio uniform:
 .BR window ", " fft ", " wrange ", " avg ", " gravity ", " smooth .
+.TP
+.BI "image " "name format"
+A window-sized image texture for image load/store (OpenGL 4.2 and GLSL 4.20:
+.B setversion 4 2
+and
+.B setshaderversion 420
+or later), shared by the module's passes and zeroed when made or resized; GLava picks the unit and sets the uniform
+.IR name .
+A
+.B layout(binding =
+.IB N , " format" )
+image declaration gets unit
+.I N
+without a request.
+.I format
+is a GLSL image format, such as
+.BR rgba32f ", " r32f ", " r32ui .
 .SH MODULES
 A module is a directory of fragment shaders,
 .BR 1.frag ", " 2.frag ", ...,"

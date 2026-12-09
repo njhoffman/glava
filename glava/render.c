@@ -165,6 +165,43 @@ struct gl_sfbo {
     size_t binds_sz;
 };
 
+/* Image textures for image load/store (GL 4.2): window-sized, shared by every stage of the module, zeroed when
+   made and when the window is resized. A `#request image NAME FORMAT` gets a unit glava picks (set on the uniform
+   NAME in each stage); a `layout(binding = N, FORMAT) uniform ...image2D` declaration gets unit N. */
+struct image_format {
+    const char* name;
+    GLenum internal, format, type;
+    size_t texel; /* bytes */
+};
+static const struct image_format image_formats[] = {
+    { "rgba32f",  GL_RGBA32F,  GL_RGBA,         GL_FLOAT,         16 },
+    { "rgba16f",  GL_RGBA16F,  GL_RGBA,         GL_FLOAT,         16 },
+    { "rg32f",    GL_RG32F,    GL_RG,           GL_FLOAT,         8  },
+    { "rg16f",    GL_RG16F,    GL_RG,           GL_FLOAT,         8  },
+    { "r32f",     GL_R32F,     GL_RED,          GL_FLOAT,         4  },
+    { "r16f",     GL_R16F,     GL_RED,          GL_FLOAT,         4  },
+    { "rgba8",    GL_RGBA8,    GL_RGBA,         GL_UNSIGNED_BYTE, 4  },
+    { "r8",       GL_R8,       GL_RED,          GL_UNSIGNED_BYTE, 1  },
+    { "rgba32ui", GL_RGBA32UI, GL_RGBA_INTEGER, GL_UNSIGNED_INT,  16 },
+    { "rg32ui",   GL_RG32UI,   GL_RG_INTEGER,   GL_UNSIGNED_INT,  8  },
+    { "r32ui",    GL_R32UI,    GL_RED_INTEGER,  GL_UNSIGNED_INT,  4  },
+    { "rgba8ui",  GL_RGBA8UI,  GL_RGBA_INTEGER, GL_UNSIGNED_BYTE, 4  },
+    { "rgba32i",  GL_RGBA32I,  GL_RGBA_INTEGER, GL_INT,           16 },
+    { "rg32i",    GL_RG32I,    GL_RG_INTEGER,   GL_INT,           8  },
+    { "r32i",     GL_R32I,     GL_RED_INTEGER,  GL_INT,           4  },
+    { "rgba8i",   GL_RGBA8I,   GL_RGBA_INTEGER, GL_BYTE,          4  },
+};
+#define IMAGE_FORMATS "rgba32f rgba16f rg32f rg16f r32f r16f rgba8 r8 rgba32ui rg32ui r32ui rgba8ui rgba32i rg32i " \
+                      "r32i rgba8i"
+
+struct gl_image {
+    char* name;  /* the uniform a #request image names; NULL for one a layout(binding) declares */
+    int   unit;  /* the image unit; -1 until rd_new picks one (#request image) */
+    const struct image_format* fmt;
+    GLuint tex;
+    int   w, h;
+};
+
 /* data for screen-space overlay (quad) */
 
 struct overlay_data {
@@ -237,6 +274,8 @@ struct gl_data {
     bool test_mode;
     int  check_failures; /* --check or a soft reload: shaders that failed to compile (-1: abort instead) */
     struct gl_sfbo off_sfbo;
+    struct gl_image* images; /* image load/store textures (#request image, layout(binding) declarations) */
+    size_t images_sz;
     #ifdef GLAVA_DEBUG
     struct {
         float r, g, b, a;
@@ -254,6 +293,178 @@ static void shader_failed(struct gl_data* gl) {
 }
 
 int rd_check_failures(struct glava_renderer* r) { return r->gl->check_failures; }
+
+static const struct image_format* image_format_named(const char* name, size_t len) {
+    for (size_t t = 0; t < sizeof(image_formats) / sizeof(*image_formats); ++t)
+        if (strlen(image_formats[t].name) == len && !strncmp(image_formats[t].name, name, len))
+            return &image_formats[t];
+    return NULL;
+}
+
+/* `#request image NAME FORMAT` (name set) or a layout(binding = unit, FORMAT) declaration (name NULL): one image
+   per name, and per declared unit; the same one again must have the same format */
+static void image_add(struct gl_data* gl, const char* name, int unit, const struct image_format* fmt,
+                      const char* where) {
+    for (size_t t = 0; t < gl->images_sz; ++t) {
+        struct gl_image* im = &gl->images[t];
+        bool same = name ? (im->name && !strcmp(im->name, name)) : (!im->name && im->unit == unit);
+        if (!same) continue;
+        if (im->fmt != fmt) {
+            if (name)
+                status_config_error("%s: #request image %s %s: already requested as %s", where, name,
+                                    fmt->name, im->fmt->name);
+            else
+                status_config_error("%s: image unit %d declared as %s, and elsewhere as %s", where, unit,
+                                    fmt->name, im->fmt->name);
+            glava_config_abort();
+        }
+        return;
+    }
+    gl->images = realloc(gl->images, sizeof(*gl->images) * (gl->images_sz + 1));
+    gl->images[gl->images_sz++] = (struct gl_image) {
+        .name = name ? strdup(name) : NULL, .unit = unit, .fmt = fmt
+    };
+}
+
+/* Find `layout(binding = N, FORMAT) ... uniform ... [iu]image2D NAME;` declarations in a stage's source (comments
+   skipped), so a module written for an image unit runs without a request. `version` is the GLSL version the
+   stage compiles with: image load/store needs 420. */
+static void images_scan(struct gl_data* gl, const char* src, size_t len, int version, const char* path) {
+    size_t i = 0;
+    while (i < len) {
+        if (src[i] == '/' && i + 1 < len && src[i + 1] == '/') {
+            while (i < len && src[i] != '\n') ++i;
+            continue;
+        }
+        if (src[i] == '/' && i + 1 < len && src[i + 1] == '*') {
+            for (i += 2; i + 1 < len && !(src[i] == '*' && src[i + 1] == '/'); ++i);
+            i += 2;
+            continue;
+        }
+        bool word_start = i == 0 || !(isalnum((unsigned char) src[i - 1]) || src[i - 1] == '_');
+        if (!word_start || len - i < 6 || strncmp(src + i, "layout", 6)
+            || (i + 6 < len && (isalnum((unsigned char) src[i + 6]) || src[i + 6] == '_'))) {
+            ++i;
+            continue;
+        }
+        size_t j = i + 6;
+        while (j < len && isspace((unsigned char) src[j])) ++j;
+        if (j >= len || src[j] != '(') { i = j; continue; }
+        size_t open = ++j;
+        while (j < len && src[j] != ')') ++j;
+        if (j >= len) return;
+        size_t close = j;
+        /* the layout's items: binding = N, and a format */
+        int unit = -1;
+        const struct image_format* fmt = NULL;
+        for (size_t k = open; k < close; ) {
+            while (k < close && (isspace((unsigned char) src[k]) || src[k] == ',')) ++k;
+            size_t w = k;
+            while (k < close && (isalnum((unsigned char) src[k]) || src[k] == '_')) ++k;
+            size_t wl = k - w;
+            if (wl == 7 && !strncmp(src + w, "binding", 7)) {
+                while (k < close && (isspace((unsigned char) src[k]) || src[k] == '=')) ++k;
+                unit = (int) strtol(src + k, NULL, 10);
+            } else if (wl && image_format_named(src + w, wl)) {
+                fmt = image_format_named(src + w, wl);
+            }
+            while (k < close && src[k] != ',') ++k;
+        }
+        /* the declaration after it, to its `;` */
+        bool is_uniform = false, is_image = false;
+        for (j = close + 1; j < len && src[j] != ';' && src[j] != '{' && src[j] != '('; ) {
+            while (j < len && isspace((unsigned char) src[j])) ++j;
+            size_t w = j;
+            while (j < len && (isalnum((unsigned char) src[j]) || src[j] == '_')) ++j;
+            size_t wl = j - w;
+            if (!wl) { if (j < len && src[j] != ';' && src[j] != '{' && src[j] != '(') ++j; continue; }
+            if (wl == 7 && !strncmp(src + w, "uniform", 7)) is_uniform = true;
+            if ((wl == 7 && !strncmp(src + w, "image2D", 7))
+                || (wl == 8 && (!strncmp(src + w, "iimage2D", 8) || !strncmp(src + w, "uimage2D", 8))))
+                is_image = true;
+        }
+        i = j;
+        if (!is_uniform || !is_image || unit < 0 || !fmt)
+            continue; /* not an image, or one a #request image gives its unit */
+        if (version < 420)
+            fprintf(stderr, "%s: image load/store needs GLSL 4.20 and OpenGL 4.2: set `#request setversion 4 2` "
+                    "and `#request setshaderversion 420` (or later) in rc.glsl\n", path);
+        image_add(gl, NULL, unit, fmt, path);
+    }
+}
+
+/* Make (or remake, for a new size) every image, zeroed, and bind it to its unit */
+static void images_resize(struct gl_data* gl, int w, int h) {
+    glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
+    for (size_t t = 0; t < gl->images_sz; ++t) {
+        struct gl_image* im = &gl->images[t];
+        if (im->tex && im->w == w && im->h == h) continue;
+        if (im->tex) glDeleteTextures(1, &im->tex);
+        void* zero = calloc((size_t) w * (size_t) h, im->fmt->texel);
+        glGenTextures(1, &im->tex);
+        glBindTexture(GL_TEXTURE_2D, im->tex);
+        glTexStorage2D(GL_TEXTURE_2D, 1, im->fmt->internal, w, h);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+        glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, w, h, im->fmt->format, im->fmt->type, zero);
+        free(zero);
+        im->w = w;
+        im->h = h;
+    }
+    glPixelStorei(GL_UNPACK_ALIGNMENT, 4);
+    glBindTexture(GL_TEXTURE_2D, 0);
+}
+
+/* Bind every image to its unit: once a frame, since a soft reload's renderer shares the context */
+static void images_bind(struct gl_data* gl) {
+    for (size_t t = 0; t < gl->images_sz; ++t) {
+        struct gl_image* im = &gl->images[t];
+        glBindImageTexture((GLuint) im->unit, im->tex, 0, GL_FALSE, 0, GL_READ_WRITE, im->fmt->internal);
+    }
+}
+
+/* Once every stage is compiled: give each #request image a free unit (from the top, below the units layout
+   declarations take), set its uniform in each stage, and make the images */
+static void images_setup(struct gl_data* gl, struct gl_sfbo* stages, size_t stages_sz, int w, int h) {
+    if (!GLAD_GL_VERSION_4_2) {
+        status_config_error("This module uses image textures (image load/store), which need OpenGL 4.2: "
+                            "set `#request setversion 4 2` and `#request setshaderversion 420` (or later)");
+        glava_config_abort();
+    }
+    GLint max = 0;
+    glGetIntegerv(GL_MAX_IMAGE_UNITS, &max);
+    for (size_t t = 0; t < gl->images_sz; ++t) {
+        struct gl_image* im = &gl->images[t];
+        if (im->unit >= max) {
+            status_config_error("image unit %d is out of range: this GL has %d (0 to %d)", im->unit, max, max - 1);
+            glava_config_abort();
+        }
+    }
+    for (size_t t = 0; t < gl->images_sz; ++t) {
+        struct gl_image* im = &gl->images[t];
+        if (im->unit >= 0) continue;
+        for (int u = max - 1; u >= 0 && im->unit < 0; --u) {
+            bool taken = false;
+            for (size_t o = 0; o < gl->images_sz; ++o)
+                taken |= gl->images[o].unit == u;
+            if (!taken) im->unit = u;
+        }
+        if (im->unit < 0) {
+            status_config_error("#request image %s: all %d image units are taken", im->name, max);
+            glava_config_abort();
+        }
+        for (size_t s = 0; s < stages_sz; ++s) {
+            if (!stages[s].shader) continue;
+            GLint loc = glGetUniformLocation(stages[s].shader, im->name);
+            if (loc < 0) continue;
+            glUseProgram(stages[s].shader);
+            glUniform1i(loc, im->unit);
+        }
+    }
+    glUseProgram(0);
+    images_resize(gl, w, h);
+    images_bind(gl);
+}
 
 bool rd_reload_failed(struct glava_renderer* r) {
     bool failed = r->gl->reload_failed;
@@ -416,6 +627,8 @@ static GLuint shaderload(const char*             rpath,
     if (!raw) {
         int own = glsl_take_version(ext.processed, ext.p_len, profile, sizeof(profile));
         if (own > version) version = own;
+        if (type == GL_FRAGMENT_SHADER)
+            images_scan(gl, ext.processed, ext.p_len, version, path);
     }
 
     /* Format GLSL header with defines, pipe bindings, and expand constants. */
@@ -1517,8 +1730,8 @@ struct glava_renderer* rd_new(const char**    paths,        const char* entry,
         { .name = "timecycle", .fmt = "f",
           .handler = RHANDLER(name, args, {
                   float v = *(float*) args[0];
-                  if (!(v > 0.0F)) {
-                      status_config_error("Invalid time cycle: %g (seconds, more than 0)", (double) v);
+                  if (!(v >= 0.0F)) {
+                      status_config_error("Invalid time cycle: %g (seconds; 0 never wraps)", (double) v);
                       glava_config_abort();
                   }
                   gl->timecycle = v; })                                                    },
@@ -1594,6 +1807,23 @@ struct glava_renderer* rd_new(const char**    paths,        const char* entry,
                           avg_warn = true;
                       }
                   }
+              })
+        },
+        { .name = "image", .fmt = "ss",
+          .handler = RHANDLER(name, args, {
+                  if (!current) {
+                      status_config_error("Cannot request image '%s' outside of a context"
+                              " (load a module first!)", (const char*) args[0]);
+                      glava_config_abort();
+                  }
+                  const char* f = (const char*) args[1];
+                  const struct image_format* fmt = image_format_named(f, strlen(f));
+                  if (!fmt) {
+                      status_config_error("#request image %s: unknown format '%s' (one of: " IMAGE_FORMATS ")",
+                                          (const char*) args[0], f);
+                      glava_config_abort();
+                  }
+                  image_add(gl, (const char*) args[0], -1, fmt, current->name);
               })
         },
         { .name = "uniform", .fmt = "ss",
@@ -2059,6 +2289,12 @@ struct glava_renderer* rd_new(const char**    paths,        const char* entry,
     gl->stages = stages;
     gl->stages_sz = count;
 
+    if (gl->images_sz) {
+        int w, h;
+        gl->wcb->get_fbsize(gl->w, &w, &h);
+        images_setup(gl, stages, count, w, h);
+    }
+
     /* a --define that replaced nothing is most likely a typo */
     for (struct glsl_define* d = defines; d && d->name; ++d) {
         if (d->hits == 0)
@@ -2494,7 +2730,7 @@ static long kept_int(const struct rd_overrides* o, const char* name, long fallba
 
 static bool pipe_request_valid(struct glava_renderer* r, const char* name, const char* fmt,
                                const union pipe_parsed* p, char** s) {
-    static const char* module_only[] = { "uniform", "transform", "nativeonly" };
+    static const char* module_only[] = { "uniform", "transform", "nativeonly", "image" };
     for (size_t t = 0; t < sizeof(module_only) / sizeof(*module_only); ++t) {
         if (!strcmp(name, module_only[t])) {
             fprintf(stderr, "--pipe: #request %s only works inside a module's shaders\n", name);
@@ -2562,8 +2798,8 @@ static bool pipe_request_valid(struct glava_renderer* r, const char* name, const
             return false;
         }
     }
-    if (!strcmp(name, "timecycle") && !(p[0].f[0] > 0.0F)) {
-        fprintf(stderr, "--pipe: #request timecycle: %s is not above 0\n", s[0]);
+    if (!strcmp(name, "timecycle") && !(p[0].f[0] >= 0.0F)) {
+        fprintf(stderr, "--pipe: #request timecycle: %s is below 0\n", s[0]);
         return false;
     }
     if (!strcmp(name, "setbg")) {
@@ -3010,6 +3246,8 @@ bool rd_update(struct glava_renderer* r, float* lb, float* rb, size_t bsz, bool 
         }
         if (gl->test_mode || gl->wcb->offscreen())
             setup_sfbo(&gl->off_sfbo, ww, wh);
+        if (gl->images_sz)
+            images_resize(gl, ww, wh);
     }
 
     /* Resize and grab new background data if needed */
@@ -3028,6 +3266,9 @@ bool rd_update(struct glava_renderer* r, float* lb, float* rb, size_t bsz, bool 
     
     
     pipe_poll(r);
+
+    if (gl->images_sz)
+        images_bind(gl);
 
     struct gl_sfbo* prev = NULL;
 
@@ -3372,6 +3613,9 @@ bool rd_update(struct glava_renderer* r, float* lb, float* rb, size_t bsz, bool 
         drawoverlay(&gl->overlay); /* Fullscreen quad (actually just two triangles) */
         if (over_bg)
             glDisable(GL_BLEND);
+        /* the next stage reads what this one stored in the images */
+        if (gl->images_sz)
+            glMemoryBarrier(GL_SHADER_IMAGE_ACCESS_BARRIER_BIT);
 
         /* Reset some state */
         if (current->indirect) {
@@ -3425,8 +3669,9 @@ bool rd_update(struct glava_renderer* r, float* lb, float* rb, size_t bsz, bool 
     if (gl->time_start == 0.0)
         gl->time_start = now;
     double elapsed = now - gl->time_start;
-    gl->time   = (float) fmod(elapsed, (double) gl->timecycle);
-    gl->cycles = (float) floor(elapsed / (double) gl->timecycle);
+    /* timecycle 0: never wraps (as upstream, whose `time -= timecycle` then took off nothing) */
+    gl->time   = gl->timecycle > 0.0F ? (float) fmod(elapsed, (double) gl->timecycle) : (float) elapsed;
+    gl->cycles = gl->timecycle > 0.0F ? (float) floor(elapsed / (double) gl->timecycle) : 0.0F;
     ++gl->fcounter;           /* increment frame counter                          */
     if (modified) {           /* if this is an update/key frame                   */
         ++gl->ucounter;       /*   increment update frame counter                 */
@@ -3533,6 +3778,8 @@ static void delete_gl_objects(struct gl_data* gl) {
     }
     if (gl->off_sfbo.tex) glDeleteTextures(1, &gl->off_sfbo.tex);
     if (gl->off_sfbo.fbo) glDeleteFramebuffers(1, &gl->off_sfbo.fbo);
+    for (size_t t = 0; t < gl->images_sz; ++t)
+        if (gl->images[t].tex) glDeleteTextures(1, &gl->images[t].tex);
     GLuint progs[] = { gl->sm_prog, gl->av_prog, gl->gr_prog, gl->p_prog, gl->bg_prog };
     for (size_t t = 0; t < sizeof(progs) / sizeof(*progs); ++t)
         if (progs[t]) glDeleteProgram(progs[t]);
@@ -3581,6 +3828,9 @@ void rd_destroy(struct glava_renderer* r) {
     }
     if (r->gl->av_utex)
         free(r->gl->av_utex);
+    for (t = 0; t < r->gl->images_sz; ++t)
+        free(r->gl->images[t].name);
+    free(r->gl->images);
     free(r->gl->stages);
     if (!r->gl->given_away)
         r->gl->wcb->terminate();

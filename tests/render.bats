@@ -817,7 +817,7 @@ signal_run() {
     [ "$output" = 1 ] || { echo "$output messages"; return 1; }
 }
 
-@test "the time uniform counts seconds, not frames, and wraps at timecycle" {
+@test "the time uniform counts seconds, not frames, and wraps at timecycle (0: never)" {
     # setprintframes shows the uniform in debug builds
     run on_display timeout 3.6 "$GLAVA" "${AUDIO[@]}" -r 'setgeometry 0 0 200 150' -r 'setprintframes true' \
         -r 'setframerate 20' -r 'setidle 0'
@@ -832,8 +832,14 @@ signal_run() {
     t=$(grep -o 'time: [0-9.]*' <<< "$output" | sed -n 2p | cut -d' ' -f2)
     python3 -c 'import sys; t = float(sys.argv[1]); sys.exit(0 if 0.2 < t < 0.8 else 1)' "$t" \
         || { echo "wrapped at 1.5: time $t (about 2 - 1.5 expected)"; echo "$output"; return 1; }
-    run on_display timeout 20 "$GLAVA" "${AUDIO[@]}" --check -r 'timecycle 0'
-    [ "$status" -eq 2 ] && [[ $output == *"Invalid time cycle: 0"* ]] || { echo "$status: $output"; return 1; }
+    # timecycle 0 never wraps, as upstream (NCS_Spectrum_GLava asks for it)
+    run on_display timeout 3.6 "$GLAVA" "${AUDIO[@]}" -r 'setgeometry 0 0 200 150' -r 'setprintframes true' \
+        -r 'setidle 0' -r 'timecycle 0'
+    t=$(grep -o 'time: [0-9.]*' <<< "$output" | sed -n 2p | cut -d' ' -f2)
+    python3 -c 'import sys; t = float(sys.argv[1]); sys.exit(0 if 1.5 < t < 2.5 else 1)' "$t" \
+        || { echo "timecycle 0: time $t (about 2 expected)"; echo "$output"; return 1; }
+    run on_display timeout 20 "$GLAVA" "${AUDIO[@]}" --check -r 'timecycle -1'
+    [ "$status" -eq 2 ] && [[ $output == *"Invalid time cycle: -1"* ]] || { echo "$status: $output"; return 1; }
 }
 
 @test "-e with a file no shader directory has names the file and the directories searched" {
@@ -1510,7 +1516,7 @@ PY
 @test "--pipe #request: a kept request its handler would refuse only warns, and the reload goes on" {
     [ "$DISPLAY_MODE" = xvfb ] || skip "needs its own Xvfb display, without a window manager"
     command_run '#request setbg #ff0000' '#request uniform bass x' '#request transform a b' '#request settitle ""' \
-        '#request setbufsize 5' '#request setsamplerate 0' '#request setsmoothratio 0.5' '#request timecycle 0' \
+        '#request setbufsize 5' '#request setsamplerate 0' '#request setsmoothratio 0.5' '#request timecycle -1' \
         '#request setreference -1' '#request setavgframes 17' '#request setsamplesize 6' '#request setlatency 9999' \
         '#request setautogain 2' '#request setautogainrelease -1' '#request setbg nothex' '#request mod nosuch' '#reload'
     [ -f "$SANDBOX/alive" ] || { cat "$SANDBOX/glava.log"; return 1; }
@@ -1519,7 +1525,7 @@ PY
                 "#request transform only works inside a module's shaders" \
                 "#request settitle: argument 1 is empty" \
                 "#request setbufsize: 5 is out of range" "#request setsamplerate: 0 is out of range" \
-                "#request setsmoothratio: 0.5 is out of range" "#request timecycle: 0 is not above 0" \
+                "#request setsmoothratio: 0.5 is out of range" "#request timecycle: -1 is below 0" \
                 "#request setreference: -1 is out of range" "#request setavgframes: 17 is out of range" \
                 "#request setsamplesize: 6 is out of range" "#request setlatency: 9999 is out of range" \
                 "#request setautogain: 2 is out of range" "#request setautogainrelease: -1 is out of range" \
@@ -1533,13 +1539,13 @@ PY
 @test "the request limits a kept pipe request is checked against are the handlers' own" {
     # each value the pipe refuses is refused by -r too, and the limits themselves pass both
     local req
-    for req in 'setbufsize 5' 'setsamplerate 0' 'setsmoothratio 0.5' 'timecycle 0' 'setreference -1' \
+    for req in 'setbufsize 5' 'setsamplerate 0' 'setsmoothratio 0.5' 'timecycle -1' 'setreference -1' \
                'setavgframes 17' 'setsamplesize 6' 'setlatency 9999' 'setbg nothex' 'setautogain 2' \
                'setautogainattack 61' 'setautogainrelease -1'; do
         run on_display timeout 60 "$GLAVA" "${AUDIO[@]}" --check -r "$req"
         [ "$status" -eq 2 ] || { echo "-r $req: $status $output"; return 1; }
     done
-    for req in 'setsamplerate 1000' 'setsmoothratio 1' 'timecycle 0.5' 'setreference 0' 'setavgframes 16' \
+    for req in 'setsamplerate 1000' 'setsmoothratio 1' 'timecycle 0' 'setreference 0' 'setavgframes 16' \
                'setsamplesize 4' 'setlatency 2000' 'setbg #ff0000' 'setautogain 1' 'setautogainattack 60' \
                'setautogainrelease 0'; do
         run on_display timeout 60 "$GLAVA" "${AUDIO[@]}" --check -r "$req"
@@ -1933,6 +1939,77 @@ PY
     [ "$status" = 0 ] && (( lines[0] > 160 && lines[0] < 200 )) || { echo "quiet: $output"; cat "$SANDBOX/glava.log"; return 1; }
     run gain_shot 0.95 -r 'setautogain 0.3'
     [ "$status" = 0 ] && (( lines[0] > 60 && lines[0] < 95 )) || { echo "loud: $output"; return 1; }
+}
+
+# image_module: a two-stage module `img` using both kinds of image: an r32ui counter at layout binding 3 that stage 1
+# adds 1 to each frame, and `#request image acc r32f` that stage 1 stores 0.5 in; stage 2 shows red once the counter
+# reached 10 (kept between frames, shared by the stages) and the stored value as green
+image_module() {
+    "$GLAVA" --copy-config >/dev/null
+    mkdir -p "$USERDIR/img"
+    cat > "$USERDIR/img/1.frag" <<'GLSL'
+layout(binding = 3, r32ui) uniform uimage2D counter;
+#request image acc r32f
+layout(r32f) uniform image2D acc;
+out vec4 fragment;
+void main() {
+    ivec2 p = ivec2(gl_FragCoord.xy);
+    imageAtomicAdd(counter, p, 1u);
+    imageStore(acc, p, vec4(0.5));
+    fragment = vec4(0.0);
+}
+GLSL
+    cat > "$USERDIR/img/2.frag" <<'GLSL'
+layout(binding = 3, r32ui) uniform uimage2D counter; // the same image as stage 1's
+#request image acc r32f
+layout(r32f) uniform image2D acc;
+out vec4 fragment;
+void main() {
+    ivec2 p = ivec2(gl_FragCoord.xy);
+    fragment = vec4(imageLoad(counter, p).r >= 10u ? 1.0 : 0.0, imageLoad(acc, p).r, 0.0, 1.0);
+}
+GLSL
+}
+
+@test "image textures: a layout(binding) image and a #request image, kept between frames and shared by the stages" {
+    [ "$DISPLAY_MODE" = xvfb ] || skip "measures pixels on its own Xvfb display"
+    command -v xwd >/dev/null && command -v convert >/dev/null && python3 -c 'import PIL' 2>/dev/null \
+        || skip "needs xwd, ImageMagick and python3 PIL"
+    image_module
+    cat > "$SANDBOX/img.sh" <<SH
+GLAVA_WM_WAIT=0 timeout 30 "$GLAVA" -a fifo -s "$SANDBOX/audio.fifo" -r 'setgeometry 0 0 200 100' -r 'setidle 0' \\
+    -r 'setprintframes true' -r 'setversion 4 5' -r 'setshaderversion 450' -m img > "$SANDBOX/glava.log" 2>&1 &
+glava=\$!
+. "$SRCDIR/tests/shoot.bash"
+wait_frames "$SANDBOX/glava.log" 2 \$glava && shoot "$SANDBOX/shot.png"
+kill \$glava 2>/dev/null
+wait
+SH
+    xvfb_run 320x240x24 bash "$SANDBOX/img.sh" > /dev/null 2>&1
+    [ -f "$SANDBOX/shot.png" ] || { cat "$SANDBOX/glava.log"; return 1; }
+    run python3 -I - "$SANDBOX/shot.png" <<'PY'
+import sys
+from PIL import Image
+print("%d,%d,%d" % Image.open(sys.argv[1]).convert("RGB").getpixel((100, 50)))
+PY
+    near 255,128,0 "$output" || { echo "pixel $output"; cat "$SANDBOX/glava.log"; return 1; }
+}
+
+@test "image textures: below GLSL 4.20 a hint names the requests, and a bad format or unit is a config error" {
+    image_module
+    run on_display timeout 30 "$GLAVA" "${AUDIO[@]}" --check -m img -r 'setversion 3 3' -r 'setshaderversion 330'
+    [ "$status" -ne 0 ] && [[ $output == *"image load/store needs GLSL 4.20 and OpenGL 4.2"* ]] \
+        || { echo "$status: $output"; return 1; }
+    sed -i 's/#request image acc r32f/#request image acc r33q/' "$USERDIR/img/1.frag"
+    run on_display timeout 30 "$GLAVA" "${AUDIO[@]}" --check -m img -r 'setversion 4 5' -r 'setshaderversion 450'
+    [ "$status" -eq 2 ] && [[ $output == *"#request image acc: unknown format 'r33q'"* ]] \
+        || { echo "$status: $output"; return 1; }
+    image_module
+    sed -i 's/binding = 3, r32ui) uniform uimage2D counter; \/\/ the same/binding = 3, r32i) uniform iimage2D counter; \/\/ not the same/' \
+        "$USERDIR/img/2.frag"
+    run on_display timeout 30 "$GLAVA" "${AUDIO[@]}" --check -m img -r 'setversion 4 5' -r 'setshaderversion 450'
+    [ "$status" -eq 2 ] && [[ $output == *"image unit 3 declared as r32i, and elsewhere as r32ui"* ]] \
+        || { echo "$status: $output"; return 1; }
 }
 
 @test "every module compiles with BEAT_FLASH, BASS_PULSE and a one-color palette in each COLOR_MODE" {

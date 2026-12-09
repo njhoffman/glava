@@ -250,3 +250,25 @@ void main() {
     fragment = #ff0000;
 }
 ```
+
+### Image textures
+
+A pass can keep data between frames, or hand more than its output to the next pass, in image textures (image
+load/store, OpenGL 4.2: set `#request setversion 4 2` and `#request setshaderversion 420` or later in `rc.glsl`).
+GLava makes each one the window's size, shared by every pass of the module, zeroed when it is made and when the
+window is resized; the shaders clear it themselves otherwise. Declare one with its unit, as modules written for
+upstream's patched builds (NCS_Spectrum_GLava) do:
+
+```glsl
+layout(binding = 5, r32ui) uniform uimage2D depth; /* unit 5, the same image in every pass that declares it */
+```
+
+or ask GLava for one by name, and let it pick the unit:
+
+```glsl
+#request image acc r32f
+layout(r32f) uniform image2D acc;
+```
+
+Formats: `rgba32f rgba16f rg32f rg16f r32f r16f rgba8 r8 rgba32ui rg32ui r32ui rgba8ui rgba32i rg32i r32i rgba8i`.
+GLava puts a memory barrier between passes, so a pass reads what the previous one stored.

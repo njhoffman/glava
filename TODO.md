@@ -580,11 +580,16 @@ Reviewed: 2026-12-08
     "Packaging for the fork". Medium. (review 2026-12-05)
 
     1.22.0: source tarball only (decided 2026-12-05): tools/ci.sh dist / just dist (build-dist/glava-X.Y.Z.tar.gz + .sha256, deterministic, built outside git with --version checked, tag must match VERSION); ci.yml dist job on every push, release job on tags attaches both after all jobs pass.
-- [ ] **Image textures for image load/store shaders.** (p3) [feature] (added 2026-12-08) Roonil/NCS_Spectrum_GLava needs a patched render.c
+- [x] **Image textures for image load/store shaders.** (p3) [feature] (added 2026-12-08) (done 2026-12-08 18:35) Roonil/NCS_Spectrum_GLava needs a patched render.c
     That module (64 stars) needs GL 4.2+ image load/store: an RGBA32F image and an R32UI atomic image, bound to
     image units 4 and 5. Its users patch render.c; BaiduNano/glava-ncs carries the patch hardcoded in rd_new. A
     `#request` declaring an image texture (name, format, unit, sized to the framebuffer, cleared each frame or
     kept) would run it unpatched, with a clear error below GL 4.2 (`setversion 4 5`, `setshaderversion 450`).
+    Done (decided 2026-12-08: both paths, and timecycle 0 accepted): `#request image NAME FORMAT` (glava picks a
+    unit from the top and sets the uniform in every stage) and layout(binding = N, FORMAT) image declarations found
+    in each stage's source; window-sized, zeroed on create and resize, bound each frame, a memory barrier after each
+    stage. NCS_Spectrum_GLava runs unmodified with setversion 4 5 / setshaderversion 450 (GTX 960, 60 FPS at
+    500x500). It also needed `timecycle 0` (never wraps, upstream's behavior), refused here since 1.29.0.
 
 ## 4. Docs
 
@@ -831,29 +836,6 @@ wallpaper and the windows, colors changed live from a menu). Checked against thi
     default buffer); transform_avg's window_frame does the same inside its loop. Precompute both tables once per
     size (they depend only on sz and avg_frames). perf on the GTX 960: transform_fft is 19% of an active
     instance's CPU; check how much of that the cosines are, and compare with setaccelfft.
-- [ ] **Several windows from one process.** (p3) [perf] (added 2026-12-04) each instance is a process with its own capture, FFT and GL context
-    backdrop runs up to four GLava instances per monitor (bars, two rings, a graph). One process drawing several
-    windows (one per `--instance` block, or a config listing modules with their geometry) would capture and analyse
-    the audio once and share a context. Large: GLava's state is global in places; measure the cost of four processes
-    first (`bench/`).
-    Measured 2026-12-08 (build-bench, bars 400x400, PipeWire capture, setlatency 20; tools in the session, not kept):
-    GTX 960 (:0, vsync 60 Hz): 1 instance 6.4-8.3% of a core, PSS 52-108 MB, 3 threads, 6 MB VRAM; 4 instances
-    34-40% (8.6-10% each), PSS 134-296 MB (about +28 MB each), 24 MB VRAM; all four hold 60 FPS. Idle (silence):
-    0.9% of a core each. PipeWire: +0.6% of a core per stream. __GL_YIELD=USLEEP changes nothing (no spin-wait).
-    perf, one active instance: NVIDIA driver 27%, kernel 24%, libglava 25% (transform_fft 19.4%, bands_update
-    4.3%). Xvfb/llvmpipe: rendering dominates (0.75 core per instance with one llvmpipe thread), +33 MB each.
-    What one process could share: capture (about 1% of a core per instance), bands (4% of an instance's CPU) and,
-    only where modules apply the same transforms to the same buffer, the FFT (19%): at most about a quarter of the
-    CPU, 0.1 core for four instances, plus about 28 MB of process memory each. Rendering, driver submission and
-    the kernel side stay per window.
-    Design, if wanted: the main loop over N renderers (one --instance block or config entry each), one audio thread
-    feeding all; per-renderer state that is global now: the pipe read buffer (render.c pipe_rbuf), reload/pending
-    flags and the handle (glava.c), the status fd's events (need an instance id), PulseAudio's source_named;
-    shared as is: the GLX display and share-list context (glx_wcb.c). Open questions: one stdin pipe for N
-    instances (values and #commands need an instance prefix), a failed reload per instance, and vsync: N windows
-    swapped from one thread with swap interval 1 each wait N vblanks per round, so all but one need interval 0 or
-    a single throttle. Recommendation: not worth the restructuring for 0.1 core and about 85 MB; the FFT window
-    table (the item above) saves more per instance for every user. Decision pending.
 - [x] **No window under Xvfb.** (p3) [test] (done 2026-12-04 19:40) backdrop's integration tests use a stand-in window for GLava
     GLava opens no window under Xvfb (no GLX visual it accepts with llvmpipe), so backdrop's stacking test runs a
     fake visualizer. Find what it asks for (the RGBA visual for native transparency, see 2. Segfault when no usable

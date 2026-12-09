@@ -81,6 +81,7 @@ static const struct cli_request cli_requests[] = {
     { "setfftcutoff",       "CUTOFF",           NULL,           "FFT frequency cutoff" },
     { "timecycle",          "SECONDS",          NULL,           "period of the time uniform" },
     { "transform",          "UNIFORM NAME",     NULL,           "apply a transform to an audio uniform (shaders)" },
+    { "image",              "NAME FORMAT",      NULL,           "a window-sized image texture for image load/store (shaders, GL 4.2)" },
     { "uniform",            "SOURCE NAME",      NULL,           "bind a built-in value to a uniform (shaders)" },
 };
 

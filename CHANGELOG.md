@@ -6,6 +6,12 @@ Upstream releases up to `v1.6.3` (plus 90 later upstream commits, through `6fc0e
 
 ## [Unreleased]
 
+### Added
+- Image textures for image load/store shaders (OpenGL 4.2): `#request image NAME FORMAT`, or a `layout(binding = N, FORMAT)` image declaration, gives a module window-sized images shared by its passes, with a memory barrier between passes. Modules written for upstream's patched builds, such as NCS_Spectrum_GLava, run unmodified.
+
+### Fixed
+- `timecycle 0`, which upstream modules use for a clock that never wraps, was refused since 1.29.0; it is accepted again and means just that.
+
 ## [1.31.0] - 2026-12-08
 
 ### Added
