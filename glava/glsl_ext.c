@@ -734,8 +734,10 @@ void ext_process(struct glsl_ext* ext, const char* f) {
                         const char* parsed_default = NULL;
                         bbuf[bbuf_idx] = '\0'; /* null terminate */
                         int sep = -1;
+                        /* the first ':' ends the name: a default may hold a binding of its own
+                           (`@fg2:(@fg:#a0a0b2)`), whose ':' is the default's */
                         for (size_t p = 0; p < bbuf_idx; ++p)
-                            if (bbuf[p] == ':') sep = p;
+                            if (bbuf[p] == ':') { sep = p; break; }
                         if (sep >= 0) {
                             parsed_default = bbuf + sep + 1;
                             bbuf[sep] = '\0';
