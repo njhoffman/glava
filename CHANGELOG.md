@@ -6,6 +6,11 @@ Upstream releases up to `v1.6.3` (plus 90 later upstream commits, through `6fc0e
 
 ## [Unreleased]
 
+### Fixed
+- Audio input errors (no PulseAudio server, a FIFO source that is not a FIFO, the capture mainloop failing to
+  start) end glava through its error path: inside OBS they stop the source rather than OBS, and a source stopped
+  this way first ends its audio thread.
+
 ## [1.39.0] - 2026-12-09
 
 ### Added

@@ -561,9 +561,10 @@ Reviewed: 2026-12-08
     --strict (unit tested, no libobs); the plugin replaces glava_abort/glava_return so an error stops the source
     instead of OBS, and glava_wait_until gives up when it stopped. Built in an Arch container with obs-studio; not
     run inside OBS (an untested runtime path: try it on a host with OBS).
-- [ ] **Errors on GLava's audio thread still close OBS.** (p3) [bug] (added 2026-12-09) Split from the OBS options
-    item. fifo.c and pulse_input.c call exit() (status_set_exit first) on fatal audio errors; inside OBS that ends
-    OBS. They could stop their thread and report to the renderer, which ends the source.
+- [x] **Errors on GLava's audio thread still close OBS.** (p3) [bug] (added 2026-12-09) (done 2026-12-09 05:32) Split from
+    the OBS options item. Done: init's errors (fifo, pulse) go through glava_abort / glava_config_abort on
+    glava_entry's thread; the capture thread sets audio->failed, which the render loop turns into glava_abort; the
+    plugin ends the audio thread (glava_stop_audio) before its longjmp leaves glava_entry's frame.
 - [x] **A pipe `#define` or `#request` can still end glava at a soft reload.** (p2) [bug] (added 2026-12-08) (done 2026-12-08 23:37) 2026-12-08 rescan
     pipe_define accepts any value; at #reload a bad one (`#define COLOR #zz`, `@nosuch` without a default) reaches
     ext_process's parse_error, which exits 2: 1.29.0's undo only counts GLSL compile failures. Likewise

@@ -277,8 +277,13 @@ static bool same_audio(const glava_renderer* a, const glava_renderer* b) {
         && a->mirror_input == b->mirror_input && !strcmp(sa, sb);
 }
 
+/* The running audio thread and its state (glava_entry's locals), for glava_stop_audio */
+static struct audio_data* live_audio = NULL;
+static pthread_t          live_audio_thread;
+
 static void stop_audio(struct audio_data* audio, pthread_t thread, float* b0, float* b1, float* lb, float* rb) {
     int status;
+    if (live_audio == audio) live_audio = NULL;
     audio->terminate = 1;
     if ((status = pthread_join(thread, NULL)))
         fprintf(stderr, "Failed to join with audio thread: %s\n", strerror(status));
@@ -479,6 +484,16 @@ static struct option p_opts[] = {
     })
 
 /* Wait for glava_renderer target texture to be initialized and valid */
+__attribute__((visibility("default")))
+void glava_stop_audio(void) {
+    struct audio_data* audio = live_audio;
+    if (!audio) return;
+    live_audio = NULL;
+    audio->terminate = 1;
+    int status = pthread_join(live_audio_thread, NULL);
+    if (status) fprintf(stderr, "Failed to join with audio thread: %s\n", strerror(status));
+}
+
 __attribute__((visibility("default")))
 bool glava_wait_until(glava_handle* ref, const volatile bool* give_up) {
     struct timespec step = { .tv_sec = 0, .tv_nsec = 10 * 1000000 };
@@ -996,6 +1011,7 @@ renderer_ready: {}
             .rate         = (unsigned int) rd->rate_request,
             .format       = -1,
             .terminate    = 0,
+            .failed       = 0,
             .channels     = rd->mirror_input ? 1 : 2,
             .audio_out_r  = b0,
             .audio_out_l  = b1,
@@ -1011,7 +1027,9 @@ renderer_ready: {}
         if (verbose) printf("Using audio source: %s\n", audio.source);
 
         pthread_create(&thread, NULL, impl->entry, (void*) &audio);
-        audio_running = true;
+        audio_running     = true;
+        live_audio        = &audio;
+        live_audio_thread = thread;
     }
     struct bench bench;
     bench_init(&bench, bench_t_entry);
@@ -1049,6 +1067,11 @@ renderer_ready: {}
         rd_time(rd); /* update timer for this frame */
         
         bool modified; /* if the audio buffer has been updated by the streaming thread */
+
+        if (__atomic_load_n(&audio.failed, __ATOMIC_SEQ_CST)) {
+            fprintf(stderr, "The audio input stopped: glava ends\n");
+            glava_abort();
+        }
 
         /* lock the audio mutex and read our data */
         pthread_mutex_lock(&audio.mutex);

@@ -35,6 +35,9 @@ __attribute__((visibility("default")))           void glava_terminate           
 __attribute__((visibility("default")))           void glava_reload              (glava_handle* ref);
 __attribute__((visibility("default")))           void glava_sizereq             (glava_handle r, int x, int y, int w, int h);
 __attribute__((visibility("default")))           void glava_wait                (glava_handle* ref);
+/* End and join the audio thread of a glava_entry an embedder left with a longjmp (from glava_abort): the thread
+   writes into glava_entry's frame, which is gone */
+__attribute__((visibility("default")))           void glava_stop_audio          (void);
 /* glava_wait, giving up (false) once *give_up is set: an embedder whose GLava stopped before it was ready */
 __attribute__((visibility("default")))           bool glava_wait_until          (glava_handle* ref, const volatile bool* give_up);
 __attribute__((visibility("default")))   unsigned int glava_tex                 (glava_handle r);

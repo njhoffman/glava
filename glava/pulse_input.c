@@ -10,6 +10,7 @@
 #include <pulse/pulseaudio.h>
 
 #include "fifo.h"
+#include "glava.h"
 #include "status.h"
 
 static pa_mainloop* m_pulseaudio_mainloop;
@@ -48,8 +49,7 @@ static void pulseaudio_context_state_callback(pa_context* pulseaudio_context, vo
             break;
         case PA_CONTEXT_FAILED:
             printf("failed to connect to pulseaudio server\n");
-            status_set_exit(EXIT_FAILURE); /* --status-fd's exit event */
-            exit(EXIT_FAILURE);
+            glava_abort(); /* init's mainloop runs on glava_entry's thread: an embedder (OBS) catches it */
             break;
         case PA_CONTEXT_TERMINATED:
             pa_mainloop_quit(m_pulseaudio_mainloop, 0);
@@ -92,8 +92,7 @@ static void init(struct audio_data* audio) {
                "check if pulseaudio is running\n",
                ret);
 
-        status_set_exit(EXIT_FAILURE); /* --status-fd's exit event */
-        exit(EXIT_FAILURE);
+        glava_abort();
     }
     
 	pa_mainloop_run(m_pulseaudio_mainloop, &ret);
@@ -290,8 +289,11 @@ static void* entry(void* data) {
     c.loop  = pa_threaded_mainloop_new();
     if (!c.chunk || !c.loop || pa_threaded_mainloop_start(c.loop) < 0) {
         fprintf(stderr, "Could not start the PulseAudio mainloop\n");
-        status_set_exit(EXIT_FAILURE); /* --status-fd's exit event */
-        exit(EXIT_FAILURE);
+        /* the capture thread: the main thread ends glava when it sees this */
+        free(c.chunk);
+        if (c.loop) pa_threaded_mainloop_free(c.loop);
+        __atomic_store_n(&audio->failed, 1, __ATOMIC_SEQ_CST);
+        return NULL;
     }
 
     /* the time one update of silence stands for, while there is no stream */

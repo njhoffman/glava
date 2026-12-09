@@ -125,6 +125,7 @@ static void (*builtin_return)(void);
 __attribute__((noreturn)) static void plugin_abort(void) {
     if (work_return_set && pthread_equal(pthread_self(), work_tid)) {
         work_return_set = false;
+        glava_stop_audio(); /* it writes into glava_entry's frame, which the longjmp leaves */
         longjmp(work_return, 1);
     }
     blog(LOG_ERROR, "GLava: a fatal error outside the source's thread (the audio input): OBS exits");
@@ -134,6 +135,7 @@ __attribute__((noreturn)) static void plugin_abort(void) {
 __attribute__((noreturn)) static void plugin_return(void) {
     if (work_return_set && pthread_equal(pthread_self(), work_tid)) {
         work_return_set = false;
+        glava_stop_audio();
         longjmp(work_return, 2);
     }
     builtin_return();

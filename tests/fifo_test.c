@@ -27,6 +27,9 @@
 #define FRAMES  (SAMPLE / 4)         /* stereo frames per update: 256, ~5.8 ms */
 #define BUFSZ   4096                 /* as `setbufsize` */
 
+/* libglava's: fifo.c's init ends glava through it (a config error); this test links fifo.c alone */
+void glava_config_abort(void) { exit(GLAVA_EXIT_CONFIG); }
+
 static struct audio_data audio;
 static int failures = 0, test_no = 0;
 

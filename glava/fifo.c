@@ -30,9 +30,8 @@ static void init(struct audio_data* audio) {
        not started) is waited for. */
     struct stat st;
     if (!stat(audio->source, &st) && !S_ISFIFO(st.st_mode)) {
-        fprintf(stderr, "FIFO audio source \"%s\" is not a FIFO (create one with mkfifo)\n", audio->source);
-        status_set_exit(GLAVA_EXIT_CONFIG); /* --status-fd's exit event */
-        exit(GLAVA_EXIT_CONFIG);
+        status_config_error("FIFO audio source \"%s\" is not a FIFO (create one with mkfifo)", audio->source);
+        glava_config_abort(); /* on glava_entry's thread: an embedder (OBS) ends the source, not the process */
     }
 }
 

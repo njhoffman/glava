@@ -18,6 +18,8 @@ struct audio_data {
     char *source; // pulse source
     int channels;
     _Atomic int terminate; /* set by the main thread to end the audio thread */
+    _Atomic int failed;    /* set by the audio thread when it cannot go on: the main thread ends glava (glava_abort,
+                              which an embedder such as the OBS plugin catches; exit() on this thread would not be) */
     pthread_mutex_t mutex;
 };
 
