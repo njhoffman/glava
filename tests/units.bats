@@ -10,6 +10,11 @@ run_unit() {
     run timeout 60 "$bin"
     echo "$output"
     [ "$status" -eq 0 ]
+    # the TAP plan (1..N, first or last) matches the results: meson's TAP parser fails the test otherwise
+    local plan results
+    plan=$(grep -xE '1\.\.[0-9]+' <<< "$output" | head -1)
+    results=$(grep -cE '^(not )?ok [0-9]+' <<< "$output")
+    [ "$plan" = "1..$results" ] || { echo "plan '$plan', $results results"; return 1; }
 }
 
 @test "FIFO audio backend" {
@@ -22,6 +27,8 @@ run_unit() {
 @test "shader #version scanner" { run_unit glsl_version_test; }
 
 @test "band levels and beat onsets" { run_unit bands_test; }
+
+@test "X images OpenGL cannot take, as RGBA" { run_unit ximage_test; }
 
 @test "setautogain's peak follower" { run_unit autogain_test; }
 

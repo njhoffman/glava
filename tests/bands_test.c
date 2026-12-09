@@ -67,7 +67,6 @@ static float kicks(double t) {
 }
 
 int main(void) {
-    printf("1..20\n");
     struct sim s;
 
     sim_init(&s);
@@ -197,5 +196,6 @@ int main(void) {
                (double) fast.b.vu_db[0], (double) fast.b.peak_db[0]);
     if (!(fabsf(gained.vu_db[0] + 12.04F) < 0.3F)) printf("# vu %f peak %f\n", (double) gained.vu_db[0], (double) gained.peak_db[0]);
 
+    printf("1..%d\n", test_no);
     return failures ? 1 : 0;
 }
