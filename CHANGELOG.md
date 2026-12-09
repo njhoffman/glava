@@ -6,22 +6,7 @@ Upstream releases up to `v1.6.3` (plus 90 later upstream commits, through `6fc0e
 
 ## [Unreleased]
 
-### Changed
-- `DRIFT_STOPS 1` shuffles its stops two or three times a pixel instead of four (the same sequence).
-- `--version` comes from `git describe` at each build, not at configure: a build directory no longer reports the
-  commit it was configured at.
-
-### Fixed
-- `setopacity "xroot"`: a `_XROOTPMAP_ID` naming a pixmap that is gone (a wallpaper setter that exited) ended glava
-  with an X error (BadDrawable); it copies the root window instead. A root whose pixel format OpenGL cannot take
-  (8 bits a pixel, 24 packed) aborted glava; it is converted (through the visual's masks or its colormap), and a
-  32-bit root is copied rather than left black.
-- A `setversion` the driver lacks ended glava with a bare X protocol error (BadMatch); it is a config error naming
-  the version (also a `--status-fd` error event), and glava exits with status 1.
-
 ## [1.38.0] - 2026-12-09
-
-1.37.0 was not released: its CI failed on a terminate/reload race that this release fixes. Its changes are here.
 
 ### Added
 - `--pipe`: a binding no shader stage reads warns on standard error and sends a `pipe` status event (`state` `unused`):
@@ -40,6 +25,9 @@ Upstream releases up to `v1.6.3` (plus 90 later upstream commits, through `6fc0e
   the weekly run no longer cancels or is cancelled by a push; the tarball job installs only its own dependencies.
 - Completions: bash completes `--define=` and `--config-dir=`; bash and fish offer `--monitor none`.
 - The version from git describes only `v1.2.3` tags.
+- `DRIFT_STOPS 1` shuffles its stops two or three times a pixel instead of four (the same sequence).
+- `--version` comes from `git describe` at each build, not at configure: a build directory no longer reports the
+  commit it was configured at.
 
 ### Fixed
 - A configuration error in a soft reload no longer ends glava: a `--pipe` `#define` the preprocessor refuses
@@ -69,6 +57,12 @@ Upstream releases up to `v1.6.3` (plus 90 later upstream commits, through `6fc0e
 - `setidle`: the `vu` meters' held peak could stay lit after glava went idle on a fast renderer (no vsync): the
   check that the levels had come to rest measured their move per frame, which at 1500 frames a second is too small
   to see. It is now per second, whatever the frame rate.
+- `setopacity "xroot"`: a `_XROOTPMAP_ID` naming a pixmap that is gone (a wallpaper setter that exited) ended glava
+  with an X error (BadDrawable); it copies the root window instead. A root whose pixel format OpenGL cannot take
+  (8 bits a pixel, 24 packed) aborted glava; it is converted (through the visual's masks or its colormap), and a
+  32-bit root is copied rather than left black.
+- A `setversion` the driver lacks ended glava with a bare X protocol error (BadMatch); it is a config error naming
+  the version (also a `--status-fd` error event), and glava exits with status 1.
 
 ## [1.36.0] - 2026-12-08
 
