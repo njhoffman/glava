@@ -65,7 +65,7 @@ static float kicks(double t) {
 }
 
 int main(void) {
-    printf("1..18\n");
+    printf("1..20\n");
     struct sim s;
 
     sim_init(&s);
@@ -152,6 +152,33 @@ int main(void) {
     for (int f = 0; f < 60; ++f) bands_update(&one, ll, rr, BSZ, RATE, 1.0F / FPS, true);
     ok(fabsf(one.vu_db[0] + 12.04F) < 0.3F && one.vu_db[1] <= BANDS_SILENT_DB + 1.0F && one.peak_db[1] <= BANDS_SILENT_DB + 1.0F,
        "left alone: -12.04 dB on the left, the right at the floor");
+
+    /* buffers carrying setautogain's gain (4x): the levels are of the audio as captured */
+    struct bands gained;
+    bands_reset(&gained);
+    for (int i = 0; i < BSZ; ++i) ll[i] *= 4.0F;
+    gained.input_gain = 4.0F;
+    for (int f = 0; f < 60; ++f) bands_update(&gained, ll, ll, BSZ, RATE, 1.0F / FPS, true);
+    ok(fabsf(gained.vu_db[0] + 12.04F) < 0.3F && fabsf(gained.peak_db[0] + 12.04F) < 0.3F,
+       "input_gain is divided out: a 0.25 sine gained 4x reads -12.04 dB, VU and peak");
+
+    /* settling, for idle: not while the peak is held or falling, then at rest in silence */
+    struct sim st;
+    sim_init(&st);
+    run(&st, voice, 0.05);
+    bool loud = bands_settled(&st.b); /* still rising */
+    run(&st, voice, 0.45);
+    run(&st, silence, 1.0);
+    bool held = bands_settled(&st.b);
+    run(&st, silence, 1.5);
+    bool falling = bands_settled(&st.b);
+    run(&st, silence, 6.0);
+    ok(!loud && !held && !falling && bands_settled(&st.b),
+       "bands_settled: not while the VU rises, the peak is held or falls; yes once both rest in silence");
+    if (!(!loud && !held && !falling && bands_settled(&st.b)))
+        printf("# loud %d held %d falling %d rest %d (vu %f peak %f)\n", loud, held, falling, bands_settled(&st.b),
+               (double) st.b.vu_db[0], (double) st.b.peak_db[0]);
+    if (!(fabsf(gained.vu_db[0] + 12.04F) < 0.3F)) printf("# vu %f peak %f\n", (double) gained.vu_db[0], (double) gained.peak_db[0]);
 
     return failures ? 1 : 0;
 }

@@ -1393,6 +1393,7 @@ struct glava_renderer* rd_new(const char**    paths,        const char* entry,
         .autogain             = 0.0F,
         .autogain_attack      = 0.1F,
         .autogain_release     = 4.0F,
+        .autogain_applied     = 1.0F,
         .idle                 = false,
         .channel_request      = CHANNEL_BOTH,
         .rate_request         = 22000,
@@ -3337,6 +3338,9 @@ bool rd_update(struct glava_renderer* r, float* lb, float* rb, size_t bsz, bool 
         }
         if (!redraw && !pipe_eof && (gl->stdin_type != STDIN_TYPE_NONE || gl->binds[0].name != NULL))
             redraw = pipe_readable(); /* --pipe input changes uniforms */
+        /* the vu and peak levels still falling (a meter's peak held, then dropping 20 dB a second) */
+        if (!redraw && gl->wants_bands && !bands_settled(&gl->bands))
+            redraw = true;
         if (!redraw)
             return false;
     }
@@ -3349,6 +3353,7 @@ bool rd_update(struct glava_renderer* r, float* lb, float* rb, size_t bsz, bool 
         double bnow = (double) bt.tv_sec + (double) bt.tv_nsec / 1e9;
         float dt = gl->bands_last == 0.0 ? 0.0F : (float) (bnow - gl->bands_last);
         gl->bands_last = bnow;
+        gl->bands.input_gain = r->autogain_applied;
         bands_update(&gl->bands, lb, rb, bsz, r->rate_used ? r->rate_used : (unsigned int) r->rate_request, dt, modified);
     }
 

@@ -1070,14 +1070,15 @@ renderer_ready: {}
         if (rd->autogain <= 0.0F) {
             autogain_reset(&gain);
             gain_last.tv_sec = 0;
+            rd->autogain_applied = 1.0F;
         } else if (modified) {
             struct timespec gn;
             clock_gettime(CLOCK_MONOTONIC, &gn);
             double dt = gain_last.tv_sec ? (double) (gn.tv_sec - gain_last.tv_sec)
                 + (double) (gn.tv_nsec - gain_last.tv_nsec) / 1e9 : 0.0;
             gain_last = gn;
-            autogain_apply(&gain, lb, rb, rd->bufsize_request, (float) fmin(dt, 1.0), rd->autogain,
-                           rd->autogain_attack, rd->autogain_release);
+            rd->autogain_applied = autogain_apply(&gain, lb, rb, rd->bufsize_request, (float) fmin(dt, 1.0),
+                                                  rd->autogain, rd->autogain_attack, rd->autogain_release);
         }
 
         bool ret = rd_update(rd, lb, rb, rd->bufsize_request, modified);

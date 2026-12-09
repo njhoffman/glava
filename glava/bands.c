@@ -26,6 +26,8 @@ static const float edges[4] = { 20.0F, 250.0F, 2000.0F, 16000.0F };
 void bands_reset(struct bands* b) {
     memset(b, 0, sizeof(*b));
     b->since_beat = BEAT_GAP;
+    b->input_gain = 1.0F;
+    for (int c = 0; c < 2; ++c) b->peak_now[c] = BANDS_SILENT_DB;
     for (int c = 0; c < 2; ++c)
         b->vu_db[c] = b->peak_db[c] = BANDS_SILENT_DB;
 }
@@ -72,8 +74,9 @@ static void analyse(struct bands* b, const float* lb, const float* rb, size_t bs
             ms += x[i] * x[i];
             pk = fmaxf(pk, fabsf(x[i]));
         }
-        b->raw_ms[c]   = ms / (float) n;
-        b->raw_peak[c] = pk;
+        float g = b->input_gain > 0.0F ? b->input_gain : 1.0F;
+        b->raw_ms[c]   = ms / (float) n / (g * g);
+        b->raw_peak[c] = pk / g;
     }
     if (b->window_n != n) {
         for (size_t i = 0; i < n; ++i)
@@ -137,11 +140,13 @@ void bands_update(struct bands* b, const float* lb, const float* rb, size_t bsz,
     b->bass_avg += (b->raw[0] - b->bass_avg) * (1.0F - expf(-dt / AVG_TIME));
 
     for (int c = 0; c < 2; ++c) {
+        float vu_before = b->vu_db[c], peak_before = b->peak_db[c];
         b->vu_ms[c] += (b->raw_ms[c] - b->vu_ms[c]) * (1.0F - expf(-dt / VU_TAU));
         /* a sine's mean square is half its peak's square: 2 ms is 0 dB for a full-scale sine */
         float ms = 2.0F * b->vu_ms[c];
         b->vu_db[c] = ms > 1e-12F ? fmaxf(10.0F * log10f(ms), BANDS_SILENT_DB) : BANDS_SILENT_DB;
         float pk = b->raw_peak[c] > 1e-6F ? fmaxf(20.0F * log10f(b->raw_peak[c]), BANDS_SILENT_DB) : BANDS_SILENT_DB;
+        b->peak_now[c] = pk;
         if (analysed && pk >= b->peak_db[c]) {
             b->peak_db[c]   = pk;
             b->peak_hold[c] = PEAK_HOLD;
@@ -150,5 +155,15 @@ void bands_update(struct bands* b, const float* lb, const float* rb, size_t bsz,
         } else {
             b->peak_db[c] = fmaxf(b->peak_db[c] - PEAK_FALL * dt, BANDS_SILENT_DB);
         }
+        b->vu_step[c]   = fabsf(b->vu_db[c] - vu_before);
+        b->peak_step[c] = fabsf(b->peak_db[c] - peak_before);
     }
+}
+
+bool bands_settled(const struct bands* b) {
+    for (int c = 0; c < 2; ++c)
+        if ((b->peak_hold[c] > 0.0F && b->peak_db[c] - b->peak_now[c] >= 0.05F)
+            || b->vu_step[c] >= 0.05F || b->peak_step[c] >= 0.05F)
+            return false;
+    return true;
 }
