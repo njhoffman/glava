@@ -68,11 +68,14 @@ struct glsl_ext {
     size_t*      ss_len;
     size_t       ss_len_s;
     bool         ss_own;
+    int          depth;            /* internal: #include nesting                           */
 
     /* IN: NULL (where the last element's 'name' member is NULL) terminated
        array of request handlers */
     struct request_handler* handlers;
 };
+
+#define GLSL_EXT_MAX_INCLUDE_DEPTH 32
 
 void ext_process(struct glsl_ext* ext, const char* f);
 /* The file of a ss_lookup entry (its name when no path was given) */

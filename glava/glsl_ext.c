@@ -231,6 +231,12 @@ static struct schar directive(struct glsl_ext* ext, char** args,
                 cd = ext->dd;
             }
         
+            /* a file that includes itself, directly or through others, would recurse until the stack ran out */
+            if (ext->depth >= GLSL_EXT_MAX_INCLUDE_DEPTH)
+                parse_error(line, f, "#include directive '%s' nested over %d deep: "
+                            "a file includes itself, directly or through another\n",
+                            target, GLSL_EXT_MAX_INCLUDE_DEPTH);
+        
             size_t dd_len = ext->dd ? strlen(ext->dd) : 0;
             size_t cd_len = strlen(cd);
             char path[(cd_len > dd_len ? cd_len : dd_len) + tsz + 2];
@@ -272,7 +278,8 @@ static struct schar directive(struct glsl_ext* ext, char** args,
                 .ss_len      = ext->ss_len,
                 .efuncs      = ext->efuncs,
                 .defines     = ext->defines,
-                .pinned      = ext->pinned
+                .pinned      = ext->pinned,
+                .depth       = ext->depth + 1
             };
 
             /* recursively process. A configuration error in it (a soft reload, glava_config_recover): the parent
