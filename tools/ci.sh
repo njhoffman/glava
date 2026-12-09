@@ -61,7 +61,11 @@ test_() {
     local rc=0
     export GLAVA_TEST_PROGRESS=$PWD/$BUILD/meson-logs/progress.log
     mkdir -p "${GLAVA_TEST_PROGRESS%/*}" && : > "$GLAVA_TEST_PROGRESS"
-    meson test -C "$BUILD" --print-errorlogs || rc=$?
+    # a skip for a missing tool fails (tests/helpers.bash): CI installs every tool the tests use
+    GLAVA_TEST_TOOLS_REQUIRED=1 meson test -C "$BUILD" --print-errorlogs || rc=$?
+    # meson prints no subtest skips: list them, so one that should not happen here can be seen
+    echo "--- skipped subtests ---"
+    grep -E '^ok [0-9]+ .* # skip' "$BUILD/meson-logs/testlog.txt" | sed -E 's/^ok [0-9]+ //' | cut -c1-200 || true
     # the bats suites speak TAP: meson prints only their stderr, while a failed test's details
     # (its "# " lines) are on stdout, in the test log
     if (( rc != 0 )); then

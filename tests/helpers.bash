@@ -11,10 +11,44 @@
 
 : "${SRCDIR:=$(cd "$BATS_TEST_DIRNAME/.." && pwd)}"
 
+# GLAVA_TEST_TOOLS_REQUIRED=1 (tools/ci.sh sets it): a skip because a tool is missing ("needs xwd", "fish not
+# installed") fails the test instead, so a dependency CI lost does not turn its tests into silent skips. Skips for the
+# display mode, the kind of build or a running PipeWire stay skips.
+if [[ ${GLAVA_TEST_TOOLS_REQUIRED:-} == 1 ]] && declare -F skip >/dev/null && ! declare -F bats_skip_tool >/dev/null; then
+    eval "bats_skip_tool$(declare -f skip | sed '1s/^skip//')"
+    skip() {
+        local why=${1:-}
+        if [[ $why =~ (^needs\ |\ not\ installed$|\ does\ not\ build) && ! $why =~ ^needs\ (its\ own|a\ standalone|a\ running) ]]; then
+            echo "GLAVA_TEST_TOOLS_REQUIRED: would skip: $why" >&2
+            return 1
+        fi
+        bats_skip_tool "$@"
+    }
+fi
+
 # xvfb-run without bats's TAP stream: every process a test starts inherits file descriptor 3, and bats waits
 # until the last holder closes it, so an Xvfb orphaned by a timeout (xvfb-run killed before its cleanup) held
 # the whole suite until meson killed it at 900 s. timeout(1) runs the real xvfb-run, not this: close fd 3 there too.
-xvfb-run() { command xvfb-run "$@" 3>&-; }
+xvfb-run() {
+    local rc=0
+    command xvfb-run "$@" 3>&- || rc=$?
+    xvfb_reap
+    return $rc
+}
+
+# xvfb_reap: wait (up to 15 s) for the X servers this test's xvfb-runs started to exit. xvfb-run TERMs its Xvfb
+# and returns without waiting, and on a loaded runner (CI's ASan jobs) the server can outlive glava_teardown's grace
+xvfb_reap() {
+    local p xs
+    for _ in $(seq 150); do
+        xs=
+        for p in $(pgrep -u "$(id -u)" -x Xvfb); do
+            tr '\0' '\n' 2>/dev/null < "/proc/$p/environ" | grep -qxF "XDG_CONFIG_HOME=$SANDBOX/config" && xs=1 && break
+        done
+        [ -z "$xs" ] && return 0
+        sleep 0.1
+    done
+}
 
 # GLAVA_TEST_PROGRESS=FILE: each test appends a timestamped start and end line to FILE. meson keeps none of a
 # suite's output when it kills the suite at its time limit, so this is what shows which test was running
@@ -51,11 +85,12 @@ glava_setup() {
     mkdir -p "$USERDIR"
 }
 
-# sandbox_procs: the glava, X servers and PulseAudio daemons this test started that still run, found by the sandbox's
+# sandbox_procs: the glava, X servers, PulseAudio daemons, window managers (kwin_x11, its dbus-daemon, fakedesk) and
+# python audio writers this test started that still run, found by the sandbox's
 # XDG_CONFIG_HOME in their environment (every process a test starts inherits it, and keeps it once orphaned)
 sandbox_procs() {
     local p
-    for p in $(pgrep -u "$(id -u)" -x 'glava|Xvfb|xvfb-run|pulseaudio'); do
+    for p in $(pgrep -u "$(id -u)" -x 'glava|Xvfb|xvfb-run|pulseaudio|kwin_x11|dbus-daemon|fakedesk|python3'); do
         # 2> first: the process can be gone before its environ is opened
         tr '\0' '\n' 2>/dev/null < "/proc/$p/environ" | grep -qxF "XDG_CONFIG_HOME=$SANDBOX/config" && echo "$p"
     done

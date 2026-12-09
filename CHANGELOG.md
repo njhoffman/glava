@@ -6,6 +6,10 @@ Upstream releases up to `v1.6.3` (plus 90 later upstream commits, through `6fc0e
 
 ## [Unreleased]
 
+### Changed
+- Tests: each xvfb-run waits for its X server to exit; in CI (`GLAVA_TEST_TOOLS_REQUIRED=1`) a test that would skip for
+  a missing tool fails, and the log lists the skipped subtests.
+
 ## [1.37.0] - 2026-12-08
 
 ### Added

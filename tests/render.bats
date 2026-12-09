@@ -19,7 +19,10 @@ export BATS_TEST_TIMEOUT=${BATS_TEST_TIMEOUT:-180}
 xvfb_run() {
     local screen=$1
     shift
-    timeout -k 10 120 xvfb-run -a -s "-screen 0 $screen ${XVFB_ARGS:-}" "$@" 3>&- # see xvfb-run in helpers.bash
+    local rc=0
+    timeout -k 10 120 xvfb-run -a -s "-screen 0 $screen ${XVFB_ARGS:-}" "$@" 3>&- || rc=$? # see xvfb-run in helpers.bash
+    xvfb_reap
+    return $rc
 }
 
 setup() {
