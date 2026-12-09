@@ -394,6 +394,12 @@ came on the pipe, and the window moved: its
 .B setmonitor
 names a monitor that is not there.
 .TP
+.B pipe
+.BR state " (" unused ") and " name :
+no shader stage reads that
+.B \-\-pipe
+binding, so its values are ignored (a warning goes to standard error too).
+.TP
 .B reload
 a
 .B SIGUSR1

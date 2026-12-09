@@ -18,8 +18,15 @@ while zpty -r -t z buf 2>/dev/null || sleep 0.05; do
   [[ $buf == *__READY__* ]] && break
 done
 zpty -w -n z "${line}"$'\t'
-sleep 1
-zpty -w -n z $'\C-c'
+# zle reads its input in order, so the marker comes back once the completion is done. ^U clears the line as
+# input; ^C would be a signal, sent at once, and would interrupt the completion
+zpty -w -n z $'\C-u'
+zpty -w z "print -r -- __DO''NE__"
+local waited=0
+while (( waited++ < 200 )); do
+  zpty -r -t z buf 2>/dev/null || { sleep 0.05; continue; }
+  [[ $buf == *__DONE__* ]] && break
+done
 zpty -d z
 sort -u $out
 rm -f $out

@@ -1114,6 +1114,11 @@ renderer_ready: {}
         bench_report(&bench, stderr); /* interrupted: report what was measured */
     bench_free(&bench);
 
+    /* From here the renderer is reloaded or destroyed: a signal (or a library caller) that comes now goes to
+       `pending`, which renderer_ready applies to the next renderer, rather than to this one, whose `alive` no
+       longer matters and which may already be freed */
+    if (ret)
+        __atomic_store_n(ret, NULL, __ATOMIC_SEQ_CST);
     bool reloading = __atomic_exchange_n(&reload, false, __ATOMIC_SEQ_CST)
         | __atomic_exchange_n(&rd->reload_request, false, __ATOMIC_SEQ_CST);
     if (reloading) {
@@ -1182,4 +1187,7 @@ renderer_ready: {}
     free_search_path(system_shader_paths);
     if (window_out != stdout)
         fclose(window_out);
+    /* a request that came after the last renderer was gone is for this run, which is over: a library caller
+       (the OBS plugin) that starts GLava again must not have it end at its first frame */
+    __atomic_store_n(&pending, PENDING_NONE, __ATOMIC_SEQ_CST);
 }

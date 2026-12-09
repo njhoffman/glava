@@ -6,6 +6,22 @@ Upstream releases up to `v1.6.3` (plus 90 later upstream commits, through `6fc0e
 
 ## [Unreleased]
 
+### Added
+- `--pipe`: a binding no shader stage reads warns on standard error and sends a `pipe` status event (`state` `unused`):
+  a typo, or a `-D` that replaced the setting holding the binding (`-D PALETTE=...` drops `@fg`).
+- `--pipe #request setversion` and `setshaderversion` are checked when they arrive (OpenGL 3.3 or 4.0-4.6; GLSL 330
+  or 400-460), as the other kept requests are, instead of failing at the next reload.
+
+### Fixed
+- A `SIGTERM` (or `SIGUSR1`) during a `--pipe` `#reload` was lost, or written to the renderer being freed: glava kept
+  running. It now waits for the next renderer.
+- An idle glava (`setidle`, silent input) or one paused behind a fullscreen window no longer stops following
+  monitor changes, forced geometry, `setforceraised` and the desktop-layer raise.
+- `graph` premultiplies its alpha for native transparency without `ANTI_ALIAS` too.
+- OBS plugin: its first start ended at once (a terminate sent while nothing ran stayed pending).
+- README and the Arch package name libXrandr, which `setmonitor` needs since 1.33.0; README's test packages match CI.
+- Tests: no fixed waits for windows and zsh completion; screenshot tests skip properly when their tools are missing.
+
 ## [1.36.0] - 2026-12-08
 
 ### Added

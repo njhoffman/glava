@@ -218,6 +218,7 @@ struct gl_data {
     int lww, lwh, lwx, lwy; /* last window dimensions */
     int rate;               /* framerate */
     double tcounter;
+    double upkeep_last;   /* window_upkeep's last run, seconds on the monotonic clock (0: never) */
     float time, timecycle, cycles; /* cycles: how many times time has wrapped */
     double time_start; /* monotonic seconds at the first frame, 0 before it */
     bool wants_bands;  /* a stage binds bass, mid, high or beat */
@@ -2433,6 +2434,25 @@ struct glava_renderer* rd_new(const char**    paths,        const char* entry,
         images_setup(gl, stages, count, w, h);
     }
 
+    /* a --pipe name that no stage reads: its values would be dropped without a word (a typo, or a -D that replaced
+       the setting holding the binding). "background" sets the clear color, not a uniform */
+    {
+        size_t u = 0;
+        for (struct rd_bind* bd = gl->binds; bd && bd->name != NULL; ++bd, ++u) {
+            if (!strcmp(bd->name, PIPE_BACKGROUND))
+                continue;
+            bool used = false;
+            for (size_t t = 0; t < count && !used; ++t)
+                used = stages[t].shader && stages[t].pipe_uniforms[u] != (GLuint) -1;
+            if (used)
+                continue;
+            const char* shown = strcmp(bd->name, PIPE_DEFAULT) ? bd->name : "(default)";
+            fprintf(stderr, "Warning: --pipe=%s: no shader stage reads @%s; its values are ignored\n",
+                    shown, bd->name);
+            status_event("pipe", "ss", "state", "unused", "name", shown);
+        }
+    }
+
     /* a --define that replaced nothing is most likely a typo */
     for (struct glsl_define* d = defines; d && d->name; ++d) {
         if (d->hits == 0)
@@ -2942,6 +2962,24 @@ static bool pipe_request_valid(struct glava_renderer* r, const char* name, const
             return false;
         }
     }
+    /* versions that exist and that GLava's shaders can use: the next reload makes a context and compiles with them,
+       and a context that cannot be made ends GLava */
+    if (!strcmp(name, "setversion")) {
+        int major = p[0].i, minor = p[1].i;
+        if (!((major == 3 && minor == 3) || (major == 4 && minor >= 0 && minor <= 6))) {
+            fprintf(stderr, "--pipe: #request setversion %s %s: not an OpenGL version GLava runs on (3.3, 4.0-4.6)\n",
+                    s[0], s[1]);
+            return false;
+        }
+    }
+    if (!strcmp(name, "setshaderversion")) {
+        int v = p[0].i;
+        if (!(v == 330 || (v >= 400 && v <= 460 && v % 10 == 0))) {
+            fprintf(stderr, "--pipe: #request setshaderversion %s: not a GLSL version GLava's shaders use "
+                    "(330, 400-460)\n", s[0]);
+            return false;
+        }
+    }
     /* rd_new's checks between the buffer settings, against what the next reload would run with */
     if (!strcmp(name, "setbufsize") || !strcmp(name, "setsamplesize") || !strcmp(name, "setbufscale")) {
         const struct rd_overrides* o = r->gl->overrides;
@@ -3286,6 +3324,41 @@ static void pipe_poll(struct glava_renderer* r) {
     }
 }
 
+/* Once a second, whether a frame is drawn or not (idle, hidden behind a fullscreen window): follow the monitors,
+   and keep the window where it is forced to be and above what covers it */
+static void window_upkeep(struct gl_data* gl) {
+    struct timespec ts;
+    clock_gettime(CLOCK_MONOTONIC, &ts);
+    double now = (double) ts.tv_sec + (double) ts.tv_nsec / 1e9;
+    if (gl->upkeep_last != 0.0 && now - gl->upkeep_last < 1.0)
+        return;
+    bool first = gl->upkeep_last == 0.0;
+    gl->upkeep_last = now;
+    if (first)
+        return; /* the window was just placed */
+
+    /* a monitor added, removed or resized: place the window again (a monitor that is gone warns once,
+       and the window stays where it is until it is back) */
+    if (geometry_dynamic(gl))
+        place_window(gl);
+
+    /* Refresh window position and size if we are forcing it */
+    if (gl->force_geometry) {
+        gl->wcb->set_geometry(gl->w,
+                              gl->geometry[0], gl->geometry[1],
+                              gl->geometry[2], gl->geometry[3]);
+    }
+
+    if (gl->force_raised) {
+        gl->wcb->raise(gl->w);
+    } else if (gl->desktop_type && xwin_desktop_covered(gl->wcb, gl->w)) {
+        /* a desktop shell (plasmashell) mapped its desktop window after this one: KWin stacks desktop
+           windows in that order, so it hides GLava. Raising stays within the desktop layer */
+        if (gl->verbose) printf("Another desktop window covers GLava: raising it\n");
+        gl->wcb->raise(gl->w);
+    }
+}
+
 bool rd_update(struct glava_renderer* r, float* lb, float* rb, size_t bsz, bool modified) {
     struct gl_data* gl = r->gl;
     size_t t, a, fbsz = bsz * sizeof(float);
@@ -3294,6 +3367,8 @@ bool rd_update(struct glava_renderer* r, float* lb, float* rb, size_t bsz, bool 
         r->alive = false;
         return true;
     }
+
+    window_upkeep(gl);
 
     /* Stop rendering if the backend has some reason not to render (minimized, obscured) */
     if (!gl->wcb->should_render(gl->w)) {
@@ -3880,26 +3955,6 @@ bool rd_update(struct glava_renderer* r, float* lb, float* rb, size_t bsz, bool 
         gl->fcounter = 0;                     /* reset frame counter  */
         gl->ucounter = 0;                     /* reset update counter */
         
-        /* a monitor added, removed or resized: place the window again (a monitor that is gone warns once,
-           and the window stays where it is until it is back) */
-        if (geometry_dynamic(gl))
-            place_window(gl);
-
-        /* Refresh window position and size if we are forcing it */
-        if (gl->force_geometry) {
-            gl->wcb->set_geometry(gl->w,
-                                  gl->geometry[0], gl->geometry[1],
-                                  gl->geometry[2], gl->geometry[3]);
-        }
-        
-        if (gl->force_raised) {
-            gl->wcb->raise(gl->w);
-        } else if (gl->desktop_type && xwin_desktop_covered(gl->wcb, gl->w)) {
-            /* a desktop shell (plasmashell) mapped its desktop window after this one: KWin stacks desktop
-               windows in that order, so it hides GLava. Raising stays within the desktop layer */
-            if (gl->verbose) printf("Another desktop window covers GLava: raising it\n");
-            gl->wcb->raise(gl->w);
-        }
     }
 
     /* Restore interpolation settings */

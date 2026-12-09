@@ -205,8 +205,7 @@ PY
 capture_bars() {
     local width=$1
     shift
-    command -v xwd >/dev/null && command -v convert >/dev/null && python3 -c 'import PIL' 2>/dev/null \
-        || skip "needs xwd, ImageMagick and python3 PIL"
+    need_shots
     local args=
     (( $# == 0 )) || printf -v args '%q ' "$@" # with no arguments, %q makes '', an argument of its own
     cat > "$SANDBOX/shot.sh" <<SH
@@ -333,11 +332,19 @@ pipe_module() {
     printf 'out vec4 fragColor;\nvoid main() { fragColor = (@fg:#000000); }\n' > "$USERDIR/pipe2/2.frag"
 }
 
+# need_shots [TOOL...]: skip the test unless screenshots can be taken and read (xwd, ImageMagick, python3 PIL) and
+# each TOOL is installed. A test calls it itself before `run HELPER`: a skip inside `run` only ends run's subshell,
+# and the test goes on with no output
+need_shots() {
+    local t
+    for t in xwd convert "$@"; do command -v "$t" >/dev/null || skip "needs xwd, ImageMagick${*:+, $*} and python3 PIL"; done
+    python3 -c 'import PIL' 2>/dev/null || skip "needs xwd, ImageMagick${*:+, $*} and python3 PIL"
+}
+
 # pipe_brightness INPUT: run pipe2 with $PIPE_ARGS (default --pipe=bg --pipe=fg) on Xvfb, write INPUT to its stdin in one write
 # once it draws, screenshot two frame reports (seconds) later and print the window's mean brightness (0-255)
 pipe_brightness() {
-    command -v xwd >/dev/null && command -v convert >/dev/null && python3 -c 'import PIL' 2>/dev/null \
-        || skip "needs xwd, ImageMagick and python3 PIL"
+    need_shots
     mkfifo "$SANDBOX/stdin.fifo"
     printf '%s' "$1" > "$SANDBOX/input"
     cat > "$SANDBOX/pipe.sh" <<SH
@@ -367,6 +374,7 @@ PY
 
 @test "--pipe parses every line of one write, not only the first" {
     [ "$DISPLAY_MODE" = xvfb ] || skip "measures pixels on its own Xvfb display"
+    need_shots
     pipe_module
     run pipe_brightness $'bg = #000000\nfg = #ffffff\n'
     (( output > 200 )) || { echo "brightness $output; glava: $(cat "$SANDBOX/glava.log")"; return 1; }
@@ -374,6 +382,7 @@ PY
 
 @test "--pipe values reach every shader stage, not only the first" {
     [ "$DISPLAY_MODE" = xvfb ] || skip "measures pixels on its own Xvfb display"
+    need_shots
     pipe_module
     run pipe_brightness $'fg = #ffffff\n'
     (( output > 200 )) || { echo "brightness $output; glava: $(cat "$SANDBOX/glava.log")"; return 1; }
@@ -381,6 +390,7 @@ PY
 
 @test "--pipe=background sets the background color, and only for vec4" {
     [ "$DISPLAY_MODE" = xvfb ] || skip "measures pixels on its own Xvfb display"
+    need_shots
     pipe_module
     # the last stage leaves the window transparent, as the stock modules do where they draw nothing (they write
     # transparent black rather than discard), so the background shows only when the stage is drawn over it
@@ -397,6 +407,7 @@ PY
 
 @test "--pipe ignores a line longer than its buffer, with a warning" {
     [ "$DISPLAY_MODE" = xvfb ] || skip "measures pixels on its own Xvfb display"
+    need_shots
     pipe_module
     run pipe_brightness "fg = #$(printf 'f%.0s' {1..200})"$'\n'
     grep -q "longer than 127 characters, ignored" "$SANDBOX/glava.log" || { cat "$SANDBOX/glava.log"; return 1; }
@@ -406,6 +417,7 @@ PY
 
 @test "--pipe selects a binding by its whole name, not a prefix" {
     [ "$DISPLAY_MODE" = xvfb ] || skip "measures pixels on its own Xvfb display"
+    need_shots
     pipe_module
     PIPE_ARGS='--pipe=fg2 --pipe=fg' run pipe_brightness $'fg = #ffffff\n'
     (( output > 200 )) || { echo "brightness $output (fg went to fg2); glava: $(cat "$SANDBOX/glava.log")"; return 1; }
@@ -413,6 +425,7 @@ PY
 
 @test "--pipe: a line with only a value sets the binding _, not the first one" {
     [ "$DISPLAY_MODE" = xvfb ] || skip "measures pixels on its own Xvfb display"
+    need_shots
     pipe_module
     PIPE_ARGS='--pipe=fg' run pipe_brightness $'#ffffff\n'
     (( output < 50 )) || { echo "brightness $output: the value set fg"; return 1; }
@@ -476,7 +489,7 @@ PY
     cat > "$SANDBOX/win.sh" <<SH
 GLAVA_WM_WAIT=0 timeout 4 "$GLAVA" -a fifo -s "$SANDBOX/audio.fifo" -r 'setgeometry 0 0 200 150' --print-window \
     > "$SANDBOX/out" 2> "$SANDBOX/err" &
-sleep 2.5
+for _ in \$(seq 100); do [ -s "$SANDBOX/out" ] && break; sleep 0.05; done
 id=\$(head -n 1 "$SANDBOX/out")
 if xwd -id "\$id" -silent > /dev/null 2>&1; then echo "xwd ok"; else echo "xwd failed for '\$id'"; fi
 wait
@@ -495,9 +508,11 @@ SH
 GLAVA_WM_WAIT=0 "$GLAVA" -v -a fifo -s "$SANDBOX/audio.fifo" -r 'setgeometry 0 0 200 150' -r 'setprintframes true' \
     --print-window > "$SANDBOX/out" 2> "$SANDBOX/err" &
 pid=\$!
-sleep 2.5
+ids() { grep -cE '^0x[0-9a-f]+\$' "$SANDBOX/out"; }
+for _ in \$(seq 200); do [ "\$(ids)" -ge 1 ] && grep -q "FPS:" "$SANDBOX/err" && break; sleep 0.05; done
 kill -USR1 \$pid
-sleep 2.5
+for _ in \$(seq 200); do [ "\$(ids)" -ge 2 ] && break; sleep 0.05; done
+sleep 0.3  # a frame count or two after the new id
 kill -TERM \$pid
 wait \$pid
 echo "status \$?"
@@ -517,8 +532,7 @@ SH
 # with BRIGHTNESS=max, the brightest pixel. The screenshot follows two frame reports, or with MB_WAIT=paused
 # the idle pause (setidle shorter than the first report's second)
 module_brightness() {
-    command -v xwd >/dev/null && command -v convert >/dev/null && python3 -c 'import PIL' 2>/dev/null \
-        || skip "needs xwd, ImageMagick and python3 PIL"
+    need_shots
     local m=$1 args=
     shift
     (( $# == 0 )) || printf -v args '%q ' "$@" # with no arguments, %q makes '', an argument of its own
@@ -556,6 +570,7 @@ define_module() {
 
 @test "--define replaces a module setting, in an included file, and its value is parsed like the shader's" {
     [ "$DISPLAY_MODE" = xvfb ] || skip "measures pixels on its own Xvfb display"
+    need_shots
     define_module
     run module_brightness defmod
     (( output < 30 )) || { echo "without --define: brightness $output"; return 1; }
@@ -659,6 +674,7 @@ SH
 
 @test "setidlehide clears the window while the input is silent (upstream #177)" {
     [ "$DISPLAY_MODE" = xvfb ] || skip "measures pixels on its own Xvfb display"
+    need_shots
     # circle draws its ring even on silence (made small and white to fit and stand out); an opaque black
     # background makes the capture exact
     local ring=(-D 'C_RADIUS=40' -D 'OUTLINE=#ffffff' -r 'setopacity none' -r 'setbg 000000ff' -r 'setidle 0.5')
@@ -681,6 +697,7 @@ SH
 
 @test "setreference scales module sizes in PX() to the window's height" {
     [ "$DISPLAY_MODE" = xvfb ] || skip "measures pixels on its own Xvfb display"
+    need_shots
     # circle's ring has a radius of PX(128): outside the 150-pixel-high capture in pixels, but
     # 128 * 150 / 480 = 40 with a reference height of 480
     local ring=(-D 'OUTLINE=#ffffff' -r 'setopacity none' -r 'setbg 000000ff' -r 'setidle 0')
@@ -784,6 +801,7 @@ signal_run() {
 
 @test "--pipe: a value that does not parse whole is rejected, not set from stale or partial parts" {
     [ "$DISPLAY_MODE" = xvfb ] || skip "measures pixels on its own Xvfb display"
+    need_shots
     pipe_module
     # each fg line is bad; before, "red" and "1,1" set fg from what bg = 1,1,1,1 left behind (white)
     run pipe_brightness $'bg = 1,1,1,1\nfg = red\nfg = 1,1\nfg = #fff\nfg = 0.5,abc,1,1\nfg = 1,1,1,1,1\n'
@@ -794,6 +812,7 @@ signal_run() {
 
 @test "--pipe: CRLF line ends and tabs around = are accepted" {
     [ "$DISPLAY_MODE" = xvfb ] || skip "measures pixels on its own Xvfb display"
+    need_shots
     pipe_module
     run pipe_brightness $'bg = #000000\r\nfg\t=\t#ffffff\r\n'
     (( output > 200 )) || { echo "brightness $output; glava: $(cat "$SANDBOX/glava.log")"; return 1; }
@@ -889,8 +908,7 @@ SH
 
 @test "a SIGUSR1 reload keeps the --pipe values sent before it" {
     [ "$DISPLAY_MODE" = xvfb ] || skip "measures pixels on its own Xvfb display"
-    command -v xwd >/dev/null && command -v convert >/dev/null && python3 -c 'import PIL' 2>/dev/null \
-        || skip "needs xwd, ImageMagick and python3 PIL"
+    need_shots
     pipe_module
     mkfifo "$SANDBOX/stdin.fifo"
     # fg is sent once, before the reload, and the writer stays open without sending again (as backdrop does)
@@ -1209,6 +1227,7 @@ CHECK_MATRIX=(
 
 @test "--pipe sets a float binding whose default is a bare decimal (@level:0.25), which once broke the GLSL" {
     [ "$DISPLAY_MODE" = xvfb ] || skip "measures pixels on its own Xvfb display"
+    need_shots
     pipe_module
     # the binding ends the line here, so its default's '.' is outside any braces
     printf '#define LEVEL @level:0.25\nout vec4 fragColor;\nvoid main() { fragColor = vec4(vec3(LEVEL), 1.0); }\n' \
@@ -1241,6 +1260,7 @@ CHECK_MATRIX=(
 
 @test "a piped binding draws with its default until its first value arrives, then with the value" {
     [ "$DISPLAY_MODE" = xvfb ] || skip "measures pixels on its own Xvfb display"
+    need_shots
     pipe_module
     local again='rm -f "$SANDBOX/stdin.fifo" "$SANDBOX/shot.png" "$SANDBOX/glava.log"'
     # a float whose default ends its line
@@ -1270,6 +1290,7 @@ CHECK_MATRIX=(
 
 @test "fg2 follows a piped fg until it has a value of its own (the modules' PALETTE @fg:..., @fg2:(@fg:...))" {
     [ "$DISPLAY_MODE" = xvfb ] || skip "measures pixels on its own Xvfb display"
+    need_shots
     pipe_module
     local again='rm -f "$SANDBOX/stdin.fifo" "$SANDBOX/shot.png" "$SANDBOX/glava.log"'
     # a quarter of the first color's red, three quarters of the second's
@@ -1375,14 +1396,15 @@ SH
 }
 
 # command_run LINES...: glava on Xvfb with --pipe=fg, --status-fd=7 and -v, each LINE written to its stdin a second
-# apart once the window is up (a LINE "USR1" sends a reload instead, "SH:command" runs the command), then SIGTERM
+# apart once the window is up (a LINE "USR1" sends a reload instead, "SH:command" runs the command), then SIGTERM.
+# COMMAND_ENV, COMMAND_GEOMETRY and COMMAND_IDLE (default `-r 'setidle 0'`) change its environment and arguments
 command_run() {
     mkfifo "$SANDBOX/stdin.fifo"
     local lines
     command -v xwininfo >/dev/null || skip "needs xwininfo"
     printf -v lines '%q ' "$@"
     cat > "$SANDBOX/commands.sh" <<SH
-${COMMAND_ENV-} GLAVA_WM_WAIT=0 "$GLAVA" -v -a fifo -s "$SANDBOX/audio.fifo" ${COMMAND_GEOMETRY--r 'setgeometry 10 20 200 150'} -r 'setidle 0' \
+${COMMAND_ENV-} GLAVA_WM_WAIT=0 "$GLAVA" -v -a fifo -s "$SANDBOX/audio.fifo" ${COMMAND_GEOMETRY--r 'setgeometry 10 20 200 150'} ${COMMAND_IDLE--r 'setidle 0'} \
     --pipe=fg --status-fd=7 < "$SANDBOX/stdin.fifo" 7> "$SANDBOX/status.jsonl" > "$SANDBOX/glava.log" 2>&1 &
 pid=\$!
 exec 5> "$SANDBOX/stdin.fifo"
@@ -1401,6 +1423,19 @@ exec 5>&-
 kill -TERM \$pid; wait \$pid
 SH
     xvfb_run 640x480x24 bash "$SANDBOX/commands.sh" > /dev/null 2>&1
+}
+
+@test "--pipe: a name no stage reads warns, on stderr and as a status event; used names and background do not" {
+    run on_display timeout 60 "$GLAVA" "${AUDIO[@]}" --check -m circle --pipe=fg --pipe=fg2 --pipe=background \
+        --pipe=c_radius:float --status-fd=1 < /dev/null
+    [ "$status" -eq 0 ] || { echo "$output"; return 1; }
+    [[ $output == *'Warning: --pipe=fg2: no shader stage reads @fg2; its values are ignored'* ]] || { echo "$output"; return 1; }
+    [[ $output == *'{"event":"pipe","state":"unused","name":"fg2"}'* ]] || { echo "$output"; return 1; }
+    run grep -c '"event":"pipe"' <<< "$output"
+    [ "$output" = 1 ] || { echo "pipe events: $output"; return 1; }
+    # a -D that replaces the setting holding the binding: the binding is gone, and that is the warning's case
+    run on_display timeout 60 "$GLAVA" "${AUDIO[@]}" --check -m bars -D 'PALETTE=#aa0000' --pipe=fg < /dev/null
+    [[ $output == *'Warning: --pipe=fg: no shader stage reads @fg'* ]] || { echo "$output"; return 1; }
 }
 
 @test "--pipe: the default binding, alone or beside named ones, compiles where '__' names are refused (NVIDIA)" {
@@ -1499,6 +1534,21 @@ C
         || skip "the XRandR shim does not build (no Xrandr headers)"
 }
 
+@test "setmonitor: an idle glava (silent input) still follows a monitor change" {
+    [ "$DISPLAY_MODE" = xvfb ] || skip "needs its own Xvfb display, without a window manager"
+    monitor_shim
+    printf 'L 0 0 160 240\nR 160 0 160 240 primary\n' > "$SANDBOX/monitors"
+    local mon="$SANDBOX/monitors"
+    # the FIFO stays silent: idle after half a second, then R grows to the whole screen
+    COMMAND_ENV="ASAN_OPTIONS=${ASAN_OPTIONS:+$ASAN_OPTIONS:}verify_asan_link_order=0 LD_PRELOAD=$SANDBOX/monitors.so GLAVA_TEST_MONITORS=$mon" \
+        COMMAND_GEOMETRY="--monitor R -r 'setgeometry 10 10 50% 50%'" COMMAND_IDLE="-r 'setidle 0.5'" \
+        command_run "SH:sleep 1" "SH:printf 'R 0 0 320 240\n' > $mon" "SH:sleep 1"
+    grep -q "rendering paused" "$SANDBOX/glava.log" || { echo "never idle:"; cat "$SANDBOX/glava.log"; return 1; }
+    grep -q '"event":"placed","monitor":"R","x":10,"y":10,"width":160,"height":120' "$SANDBOX/status.jsonl" \
+        || { cat "$SANDBOX/status.jsonl" "$SANDBOX/glava.log"; return 1; }
+    ! grep -q "rendering$" "$SANDBOX/glava.log" || { echo "sound came back:"; cat "$SANDBOX/glava.log"; return 1; }
+}
+
 @test "setmonitor: setgeometry counts from the monitor, in pixels or percent, and follows monitor changes" {
     [ "$DISPLAY_MODE" = xvfb ] || skip "needs its own Xvfb display, without a window manager"
     monitor_shim
@@ -1584,6 +1634,29 @@ PY
     grep -q "Width: 300" "$SANDBOX/xwininfo" || { cat "$SANDBOX/xwininfo"; return 1; }
 }
 
+@test "SIGTERM during a --pipe #reload ends glava (the signal waits for the new renderer, not the old one)" {
+    [ "$DISPLAY_MODE" = xvfb ] || skip "needs its own Xvfb display"
+    # a window setting changes, so the reload makes a new window (the slow path): TERM lands while it runs
+    cat > "$SANDBOX/term.sh" <<SH
+mkfifo "$SANDBOX/in"
+GLAVA_WM_WAIT=0 "$GLAVA" -a fifo -s "$SANDBOX/audio.fifo" -r 'setgeometry 0 0 200 150' --pipe=x:float \
+    --status-fd=3 3> "$SANDBOX/status.jsonl" < "$SANDBOX/in" > "$SANDBOX/glava.log" 2>&1 &
+glava=\$!
+exec 5> "$SANDBOX/in"
+for _ in \$(seq 150); do grep -q '"event":"ready"' "$SANDBOX/status.jsonl" && break; sleep 0.1; done
+printf '#request setopacity "none"\n#reload\n' >&5
+sleep 0.1
+kill -TERM \$glava
+for _ in \$(seq 100); do kill -0 \$glava 2>/dev/null || break; sleep 0.1; done
+if kill -0 \$glava 2>/dev/null; then echo running > "$SANDBOX/result"; kill -KILL \$glava; fi
+wait \$glava; echo "rc \$?" >> "$SANDBOX/result"
+exec 5>&-
+SH
+    xvfb_run 320x240x24 bash "$SANDBOX/term.sh" > /dev/null 2>&1
+    run cat "$SANDBOX/result"
+    [ "$output" = "rc 0" ] || { echo "$output"; cat "$SANDBOX/glava.log" "$SANDBOX/status.jsonl"; return 1; }
+}
+
 @test "--pipe: a failed reload puts back the window it moved" {
     [ "$DISPLAY_MODE" = xvfb ] || skip "needs its own Xvfb display, without a window manager"
     "$GLAVA" --copy-config >/dev/null
@@ -1601,8 +1674,7 @@ PY
 # opacity_shot WALLPAPER: glava (native opacity, rc.glsl's default) on an Xvfb display with no compositor, after feh
 # sets a wallpaper of color WALLPAPER (none: no wallpaper); prints the share of the screen in that color, 0-100
 opacity_shot() {
-    command -v xwd >/dev/null && command -v convert >/dev/null && command -v feh >/dev/null \
-        && python3 -c 'import PIL' 2>/dev/null || skip "needs xwd, ImageMagick, feh and python3 PIL"
+    need_shots feh
     # quiet: ImageMagick 7 warns that convert is deprecated, and callers read this function's output
     convert -size 320x240 "xc:${1/none/#000000}" "$SANDBOX/wall.png" 2>/dev/null
     cat > "$SANDBOX/opacity.sh" <<SH
@@ -1634,6 +1706,7 @@ PY
 
 @test "with no compositor, native opacity copies the wallpaper instead of drawing black, and says so" {
     [ "$DISPLAY_MODE" = xvfb ] || skip "needs its own Xvfb display, without a compositor"
+    need_shots feh
     run opacity_shot '#204060'
     # the bars cover part of the window; the wallpaper shows around them
     (( output > 30 )) || { echo "wallpaper $output%"; cat "$SANDBOX/glava.log"; return 1; }
@@ -1693,6 +1766,7 @@ PY
 
 @test "--pipe=background keeps its color over a #reload" {
     [ "$DISPLAY_MODE" = xvfb ] || skip "measures pixels on its own Xvfb display"
+    need_shots
     pipe_module
     printf 'out vec4 fragColor;\nvoid main() { fragColor = vec4(0.0); }\n' > "$USERDIR/pipe2/2.frag"
     PIPE_ARGS="--pipe=background --pipe=fg -v" run pipe_brightness $'background = #ffffff\n#reload\n'
@@ -1705,7 +1779,8 @@ PY
     command_run '#request setbg #ff0000' '#request uniform bass x' '#request transform a b' '#request settitle ""' \
         '#request setbufsize 5' '#request setsamplerate 0' '#request setsmoothratio 0.5' '#request timecycle -1' \
         '#request setreference -1' '#request setavgframes 17' '#request setsamplesize 6' '#request setlatency 9999' \
-        '#request setautogain 2' '#request setautogainrelease -1' '#request setbg nothex' '#request mod nosuch' '#reload'
+        '#request setautogain 2' '#request setautogainrelease -1' '#request setbg nothex' '#request mod nosuch' \
+        '#request setversion 2 1' '#request setversion 4 7' '#request setshaderversion 120' '#reload'
     [ -f "$SANDBOX/alive" ] || { cat "$SANDBOX/glava.log"; return 1; }
     local want
     for want in "#request uniform only works inside a module's shaders" \
@@ -1716,7 +1791,10 @@ PY
                 "#request setreference: -1 is out of range" "#request setavgframes: 17 is out of range" \
                 "#request setsamplesize: 6 is out of range" "#request setlatency: 9999 is out of range" \
                 "#request setautogain: 2 is out of range" "#request setautogainrelease: -1 is out of range" \
-                "#request setbg: not a color: \"nothex\"" "#request mod: no module 'nosuch'"; do
+                "#request setbg: not a color: \"nothex\"" "#request mod: no module 'nosuch'" \
+                "#request setversion 2 1: not an OpenGL version GLava runs on (3.3, 4.0-4.6)" \
+                "#request setversion 4 7: not an OpenGL version" \
+                "#request setshaderversion 120: not a GLSL version GLava's shaders use (330, 400-460)"; do
         grep -qF -- "--pipe: $want" "$SANDBOX/glava.log" || { echo "missing: $want"; cat "$SANDBOX/glava.log"; return 1; }
     done
     # setbg #ff0000 (live, then kept with its #) and the reload both went through
@@ -1767,6 +1845,7 @@ level_module() {
 
 @test "--pipe #define changes a #define at the next #reload, which keeps the window and the audio" {
     [ "$DISPLAY_MODE" = xvfb ] || skip "measures pixels on its own Xvfb display"
+    need_shots
     level_module
     PIPE_ARGS="--pipe=fg -v" run pipe_brightness $'#define LEVEL 1.0\n'
     (( output < 30 )) || { echo "changed without a reload: brightness $output"; cat "$SANDBOX/glava.log"; return 1; }
@@ -1802,8 +1881,7 @@ level_module() {
 # with PALETTE_RELOAD a SIGUSR1 reload after the first, the next shot once it draws again; PALETTE_BEFORE seconds
 # before the first
 palette_shot() {
-    command -v xwd >/dev/null && command -v convert >/dev/null && python3 -c 'import PIL' 2>/dev/null \
-        || skip "needs xwd, ImageMagick and python3 PIL"
+    need_shots
     "$GLAVA" --copy-config >/dev/null
     mkdir -p "$USERDIR/pal"
     cat > "$USERDIR/pal/1.frag" <<'GLSL'
@@ -1964,8 +2042,7 @@ near() {
 
 @test "the gallery's generated signal lights the bars" {
     [ "$DISPLAY_MODE" = xvfb ] || skip "measures pixels on its own Xvfb display"
-    command -v xwd >/dev/null && command -v convert >/dev/null && python3 -c 'import PIL' 2>/dev/null \
-        || skip "needs xwd, ImageMagick and python3 PIL"
+    need_shots
     mkfifo "$SANDBOX/signal.fifo"
     cat > "$SANDBOX/signal.sh" <<SH
 "$SRCDIR/examples/gallery.sh" --signal "$SANDBOX/signal.fifo" 22050 &
@@ -2000,8 +2077,7 @@ SH
 
 # The color of a stage drawing vec4(bass, mid, high, 1) after two seconds of a FREQ Hz tone on the FIFO, as R,G,B
 bands_shot() {
-    command -v xwd >/dev/null && command -v convert >/dev/null && python3 -c 'import PIL' 2>/dev/null \
-        || skip "needs xwd, ImageMagick and python3 PIL"
+    need_shots
     "$GLAVA" --copy-config >/dev/null
     mkdir -p "$USERDIR/bands"
     cat > "$USERDIR/bands/1.frag" <<'GLSL'
@@ -2065,8 +2141,7 @@ PY
 # ("100 100"), SHOT_SCREEN (the Xvfb screen, 200x200x24) and SHOT_PIXEL ("50 50", printed as R,G,B when set) run
 # another module instead
 gain_shot() {
-    command -v xwd >/dev/null && command -v convert >/dev/null && python3 -c 'import PIL' 2>/dev/null \
-        || skip "needs xwd, ImageMagick and python3 PIL"
+    need_shots
     local amp=$1; shift
     "$GLAVA" --copy-config >/dev/null
     mkdir -p "$USERDIR/gain"
@@ -2126,6 +2201,7 @@ PY
 
 @test "vu_l, vu_r, peak_l, peak_r: a channel's VU level and held peak in dBFS, as captured (before setautogain)" {
     [ "$DISPLAY_MODE" = xvfb ] || skip "measures pixels on its own Xvfb display"
+    need_shots
     "$GLAVA" --copy-config >/dev/null
     mkdir -p "$USERDIR/vuprobe"
     # red the VU level and green the peak, from -60 dBFS (0) to 0 (255); blue the right channel's VU
@@ -2149,6 +2225,7 @@ GLSL
 
 @test "BLOOM: the last stage glows around what the module drew; 0 leaves the image as it was" {
     [ "$DISPLAY_MODE" = xvfb ] || skip "measures pixels on its own Xvfb display"
+    need_shots
     "$GLAVA" --copy-config >/dev/null
     # the 12-pixel gap between the two LED ladders (x 194 to 206) is empty without bloom
     local plain glow
@@ -2163,6 +2240,7 @@ GLSL
 
 @test "the vu module: LEDS light up to the level, NEEDLE moves its needle with it" {
     [ "$DISPLAY_MODE" = xvfb ] || skip "measures pixels on its own Xvfb display"
+    need_shots
     "$GLAVA" --copy-config >/dev/null
     # -6.02 dBFS with VU_REFERENCE -6.02 reads 0 VU: of 24 segments from -30 to +3, segment 21 (from -1.1 VU) is the
     # last lit. The left meter is 194 wide, 8.08 a segment: segment 21's center is at x 173, segment 23's at x 189
@@ -2190,6 +2268,7 @@ PY
 
 @test "setautogain raises a quiet input and lowers a loud one to its level; off, the input is as captured" {
     [ "$DISPLAY_MODE" = xvfb ] || skip "measures pixels on its own Xvfb display"
+    need_shots
     run gain_shot 0.05
     [ "$status" = 0 ] && (( lines[0] < 25 )) || { echo "off, quiet: $output"; return 1; }
     run gain_shot 0.05 -r 'setautogain 0.7'
@@ -2230,8 +2309,7 @@ GLSL
 
 @test "image textures: a layout(binding) image and a #request image, kept between frames and shared by the stages" {
     [ "$DISPLAY_MODE" = xvfb ] || skip "measures pixels on its own Xvfb display"
-    command -v xwd >/dev/null && command -v convert >/dev/null && python3 -c 'import PIL' 2>/dev/null \
-        || skip "needs xwd, ImageMagick and python3 PIL"
+    need_shots
     image_module
     cat > "$SANDBOX/img.sh" <<SH
 GLAVA_WM_WAIT=0 timeout 30 "$GLAVA" -a fifo -s "$SANDBOX/audio.fifo" -r 'setgeometry 0 0 200 100' -r 'setidle 0' \\

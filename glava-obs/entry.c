@@ -123,9 +123,10 @@ static void* work_thread(void* _) {
 static void glava_join(void* data) {
     struct mod_state* s = (struct mod_state*) data;
 
-    glava_terminate(&handle);
-
+    /* only a GLava that started: with none, glava_terminate would leave a terminate pending, which the next
+       start's first frame takes */
     if (s->initialized) {
+        glava_terminate(&handle);
         if (pthread_join(s->thread, NULL)) {
             blog(LOG_ERROR, "Failed to join GLava thread");
             return;
