@@ -1058,89 +1058,49 @@ wallpaper and the windows, colors changed live from a menu). Checked against thi
     bad define among what it should report: a `--check --strict` failing on it would let backdrop drop its 1x1 probe.
 
     1.22.0: --strict (with --check) exits 2 on a --define that matches nothing; link failures name the stage file (or the background overlay); an offscreen window sets no swap interval, so --check under Xvfb prints no swap-control warning.
-[0m
-[0;38;2;145;122;102;48;2;20;20;19m󰲣 7. 2026-12-09 rescan[0;38;2;79;122;175;48;2;20;20;19m                                                          [0m
-[0m
-[0;38;2;79;122;175;49mThree reviews (C core; audio, X11, CLI and OBS; shaders, docs, tests and CI).[0m
-[0;38;2;79;122;175;49mFixed in 1.42.0: halo read a quarter of[0m
-[0;38;2;79;122;175;49mits ring past the spectrum's end, its smoke jumped each minute, [0;38;2;39;121;170;49msetsmoothpass[0m
-[0;38;2;39;121;170;49mfalse[0;38;2;79;122;175;49m drew nothing, an [0;38;2;39;121;170;49m#include[0m
-[0;38;2;79;122;175;49mcycle crashed, raw [0;38;2;39;121;170;49mabort()[0;38;2;79;122;175;49ms and the OBS audio-buffer leak. The rest, each[0m
-[0;38;2;79;122;175;49mtraced in the code:[0m
-[0m
-[0;38;2;37;99;139;49m [0;1;38;2;131;154;198;49mPulseAudio: the default source aborts when no server is up yet.[0;38;2;79;122;175;49m (p1) [0;3;38;2;0;129;170;49mbug[0m
-[0;38;2;79;122;175;49m(added 2026-12-09)[0m
-[0;38;2;100;80;96;49m  [0;38;2;79;122;175;49m  [0;38;2;39;121;170;49mpulse_input.c:50-78[0;38;2;79;122;175;49m: with no source named, [0;38;2;39;121;170;49minit()[0;38;2;79;122;175;49m connects without[0m
-[0;38;2;39;121;170;49mPA_CONTEXT_NOFAIL[0;38;2;79;122;175;49m and aborts on[0m
-[0;38;2;100;80;96;49m  [0;38;2;79;122;175;49m  [0;38;2;39;121;170;49mPA_CONTEXT_FAILED[0;38;2;79;122;175;49m, so glava started before pipewire-pulse (autostart, the[0m
-[0;38;2;79;122;175;49msystemd unit) exits at once; a named[0m
-[0;38;2;100;80;96;49m  [0;38;2;79;122;175;49m  source waits as intended. [0;38;2;39;121;170;49mauto[0;38;2;79;122;175;49m also resolves [0;38;2;39;121;170;49m<default sink>.monitor[0;38;2;79;122;175;49m once at[0m
-[0;38;2;79;122;175;49mstartup and never follows a sink[0m
-[0;38;2;100;80;96;49m  [0;38;2;79;122;175;49m  change (headphones in: silence), and [0;38;2;39;121;170;49mpa_mainloop_iterate[0;38;2;79;122;175;49m's result is read[0m
-[0;38;2;79;122;175;49minverted ([0;38;2;39;121;170;49m:89[0;38;2;79;122;175;49m, 0 is normal). Record[0m
-[0;38;2;100;80;96;49m  [0;38;2;79;122;175;49m  from [0;38;2;39;121;170;49m@DEFAULT_MONITOR@[0;38;2;79;122;175;49m when no source is named and drop the init query: all[0m
-[0;38;2;79;122;175;49mthree go.[0m
-[0;38;2;37;99;139;49m [0;1;38;2;131;154;198;49mOBS: a second GLava source breaks the first.[0;38;2;79;122;175;49m (p1) [0;3;38;2;0;129;170;49mbug[0;38;2;79;122;175;49m (added 2026-12-09)[0m
-[0;38;2;39;121;170;49mglava-obs/entry.c:110-114[0;38;2;79;122;175;49m:[0m
-[0;38;2;100;80;96;49m  [0;38;2;79;122;175;49m  [0;38;2;39;121;170;49mhandle[0;38;2;79;122;175;49m, [0;38;2;39;121;170;49mwork_tid[0;38;2;79;122;175;49m and glava.c's [0;38;2;39;121;170;49mlive_audio[0;38;2;79;122;175;49m/[0;38;2;39;121;170;49mpending[0;38;2;79;122;175;49m are process-wide: B's[0m
-[0;38;2;79;122;175;49mthread overwrites [0;38;2;39;121;170;49mwork_tid[0;38;2;79;122;175;49m, so an[0m
-[0;38;2;100;80;96;49m  [0;38;2;79;122;175;49m  error in A reaches [0;38;2;39;121;170;49mbuiltin_abort[0;38;2;79;122;175;49m (OBS exits), and removing A terminates B.[0m
-[0;38;2;79;122;175;49mRefuse a second source with a [0;38;2;39;121;170;49mblog[0m
-[0;38;2;100;80;96;49m  [0;38;2;79;122;175;49m  message until the state is per-source. Same file: a new source is 0x0 (no [0;38;2;39;121;170;49m.[0m
-[0;38;2;39;121;170;49mget_defaults[0;38;2;79;122;175;49m, [0;38;2;39;121;170;49m:336[0;38;2;79;122;175;49m), and [0;38;2;39;121;170;49mgs_tex[0m
-[0;38;2;100;80;96;49m  [0;38;2;79;122;175;49m  is cleared after leaving the graphics lock ([0;38;2;39;121;170;49m:219[0;38;2;79;122;175;49m), so [0;38;2;39;121;170;49mvideo_render[0;38;2;79;122;175;49m can draw[0m
-[0;38;2;79;122;175;49ma freed texture.[0m
-[0;38;2;37;99;139;49m [0;1;38;2;39;121;170;49msetbufscale[0;1;38;2;131;154;198;49m above 1 with [0;1;38;2;39;121;170;49msetaccelfft false[0;1;38;2;131;154;198;49m alternates spectrum and wave.[0;38;2;79;122;175;49m (p2)[0m
-[0;3;38;2;0;129;170;49mbug[0;38;2;79;122;175;49m (added 2026-12-09)[0m
-[0;38;2;100;80;96;49m  [0;38;2;79;122;175;49m  [0;38;2;39;121;170;49mrender.c:3554-3583[0;38;2;79;122;175;49m: the scaled buffer is rebuilt from the raw samples every[0m
-[0;38;2;79;122;175;49mframe, but the CPU FFT runs only on[0m
-[0;38;2;100;80;96;49m  [0;38;2;79;122;175;49m  frames with new audio, so frames between audio updates upload the waveform.[0m
-[0;38;2;79;122;175;49mScale only when modified.[0m
-[0;38;2;37;99;139;49m [0;1;38;2;131;154;198;49mxroot: MIT-SHM errors are not trapped.[0;38;2;79;122;175;49m (p2) [0;3;38;2;0;129;170;49mbug[0;38;2;79;122;175;49m (added 2026-12-09) [0;38;2;39;121;170;49mxwin.c:640-[0m
-[0;38;2;39;121;170;49m657[0;38;2;79;122;175;49m: [0;38;2;39;121;170;49mXShmAttach[0;38;2;79;122;175;49m fails with[0m
-[0;38;2;100;80;96;49m  [0;38;2;79;122;175;49m  BadAccess over SSH forwarding or across IPC namespaces (Xvfb in Docker),[0m
-[0;38;2;79;122;175;49mand Xlib's default handler exits glava.[0m
-[0;38;2;100;80;96;49m  [0;38;2;79;122;175;49m  Trap it and fall back to [0;38;2;39;121;170;49mXGetImage[0;38;2;79;122;175;49m.[0m
-[0;38;2;37;99;139;49m [0;1;38;2;131;154;198;49mCompletions: [0;1;38;2;39;121;170;49m--stdin TYPE[0;1;38;2;131;154;198;49m and zsh's exclusions.[0;38;2;79;122;175;49m (p2) [0;3;38;2;0;129;170;49mbug[0;38;2;79;122;175;49m (added 2026-12-09) [0;38;2;39;121;170;49m-[0m
-[0;38;2;39;121;170;49mi[0;38;2;79;122;175;49m/[0;38;2;39;121;170;49m--stdin[0;38;2;79;122;175;49m takes its value[0m
-[0;38;2;100;80;96;49m  [0;38;2;79;122;175;49m  attached only, but bash ([0;38;2;39;121;170;49mglava.bash:96[0;38;2;79;122;175;49m) and fish ([0;38;2;39;121;170;49mglava.fish:90[0;38;2;79;122;175;49m) offer[0m
-[0;38;2;79;122;175;49mtypes as the next word. zsh's[0m
-[0;38;2;100;80;96;49m  [0;38;2;79;122;175;49m  [0;38;2;39;121;170;49m'(- *)'[0;38;2;79;122;175;49m on [0;38;2;39;121;170;49m-C[0;38;2;79;122;175;49m, [0;38;2;39;121;170;49m--list[0;38;2;79;122;175;49m and [0;38;2;39;121;170;49m--help[0;38;2;79;122;175;49m hides options they use ([0;38;2;39;121;170;49m--config-dir[0;38;2;79;122;175;49m, [0;38;2;39;121;170;49m-m[0;38;2;79;122;175;49m, [0;38;2;39;121;170;49m-[0m
-[0;38;2;39;121;170;49mv[0;38;2;79;122;175;49m, [0;38;2;39;121;170;49m--color[0;38;2;79;122;175;49m).[0m
-[0;38;2;37;99;139;49m [0;1;38;2;131;154;198;49mRequest ranges: [0;1;38;2;39;121;170;49msetframerate[0;1;38;2;131;154;198;49m, [0;1;38;2;39;121;170;49msetidle[0;1;38;2;131;154;198;49m.[0;38;2;79;122;175;49m (p3) [0;3;38;2;0;129;170;49mbug[0;38;2;79;122;175;49m (added 2026-12-09) [0;38;2;39;121;170;49mrender.c:[0m
-[0;38;2;39;121;170;49m1821[0;38;2;79;122;175;49m, [0;38;2;39;121;170;49m:1847[0;38;2;79;122;175;49m, [0;38;2;39;121;170;49m:2941[0;38;2;79;122;175;49m:[0m
-[0;38;2;100;80;96;49m  [0;38;2;79;122;175;49m  negative or non-finite values pass both the rc and the live handlers; check[0m
-[0;38;2;79;122;175;49mthem as autogain's are.[0m
-[0;38;2;37;99;139;49m [0;1;38;2;131;154;198;49mSmall robustness gaps.[0;38;2;79;122;175;49m (p3) [0;3;38;2;0;129;170;49mbug[0;38;2;79;122;175;49m (added 2026-12-09) [0;38;2;39;121;170;49mstatus.c:56-62[0;38;2;79;122;175;49m cuts a line[0m
-[0;38;2;79;122;175;49mmid UTF-8 character at its[0m
-[0;38;2;100;80;96;49m  [0;38;2;79;122;175;49m  limit (strict JSON readers reject it: back up to a lead byte); [0;38;2;39;121;170;49mglsl_version.[0m
-[0;38;2;39;121;170;49mc:52[0;38;2;79;122;175;49m overflows on a huge [0;38;2;39;121;170;49m#version[0;38;2;79;122;175;49m;[0m
-[0;38;2;100;80;96;49m  [0;38;2;79;122;175;49m  [0;38;2;39;121;170;49mxwin_should_render[0;38;2;79;122;175;49m dereferences a failed [0;38;2;39;121;170;49mXOpenDisplay[0;38;2;79;122;175;49m ([0;38;2;39;121;170;49mxwin.c:452[0;38;2;79;122;175;49m);[0m
-[0;38;2;39;121;170;49mglXGetFBConfigAttrib[0;38;2;79;122;175;49m results unchecked[0m
-[0;38;2;100;80;96;49m  [0;38;2;79;122;175;49m  ([0;38;2;39;121;170;49mglx_wcb.c:409[0;38;2;79;122;175;49m); pulse prints a NULL source when the server has no sinks[0m
-[0;38;2;79;122;175;49m([0;38;2;39;121;170;49mpulse_input.c:325[0;38;2;79;122;175;49m).[0m
-[0;38;2;37;99;139;49m [0;1;38;2;131;154;198;49mCI: pacman has no retries.[0;38;2;79;122;175;49m (p3) [0;3;38;2;0;129;170;49mchore[0;38;2;79;122;175;49m (added 2026-12-09) Arch's [0;38;2;39;121;170;49mpacman -Syu[0m
-[0;38;2;79;122;175;49m([0;38;2;39;121;170;49mci.yml:43[0;38;2;79;122;175;49m, [0;38;2;39;121;170;49mtools/ci.sh:78[0;38;2;79;122;175;49m,[0m
-[0;38;2;100;80;96;49m  [0;38;2;79;122;175;49m  [0;38;2;39;121;170;49m:180[0;38;2;79;122;175;49m) fails a run on a mirror hiccup, as apt did before 928dfb8; give it[0m
-[0;38;2;79;122;175;49mthe same backoff.[0m
-[0;38;2;37;99;139;49m [0;1;38;2;131;154;198;49mhalo: a bench baseline, and sizes for small windows.[0;38;2;79;122;175;49m (p3) [0;3;38;2;0;129;170;49mperf[0;38;2;79;122;175;49m (added 2026-12-[0m
-[0;38;2;79;122;175;49m09) halo has no baseline in[0m
-[0;38;2;100;80;96;49m  [0;38;2;79;122;175;49m  [0;38;2;39;121;170;49mbench/baselines/[0;38;2;79;122;175;49m, so [0;38;2;39;121;170;49mbench-compare[0;38;2;79;122;175;49m cannot see a regression; its ring[0m
-[0;38;2;79;122;175;49m(radius 128 plus a 170 px rise) leaves[0m
-[0;38;2;100;80;96;49m  [0;38;2;79;122;175;49m  windows under about 600 px: a radius as a fraction of the window, or a[0m
-[0;38;2;79;122;175;49mpreset [0;38;2;39;121;170;49msetreference[0;38;2;79;122;175;49m, for docks.[0m
-[0;38;2;37;99;139;49m [0;1;38;2;131;154;198;49mhalo options.[0;38;2;79;122;175;49m (p3) [0;3;38;2;0;129;170;49mfeature[0;38;2;79;122;175;49m (added 2026-12-09) [0;38;2;39;121;170;49mSMOKE_SPEED[0;38;2;79;122;175;49m and [0;38;2;39;121;170;49mSMOKE_SCALE[0;38;2;79;122;175;49m as[0m
-[0;38;2;79;122;175;49mbindings (hard-coded now),[0m
-[0;38;2;100;80;96;49m  [0;38;2;79;122;175;49m  [0;38;2;39;121;170;49mPARTICLE_SHAPE[0;38;2;79;122;175;49m (dots, streaks as in upstream #58's video), [0;38;2;39;121;170;49mRISE[0;38;2;79;122;175;49m inward, a[0m
-[0;38;2;79;122;175;49mring off, and gallery presets for[0m
-[0;38;2;100;80;96;49m  [0;38;2;79;122;175;49m  its [0;38;2;39;121;170;49mSPECTRUM[0;38;2;79;122;175;49m and [0;38;2;39;121;170;49mDRIFT[0;38;2;79;122;175;49m palettes.[0m
-[0;38;2;37;99;139;49m [0;1;38;2;131;154;198;49mOne ring index for the circular modules.[0;38;2;79;122;175;49m (p3) [0;3;38;2;0;129;170;49mrefactor[0;38;2;79;122;175;49m (added 2026-12-09)[0m
-[0;38;2;79;122;175;49mradial, circle and halo each fold[0m
-[0;38;2;100;80;96;49m  [0;38;2;79;122;175;49m  an angle into the spectrum their own way (halo's broke past PI). A [0;38;2;39;121;170;49mutil/[0m
-[0;38;2;39;121;170;49mring.glsl[0;38;2;79;122;175;49m [0;38;2;39;121;170;49mring_index(angle)[0;38;2;79;122;175;49m, and a[0m
-[0;38;2;100;80;96;49m  [0;38;2;79;122;175;49m  pixel test per module that a low tone lights the expected side (radial and[0m
-[0;38;2;79;122;175;49mcircle orient differently today).[0m
-[0;38;2;37;99;139;49m [0;1;38;2;131;154;198;49mLint: every module setting documented and used.[0;38;2;79;122;175;49m (p3) [0;3;38;2;0;129;170;49mtest[0;38;2;79;122;175;49m (added 2026-12-09)[0m
-[0;38;2;79;122;175;49mA test that each [0;38;2;39;121;170;49m#define[0m
-[0;38;2;100;80;96;49m  [0;38;2;79;122;175;49m  in [0;38;2;39;121;170;49m<module>.glsl[0;38;2;79;122;175;49m has a comment and appears in the module's [0;38;2;39;121;170;49m.frag[0;38;2;79;122;175;49m files, so[0m
-[0;38;2;79;122;175;49ma setting that does nothing shows.[0m
+
+## 7. 2026-12-09 rescan
+
+Three reviews (C core; audio, X11, CLI and OBS; shaders, docs, tests and CI). Fixed in 1.42.0: halo read a quarter of
+its ring past the spectrum's end, its smoke jumped each minute, `setsmoothpass false` drew nothing, an `#include`
+cycle crashed, raw `abort()`s and the OBS audio-buffer leak. The rest, each traced in the code:
+
+- [ ] **PulseAudio: the default source aborts when no server is up yet.** (p1) [bug] (added 2026-12-09)
+    `pulse_input.c:50-78`: with no source named, `init()` connects without `PA_CONTEXT_NOFAIL` and aborts on
+    `PA_CONTEXT_FAILED`, so glava started before pipewire-pulse (autostart, the systemd unit) exits at once; a named
+    source waits as intended. `auto` also resolves `<default sink>.monitor` once at startup and never follows a sink
+    change (headphones in: silence), and `pa_mainloop_iterate`'s result is read inverted (`:89`, 0 is normal). Record
+    from `@DEFAULT_MONITOR@` when no source is named and drop the init query: all three go.
+- [ ] **OBS: a second GLava source breaks the first.** (p1) [bug] (added 2026-12-09) `glava-obs/entry.c:110-114`:
+    `handle`, `work_tid` and glava.c's `live_audio`/`pending` are process-wide: B's thread overwrites `work_tid`, so an
+    error in A reaches `builtin_abort` (OBS exits), and removing A terminates B. Refuse a second source with a `blog`
+    message until the state is per-source. Same file: a new source is 0x0 (no `.get_defaults`, `:336`), and `gs_tex`
+    is cleared after leaving the graphics lock (`:219`), so `video_render` can draw a freed texture.
+- [ ] **`setbufscale` above 1 with `setaccelfft false` alternates spectrum and wave.** (p2) [bug] (added 2026-12-09)
+    `render.c:3554-3583`: the scaled buffer is rebuilt from the raw samples every frame, but the CPU FFT runs only on
+    frames with new audio, so frames between audio updates upload the waveform. Scale only when modified.
+- [ ] **xroot: MIT-SHM errors are not trapped.** (p2) [bug] (added 2026-12-09) `xwin.c:640-657`: `XShmAttach` fails with
+    BadAccess over SSH forwarding or across IPC namespaces (Xvfb in Docker), and Xlib's default handler exits glava.
+    Trap it and fall back to `XGetImage`.
+- [ ] **Completions: `--stdin TYPE` and zsh's exclusions.** (p2) [bug] (added 2026-12-09) `-i`/`--stdin` takes its value
+    attached only, but bash (`glava.bash:96`) and fish (`glava.fish:90`) offer types as the next word. zsh's
+    `'(- *)'` on `-C`, `--list` and `--help` hides options they use (`--config-dir`, `-m`, `-v`, `--color`).
+- [ ] **Request ranges: `setframerate`, `setidle`.** (p3) [bug] (added 2026-12-09) `render.c:1821`, `:1847`, `:2941`:
+    negative or non-finite values pass both the rc and the live handlers; check them as autogain's are.
+- [ ] **Small robustness gaps.** (p3) [bug] (added 2026-12-09) `status.c:56-62` cuts a line mid UTF-8 character at its
+    limit (strict JSON readers reject it: back up to a lead byte); `glsl_version.c:52` overflows on a huge `#version`;
+    `xwin_should_render` dereferences a failed `XOpenDisplay` (`xwin.c:452`); `glXGetFBConfigAttrib` results unchecked
+    (`glx_wcb.c:409`); pulse prints a NULL source when the server has no sinks (`pulse_input.c:325`).
+- [ ] **CI: pacman has no retries.** (p3) [chore] (added 2026-12-09) Arch's `pacman -Syu` (`ci.yml:43`, `tools/ci.sh:78`,
+    `:180`) fails a run on a mirror hiccup, as apt did before 928dfb8; give it the same backoff.
+- [ ] **halo: a bench baseline, and sizes for small windows.** (p3) [perf] (added 2026-12-09) halo has no baseline in
+    `bench/baselines/`, so `bench-compare` cannot see a regression; its ring (radius 128 plus a 170 px rise) leaves
+    windows under about 600 px: a radius as a fraction of the window, or a preset `setreference`, for docks.
+- [ ] **halo options.** (p3) [feature] (added 2026-12-09) `SMOKE_SPEED` and `SMOKE_SCALE` as bindings (hard-coded now),
+    `PARTICLE_SHAPE` (dots, streaks as in upstream #58's video), `RISE` inward, a ring off, and gallery presets for
+    its `SPECTRUM` and `DRIFT` palettes.
+- [ ] **One ring index for the circular modules.** (p3) [refactor] (added 2026-12-09) radial, circle and halo each fold
+    an angle into the spectrum their own way (halo's broke past PI). A `util/ring.glsl` `ring_index(angle)`, and a
+    pixel test per module that a low tone lights the expected side (radial and circle orient differently today).
+- [ ] **Lint: every module setting documented and used.** (p3) [test] (added 2026-12-09) A test that each `#define`
+    in `<module>.glsl` has a comment and appears in the module's `.frag` files, so a setting that does nothing shows.
