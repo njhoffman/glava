@@ -18,7 +18,10 @@
 # CC picks the compiler (gcc or clang). Local check of the committed HEAD (a clone, not a copy: the version
 # comes from the tags, and a copy would carry the host's build directories):
 #   docker run --rm -v "$PWD:/src:ro" ubuntu:24.04 bash -c \
-#     'git clone -q /src /w && cd /w && tools/ci.sh deps && tools/ci.sh build && tools/ci.sh test'
+#     'apt-get update -qq && apt-get install -y -qq git ca-certificates &&
+#      git config --global --add safe.directory "*" &&
+#      git clone -q /src /w && cd /w && tools/ci.sh deps && tools/ci.sh build && tools/ci.sh test'
+# (the image has no git; the mount belongs to another user, which git refuses without safe.directory)
 set -euo pipefail
 
 BUILD="build-ci"
@@ -35,26 +38,38 @@ apt_update() {
     return 1
 }
 
+# apt-get install, after a fresh apt_update when it fails: a mirror mid-sync can 404 on packages the index names
+apt_install() {
+    local i
+    for i in 1 2 3; do
+        apt-get install -y -qq --no-install-recommends "$@" >/dev/null && return 0
+        echo "apt-get install failed (try $i of 3)" >&2
+        sleep 20
+        apt_update
+    done
+    return 1
+}
+
 deps() {
     if [[ ${1:-} == dist ]] && command -v apt-get >/dev/null; then
         # the tarball job: build from the tarball and run its man and units suites only
         export DEBIAN_FRONTEND=noninteractive
         apt_update
-        apt-get install -y -qq --no-install-recommends \
+        apt_install \
             build-essential meson ninja-build pkg-config git ca-certificates python3 \
             libpulse-dev libx11-dev libxext-dev libxrandr-dev libxrender-dev libgl-dev \
-            bats groff man-db bsdutils >/dev/null
+            bats groff man-db bsdutils
         return
     fi
     if command -v apt-get >/dev/null; then
         export DEBIAN_FRONTEND=noninteractive
         apt_update
-        apt-get install -y -qq --no-install-recommends \
+        apt_install \
             build-essential clang libblocksruntime-dev libclang-rt-dev meson ninja-build pkg-config git ca-certificates \
             libpulse-dev libx11-dev libxext-dev libxrandr-dev libxrender-dev libgl-dev \
             bats bash-completion zsh fish groff man-db bsdutils python3 \
             xvfb xauth libgl1-mesa-dri mesa-utils x11-apps x11-utils imagemagick python3-pil \
-            pulseaudio pulseaudio-utils systemd desktop-file-utils curl feh >/dev/null
+            pulseaudio pulseaudio-utils systemd desktop-file-utils curl feh
     elif command -v pacman >/dev/null; then
         pacman -Syu --noconfirm --needed \
             base-devel clang meson ninja pkgconf git \
