@@ -6,6 +6,8 @@ Upstream releases up to `v1.6.3` (plus 90 later upstream commits, through `6fc0e
 
 ## [Unreleased]
 
+## [1.35.0] - 2026-12-08
+
 ### Added
 - An `fg2` binding: the first two palette colors of `bars`, `graph` and `radial` are `@fg` and `@fg2` (`PALETTE @fg:#3366b2, @fg2:(@fg:#a0a0b2)`), so `--pipe=fg --pipe=fg2` gives a two-color palette in every `COLOR_MODE`, each color keeping its default until its first value. `fg` alone still draws one color: `fg2` follows it until it has a value of its own. `circle`'s and `wave`'s one palette color is `@fg`.
 
