@@ -704,7 +704,7 @@ Reviewed: 2026-12-08
     Done: setframerate is live; status events `idle` (on, off) and `monitor` present. setmirror stays a reload
     request: it sets the audio input's channel count when it opens and the shaders' _CHANNELS, so applying it means
     a reload (which reopens the audio when it changes); `#request setmirror true`, then `#reload`, does that.
-- [ ] **Module ideas from the rescan.** (p3) [feature] (added 2026-12-08) 2026-12-08 rescan vu's LAYOUT AUTO by STYLE (LEDS stack in a wide
+- [~] **Module ideas from the rescan.** (p3) [feature] (added 2026-12-08) 2026-12-08 rescan vu's LAYOUT AUTO by STYLE (LEDS stack in a wide
     window; the vu-leds preset gets two short ladders side by side); circle's SPECTRUM and LEVEL by angle and level
     (today the first color); a @bg binding in circle (every other module binds bg); gallery presets for BLOOM_COLOR,
     vu PEAK_NEEDLE and STACK, wave CHANNEL MIX; presets/two-pass-glow wraps at the edges and treats straight alpha

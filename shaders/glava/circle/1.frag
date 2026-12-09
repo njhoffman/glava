@@ -38,14 +38,22 @@ out vec4 fragment;
 
 /* This shader is based on radial.glsl, refer to it for more commentary */
 
-float apply_smooth(float theta) {
+/* the signed angle from the rotation's start, -PI to PI: positive is the left channel */
+float circle_idx(float theta) {
     float idx = theta + ROTATE;
     float dir = mod(abs(idx), TWOPI);
     if (dir > PI)
         idx = -sign(idx) * (TWOPI - dir);
     if (INVERT > 0)
         idx = -idx;
-    
+    return idx;
+}
+
+/* OUTLINE's place on the spectrum and level, for palette_color */
+float c_pos, c_level;
+
+float apply_smooth(float theta) {
+    float idx = circle_idx(theta);
     float pos = abs(idx) / (PI + 0.001F);
     #define smooth_f(tex) smooth_audio(tex, audio_sz, pos)
     float v;
@@ -68,8 +76,12 @@ void main() {
         adj0 = theta + adv,
         adj1 = theta - adv;
     d -= C_RADIUS + bass * float(BASS_PULSE); /* the center, grown with the bass */
-    if (d >= -(float(C_LINE) / 2.0F)) {
+    if (d < -(float(C_LINE) / 2.0F)) {
+        fragment = INNER;
+    } else {
         float v = apply_smooth(theta);
+        c_pos   = abs(circle_idx(theta)) / (PI + 0.001F);
+        c_level = clamp(v / max(float(AMPLIFY), 1.0F), 0.0F, 1.0F);
         
         adj0 = apply_smooth(adj0) - v;
         adj1 = apply_smooth(adj1) - v;

@@ -11,11 +11,14 @@
 #define CENTER_OFFSET_X @center_offset_x:0
 /* center line thickness (pixels) */
 #define C_LINE PX(@c_line:1.5)
-/* outline color */
-#define OUTLINE palette_color(0.0, 0.0, 0.0)
-/* How OUTLINE changes (see util/palette.glsl): HEIGHT keeps the first PALETTE color; CYCLE moves
-   through the palette and HUE turns the color's hue, once every PALETTE_PERIOD seconds; DRIFT eases to a
-   new random color every PALETTE_PERIOD seconds */
+/* outline color: c_pos is the line's place on the spectrum (0 low, 1 high, by angle), c_level its height (0-1
+   of AMPLIFY) */
+#define OUTLINE palette_color(0.0, c_pos, c_level)
+/* the inside of the ring (transparent by default); the --pipe binding bg */
+#define INNER @bg:vec4(0.0)
+/* How OUTLINE changes (see util/palette.glsl): HEIGHT keeps the first PALETTE color; SPECTRUM colors it by angle
+   and LEVEL by how far the line reaches out; CYCLE moves through the palette and HUE turns the color's hue, once
+   every PALETTE_PERIOD seconds; DRIFT eases to a new random color every PALETTE_PERIOD seconds */
 #define COLOR_MODE HEIGHT
 /* One to eight colors, comma separated, in order. The first is the --pipe binding fg */
 #define PALETTE @fg:#333333

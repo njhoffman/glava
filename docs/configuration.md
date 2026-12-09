@@ -87,7 +87,11 @@ the pipe:
 
 `radial` and `circle` also grow their center with the bass: `BASS_PULSE` is the pixels the radius gains at full bass (0, still).
 
-`wave` and `circle` draw one color: `CYCLE`, `HUE` and `DRIFT` change it over time, the other modes show the first color.
+`wave` draws one color: `CYCLE`, `HUE` and `DRIFT` change it over time, the other modes show the first color. `circle`'s
+line takes the same modes, and also `SPECTRUM` (the palette by angle, the low end at the start of the line) and `LEVEL`
+(by how far the line reaches out); its `--pipe` binding is `fg` alone, so a palette of more colors comes from
+`-D 'PALETTE=#ff0000, #0000ff'`. `circle`'s `INNER` (the `--pipe` binding `bg`, transparent by default) fills the inside
+of the ring.
 
 ```bash
 $ glava -m bars -D COLOR_MODE=SPECTRUM -D 'PALETTE=#ff0000, #ffff00, #00ff00, #00ffff, #0000ff'

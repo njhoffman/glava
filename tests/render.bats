@@ -2459,6 +2459,27 @@ PY
     [ "$status" -eq 0 ] || { echo "$output"; return 1; }
 }
 
+@test "circle: INNER (@bg) fills the ring, and SPECTRUM colors the line by angle" {
+    [ "$DISPLAY_MODE" = xvfb ] || skip "measures pixels on its own Xvfb display"
+    SHOT_MODULE=circle SHOT_GEOMETRY="200 200" SHOT_PIXEL="100 100" run gain_shot 0.5 -D C_RADIUS=40 -D 'INNER=#00ff00'
+    near 0,255,0 "${lines[-1]}" || { echo "INNER: $output"; return 1; }
+    SHOT_MODULE=circle SHOT_GEOMETRY="200 200" SHOT_PIXEL="100 100" run gain_shot 0.5 -D C_RADIUS=40
+    near 0,0,0 "${lines[-1]}" || { echo "INNER by default: $output"; return 1; }
+    # the line starts at the bottom (ROTATE PI/2): the low end of the spectrum is the first color, the top the last
+    SHOT_MODULE=circle SHOT_GEOMETRY="200 200" SHOT_PIXEL=bbox run gain_shot 0.5 -D C_RADIUS=40 -D C_LINE=4 \
+        -D COLOR_MODE=SPECTRUM -D 'PALETTE=#ff0000, #0000ff'
+    run python3 -I - "$SANDBOX/shot.png" <<'PY'
+import sys
+from PIL import Image
+img = Image.open(sys.argv[1]).convert("RGB")
+column = lambda ys: [img.getpixel((100, y)) for y in ys if max(img.getpixel((100, y))) > 60]
+top, bottom = column(range(40, 75)), column(range(125, 200))
+assert top and all(p[2] > 200 and p[0] < 60 for p in top), ("top", top)
+assert bottom and all(p[0] > 200 and p[2] < 60 for p in bottom), ("bottom", bottom)
+PY
+    [ "$status" -eq 0 ] || { echo "$output"; return 1; }
+}
+
 @test "setautogain raises a quiet input and lowers a loud one to its level; off, the input is as captured" {
     [ "$DISPLAY_MODE" = xvfb ] || skip "measures pixels on its own Xvfb display"
     need_shots

@@ -6,6 +6,10 @@ Upstream releases up to `v1.6.3` (plus 90 later upstream commits, through `6fc0e
 
 ## [Unreleased]
 
+### Added
+- `circle`: `COLOR_MODE SPECTRUM` colors the line by angle and `LEVEL` by how far it reaches out (they drew the first
+  color), and `INNER`, the `--pipe` binding `bg`, fills the inside of the ring (transparent by default).
+
 ### Fixed
 - `presets/two-pass-glow` (the user module example): the glow no longer wraps round to the window's far edges, and
   it is summed with premultiplied alpha, so it no longer darkens toward transparent pixels; it is added to the image
