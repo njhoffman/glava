@@ -11,6 +11,8 @@ Upstream releases up to `v1.6.3` (plus 90 later upstream commits, through `6fc0e
   16-bit stereo (1024 = 256 frames) for PulseAudio and the FIFO; `nativeonly` skips its shader stage; the man page
   lists `image` among the requests the pipe refuses and says when the `reload` event comes; CONTRIBUTING names
   the checks to run.
+- `DRIFT_STOPS 1` with more than 8 PALETTE colors drifts through the first 8 (it indexed past its shuffle, an error
+  on some drivers); `graph` no longer initializes a global from a uniform, which GLSL 3.30 forbids.
 
 ## [1.38.0] - 2026-12-08
 

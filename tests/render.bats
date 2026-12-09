@@ -2403,6 +2403,9 @@ for m in bars radial graph circle wave vu; do
     for mode in HEIGHT SPECTRUM LEVEL CYCLE HUE DRIFT; do check -m "$m" -D 'PALETTE=#ff0000' -D COLOR_MODE=$mode; done
     check -m "$m" -D "PALETTE=#ff0000" -D COLOR_MODE=DRIFT -D DRIFT_STOPS=1
     check -m "$m" -D "PALETTE=#ff0000, #00ff00" -D COLOR_MODE=DRIFT -D DRIFT_STOPS=1
+    # more stops than the shuffle holds (8): the first 8 drift
+    check -m "$m" -D "PALETTE=#100000, #200000, #300000, #400000, #500000, #600000, #700000, #800000, #900000, #a00000" \
+        -D COLOR_MODE=DRIFT -D DRIFT_STOPS=1
 done
 check -m radial -D 'BASS_PULSE=PX(20)'
 check -m circle -D 'BASS_PULSE=PX(20)' -D CENTER_OFFSET_X=40 -D CENTER_OFFSET_Y=-20

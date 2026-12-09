@@ -586,15 +586,14 @@ Reviewed: 2026-12-08
     left channel at idx 1 (its highest bin) and the right at 0, so the joined center pulls toward half the right's
     bass whatever DIRECTION is (upstream 140d98b). Compute it under `#if JOIN_CHANNELS` only (6 smoothed samples a
     pixel otherwise).
-- [ ] **Shader portability and cost.** (p3) [perf] (added 2026-12-08) 2026-12-08 rescan A PALETTE of 9 or more colors makes
-    palette_drift_stop's `order[n - 1]` a provably out-of-bounds constant index on NVIDIA (unconfirmed): a clear
-    `#error` past 8. DRIFT_STOPS 1 shuffles twice for k and k + 1 on every lit pixel, in local arrays, for a value
-    constant over the frame: hoist it. graph/1.frag:94 initializes a global from a uniform, which palette.glsl's
-    comment says GLSL forbids: check NVIDIA. wave requests audio_r (a wrange transform and upload a frame) even
-    with CHANNEL LEFT.
-
-## 3. Features
-
+- [x] **Shader portability and cost.** (p3) [perf] (added 2026-12-08) (done 2026-12-08 23:42) 2026-12-08 rescan
+    Done: DRIFT_STOPS drifts the first 8 stops of a longer PALETTE (no index past `order`); graph sets `pixel` in
+    main (a global initialized from a uniform).
+- [ ] **Shader cost left from the rescan.** (p3) [perf] (added 2026-12-08) DRIFT_STOPS 1 shuffles twice for k and
+    k + 1 on every lit pixel, in local arrays, for a value constant over the frame: compute it on the CPU (a uniform)
+    or share the rounds (3 shuffles, not 4). wave requests audio_r (a wrange transform and a texture upload a frame)
+    even with CHANNEL LEFT: glsl_ext does not evaluate #if, so the request cannot be made conditional in the shader;
+    needs #if support around #request, or a request that is dropped when no stage reads the uniform.
 - [ ] **Wayland backend.** (p3) [feature] (added 2026-12-04) upstream #250, #257, #244
     Fork Teenarp2003/glava-wayland (10 commits, 2026-06) adds `glava/wayland_wcb.c` with wlr-layer-shell
     (background layer, input passthrough), plus `docs/WAYLAND.md` and a pywal contrib. Review it as the base rather than

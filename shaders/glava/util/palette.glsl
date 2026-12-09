@@ -99,10 +99,11 @@ uint palette_hash(uint x) {
 }
 
 /* the stop shown in period k: the stops shuffled once a round of n periods; a round that would start with the stop
-   the last one ended with swaps its first two */
+   the last one ended with swaps its first two. The first 8 stops of a longer PALETTE (`order` holds 8: a constant
+   index past it is a compile error on some drivers) */
 int palette_drift_stop(float k) {
     _PALETTE_ARRAY;
-    int n = _palette.length();
+    int n = min(_palette.length(), 8);
     if (n == 1) return 0;
     if (n == 2) return int(mod(k + float(palette_hash(7U) & 1U), 2.0));
     float round_ = floor(k / float(n));

@@ -90,7 +90,7 @@ out vec4 fragment;
 
 float half_w;
 float middle;
-highp float pixel = 1.0F / float(AREA.x);
+highp float pixel; /* 1 / AREA.x, set in main: a global's initializer must be constant (GLSL 3.30) */
 
 float get_line_height(in sampler1D tex, float idx) {
     float s = smooth_audio_adj(tex, audio_sz, idx / half_w, pixel);
@@ -134,6 +134,7 @@ void render_side(in sampler1D tex, float idx) {
 
 void main() {
     half_w = (AREA.x / 2);
+    pixel  = 1.0F / float(AREA.x);
 
     #if JOIN_CHANNELS > 0 && _MONO == 0
     /* the bin both channels show at the center: the lows, or with DIRECTION -1 the highs */
