@@ -62,11 +62,11 @@ sandbox_procs() {
 }
 
 # glava_teardown: remove the sandbox. A process the test left running (one a harness signalled wrongly, or that
-# ignored its TERM) would run on and pile up across runs: given 2 s to finish on its own, any still there is
-# stopped and fails the test.
+# ignored its TERM) would run on and pile up across runs: given 5 s to finish on its own (an X server on a loaded
+# CI runner can take over 2), any still there is stopped and fails the test.
 glava_teardown() {
     local left=() status=0
-    for _ in $(seq 20); do
+    for _ in $(seq 50); do
         mapfile -t left < <(sandbox_procs)
         (( ${#left[@]} )) || break
         sleep 0.1
