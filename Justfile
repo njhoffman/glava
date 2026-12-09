@@ -67,8 +67,6 @@ bench-history *ARGS:
 # configure and compile build-bench (standalone, release)
 bench-build: migrate-builddirs
     @test -f {{ bench }}/build.ninja || meson setup {{ bench }} -Dstandalone=true -Dobs=disabled --buildtype=release
-    @# the version string comes from git describe at configure time
-    @meson setup --reconfigure {{ bench }} >/dev/null
     ninja -C {{ bench }}
 
 # shellcheck the bash scripts, check the zsh script parses, and lint the man page
@@ -103,7 +101,7 @@ man:
 help: build
     cd glava && ../{{ dev }}/glava --help
 
-# configure build/ for ~/.local (applied every time: the version string comes from git describe at configure time)
+# configure build/ for ~/.local (the options are applied every time)
 [private]
 rel-setup: migrate-builddirs
     #!/usr/bin/env bash

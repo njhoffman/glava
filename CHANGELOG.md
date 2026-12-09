@@ -8,6 +8,8 @@ Upstream releases up to `v1.6.3` (plus 90 later upstream commits, through `6fc0e
 
 ### Changed
 - `DRIFT_STOPS 1` shuffles its stops two or three times a pixel instead of four (the same sequence).
+- `--version` comes from `git describe` at each build, not at configure: a build directory no longer reports the
+  commit it was configured at.
 
 ## [1.38.0] - 2026-12-09
 

@@ -202,6 +202,12 @@ ESC=$'\033'
     [[ $output == "GLava (glava) v"* ]]
 }
 
+@test "--version is the source tree's version now, not when the build was configured" {
+    [[ -e $SRCDIR/.git ]] || skip "needs a git checkout of glava"
+    run "$GLAVA" --version
+    [[ $output == "GLava (glava) $("$SRCDIR/tools/version.sh") ("* ]] || { echo "$output, want $("$SRCDIR/tools/version.sh")"; return 1; }
+}
+
 @test "--version names the release type of the build" {
     # --run-tests exists only in debug builds (GLAVA_DEBUG); a release build rejects it
     if "$GLAVA" --run-tests --version >/dev/null 2>&1; then want="(debug, "; else want="(stable, "; fi

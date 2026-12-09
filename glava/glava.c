@@ -433,6 +433,8 @@ static void copy_cfg(const char* path, const char* dest, bool verbose) {
     closedir(dir);
 }
 
+#include "version.h"
+
 #define GLAVA_VERSION_STRING "GLava (glava) " GLAVA_VERSION " (" GLAVA_RELEASE_TYPE ")"
 
 /* long-only options */

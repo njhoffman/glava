@@ -92,8 +92,15 @@ if get_option('standalone')
   resource_dir = '..'
 endif
 
+# GLAVA_VERSION: tools/version.sh on every build (git describe moves on with each commit); the configure-time
+# version is the fallback
+version_h = vcs_tag(
+  command:  [meson.current_source_dir() / 'tools' / 'version.sh'],
+  input:    'glava/version.h.in',
+  output:   'version.h',
+  fallback: glava_version)
+
 add_project_arguments(
-  '-DGLAVA_VERSION="' + glava_version + '"',
   '-DSHADER_INSTALL_PATH="' + shader_dir + '/glava"',
   '-DGLAVA_RESOURCE_PATH="' + resource_dir + '/resources"',
   language: 'c')
@@ -116,7 +123,7 @@ libglava = shared_library(
   sources: files(
     'glava/autogain.c', 'glava/bands.c', 'glava/bench.c', 'glava/cli_info.c', 'glava/fifo.c', 'glava/glad.c', 'glava/glava.c',
     'glava/glfw_wcb.c', 'glava/glsl_ext.c', 'glava/glsl_version.c', 'glava/glx_wcb.c',
-    'glava/pulse_input.c', 'glava/render.c', 'glava/status.c', 'glava/xwin.c') + [completions_h],
+    'glava/pulse_input.c', 'glava/render.c', 'glava/status.c', 'glava/xwin.c') + [completions_h, version_h],
   dependencies: glava_dependencies,
   install:      true,
   install_dir:  glava_libdir,
