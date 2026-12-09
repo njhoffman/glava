@@ -31,6 +31,7 @@ static void init(struct audio_data* audio) {
     struct stat st;
     if (!stat(audio->source, &st) && !S_ISFIFO(st.st_mode)) {
         fprintf(stderr, "FIFO audio source \"%s\" is not a FIFO (create one with mkfifo)\n", audio->source);
+        status_set_exit(GLAVA_EXIT_CONFIG); /* --status-fd's exit event */
         exit(GLAVA_EXIT_CONFIG);
     }
 }

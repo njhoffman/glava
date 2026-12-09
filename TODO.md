@@ -551,7 +551,7 @@ Reviewed: 2026-12-08
 - [ ] **The OBS plugin ignores its "GLava options" property.** (p3) [feature] (added 2026-12-08) glava-obs/entry.c:
     work_thread always passes argv {"glava"}. Split s->cfg.opts (wordexp with WRDE_NOCMD, so quotes work) into argv.
     Unbuilt here and in CI (no libobs): a CI job with libobs-dev would cover the plugin.
-- [x] **A pipe `#define` or `#request` can still end glava at a soft reload.** (p2) [bug] (added 2026-12-08) (done 2026-12-08 23:47) 2026-12-08 rescan
+- [x] **A pipe `#define` or `#request` can still end glava at a soft reload.** (p2) [bug] (added 2026-12-08) (done 2026-12-08 23:37) 2026-12-08 rescan
     pipe_define accepts any value; at #reload a bad one (`#define COLOR #zz`, `@nosuch` without a default) reaches
     ext_process's parse_error, which exits 2: 1.29.0's undo only counts GLSL compile failures. Likewise
     `#request mod` of an image module on GL 3.3 (images_setup). The man page says glava keeps running. Make
@@ -560,7 +560,8 @@ Reviewed: 2026-12-08
     on arrival since 1.37.0.)
     Done: during a soft reload glava_config_abort longjmps back to rd_new (glava_config_recover), which fails the
     reload: before the window takeover it frees what it made, after it the window goes back. A hard reload (new
-    window) still exits 2. The half-made renderer's stage and preprocessor allocations leak (an error path).
+    window) still exits 2. Each level that allocates (ext_process, #include, a request's arguments, shaderload,
+    the stage loop) frees its own and passes the jump on: no leak (asan.bats, leak detection on).
 - [x] **Monitor following and the desktop raise stop while idle.** (p2) [bug] (added 2026-12-08) (done 2026-12-08 22:33) 2026-12-08 rescan render.c: the idle return
     (3314-3345) skips the once-a-second block (place_window, force_geometry, the KWin raise). After setidle's
     silence an unplugged monitor or a plasmashell restart leaves glava misplaced or covered until sound returns.
@@ -574,15 +575,14 @@ Reviewed: 2026-12-08
     --pipe=fg` binds nothing (the installed palettes carry @fg; a custom one does not) and fg's values go nowhere,
     with no warning; the same for any misspelled --pipe name. Warn (and a status event) when a --pipe name matches
     no _IN_ uniform in any stage (render.c around 2400).
-- [ ] **Small C issues.** (p3) [bug] (added 2026-12-08) 2026-12-08 rescan
-    --status-fd's exit event says 0 when glava leaves through exit() (fifo.c:34, pulse_input.c:51, 94, 291).
-    ext_parse_color (glsl_ext.c:117) takes `#fff` as red and a lone `#` as black: require 3 (expand), 6 or 8
-    digits, as the pipe does. xwin_copyglbg (xwin.c:690) aborts for 8- or 24-bpp images, leaves depth 32 at 32 bpp
-    with no GL type (black), and an X error on a stale _XROOTPMAP_ID is untrapped (unconfirmed). glx_wcb.c:574
-    still aborts when context creation fails. The soft-reuse give-up path leaks gl->monitor. glsl_ext reads one past
-    an mmapped source ending in `#` (page-multiple sizes). VLAs of up to 4 MiB (render.c nlb, fifo.c) on OBS threads
-    (unconfirmed). rc.glsl integers parse in base 0 (`010` is 8), the pipe's in base 10.
-- [ ] **graph's JOIN_CHANNELS joins the wrong bins.** (p3) [bug] (added 2026-12-08) 2026-12-08 rescan graph/1.frag: `middle` samples the
+- [x] **Small C issues.** (p3) [bug] (added 2026-12-08) (done 2026-12-08 23:37) 2026-12-08 rescan
+    Done: the exit event's status for the audio backends' exit(); colors take 3, 6 or 8 digits; request integers
+    are decimal (0x for hex); the give-up path frees gl->monitor; no read past a source ending in `#`.
+- [ ] **X and GL edge cases from the rescan.** (p3) [bug] (added 2026-12-08) Split from "Small C issues".
+    xwin_copyglbg (xwin.c:690) aborts for 8- or 24-bpp images, leaves depth 32 at 32 bpp with no GL type (black),
+    and an X error on a stale _XROOTPMAP_ID is untrapped (unconfirmed). glx_wcb.c:574 still aborts when context
+    creation fails. VLAs of up to 4 MiB (render.c nlb, fifo.c) on OBS threads (unconfirmed).
+- [x] **graph's JOIN_CHANNELS joins the wrong bins.** (p3) [bug] (added 2026-12-08) (done 2026-12-08 23:37) 2026-12-08 rescan graph/1.frag: `middle` samples the
     left channel at idx 1 (its highest bin) and the right at 0, so the joined center pulls toward half the right's
     bass whatever DIRECTION is (upstream 140d98b). Compute it under `#if JOIN_CHANNELS` only (6 smoothed samples a
     pixel otherwise).

@@ -135,7 +135,16 @@ void render_side(in sampler1D tex, float idx) {
 void main() {
     half_w = (AREA.x / 2);
 
-    middle = VSCALE * (smooth_audio_adj(audio_l, audio_sz, 1, pixel) + smooth_audio_adj(audio_r, audio_sz, 0, pixel)) / 2;
+    #if JOIN_CHANNELS > 0 && _MONO == 0
+    /* the bin both channels show at the center: the lows, or with DIRECTION -1 the highs */
+    #if DIRECTION < 0
+    #define _JOIN_AT 1.0
+    #else
+    #define _JOIN_AT 0.0
+    #endif
+    middle = VSCALE * (smooth_audio_adj(audio_l, audio_sz, _JOIN_AT, pixel)
+                       + smooth_audio_adj(audio_r, audio_sz, _JOIN_AT, pixel)) / 2;
+    #endif
 
     #if _MONO == 1
     /* idx / half_w: lows at the left edge to highs at the right; DIRECTION -1 the other way, as bars' DIRECTION 1 */

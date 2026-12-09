@@ -806,8 +806,9 @@ signal_run() {
     [ "$DISPLAY_MODE" = xvfb ] || skip "measures pixels on its own Xvfb display"
     need_shots
     pipe_module
-    # each fg line is bad; before, "red" and "1,1" set fg from what bg = 1,1,1,1 left behind (white)
-    run pipe_brightness $'bg = 1,1,1,1\nfg = red\nfg = 1,1\nfg = #fff\nfg = 0.5,abc,1,1\nfg = 1,1,1,1,1\n'
+    # each fg line is bad (#rgb is a color since 1.38.0, #rgba is not); before, "red" and "1,1" set fg from what
+    # bg = 1,1,1,1 left behind (white)
+    run pipe_brightness $'bg = 1,1,1,1\nfg = red\nfg = 1,1\nfg = #ffff\nfg = 0.5,abc,1,1\nfg = 1,1,1,1,1\n'
     (( output < 50 )) || { echo "brightness $output; glava: $(cat "$SANDBOX/glava.log")"; return 1; }
     run grep -c '^Bad vec4 value for "fg", ignored' "$SANDBOX/glava.log"
     [ "$output" = 5 ] || { echo "$output rejections:"; cat "$SANDBOX/glava.log"; return 1; }
@@ -862,6 +863,24 @@ signal_run() {
         || { echo "timecycle 0: time $t (about 2 expected)"; echo "$output"; return 1; }
     run on_display timeout 20 "$GLAVA" "${AUDIO[@]}" --check -r 'timecycle -1'
     [ "$status" -eq 2 ] && [[ $output == *"Invalid time cycle: -1"* ]] || { echo "$status: $output"; return 1; }
+}
+
+@test "colors take #rgb, #rrggbb or #rrggbbaa; request integers are decimal, or hex with 0x" {
+    local c
+    for c in '#fff' '#3366b2' '#3366b2cc'; do
+        run on_display timeout 60 "$GLAVA" "${AUDIO[@]}" --check -m bars -D "COLOR=$c" < /dev/null
+        [ "$status" -eq 0 ] || { echo "$c: $status: $output"; return 1; }
+    done
+    # a lone # was black, #12 a dark red
+    for c in '#' '#12' '#12345'; do
+        run on_display timeout 60 "$GLAVA" "${AUDIO[@]}" --check -m bars -D "COLOR=$c" < /dev/null
+        [ "$status" -eq 2 ] && [[ $output == *"Invalid color format '$c'"* ]] || { echo "$c: $status: $output"; return 1; }
+    done
+    # 010 was 8 (base 0), which setsamplesize takes; the pipe read it as 10
+    run on_display timeout 60 "$GLAVA" "${AUDIO[@]}" --check -m bars -r 'setsamplesize 010' < /dev/null
+    [ "$status" -eq 2 ] && [[ $output == *"Invalid sample size: 10 "* ]] || { echo "$status: $output"; return 1; }
+    run on_display timeout 60 "$GLAVA" "${AUDIO[@]}" --check -m bars -r 'setsamplesize 0x10' < /dev/null
+    [ "$status" -eq 0 ] || { echo "0x10: $status: $output"; return 1; }
 }
 
 @test "-e with a file no shader directory has names the file and the directories searched" {
@@ -1200,7 +1219,7 @@ CHECK_MATRIX=(
     "radial -D BAR_OUTLINE_WIDTH=1" "radial -D INVERT=1"
     "circle -D C_FILL=1" "circle -D C_SMOOTH=0" "circle -D INVERT=1"
     "graph -D ANTI_ALIAS=1" "graph -D DIRECTION=-1" "graph -D DRAW_HIGHLIGHT=0" "graph -D DRAW_OUTLINE=1"
-    "graph -D INVERT=1" "graph -D JOIN_CHANNELS=1" "graph -D DISABLE_MONO=1 -r setmirror\ true"
+    "graph -D INVERT=1" "graph -D JOIN_CHANNELS=1" "graph -D JOIN_CHANNELS=1 -D DIRECTION=-1" "graph -D DISABLE_MONO=1 -r setmirror\ true"
     "graph -D DIRECTION=-1 -r setmirror\ true" "circle -D BASS_PULSE=20 -D CENTER_OFFSET_X=30"
     "wave -D CHANNEL=RIGHT" "wave -D CHANNEL=MIX" "wave -D MIRROR_YX=1"
     "vu -D STYLE=LEDS" "vu -D LAYOUT=SIDE" "vu -D LAYOUT=STACK -D STYLE=LEDS" "vu -D FLIP=1 -D STYLE=LEDS"

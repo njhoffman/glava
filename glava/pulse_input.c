@@ -48,6 +48,7 @@ static void pulseaudio_context_state_callback(pa_context* pulseaudio_context, vo
             break;
         case PA_CONTEXT_FAILED:
             printf("failed to connect to pulseaudio server\n");
+            status_set_exit(EXIT_FAILURE); /* --status-fd's exit event */
             exit(EXIT_FAILURE);
             break;
         case PA_CONTEXT_TERMINATED:
@@ -91,6 +92,7 @@ static void init(struct audio_data* audio) {
                "check if pulseaudio is running\n",
                ret);
 
+        status_set_exit(EXIT_FAILURE); /* --status-fd's exit event */
         exit(EXIT_FAILURE);
     }
     
@@ -288,6 +290,7 @@ static void* entry(void* data) {
     c.loop  = pa_threaded_mainloop_new();
     if (!c.chunk || !c.loop || pa_threaded_mainloop_start(c.loop) < 0) {
         fprintf(stderr, "Could not start the PulseAudio mainloop\n");
+        status_set_exit(EXIT_FAILURE); /* --status-fd's exit event */
         exit(EXIT_FAILURE);
     }
 

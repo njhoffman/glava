@@ -78,6 +78,7 @@ void ext_process(struct glsl_ext* ext, const char* f);
 /* The file of a ss_lookup entry (its name when no path was given) */
 const char* ss_path(const char* entry);
 void ext_free   (struct glsl_ext* ext);
+long parse_long (const char* s, char** end);
 bool ext_parse_color(const char* hex, size_t elem_sz, float** results);
 
 /* Map an open shader source for reading. NULL, with errno set, when it is not a regular file (EISDIR

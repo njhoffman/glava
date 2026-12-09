@@ -11,6 +11,14 @@ Upstream releases up to `v1.6.3` (plus 90 later upstream commits, through `6fc0e
   handler refuses it, no longer ends glava at the next `#reload`: the reload is undone, as for a shader that does not
   compile, with a `reload_failed` event.
 - CI: teardown shows a leftover process's state and wait channel.
+- A failed soft reload frees what the half-made renderer allocated (no leak per bad `#define`; the ASan test runs
+  with leak detection).
+- Colors (`#...` in shaders, `setbg`, piped `vec4`) take `#rgb`, `#rrggbb` or `#rrggbbaa`: `#fff` was red and a lone
+  `#` black. Request integers are decimal everywhere (`010` is 10, as the pipe read it; `0x` for hex).
+- `graph`'s `JOIN_CHANNELS` joins the channels at the bin both show at the center (it took the left channel's highs
+  and the right's lows), and costs nothing when off.
+- `--status-fd`'s exit event gives the status when the audio input exits (no FIFO, no PulseAudio); a `#` as the
+  last byte of a shader file no longer reads past it.
 
 ### Changed
 - Tests: each xvfb-run waits for its X server to exit; in CI (`GLAVA_TEST_TOOLS_REQUIRED=1`) a test that would skip for
