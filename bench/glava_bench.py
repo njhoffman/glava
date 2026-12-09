@@ -287,7 +287,28 @@ def cmd_run(args):
     with open(results, 'a') as f:
         f.write(json.dumps(record, sort_keys=True) + '\n')
     print(f'appended to {_show(results)}')
-    if args.baseline:
+    if args.baseline_add:
+        # the modules measured now join the baseline; the others keep their numbers (re-measuring them would
+        # re-baseline them). Each added one records the version it was measured at
+        path = baseline_path(args.dir, machine['key'])
+        if not os.path.exists(path):
+            sys.exit(f'no baseline at {_show(path)} to add to (run --baseline first)')
+        with open(path) as f:
+            baseline = json.load(f)
+        if baseline['settings'] != record['settings']:
+            sys.exit('settings differ from the baseline\'s ({}): measure with the same --frames, --warmup, --size'
+                     .format(baseline['settings']))
+        for module, m in record['modules'].items():
+            if module in baseline['modules']:
+                print(f'{module} is in the baseline already: kept (re-baseline it with --baseline)', file=sys.stderr)
+                continue
+            baseline['modules'][module] = m
+            baseline.setdefault('added', {})[module] = {k: record[k] for k in ('version', 'commit', 'date', 'label')}
+        with open(path, 'w') as f:
+            json.dump(baseline, f, indent=2, sort_keys=True)
+            f.write('\n')
+        print(f'added to the baseline: {_show(path)}')
+    elif args.baseline:
         path = baseline_path(args.dir, machine['key'])
         os.makedirs(os.path.dirname(path), exist_ok=True)
         with open(path, 'w') as f:
@@ -423,6 +444,8 @@ def main(argv=None):
     r.add_argument('--timeout', type=float, default=120, help='seconds per run before giving up')
     r.add_argument('--label', default='', help='free-form note stored with the result')
     r.add_argument('--baseline', action='store_true', help='also store this run as the baseline')
+    r.add_argument('--baseline-add', action='store_true',
+                   help='add the modules measured (those not in it yet) to the baseline, keeping the others')
     r.set_defaults(func=cmd_run)
 
     c = sub.add_parser('compare', help='compare the newest result with the baseline')

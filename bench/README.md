@@ -8,6 +8,7 @@ just bench               # measure, append to bench/results/<machine>.jsonl
 just bench-compare       # newest result vs this machine's baseline; exit 1 on a regression
 just bench-history bars  # fps over every recorded run (--metric frame_ms.p99, cpu_pct, ...)
 just bench-baseline      # measure and make the result this machine's baseline
+just bench --baseline-add  # measure; modules the baseline lacks join it, the others keep their numbers
 ```
 
 ## What a run does
