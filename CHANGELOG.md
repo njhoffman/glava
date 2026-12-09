@@ -6,42 +6,43 @@ Upstream releases up to `v1.6.3` (plus 90 later upstream commits, through `6fc0e
 
 ## [Unreleased]
 
-### Fixed
-- A `--pipe` `#define` the preprocessor refuses (`#define COLOR #zz`, an `@name` with no default), or a request whose
-  handler refuses it, no longer ends glava at the next `#reload`: the reload is undone, as for a shader that does not
-  compile, with a `reload_failed` event.
-- CI: teardown shows a leftover process's state and wait channel.
-- A failed soft reload frees what the half-made renderer allocated (no leak per bad `#define`; the ASan test runs
-  with leak detection).
-- Colors (`#...` in shaders, `setbg`, piped `vec4`) take `#rgb`, `#rrggbb` or `#rrggbbaa`: `#fff` was red and a lone
-  `#` black. Request integers are decimal everywhere (`010` is 10, as the pipe read it; `0x` for hex).
-- `graph`'s `JOIN_CHANNELS` joins the channels at the bin both show at the center (it took the left channel's highs
-  and the right's lows), and costs nothing when off.
-- `--status-fd`'s exit event gives the status when the audio input exits (no FIFO, no PulseAudio); a `#` as the
-  last byte of a shader file no longer reads past it.
+## [1.38.0] - 2026-12-08
 
-### Changed
-- Tests: each xvfb-run waits for its X server to exit; in CI (`GLAVA_TEST_TOOLS_REQUIRED=1`) a test that would skip for
-  a missing tool fails, and the log lists the skipped subtests.
-
-## [1.37.0] - 2026-12-08
+1.37.0 was not released: its CI failed on a terminate/reload race that this release fixes. Its changes are here.
 
 ### Added
 - `--pipe`: a binding no shader stage reads warns on standard error and sends a `pipe` status event (`state` `unused`):
   a typo, or a `-D` that replaced the setting holding the binding (`-D PALETTE=...` drops `@fg`).
 - `--pipe #request setversion` and `setshaderversion` are checked when they arrive (OpenGL 3.3 or 4.0-4.6; GLSL 330
   or 400-460), as the other kept requests are, instead of failing at the next reload.
+- Colors (`#...` in shaders, `setbg`, piped `vec4`) take `#rgb` too.
+
+### Changed
+- Request integers are decimal everywhere (`010` is 10, as the pipe read it; `0x` for hex): `rc.glsl` read them in
+  base 0.
+- Tests: each xvfb-run waits for its X server to exit; in CI (`GLAVA_TEST_TOOLS_REQUIRED=1`) a test that would skip for
+  a missing tool fails, and the log lists the skipped subtests. No fixed waits for windows and zsh completion;
+  screenshot tests skip properly when their tools are missing.
 
 ### Fixed
+- A configuration error in a soft reload no longer ends glava: a `--pipe` `#define` the preprocessor refuses
+  (`#define COLOR #zz`, an `@name` with no default), or a request in an edited `rc.glsl` whose handler refuses it.
+  The reload is undone, as for a shader that does not compile, with a `reload_failed` event, and frees what it
+  allocated.
 - A `SIGTERM` (or `SIGUSR1`) during a `--pipe` `#reload` was lost, or written to the renderer being freed: glava kept
-  running. It now waits for the next renderer. (1.38.0: also when it came just before the main loop read the
-  `#reload`: a terminate is always recorded, and wins over a pending reload.)
+  running. A terminate is now always recorded, and wins over a pending reload.
 - An idle glava (`setidle`, silent input) or one paused behind a fullscreen window no longer stops following
   monitor changes, forced geometry, `setforceraised` and the desktop-layer raise.
 - `graph` premultiplies its alpha for native transparency without `ANTI_ALIAS` too.
+- `graph`'s `JOIN_CHANNELS` joins the channels at the bin both show at the center (it took the left channel's highs
+  and the right's lows), and costs nothing when off.
+- Colors: `#fff` was red, and a lone `#` black. `#fff` now means white; a lone `#` or any length but 3, 6 or 8
+  is an error.
+- `--status-fd`'s exit event gives the status when the audio input exits (no FIFO, no PulseAudio); a `#` as the
+  last byte of a shader file no longer reads past it.
 - OBS plugin: its first start ended at once (a terminate sent while nothing ran stayed pending).
 - README and the Arch package name libXrandr, which `setmonitor` needs since 1.33.0; README's test packages match CI.
-- Tests: no fixed waits for windows and zsh completion; screenshot tests skip properly when their tools are missing.
+- CI: teardown shows a leftover process's state and wait channel.
 
 ## [1.36.0] - 2026-12-08
 
