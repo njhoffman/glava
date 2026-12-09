@@ -6,6 +6,11 @@ Upstream releases up to `v1.6.3` (plus 90 later upstream commits, through `6fc0e
 
 ## [Unreleased]
 
+### Fixed
+- `presets/two-pass-glow` (the user module example): the glow no longer wraps round to the window's far edges, and
+  it is summed with premultiplied alpha, so it no longer darkens toward transparent pixels; it is added to the image
+  as `BLOOM` does.
+
 ## [1.39.0] - 2026-12-09
 
 ### Added

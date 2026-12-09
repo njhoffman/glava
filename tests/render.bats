@@ -2440,6 +2440,25 @@ PY
     (( settled == rest )) || { echo "left on screen: $settled, at rest $rest (tone $tone)"; return 1; }
 }
 
+@test "presets/two-pass-glow: the glow stays off the window's far edges (its taps do not wrap)" {
+    [ "$DISPLAY_MODE" = xvfb ] || skip "measures pixels on its own Xvfb display"
+    "$GLAVA" --copy-config >/dev/null
+    cp -r "$SRCDIR/presets/two-pass-glow/glow" "$USERDIR/"
+    # a 440 Hz tone: bars along the bottom, at the left; the top rows and the right edge only glow if taps wrap
+    SHOT_MODULE=glow SHOT_GEOMETRY="200 100" SHOT_PIXEL=bbox run gain_shot 0.5
+    [ "$status" -eq 0 ] && [[ ${lines[-1]} =~ ^0\ [0-9]+\ [0-9]+\ 100$ ]] || { echo "bbox: $output"; return 1; }
+    run python3 -I - "$SANDBOX/shot.png" <<'PY'
+import sys
+from PIL import Image
+img = Image.open(sys.argv[1]).convert("RGB")
+top = [img.getpixel((x, y)) for x in range(200) for y in range(4)]
+right = [img.getpixel((199, y)) for y in range(100)]
+assert max(map(max, top)) < 4, ("top rows lit", max(top))
+assert max(map(max, right)) < 4, ("right edge lit", max(right))
+PY
+    [ "$status" -eq 0 ] || { echo "$output"; return 1; }
+}
+
 @test "setautogain raises a quiet input and lowers a loud one to its level; off, the input is as captured" {
     [ "$DISPLAY_MODE" = xvfb ] || skip "measures pixels on its own Xvfb display"
     need_shots
