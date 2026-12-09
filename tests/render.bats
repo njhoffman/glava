@@ -478,6 +478,16 @@ PY
     [[ $output == *"2 shaders failed to compile"* ]] || { echo "$output"; return 1; }
 }
 
+@test "the shipped modules' stages count up from 1.frag without a gap" {
+    local m mods
+    mods=$("$GLAVA" --list=modules | cut -f1)
+    (( $(wc -w <<< "$mods") >= 6 )) || { echo "modules: $mods"; return 1; }
+    for m in $mods; do
+        run on_display timeout 60 "$GLAVA" "${AUDIO[@]}" --check -m "$m" < /dev/null
+        [[ $output != *"is not loaded: there is no"* ]] || { echo "$m: $output"; return 1; }
+    done
+}
+
 @test "the shipped modules use no deprecated requests" {
     for m in bars circle graph radial wave; do
         run xvfb "" timeout 20 "$GLAVA" "${AUDIO[@]}" --check -m "$m"

@@ -42,7 +42,11 @@ man_text() {
     command -v groff >/dev/null || skip "groff not installed"
     local text
     text=$(man_text)
-    for k in modules requests backends audio types entries options; do
+    # the kinds as glava names them (its error for an unknown kind lists them all)
+    local kinds
+    kinds=$("$GLAVA" --list=nosuch 2>&1 | sed -n 's/.*(\(.*\)).*/\1/p' | tr -d ',')
+    [ -n "$kinds" ] || { echo "no kinds from: $("$GLAVA" --list=nosuch 2>&1)"; return 1; }
+    for k in $kinds; do
         grep -qw -- "$k" <<< "$text" || { echo "$k missing"; return 1; }
     done
 }

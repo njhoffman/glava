@@ -162,12 +162,12 @@ Reviewed: 2026-12-08
     dbus-daemon, fakedesk and python3; GLAVA_TEST_TOOLS_REQUIRED=1 (tools/ci.sh) fails a skip for a missing tool,
     and CI lists its skipped subtests. Left: the `xvfb-run -a` display race between parallel suites (unconfirmed),
     in "CI and version details".
-- [ ] **Tests: coverage gaps.** (p3) [test] (added 2026-12-08) 2026-12-08 rescan
-    MIRROR_YX is only compiled, never drawn: a pixel test that bars, graph and wave draw along the height. The idle
-    settle (1.35.0) has a unit test only: a vu render with `setidle 1` that ends dark. man.bats hardcodes the --list
-    kinds (misses defines, monitors): read them from glava. A check that every shipped module's stages have no gap
-    (`--check -v`, "there is no N.frag"; d605aee, pushed, left wave without stage 3 for one commit). A check that
-    every tests/*.bats but asan is in meson.build's suite list.
+- [x] **Tests: coverage gaps.** (p3) [test] (added 2026-12-08) (done 2026-12-08 23:48) 2026-12-08 rescan
+    Done: man.bats reads the --list kinds from glava; render.bats checks the shipped modules' stages have no gap;
+    cli.bats checks meson.build runs every bats suite but asan.
+- [ ] **Tests: pixel tests for MIRROR_YX and the idle settle.** (p3) [test] (added 2026-12-08) Split from "coverage
+    gaps". MIRROR_YX is only compiled, never drawn: a pixel test that bars, graph and wave draw along the height.
+    The idle settle (1.35.0) has a unit test only: a vu render with `setidle 1` that ends dark.
 - [x] **CI and version details.** (p3) [chore] (added 2026-12-08) (done 2026-12-08 23:47) 2026-12-08 rescan
     Done: version.sh matches only v[0-9]* tags; Arch's git step is -Syu; the weekly run has its own concurrency group,
     and master and tags no longer cancel a run in progress (each release commit gets a full run); the dist job installs

@@ -467,3 +467,13 @@ PY
     [ "$status" -eq 0 ] || { echo "$status: $output"; return 1; }
     [ "$(cat "$SANDBOX/status.jsonl")" = '{"event":"exit","status":0}' ] || { cat "$SANDBOX/status.jsonl"; return 1; }
 }
+
+@test "meson.build runs every bats suite but asan.bats (which needs an ASan build)" {
+    local f name missing=()
+    for f in "$SRCDIR"/tests/*.bats; do
+        name=$(basename "$f" .bats)
+        [ "$name" = asan ] && continue
+        grep -E "^ *foreach suite : \[" "$SRCDIR/meson.build" | grep -q "'$name'" || missing+=("$name")
+    done
+    (( ${#missing[@]} == 0 )) || { echo "not in meson.build: ${missing[*]}"; return 1; }
+}
