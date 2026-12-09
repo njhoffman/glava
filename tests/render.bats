@@ -2411,6 +2411,21 @@ GLSL
     done
 }
 
+@test "setsmoothpass false: the GPU FFT passes hand the stage back its program and framebuffer, so it draws" {
+    [ "$DISPLAY_MODE" = xvfb ] || skip "measures pixels on its own Xvfb display"
+    need_shots
+    "$GLAVA" --copy-config >/dev/null
+    local smooth raw
+    SHOT_MODULE=bars SHOT_PIXEL=sum run gain_shot 0.5
+    [ "$status" -eq 0 ] || { echo "$output"; return 1; }
+    smooth=$output
+    SHOT_MODULE=bars SHOT_PIXEL=sum run gain_shot 0.5 -r 'setsmoothpass false'
+    [ "$status" -eq 0 ] || { echo "$output"; return 1; }
+    raw=$output
+    # the bars without the smoothing pass are taller and narrower, but there; before the fix the window was black
+    (( smooth > 20000 && raw > smooth / 10 )) || { echo "brightness with the smoothing pass: $smooth, without: $raw"; return 1; }
+}
+
 @test "halo: particles rise off the ring with sound, none in silence; the ring stays" {
     [ "$DISPLAY_MODE" = xvfb ] || skip "measures pixels on its own Xvfb display"
     need_shots

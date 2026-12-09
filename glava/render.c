@@ -3813,12 +3813,16 @@ bool rd_update(struct glava_renderer* r, float* lb, float* rb, size_t bsz, bool 
                 if (!bind->optimize_fft || modified)
                     update_1d_tex(tex, sz, gl->interpolate ? (ubuf ? ubuf : buf) : buf);
                 
+                /* The GLSL passes below draw with their own programs into 1D framebuffers */
+                bool moved = false;
+                
                 /* Apply audio-specific transformations in GLSL, if enabled */
                 if (bind->optimize_fft) {
                     struct sm_fb* av       = &bind->av;
                     struct sm_fb* gr_store = &bind->gr_store;
                     struct gr_fb* gr       = &bind->gr;
                     if (modified) {
+                        moved = true;
                         if (gr->out == NULL) {
                             gr->out    = calloc(gl->avg_frames, sizeof(struct sm_fb));
                             gr->out_sz = gl->avg_frames;
@@ -3931,16 +3935,20 @@ bool rd_update(struct glava_renderer* r, float* lb, float* rb, size_t bsz, bool 
                     drawoverlay(&gl->overlay);
                     glViewport(0, 0, ww, wh);
                     if (!gl->premultiply_alpha) glEnable(GL_BLEND);
-                    
-                    /* Return state */
+                    moved = true;
+
+                    tex = sm->tex; /* replace input texture with our processed one */
+                }
+                
+                /* Return state: the stage's program and framebuffer (also without the smoothing pass, after the
+                   gravity and averaging passes alone) */
+                if (moved) {
                     glUseProgram(current->shader);
                     if (current->indirect)
                         glBindFramebuffer(GL_FRAMEBUFFER, current->fbo);
                     else if (gl->test_mode || gl->wcb->offscreen())
                         glBindFramebuffer(GL_FRAMEBUFFER, gl->off_sfbo.fbo);
                     else glBindFramebuffer(GL_FRAMEBUFFER, 0);
-
-                    tex = sm->tex; /* replace input texture with our processed one */
                 }
                 
                 glActiveTexture(GL_TEXTURE0 + offset);
