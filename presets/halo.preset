@@ -1,0 +1,4 @@
+# title: Halo
+# shows: the halo module: particles rising off a ring, bright with the spectrum at their angle, swelling on the beat, over drifting smoke (SMOKE) with a glow (BLOOM)
+-m halo
+-r setgeometry 0 0 600 600

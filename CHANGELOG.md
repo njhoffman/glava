@@ -6,6 +6,11 @@ Upstream releases up to `v1.6.3` (plus 90 later upstream commits, through `6fc0e
 
 ## [Unreleased]
 
+### Added
+- The `halo` module (upstream #58): a ring with particles rising off it, each as bright as the spectrum at its angle
+  and swelling on the beat, over smoke drifting outward (`SMOKE`) with a glow. It keeps no state between frames, so
+  it runs wherever the other modules do. A gallery preset, `halo`.
+
 ### Fixed
 - `BLOOM` with `setopacity none` or `xroot`: translucent pixels (anti-aliased edges, translucent colors) came out
   far darker, a 25% opaque color at about 1/16 of its brightness, since blending was on while the stages drew into

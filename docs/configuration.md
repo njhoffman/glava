@@ -40,6 +40,8 @@ The modules:
 | `graph`  | A solid graph of the spectrum
 | `wave`   | The raw audio wave
 | `circle` | A circle whose radius follows the amplitude
+| `vu`     | Left and right VU meters: analog dials or LED ladders
+| `halo`   | A ring with particles rising off it, bright with the spectrum at their angle, and smoke drifting outward
 
 ## The configuration format
 

@@ -1280,6 +1280,7 @@ CHECK_MATRIX=(
     "vu -D STYLE=LEDS" "vu -D LAYOUT=SIDE" "vu -D LAYOUT=STACK -D STYLE=LEDS" "vu -D FLIP=1 -D STYLE=LEDS"
     "vu -D PEAK_NEEDLE=1" "vu -D DISABLE_MONO=1 -r setmirror\ true"
     "bars -D BLOOM=50 -D BLOOM_COLOR=#00ffff80" "vu -D BLOOM=50 -r setopacity\ none"
+    "halo -D SMOKE=0" "halo -D BLOOM=0" "halo -D INVERT=1 -D COLOR_MODE=SPECTRUM" "halo -D PARTICLES=1 -D SECTORS=8"
 )
 
 @test "every #if branch of the shipped modules compiles, and so do the request-selected paths" {
@@ -2408,6 +2409,37 @@ GLSL
         red=${lines[-1]%%,*}
         (( red >= 60 && red <= 70 )) || { echo "setopacity $op: ${lines[-1]}, want about 64,0,0"; return 1; }
     done
+}
+
+@test "halo: particles rise off the ring with sound, none in silence; the ring stays" {
+    [ "$DISPLAY_MODE" = xvfb ] || skip "measures pixels on its own Xvfb display"
+    need_shots
+    "$GLAVA" --copy-config >/dev/null
+    local quiet loud tone
+    # lit pixels beyond the ring (radius 128, up to 138 with the bass) and on it; no smoke or glow, the particles alone
+    count() {
+        python3 -I - "$SANDBOX/shot.png" <<'PY'
+import math, sys
+from PIL import Image
+img = Image.open(sys.argv[1]).convert("RGB")
+beyond = ring = 0
+for y in range(400):
+    for x in range(400):
+        if max(img.getpixel((x, y))) > 40:
+            d = math.hypot(x - 200, y - 200)
+            if d > 150: beyond += 1
+            elif 125 < d < 141: ring += 1
+print(beyond, ring)
+PY
+    }
+    for tone in 0 25; do
+        SHOT_MODULE=halo SHOT_GEOMETRY="400 400" SHOT_SCREEN=640x480x24 SHOT_PIXEL="0 0" SHOT_TONE=$tone \
+            run gain_shot 0.5 -D SMOKE=0 -D BLOOM=0 -r 'setidle 0'
+        [ "$status" -eq 0 ] || { echo "$output"; cat "$SANDBOX/glava.log"; return 1; }
+        if (( tone )); then loud=$(count); else quiet=$(count); fi
+    done
+    local qb=${quiet% *} qr=${quiet#* } lb=${loud% *} lr=${loud#* }
+    (( qb < 5 && qr > 300 && lb > 30 && lr > 300 )) || { echo "silence: $quiet, tone: $loud (beyond the ring, on it)"; return 1; }
 }
 
 @test "the vu module: LEDS light up to the level, NEEDLE moves its needle with it" {

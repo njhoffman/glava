@@ -711,9 +711,10 @@ Reviewed: 2026-12-08
     vu's LAYOUT AUTO by STYLE; circle's SPECTRUM and LEVEL; a @bg binding in circle; gallery presets for
     BLOOM_COLOR, vu PEAK_NEEDLE and STACK, wave CHANNEL MIX; presets/two-pass-glow's wrapping and alpha. Done: all
     of them (circle INNER is the bg binding; AUTO stacks LEDS in a wide window, chosen 2026-12-09).
-- [ ] **Alternate radial module.** (p3) [feature] (added 2026-12-08) upstream #58
+- [x] **Alternate radial module.** (p3) [feature] (added 2026-12-08) (done 2026-12-09 09:49) upstream #58
     Smoke and beat-driven particles around a ring (the video in #58). Trails need state between frames: the image
     textures (1.32.0) or the previous frame's output. Design after the other shader ideas.
+    Done (stateless, GL 3.3, chosen 2026-12-09): the halo module; its smoke showed the bloom blend bug, fixed.
 - [x] **CPU FFT path still in render.c.** (p3) [refactor] (added 2026-12-04) (done 2026-12-05 07:10) `glava/render.c:2176` marked for replacement by GLSL FFT
     Keep it if it is the fallback for GL < 4.3; otherwise remove.
     1.19.0 dropped GLFFT, so the CPU FFT is the only FFT: kept; the replacement marker went with GLFFT.
