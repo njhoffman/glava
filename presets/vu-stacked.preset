@@ -1,0 +1,6 @@
+# title: VU dials, stacked, with a peak needle
+# shows: the vu module's LAYOUT STACK (left above right) and PEAK_NEEDLE 1: a thin second needle at each channel's held peak
+-m vu
+-D LAYOUT=STACK
+-D PEAK_NEEDLE=1
+-r setgeometry 0 0 320 400

@@ -1,0 +1,4 @@
+# title: Wave of both channels
+# shows: the wave module's CHANNEL MIX: one line of the left and right channels mixed (LEFT, the default, or RIGHT draws one)
+-m wave
+-D CHANNEL=MIX

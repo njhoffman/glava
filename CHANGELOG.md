@@ -6,6 +6,10 @@ Upstream releases up to `v1.6.3` (plus 90 later upstream commits, through `6fc0e
 
 ## [Unreleased]
 
+### Added
+- Gallery presets: `bars-bloom-tinted` (`BLOOM_COLOR`), `vu-stacked` (`LAYOUT STACK` with `PEAK_NEEDLE`) and `wave-mix`
+  (`CHANNEL MIX`).
+
 ### Changed
 - `vu`: `LAYOUT AUTO` with `STYLE LEDS` stacks the two ladders in a window wider than tall (and puts them side by side
   in a tall one), so each runs the window's length; it was the dials' layout, which gave two short ladders.

@@ -1,0 +1,5 @@
+# title: Bars with a tinted glow
+# shows: BLOOM with BLOOM_COLOR: the bars glow cyan whatever their own color (#00ffff80 would tint it halfway)
+-m bars
+-D BLOOM=80
+-D BLOOM_COLOR=#00ffff
