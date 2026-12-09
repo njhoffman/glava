@@ -20,6 +20,10 @@ extern __attribute__((noreturn, visibility("default"))) void (*glava_abort)     
 #define GLAVA_EXIT_CONFIG 2
 /* glava_abort, exiting with GLAVA_EXIT_CONFIG when glava_abort is the default */
 extern __attribute__((noreturn)) void glava_config_abort(void);
+/* While `to` is set (rd_new during a soft reload), glava_config_abort longjmps there instead of exiting, once: the
+   reload fails and the running renderer stays. NULL ends it */
+#include <setjmp.h>
+extern void glava_config_recover(jmp_buf* to);
 extern __attribute__((noreturn, visibility("default"))) void (*glava_return)           (void);
 __attribute__((visibility("default")))           void glava_assign_external_ctx (void* ctx);
 __attribute__((visibility("default")))           void glava_entry               (int argc, char** argv, glava_handle* ret);

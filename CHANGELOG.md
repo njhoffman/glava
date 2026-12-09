@@ -6,6 +6,12 @@ Upstream releases up to `v1.6.3` (plus 90 later upstream commits, through `6fc0e
 
 ## [Unreleased]
 
+### Fixed
+- A `--pipe` `#define` the preprocessor refuses (`#define COLOR #zz`, an `@name` with no default), or a request whose
+  handler refuses it, no longer ends glava at the next `#reload`: the reload is undone, as for a shader that does not
+  compile, with a `reload_failed` event.
+- CI: teardown shows a leftover process's state and wait channel.
+
 ### Changed
 - Tests: each xvfb-run waits for its X server to exit; in CI (`GLAVA_TEST_TOOLS_REQUIRED=1`) a test that would skip for
   a missing tool fails, and the log lists the skipped subtests.

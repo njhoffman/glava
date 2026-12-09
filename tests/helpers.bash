@@ -108,7 +108,8 @@ glava_teardown() {
     done
     if (( ${#left[@]} )); then
         echo "left running after the test:"
-        ps -o pid=,args= -p "$(IFS=,; echo "${left[*]}")" | cut -c1-160
+        # the state and wait channel say whether it was slow to exit or stuck (and where)
+        ps -o pid=,stat=,wchan:20=,args= -p "$(IFS=,; echo "${left[*]}")" | cut -c1-180
         kill -TERM "${left[@]}" 2>/dev/null
         for _ in $(seq 20); do [ -z "$(sandbox_procs)" ] && break; sleep 0.1; done
         kill -KILL "${left[@]}" 2>/dev/null

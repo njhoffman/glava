@@ -101,6 +101,30 @@ SH
     [[ $output == *"Reload failed: 1 shader did not compile"* ]] || { echo "$output"; return 1; }
 }
 
+@test "a soft reload that fails on a preprocessor error (glava_config_abort's longjmp), then one that works" {
+    command -v xvfb-run >/dev/null 2>&1 || skip "needs xvfb-run"
+    mkfifo "$SANDBOX/audio.fifo" "$SANDBOX/stdin.fifo"
+    cat > "$SANDBOX/reload.sh" <<'SH'
+GLAVA_WM_WAIT=0 "$1" -a fifo -s "$2/audio.fifo" -r 'setgeometry 0 0 200 150' -r 'setidle 0' --pipe=fg \
+    < "$2/stdin.fifo" &
+pid=$!
+exec 5> "$2/stdin.fifo"
+sleep 6
+printf '#define COLOR #zz\n#reload\n' >&5; sleep 5
+printf '#define BAR_WIDTH 3\n#reload\n' >&5; sleep 5
+kill -TERM $pid
+exec 5>&-
+wait $pid
+echo "status $?"
+SH
+    # leaks off: the half-made renderer's stage and preprocessor allocations are not all freed (an error path)
+    ASAN_OPTIONS=detect_leaks=0:detect_stack_use_after_return=0:exitcode=86 \
+        run xvfb-run -a -s "-screen 0 640x480x24" timeout 120 bash "$SANDBOX/reload.sh" "$GLAVA_ASAN" "$SANDBOX"
+    [[ $output != *AddressSanitizer* ]] || { echo "$output"; return 1; }
+    [[ $output == *"status 0"* ]] || { echo "$output"; return 1; }
+    [[ $output == *"Reload failed: the configuration has an error"* ]] || { echo "$output"; return 1; }
+}
+
 @test "#expand at the most averaging frames (16) stays inside its buffer" {
     command -v xvfb-run >/dev/null 2>&1 || skip "needs xvfb-run"
     mkfifo "$SANDBOX/audio.fifo"

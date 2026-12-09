@@ -127,7 +127,14 @@ static int abort_status = EXIT_FAILURE;
 __attribute__((noreturn, visibility("default"))) void glava_abort_builtin (void) { glava_exit(abort_status); }
 __attribute__((noreturn, visibility("default"))) void (*glava_return)     (void) = glava_return_builtin;
 __attribute__((noreturn, visibility("default"))) void (*glava_abort)      (void) = glava_abort_builtin;
+static jmp_buf* config_recover = NULL;
+void glava_config_recover(jmp_buf* to) { config_recover = to; }
 __attribute__((noreturn)) void glava_config_abort(void) {
+    if (config_recover) {
+        jmp_buf* to = config_recover;
+        config_recover = NULL;
+        longjmp(*to, 1);
+    }
     abort_status = GLAVA_EXIT_CONFIG;
     glava_abort();
 }

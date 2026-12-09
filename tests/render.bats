@@ -1660,6 +1660,21 @@ SH
     [ "$output" = "rc 0" ] || { echo "$output"; cat "$SANDBOX/glava.log" "$SANDBOX/status.jsonl"; return 1; }
 }
 
+@test "--pipe: a #define the preprocessor refuses fails the reload, and glava keeps running" {
+    [ "$DISPLAY_MODE" = xvfb ] || skip "needs its own Xvfb display, without a window manager"
+    # COLOR #zz is a bad color; @nosuch_ without a default; then a good reload goes through
+    command_run '#define COLOR #zz' '#reload' '#define BAR_WIDTH @nosuch_' '#reload' '#define BAR_WIDTH 4' '#reload'
+    [ -f "$SANDBOX/alive" ] || { cat "$SANDBOX/glava.log"; return 1; }
+    run grep -c 'Reload failed: the configuration has an error; the running shaders stay' "$SANDBOX/glava.log"
+    [ "$output" = 2 ] || { echo "failed reloads: $output"; cat "$SANDBOX/glava.log"; return 1; }
+    run grep -c '"event":"reload_failed"' "$SANDBOX/status.jsonl"
+    [ "$output" = 2 ] || { cat "$SANDBOX/status.jsonl"; return 1; }
+    grep -q '"event":"error","kind":"config"' "$SANDBOX/status.jsonl" || { cat "$SANDBOX/status.jsonl"; return 1; }
+    # the last reload: the bad defines were dropped, BAR_WIDTH 4 kept, the renderer replaced
+    [ "$(grep -c '"event":"reload"' "$SANDBOX/status.jsonl")" -ge 1 ] || { cat "$SANDBOX/status.jsonl"; return 1; }
+    [ "$(grep -c '"event":"ready"' "$SANDBOX/status.jsonl")" -ge 2 ] || { cat "$SANDBOX/status.jsonl"; return 1; }
+}
+
 @test "--pipe: a failed reload puts back the window it moved" {
     [ "$DISPLAY_MODE" = xvfb ] || skip "needs its own Xvfb display, without a window manager"
     "$GLAVA" --copy-config >/dev/null

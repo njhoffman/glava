@@ -551,13 +551,16 @@ Reviewed: 2026-12-08
 - [ ] **The OBS plugin ignores its "GLava options" property.** (p3) [feature] (added 2026-12-08) glava-obs/entry.c:
     work_thread always passes argv {"glava"}. Split s->cfg.opts (wordexp with WRDE_NOCMD, so quotes work) into argv.
     Unbuilt here and in CI (no libobs): a CI job with libobs-dev would cover the plugin.
-- [~] **A pipe `#define` or `#request` can still end glava at a soft reload.** (p2) [bug] (added 2026-12-08) 2026-12-08 rescan
+- [x] **A pipe `#define` or `#request` can still end glava at a soft reload.** (p2) [bug] (added 2026-12-08) (done 2026-12-08 23:47) 2026-12-08 rescan
     pipe_define accepts any value; at #reload a bad one (`#define COLOR #zz`, `@nosuch` without a default) reaches
     ext_process's parse_error, which exits 2: 1.29.0's undo only counts GLSL compile failures. Likewise
     `#request mod` of an image module on GL 3.3 (images_setup). The man page says glava keeps running. Make
     preprocessor and request errors recoverable while a soft reload runs (an error flag counted as
     check_failures does), or check a #define's value when it arrives. (setversion and setshaderversion are checked
     on arrival since 1.37.0.)
+    Done: during a soft reload glava_config_abort longjmps back to rd_new (glava_config_recover), which fails the
+    reload: before the window takeover it frees what it made, after it the window goes back. A hard reload (new
+    window) still exits 2. The half-made renderer's stage and preprocessor allocations leak (an error path).
 - [x] **Monitor following and the desktop raise stop while idle.** (p2) [bug] (added 2026-12-08) (done 2026-12-08 22:33) 2026-12-08 rescan render.c: the idle return
     (3314-3345) skips the once-a-second block (place_window, force_geometry, the KWin raise). After setidle's
     silence an unplugged monitor or a plasmashell restart leaves glava misplaced or covered until sound returns.

@@ -406,7 +406,7 @@ a
 reload began.
 .TP
 .B reload_failed
-a reload that kept the window failed to compile (the
+a reload that kept the window failed to compile or had a configuration error (the
 .B error
 events before it say why) and was undone: the running shaders stay.
 .TP
@@ -881,7 +881,9 @@ piped values, the
 color included.
 If a shader then fails to compile (a
 .B #define
-value that is not GLSL, say), the reload is undone: the window keeps the running shaders where it was, and the
+value that is not GLSL, say), or the configuration has an error (a bad color, a
+.BI @ name
+with no default, a request its handler refuses), the reload is undone: the window keeps the running shaders where it was, and the
 .BR #request " and " #define
 commands sent since the last reload are dropped, while those that applied at once stay.
 A reload that makes a new window cannot be undone: one that fails ends glava as a start would.

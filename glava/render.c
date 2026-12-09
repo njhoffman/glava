@@ -1374,6 +1374,21 @@ static void wincfg_addf(struct gl_data* gl, const char* fmt, ...) {
     gl->wincfg[gl->wincfg_len]   = '\0';
 }
 
+/* A soft reload failed after `r` took the window from `reuse`'s renderer: the window goes back, where it was, `r` is
+   destroyed (its GL objects only), and glava.c keeps the running renderer (rd_reload_failed) */
+static void give_window_back(struct glava_renderer* r, struct gl_data* rg) {
+    struct gl_data* gl = r->gl;
+    rg->w          = gl->w;
+    rg->given_away = false;
+    gl->w          = NULL;
+    gl->given_away = true; /* rd_destroy deletes its GL objects only */
+    if (memcmp(gl->geometry, rg->geometry, sizeof(gl->geometry)))
+        rg->wcb->set_geometry(rg->w, rg->geometry[0], rg->geometry[1], rg->geometry[2], rg->geometry[3]);
+    rd_destroy(r);
+    apply_clear_color(rg);
+    rg->reload_failed = true;
+}
+
 struct glava_renderer* rd_new(const char**    paths,        const char* entry,
                               const char**    requests,     const char* force_backend,
                               struct rd_bind* bindings,     int         stdin_type,
@@ -1558,6 +1573,49 @@ struct glava_renderer* rd_new(const char**    paths,        const char* entry,
     bool loading_module = true, loading_smooth_pass = false, loading_presets = false;
     MUTABLE struct gl_sfbo* current = NULL;
     MUTABLE size_t t_count = 0;
+
+    /* rd_new's own allocations before it has a window: freed when a soft reload gives up */
+    #define FREE_UNPLACED()                                                 \
+        do {                                                                \
+            for (size_t _t = 0; _t < xwinstates_sz; ++_t)                   \
+                free(xwinstates[_t]);                                       \
+            free(xwinstates);                                               \
+            if (xwintype) free(xwintype);                                   \
+            if (wintitle && wintitle != wintitle_default) free(wintitle);   \
+            free((void*) module);                                           \
+            if (gl->pinned) {                                               \
+                for (char** _p = gl->pinned; *_p != NULL; ++_p)             \
+                    free(*_p);                                              \
+                free(gl->pinned);                                           \
+            }                                                               \
+            free(gl->wincfg);                                               \
+            free(gl->request_specs);                                        \
+            free(gl->pipe_values);                                          \
+            free(gl);                                                       \
+            if (r->audio_source_request) free(r->audio_source_request);     \
+            free(r);                                                        \
+        } while (0)
+
+    /* A soft reload's configuration error (a preprocessor error, a request its handler refuses) fails the reload as
+       a shader that does not compile does, instead of ending GLava: glava_config_abort comes back here. What the
+       half-made renderer allocated for its stages and the preprocessor is not all freed */
+    jmp_buf recover;
+    static volatile bool took_window; /* static: setjmp's caller reads it after longjmp */
+    took_window = false;
+    if (reuse && !check) {
+        if (setjmp(recover)) {
+            status_set_request(NULL, 0);
+            fprintf(stderr, "Reload failed: the configuration has an error; the running shaders stay\n");
+            if (took_window) {
+                give_window_back(r, reuse->gl);
+            } else {
+                FREE_UNPLACED();
+                reuse->gl->reload_failed = true;
+            }
+            return NULL;
+        }
+        glava_config_recover(&recover);
+    }
     
     #define WINDOW_HINT(request)                                        \
         { .name = "set" #request, .fmt = "b",                           \
@@ -2198,29 +2256,15 @@ struct glava_renderer* rd_new(const char**    paths,        const char* entry,
         if (!rg->w || rg->wcb != gl->wcb || !gl->wincfg || !rg->wincfg || strcmp(gl->wincfg, rg->wincfg)) {
             /* a different window: give up, as if rd_new had not been called (the caller reloads in full) */
             if (verbose) printf("The window settings changed: reloading with a new window\n");
-            for (size_t t = 0; t < xwinstates_sz; ++t)
-                free(xwinstates[t]);
-            free(xwinstates);
-            if (xwintype) free(xwintype);
-            if (wintitle && wintitle != wintitle_default) free(wintitle);
-            free((void*) module);
-            if (gl->pinned) {
-                for (char** p = gl->pinned; *p != NULL; ++p)
-                    free(*p);
-                free(gl->pinned);
-            }
-            free(gl->wincfg);
-            free(gl->request_specs);
-            free(gl->pipe_values);
-            free(gl);
-            if (r->audio_source_request) free(r->audio_source_request);
-            free(r);
+            glava_config_recover(NULL);
+            FREE_UNPLACED();
             return NULL;
         }
         if (verbose) printf("Keeping the window\n");
         gl->w = rg->w;
         rg->w = NULL;
         rg->given_away = true;
+        took_window = true;
         if (memcmp(gl->geometry, rg->geometry, sizeof(gl->geometry)))
             gl->wcb->set_geometry(gl->w, gl->geometry[0], gl->geometry[1], gl->geometry[2], gl->geometry[3]);
     } else {
@@ -2589,19 +2633,14 @@ struct glava_renderer* rd_new(const char**    paths,        const char* entry,
                where it was, and glava.c keeps that renderer */
             fprintf(stderr, "Reload failed: %d shader%s did not compile; the running shaders stay\n",
                     gl->check_failures, gl->check_failures == 1 ? "" : "s");
-            rg->w          = gl->w;
-            rg->given_away = false;
-            gl->w          = NULL;
-            gl->given_away = true; /* rd_destroy deletes its GL objects only */
-            if (memcmp(gl->geometry, rg->geometry, sizeof(gl->geometry)))
-                rg->wcb->set_geometry(rg->w, rg->geometry[0], rg->geometry[1], rg->geometry[2], rg->geometry[3]);
-            rd_destroy(r);
-            apply_clear_color(rg);
-            rg->reload_failed = true;
+            glava_config_recover(NULL);
+            give_window_back(r, rg);
             return NULL;
         }
         gl->check_failures = -1;
     }
+    glava_config_recover(NULL);
+    #undef FREE_UNPLACED
     if (!check && !reuse) /* a reused window is up */
         gl->wcb->set_visible(gl->w, true);
     return r;
