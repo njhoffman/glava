@@ -6,6 +6,8 @@ Upstream releases up to `v1.6.3` (plus 90 later upstream commits, through `6fc0e
 
 ## [Unreleased]
 
+## [1.42.1] - 2026-12-09
+
 ### Fixed
 - PulseAudio with no `setsource` (or `auto`): glava started before the sound server (a session autostart ahead of
   pipewire-pulse) exited with "Could not open pulseaudio mainloop"; it waits for the server now, as a named source
