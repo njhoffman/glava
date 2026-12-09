@@ -11,6 +11,10 @@ Upstream releases up to `v1.6.3` (plus 90 later upstream commits, through `6fc0e
   pipewire-pulse) exited with "Could not open pulseaudio mainloop"; it waits for the server now, as a named source
   always did. The default sink's monitor is looked up once the server is there, and when the default sink changes
   the stream follows it on any server (PulseAudio moved it itself; one that does not now gets it moved).
+- OBS plugin: a second GLava source took over the first one's state (an error in either could close OBS, and
+  removing one stopped the other); it is refused now, with a message in OBS's log, until the first is removed.
+  A new source starts at 512x256 rather than 0x0 (which never showed), and the source no longer draws a texture
+  being freed while its options change.
 
 ## [1.42.0] - 2026-12-09
 

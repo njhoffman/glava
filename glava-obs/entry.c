@@ -18,6 +18,10 @@ OBS_DECLARE_MODULE();
 
 static glava_handle handle;
 
+/* GLava keeps its state for the process (the renderer handle, the audio thread, the abort hooks below), so it
+   runs one source at a time: a second would take the first one's state */
+static int instances = 0;
+
 /* To access OBS's GL context and internal texture handles we need to define internal 
    OBS structures such that we can access these members. This is not API-stable, but
    these structure layouts rarely change. */
@@ -97,8 +101,8 @@ static obs_properties_t* get_properties(void* _) {
 
     obs_properties_t* props = obs_properties_create();
     // (obs_properties_t *props, const char *name, const char *description, int min, int max, int step)
-    obs_properties_add_int (props, "width",   "Output width",  0, 65535, 1);
-    obs_properties_add_int (props, "height",  "Output height", 0, 65535, 1);
+    obs_properties_add_int (props, "width",   "Output width",  1, 65535, 1);
+    obs_properties_add_int (props, "height",  "Output height", 1, 65535, 1);
     obs_properties_add_text(props, "options", "GLava options", OBS_TEXT_DEFAULT);
 
     return props;
@@ -216,8 +220,8 @@ static void glava_join(void* data) {
         /* restore old GL texture */
         ((struct gs_texture_2d_internal*) s->gs_tex)->base.texture = s->old_tex;
         gs_texture_destroy(s->gs_tex);
+        s->gs_tex = NULL; /* inside the graphics section: video_render, which holds it, never sees a freed one */
         obs_leave_graphics();
-        s->gs_tex = NULL;
     }
 }
 
@@ -261,14 +265,23 @@ static void destroy(void* data) {
         glava_join(s);
         free(s->cfg.opts);
         bfree(s);
+        __atomic_sub_fetch(&instances, 1, __ATOMIC_SEQ_CST);
     }
+}
+
+static void get_defaults(obs_data_t* settings) {
+    obs_data_set_default_int(settings, "width",  512);
+    obs_data_set_default_int(settings, "height", 256);
 }
 
 static void update(void* data, obs_data_t* settings) {
     struct mod_state* s = (struct mod_state*) data;
 
+    /* a 0 size makes an empty texture: the source would never show */
     s->cfg.w = (int) obs_data_get_int(settings, "width");
     s->cfg.h = (int) obs_data_get_int(settings, "height");
+    if (s->cfg.w < 1) s->cfg.w = 1;
+    if (s->cfg.h < 1) s->cfg.h = 1;
     const char* opts = obs_data_get_string(settings, "options");
     bool opts_changed = s->cfg.opts == NULL || strcmp(opts, s->cfg.opts);
     if (s->cfg.opts != NULL) {
@@ -282,8 +295,10 @@ static void update(void* data, obs_data_t* settings) {
         glava_start(s);
     } else if (s->gs_tex != NULL && !s->stopped) { /* NULL: GLava did not start; stopped: it ended */
         glava_sizereq(handle, 0, 0, s->cfg.w, s->cfg.h);
+        obs_enter_graphics(); /* video_render reads the size */
         ((struct gs_texture_2d_internal*) s->gs_tex)->width  = s->cfg.w;
         ((struct gs_texture_2d_internal*) s->gs_tex)->height = s->cfg.h;
+        obs_leave_graphics();
     }
 }
 
@@ -304,6 +319,13 @@ static void* create(obs_data_t* settings, obs_source_t* source) {
     
     blog(LOG_INFO, "Initializing GLava OBS Plugin...");
     
+    if (__atomic_fetch_add(&instances, 1, __ATOMIC_SEQ_CST) > 0) {
+        __atomic_sub_fetch(&instances, 1, __ATOMIC_SEQ_CST);
+        blog(LOG_ERROR, "GLava: one GLava source at a time (GLava's state is the process's): "
+             "remove the other GLava source first");
+        return NULL;
+    }
+    
     struct mod_state* s = bzalloc(sizeof(struct mod_state));
     s->source      = source;
     s->cfg         = (typeof(s->cfg)) { .w = 512, .h = 256, .opts = NULL };
@@ -314,12 +336,14 @@ static void* create(obs_data_t* settings, obs_source_t* source) {
     if (!obs_get_video_info(&ovi)) {
         blog(LOG_ERROR, "Failed to obtain `obs_video_info`");
         bfree(s);
+        __atomic_sub_fetch(&instances, 1, __ATOMIC_SEQ_CST);
         return NULL;
     }
     
     if (strncmp(ovi.graphics_module, "libobs-opengl", 13) != 0) {
         blog(LOG_ERROR, "No GLX rendering context present");
         bfree(s);
+        __atomic_sub_fetch(&instances, 1, __ATOMIC_SEQ_CST);
         return NULL;
     }
     
@@ -343,7 +367,8 @@ static struct obs_source_info glava_src = {
     .video_render   = video_render,
     .get_width      = get_width,
     .get_height     = get_height,
-    .get_properties = get_properties
+    .get_properties = get_properties,
+    .get_defaults   = get_defaults
 };
 
 __attribute__((visibility("default"))) bool obs_module_load(void) {

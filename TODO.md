@@ -1074,11 +1074,14 @@ cycle crashed, raw `abort()`s and the OBS audio-buffer leak. The rest, each trac
     Done: init asks nothing; the capture thread, which waits for a server, finds the default sink's monitor, and a
     server-event subscription moves the stream when the default sink changes and the server left it (PulseAudio
     moves it itself). An explicit monitor name rather than @DEFAULT_MONITOR@, which works on both servers.
-- [ ] **OBS: a second GLava source breaks the first.** (p1) [bug] (added 2026-12-09) `glava-obs/entry.c:110-114`:
+- [x] **OBS: a second GLava source breaks the first.** (p1) [bug] (added 2026-12-09) (done 2026-12-09 13:36) `glava-obs/entry.c:110-114`:
     `handle`, `work_tid` and glava.c's `live_audio`/`pending` are process-wide: B's thread overwrites `work_tid`, so an
     error in A reaches `builtin_abort` (OBS exits), and removing A terminates B. Refuse a second source with a `blog`
     message until the state is per-source. Same file: a new source is 0x0 (no `.get_defaults`, `:336`), and `gs_tex`
     is cleared after leaving the graphics lock (`:219`), so `video_render` can draw a freed texture.
+    Done: create refuses a second source (logged); defaults of 512x256 and sizes of at least 1; the texture is cleared
+    and resized inside the graphics section. Per-source state would lift the limit, but glava.c's globals (the
+    handle, the audio thread, the abort hooks) would have to move into the handle first.
 - [ ] **`setbufscale` above 1 with `setaccelfft false` alternates spectrum and wave.** (p2) [bug] (added 2026-12-09)
     `render.c:3554-3583`: the scaled buffer is rebuilt from the raw samples every frame, but the CPU FFT runs only on
     frames with new audio, so frames between audio updates upload the waveform. Scale only when modified.
