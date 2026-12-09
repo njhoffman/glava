@@ -2393,6 +2393,23 @@ GLSL
     (( ${plain%,*} < 10 && ${glow%,*} > 40 )) || { echo "gap green: plain $plain, bloom $glow"; cat "$SANDBOX/glava.log"; return 1; }
 }
 
+@test "a stage drawing into its texture stores what it wrote: a translucent pixel through BLOOM keeps its brightness" {
+    [ "$DISPLAY_MODE" = xvfb ] || skip "measures pixels on its own Xvfb display"
+    "$GLAVA" --copy-config >/dev/null
+    mkdir -p "$USERDIR/tr"
+    # 25% opaque red over the black window: 64 red. Without native transparency blending was on for the stages too,
+    # so the bloom stage read the color times its alpha and the alpha squared, and drew 4
+    printf 'out vec4 fragment;\nvoid main() { fragment = vec4(1.0, 0.0, 0.0, 0.25); }\n' > "$USERDIR/tr/1.frag"
+    printf '#include ":util/premultiply.frag"\n' > "$USERDIR/tr/2.frag"
+    printf '#define BLOOM 1\n#include ":util/bloom.frag"\n' > "$USERDIR/tr/3.frag"
+    local op red
+    for op in none xroot native; do
+        SHOT_MODULE=tr SHOT_GEOMETRY="100 100" SHOT_PIXEL="50 50" run gain_shot 0.5 -r "setopacity $op"
+        red=${lines[-1]%%,*}
+        (( red >= 60 && red <= 70 )) || { echo "setopacity $op: ${lines[-1]}, want about 64,0,0"; return 1; }
+    done
+}
+
 @test "the vu module: LEDS light up to the level, NEEDLE moves its needle with it" {
     [ "$DISPLAY_MODE" = xvfb ] || skip "measures pixels on its own Xvfb display"
     need_shots

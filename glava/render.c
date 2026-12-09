@@ -3989,7 +3989,16 @@ bool rd_update(struct glava_renderer* r, float* lb, float* rb, size_t bsz, bool 
             glEnable(GL_BLEND);
             glBlendFunc(GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
         }
+        /* Without native transparency blending is on for the window pass (straight alpha over the cleared window),
+           but a stage drawing into its texture must store what it wrote: blended onto the cleared texture, its color
+           was multiplied by its alpha and its alpha by itself, and the next stage (bloom, circle's second pass) read
+           a 25% opaque red as 1.6% */
+        bool store_straight = current->indirect && !gl->premultiply_alpha;
+        if (store_straight)
+            glDisable(GL_BLEND);
         drawoverlay(&gl->overlay); /* Fullscreen quad (actually just two triangles) */
+        if (store_straight)
+            glEnable(GL_BLEND);
         if (over_bg)
             glDisable(GL_BLEND);
         /* the next stage reads what this one stored in the images */

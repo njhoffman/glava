@@ -6,6 +6,11 @@ Upstream releases up to `v1.6.3` (plus 90 later upstream commits, through `6fc0e
 
 ## [Unreleased]
 
+### Fixed
+- `BLOOM` with `setopacity none` or `xroot`: translucent pixels (anti-aliased edges, translucent colors) came out
+  far darker, a 25% opaque color at about 1/16 of its brightness, since blending was on while the stages drew into
+  their textures. The stages store what they draw now; circle's second pass gets the same fix.
+
 ## [1.41.0] - 2026-12-09
 
 ### Changed
