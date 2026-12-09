@@ -498,9 +498,6 @@ Reviewed: 2026-12-08
     2026-12-08: boredhero/glava-wayland (a fork of it, 2026-11) adds named Wayland outputs and KDE multi-monitor desktop
     bars (`3c3b3e5`, wayland_wcb.c), Plasma panel offsets (`7a4e47f`) and a contrib/kde manager; review its output
     selection with the base (also "Pick the monitor"). Roonil/WayVes, a Wayland visualizer, is another reference.
-- [ ] **Native PipeWire input.** (p2) [feature] (added 2026-12-04) only PulseAudio and MPD FIFO inputs exist
-    Works today through pipewire-pulse; native capture would follow the default sink on change (upstream #21) and may
-    avoid the latency issues in #262.
 - [x] **Select audio device on the command line.** (p2) [feature] (done 2026-12-04 20:46) upstream #210, #211
     Expose the `setsource` request as a CLI flag. 1.11.0: `-s, --source`.
 - [x] **An explicit setsource is not pinned.** (p3) [bug] (added 2026-12-04) (done 2026-12-05 01:53) the server moves it when the default sink changes
@@ -511,7 +508,8 @@ Reviewed: 2026-12-08
     the default sink on both servers, so upstream #21 (2018, PulseAudio 11) needs no code; that item was dropped.
     1.16.5: capture ported to pa_stream on a threaded mainloop; a named source gets PA_STREAM_DONT_MOVE, auto follows the default. A gone source or server is waited for with silence (as the FIFO backend). tests/pulse.bats runs a private PulseAudio server.
 - [ ] **JACK input.** (p3) [feature] (added 2026-12-04) upstream branch `jack_support_revision` (2018), fork deonspengler/glava
-    Both stalled; revisit only after a PipeWire input, which covers JACK clients too.
+    Both stalled. A native PipeWire input (which would have covered JACK clients) was dropped 2026-12-08: the
+    audio comes from one application, which pipewire-pulse captures well.
 - [ ] **Pick the monitor.** (p3) [feature] (added 2026-12-04) upstream #243; geometry percentages, upstream #146
     Allow `setgeometry` relative to a named output (XRandR) and in percent.
 - [x] **--define on the command line.** (p3) [feature] (done 2026-12-04 22:01) upstream #254
@@ -831,11 +829,17 @@ wallpaper and the windows, colors changed live from a menu). Checked against thi
     follower with a floor; onsets when the bass rises past 1.4x its 1 s average, at most every 0.2 s), only when a
     stage binds one; BEAT_FLASH (an amount over every COLOR_MODE rather than a mode of its own) and radial's
     BASS_PULSE, both 0 by default. tests/bands_test.c, and render.bats reads a tone's band as a pixel.
-- [ ] **The FFT recomputes its window every frame.** (p3) [perf] (added 2026-12-08) a cosine per sample per frame
+- [x] **The FFT recomputes its window every frame.** (p3) [perf] (added 2026-12-08) (done 2026-12-08 18:54) a cosine per sample per frame
     transform_fft multiplies by window(i, sz), a double cos() per sample, on both channels each frame (8192 at the
     default buffer); transform_avg's window_frame does the same inside its loop. Precompute both tables once per
     size (they depend only on sz and avg_frames). perf on the GTX 960: transform_fft is 19% of an active
     instance's CPU; check how much of that the cosines are, and compare with setaccelfft.
+    Done: the Hamming window (transform_fft), the frame weights (transform_average) and the bands' Hann window are
+    tables computed once per size, as doubles (floats for the bands) so every product is what it was. GTX 960, bars
+    400x400 at 60 FPS fed a FIFO tone, 20 s each: 10.05% of a core before (3 runs), 8.59% after (4 runs), 14.5%
+    less; perf: __cos_fma 14% of samples before, 0 after. setaccelfft (default true) only moves gravity and
+    averaging to the GPU, the FFT stays on the CPU (the man page and --help said otherwise; fixed). What is left
+    of the FFT's cost is the butterflies (20% of samples).
 - [x] **No window under Xvfb.** (p3) [test] (done 2026-12-04 19:40) backdrop's integration tests use a stand-in window for GLava
     GLava opens no window under Xvfb (no GLX visual it accepts with llvmpipe), so backdrop's stacking test runs a
     fake visualizer. Find what it asks for (the RGBA visual for native transparency, see 2. Segfault when no usable

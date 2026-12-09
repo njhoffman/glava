@@ -20,6 +20,8 @@ struct bands {
     float since_beat;      /* seconds since the last onset */
     bool  has_raw;
     float re[BANDS_N], im[BANDS_N];
+    float window[BANDS_N]; /* the Hann window for window_n samples, computed once (0: not yet) */
+    size_t window_n;
 };
 
 void bands_reset(struct bands* b);

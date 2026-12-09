@@ -9,8 +9,12 @@ Upstream releases up to `v1.6.3` (plus 90 later upstream commits, through `6fc0e
 ### Added
 - Image textures for image load/store shaders (OpenGL 4.2): `#request image NAME FORMAT`, or a `layout(binding = N, FORMAT)` image declaration, gives a module window-sized images shared by its passes, with a memory barrier between passes. Modules written for upstream's patched builds, such as NCS_Spectrum_GLava, run unmodified.
 
+### Changed
+- About 15% less CPU per instance: the FFT's window, the frame averaging's weights and the band levels' window are computed once instead of a cosine per sample every frame (10% to 8.6% of a core for bars at 60 FPS on a GTX 960). The output is the same.
+
 ### Fixed
 - `timecycle 0`, which upstream modules use for a clock that never wraps, was refused since 1.29.0; it is accepted again and means just that.
+- The man page and `--help` said `setaccelfft` runs the FFT on the GPU; it moves only the gravity and averaging steps there.
 
 ## [1.31.0] - 2026-12-08
 

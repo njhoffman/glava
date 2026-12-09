@@ -275,6 +275,10 @@ struct gl_data {
     int  check_failures; /* --check or a soft reload: shaders that failed to compile (-1: abort instead) */
     struct gl_sfbo off_sfbo;
     struct gl_image* images; /* image load/store textures (#request image, layout(binding) declarations) */
+    /* window() and window_frame() for the sizes in use, computed once rather than a cos() per sample per frame;
+       doubles, so the products are what the macros gave */
+    double* fft_window;  size_t fft_window_sz;
+    double* avg_weights; size_t avg_weights_sz;
     size_t images_sz;
     #ifdef GLAVA_DEBUG
     struct {
@@ -1136,9 +1140,15 @@ void transform_average(struct gl_data* d, void** udata, void* data) {
             }                                           \
         } while (0)
     
-    if (use_window)
-        DO_AVG(window_frame(f, d->avg_frames - 1));
-    else
+    if (use_window) {
+        if (d->avg_weights_sz != d->avg_frames) {
+            d->avg_weights = realloc(d->avg_weights, d->avg_frames * sizeof(double));
+            for (f = 0; f < d->avg_frames; ++f)
+                d->avg_weights[f] = window_frame(f, d->avg_frames - 1);
+            d->avg_weights_sz = d->avg_frames;
+        }
+        DO_AVG(d->avg_weights[f]);
+    } else
         DO_AVG(1);
 
     #undef DO_AVG
@@ -1164,8 +1174,14 @@ void transform_fft(struct gl_data* d, void** _, void* in) {
     float tempr, tempi;
     
     /* apply window */
+    if (d->fft_window_sz != s->sz) {
+        d->fft_window = realloc(d->fft_window, s->sz * sizeof(double));
+        for (i = 0; i < s->sz; ++i)
+            d->fft_window[i] = window(i, s->sz - 1);
+        d->fft_window_sz = s->sz;
+    }
     for (i = 0; i < s->sz; ++i) {
-        data[i] *= window(i, s->sz - 1);
+        data[i] *= d->fft_window[i];
     }
     
     /* reverse-binary reindexing */
@@ -3831,6 +3847,8 @@ void rd_destroy(struct glava_renderer* r) {
     for (t = 0; t < r->gl->images_sz; ++t)
         free(r->gl->images[t].name);
     free(r->gl->images);
+    free(r->gl->fft_window);
+    free(r->gl->avg_weights);
     free(r->gl->stages);
     if (!r->gl->given_away)
         r->gl->wcb->terminate();

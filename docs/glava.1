@@ -602,7 +602,8 @@ modules keep their two-channel layout.
 .SS Processing
 .TP
 .BI "setaccelfft " BOOL
-Run the FFT and post-processing on the GPU (needs OpenGL 4.3).
+Run the steps after the FFT (gravity and averaging) on the GPU (needs OpenGL 4.3; default true). The FFT itself
+runs on the CPU either way.
 .TP
 .BR setfftscale ", " setfftcutoff " \fIvalue\fP"
 FFT output scale and frequency cutoff.

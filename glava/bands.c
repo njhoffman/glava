@@ -60,9 +60,13 @@ static void analyse(struct bands* b, const float* lb, const float* rb, size_t bs
     while (n > bsz && n > 64) n >>= 1;
     if (n > bsz) return;
     const float* l = lb + (bsz - n), * r = rb + (bsz - n);
+    if (b->window_n != n) {
+        for (size_t i = 0; i < n; ++i)
+            b->window[i] = 0.5F - 0.5F * (float) cos(2.0 * M_PI * (double) i / (double) (n - 1));
+        b->window_n = n;
+    }
     for (size_t i = 0; i < n; ++i) {
-        float w = 0.5F - 0.5F * (float) cos(2.0 * M_PI * (double) i / (double) (n - 1));
-        b->re[i] = 0.5F * (l[i] + r[i]) * w;
+        b->re[i] = 0.5F * (l[i] + r[i]) * b->window[i];
         b->im[i] = 0.0F;
     }
     fft(b->re, b->im, n);
