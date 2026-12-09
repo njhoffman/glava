@@ -1417,7 +1417,8 @@ C
     monitor_shim
     printf 'L 0 0 160 240\nR 160 0 160 240 primary\n' > "$SANDBOX/monitors"
     local mon="$SANDBOX/monitors"
-    COMMAND_ENV="LD_PRELOAD=$SANDBOX/monitors.so GLAVA_TEST_MONITORS=$mon" \
+    # an ASan build checks that its runtime is the first library loaded: the shim is preloaded before it
+    COMMAND_ENV="ASAN_OPTIONS=${ASAN_OPTIONS:+$ASAN_OPTIONS:}verify_asan_link_order=0 LD_PRELOAD=$SANDBOX/monitors.so GLAVA_TEST_MONITORS=$mon" \
         COMMAND_GEOMETRY="--monitor R -r 'setgeometry 10 10 50% 50%'" \
         command_run "SH:printf 'R 0 0 320 240\n' > $mon" "SH:sleep 1" \
             "SH:: > $mon" "SH:sleep 1" '#request setmonitor primary' \

@@ -56,7 +56,8 @@ glava_setup() {
 sandbox_procs() {
     local p
     for p in $(pgrep -u "$(id -u)" -x 'glava|Xvfb|xvfb-run|pulseaudio'); do
-        tr '\0' '\n' < "/proc/$p/environ" 2>/dev/null | grep -qxF "XDG_CONFIG_HOME=$SANDBOX/config" && echo "$p"
+        # 2> first: the process can be gone before its environ is opened
+        tr '\0' '\n' 2>/dev/null < "/proc/$p/environ" | grep -qxF "XDG_CONFIG_HOME=$SANDBOX/config" && echo "$p"
     done
 }
 
