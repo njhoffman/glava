@@ -38,13 +38,17 @@ apt_update() {
     return 1
 }
 
-# apt-get install, after a fresh apt_update when it fails: a mirror mid-sync can 404 on packages the index names
+# apt-get install, after a pause and a fresh apt_update when it fails: a mirror mid-sync can 404 on packages the
+# index names, and security.ubuntu.com has stayed so for minutes (three tries 20 s apart all failed), so the pauses
+# grow: 30, 60, 120 and 240 s, about 8 minutes in all
 apt_install() {
-    local i
-    for i in 1 2 3; do
+    local i pause=30
+    for i in 1 2 3 4 5; do
         apt-get install -y -qq --no-install-recommends "$@" >/dev/null && return 0
-        echo "apt-get install failed (try $i of 3)" >&2
-        sleep 20
+        (( i < 5 )) || break
+        echo "apt-get install failed (try $i of 5; again in $pause s)" >&2
+        sleep "$pause"
+        pause=$(( pause * 2 ))
         apt_update
     done
     return 1
