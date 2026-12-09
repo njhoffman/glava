@@ -121,7 +121,7 @@ ESC=$'\033'
     [ "$STANDALONE" = 1 ] || skip "system modules are only in a known place in standalone builds"
     run "$GLAVA" --list=modules
     [ "$status" -eq 0 ]
-    for m in bars circle graph radial wave; do
+    for m in bars circle graph halo radial vu wave; do
         assert_line_in_output "$m	system"
     done
 }

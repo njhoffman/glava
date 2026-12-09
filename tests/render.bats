@@ -480,7 +480,7 @@ PY
 
 @test "the shipped modules' stages count up from 1.frag without a gap" {
     local m mods
-    mods=$("$GLAVA" --list=modules | cut -f1)
+    mods=$("$GLAVA" --list=modules | cut -f1 | grep -vx test)
     (( $(wc -w <<< "$mods") >= 6 )) || { echo "modules: $mods"; return 1; }
     for m in $mods; do
         run on_display timeout 60 "$GLAVA" "${AUDIO[@]}" --check -m "$m" < /dev/null
@@ -489,7 +489,7 @@ PY
 }
 
 @test "the shipped modules use no deprecated requests" {
-    for m in bars circle graph radial wave; do
+    for m in $("$GLAVA" --list=modules | cut -f1 | grep -vx test); do
         run xvfb "" timeout 20 "$GLAVA" "${AUDIO[@]}" --check -m "$m"
         [ "$status" -eq 0 ] || { echo "$m: status $status: $output"; return 1; }
         [[ $output != *"deprecated"* ]] || { echo "$m: $output"; return 1; }
@@ -1286,7 +1286,7 @@ CHECK_MATRIX=(
 @test "every #if branch of the shipped modules compiles, and so do the request-selected paths" {
     [ "$DISPLAY_MODE" = xvfb ] || skip "needs its own Xvfb display"
     local m runs=("${CHECK_MATRIX[@]}")
-    for m in bars circle graph radial wave vu; do
+    for m in $("$GLAVA" --list=modules | cut -f1 | grep -vx test); do
         runs+=("$m -r setaccelfft\ false -r setinterpolate\ true -r setsmoothpass\ false"
                "$m -r setopacity\ none -r setmirror\ true -r setchannel\ mono")
     done
@@ -1322,7 +1322,7 @@ CHECK_MATRIX=(
     [ "$DISPLAY_MODE" = xvfb ] || skip "needs its own Xvfb display"
     local m names script=$SANDBOX/piped.sh total=0
     echo 'cd "$1"; shift; failed=0' > "$script"
-    for m in bars circle graph radial wave vu; do
+    for m in $("$GLAVA" --list=modules | cut -f1 | grep -vx test); do
         # every @name: in a value, but the colors (fg, fg2, bg), which are vec4
         names=$("$GLAVA" --list=defines -m "$m" | cut -f2 | grep -o '@[a-z_][a-z0-9_]*:' | tr -d '@:' | grep -vx 'fg\|fg2\|bg' | sort -u)
         [ -n "$names" ] || { echo "$m: no numeric bindings in --list=defines"; return 1; }
@@ -2708,7 +2708,7 @@ check() {
     out=$(timeout 60 "$GLAVA" -a fifo -r "setsource $SANDBOX/audio.fifo" --check "$@" 2>&1) \
         || echo "FAILED $*: $out"
 }
-for m in bars radial graph circle wave vu; do
+for m in $("$GLAVA" --list=modules | cut -f1 | grep -vx test); do
     check -m "$m" -D BEAT_FLASH=0.5
     check -m "$m" -D BLOOM=50 -D BLOOM_REACT=0
     for mode in HEIGHT SPECTRUM LEVEL CYCLE HUE DRIFT; do check -m "$m" -D 'PALETTE=#ff0000' -D COLOR_MODE=$mode; done
