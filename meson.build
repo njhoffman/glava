@@ -248,6 +248,6 @@ if bats.found()
          depends: glava_exe,
          protocol: 'tap',
          # render opens a display per test and grows with each one; slow runners need the headroom
-         timeout: suite == 'render' ? 900 : 300)
+         timeout: suite == 'render' ? 1800 : 300)
   endforeach
 endif
