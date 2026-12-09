@@ -93,7 +93,8 @@ _glava() {
             if [[ $cur == *:* ]]; then
                 local bind=${cur%%:*}
                 mapfile -t COMPREPLY < <(compgen -P "$bind:" -W "$(_glava_list types)" -- "${cur#*:}")
-            elif [[ $prev == --stdin ]]; then
+            elif [[ $prev == --stdin && $split == true ]]; then
+                # --stdin=TYPE: its argument is optional, so getopt takes it attached only, never as the next word
                 mapfile -t COMPREPLY < <(compgen -W "$(_glava_list types)" -- "$cur")
             fi
             return ;;

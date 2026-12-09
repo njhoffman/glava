@@ -87,7 +87,8 @@ complete -c glava -s a -l audio       -x -a '(__glava_list audio)' -d 'audio inp
 complete -c glava -s s -l source      -r -F -a 'auto (command -q pactl; and pactl list short sources 2>/dev/null | cut -f2)' -d 'audio source: PulseAudio source or FIFO path'
 complete -c glava -s D -l define      -x -a '(__glava_defines)' -d "override the module's #define NAME (NAME=VALUE)"
 complete -c glava -s p -l pipe        -d 'read @BIND values from stdin (--pipe=BIND[:TYPE])'
-complete -c glava -s i -l stdin       -x -a '(__glava_list types)' -d 'read one value from stdin (deprecated)'
+# its TYPE is optional, so glava takes it attached only (--stdin=TYPE): fish would offer it as the next word
+complete -c glava -s i -l stdin       -d 'read one value from stdin (deprecated, --stdin=TYPE)'
 complete -c glava -s C -l copy-config -d 'copy the installed config to the user directory'
 complete -c glava -l color            -x -a 'auto always never' -d 'color help output'
 complete -c glava -l list             -x -a 'modules requests backends audio types entries options defines monitors' -d 'list names for completion'

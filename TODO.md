@@ -1088,7 +1088,7 @@ cycle crashed, raw `abort()`s and the OBS audio-buffer leak. The rest, each trac
 - [x] **xroot: MIT-SHM errors are not trapped.** (p2) [bug] (added 2026-12-09) (done 2026-12-09 13:39) `xwin.c:640-657`: `XShmAttach` fails with
     BadAccess over SSH forwarding or across IPC namespaces (Xvfb in Docker), and Xlib's default handler exits glava.
     Trap it and fall back to `XGetImage`.
-- [ ] **Completions: `--stdin TYPE` and zsh's exclusions.** (p2) [bug] (added 2026-12-09) `-i`/`--stdin` takes its value
+- [x] **Completions: `--stdin TYPE` and zsh's exclusions.** (p2) [bug] (added 2026-12-09) (done 2026-12-09 13:41) `-i`/`--stdin` takes its value
     attached only, but bash (`glava.bash:96`) and fish (`glava.fish:90`) offer types as the next word. zsh's
     `'(- *)'` on `-C`, `--list` and `--help` hides options they use (`--config-dir`, `-m`, `-v`, `--color`).
 - [ ] **Request ranges: `setframerate`, `setidle`.** (p3) [bug] (added 2026-12-09) `render.c:1821`, `:1847`, `:2941`:

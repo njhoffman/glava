@@ -92,6 +92,15 @@ bash_complete() {
     assert_line_in_output float
 }
 
+@test "zsh: -C, --list and --help leave the options they use" {
+    run zsh_complete "glava -C --config-"
+    assert_line_in_output --config-dir
+    run zsh_complete "glava --list=defines --force-"
+    assert_line_in_output --force-mod
+    run zsh_complete "glava --help --colo"
+    assert_line_in_output --color
+}
+
 @test "zsh: --color completes its values" {
     run zsh_complete "glava --color="
     assert_line_in_output auto
@@ -138,6 +147,13 @@ bash_complete() {
     assert_line_in_output fg:vec4
 }
 
+@test "bash: --stdin's type completes only attached (--stdin=TYPE), as glava takes it" {
+    run bash_complete glava --stdin ''
+    refute_line_in_output vec4
+    run bash_complete glava --stdin=v
+    assert_line_in_output vec4
+}
+
 @test "bash: long options with a required argument get '='" {
     run bash_complete glava --col
     assert_line_in_output --color=
@@ -181,6 +197,12 @@ fish_complete() {
     assert_line_in_output mymod
     run fish_complete 'glava --list='
     assert_line_in_output --list=requests
+}
+
+@test "fish: --stdin offers no type as the next word (glava takes it attached only)" {
+    command -v fish >/dev/null || skip "fish not installed"
+    run fish_complete 'glava --stdin '
+    refute_line_in_output vec4
 }
 
 @test "fish: --monitor completes primary and none" {

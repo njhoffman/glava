@@ -161,6 +161,16 @@ make_user_settings() {
 GLSL
 }
 
+# Fail when a line of the output is exactly $1
+refute_line_in_output() {
+    ! grep -qxF -- "$1" <<< "$output" || {
+        echo "unexpected line: $1"
+        echo "output:"
+        echo "$output"
+        return 1
+    }
+}
+
 # Fail with $2 (or the output) unless $1 matches the whole output somewhere
 assert_line_in_output() {
     grep -qxF -- "$1" <<< "$output" || {

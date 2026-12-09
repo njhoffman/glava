@@ -19,6 +19,9 @@ Upstream releases up to `v1.6.3` (plus 90 later upstream commits, through `6fc0e
   spectrum, so the visualizer flickered between the two whenever the frame rate outran the audio. An upstream bug.
 - `setopacity xroot` ended glava with "BadAccess" where the X server has MIT-SHM but cannot attach glava's shared
   memory (a display forwarded over SSH, Xvfb in a container): it copies the root without shared memory then.
+- Completions: bash and fish offered `--stdin`'s type as the next word, which glava does not take (only
+  `--stdin=TYPE`); zsh offered no other option after `-C`, `--list` or `--help`, though they read `--config-dir`,
+  `-m`, `-v` and `--color`.
 
 ## [1.42.0] - 2026-12-09
 
