@@ -186,11 +186,11 @@ Reviewed: 2026-12-08
     Confirmed: 15 of 480 runs failed with 32 in parallel ("unable to open display", "Authorization required").
     Done: tests/bin/xvfb-run (linked into each sandbox's PATH) starts Xvfb -displayfd, with the cookie for every
     display number in its auth file; 0 of 480 failed. It may also be test 108's clang timeout (the item above).
-- [ ] **Benchmarks are behind.** (p3) [perf] (added 2026-12-08) 2026-12-08 rescan The last result is 1.30.0 and the baseline 1.8.0: 1.32's
-    window tables, 1.34's bloom stage and the vu module were never measured. Run `just bench-compare` and record.
-
-## 2. Runtime bugs
-
+- [x] **Benchmarks are behind.** (p3) [perf] (added 2026-12-08) (done 2026-12-09 08:56) 2026-12-08 rescan The last
+    result was 1.30.0 and the baseline 1.8.0: 1.32's window tables, 1.34's bloom stage and the vu module were never
+    measured. Done: 1.40.0 recorded; every module 47-148% faster in fps than 1.8.0. bench-compare's one flag,
+    wave cpu_pct +37%, follows the uncapped frame rate (0.045 to 0.042 % CPU per fps); vu has no baseline.
+    Re-baselining is left to the user.
 - [x] **Use after free in rd_new / glsl_ext.** (p1) [bug] (done 2026-12-04 18:38) upstream #150, causes upstream #147 (`-m <module>` segfaults)
     `struct glsl_ext` in `rd_new` (`glava/render.c`) is reused after `ext_free` (`glava/glsl_ext.c`) frees its buffers;
     valgrind reports it. Fix the ownership, or at least NULL the freed pointers in `ext_free`.
