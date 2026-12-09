@@ -1098,7 +1098,7 @@ cycle crashed, raw `abort()`s and the OBS audio-buffer leak. The rest, each trac
     `xwin_should_render` dereferences a failed `XOpenDisplay` (`xwin.c:452`); `glXGetFBConfigAttrib` results unchecked
     (`glx_wcb.c:409`); pulse prints a NULL source when the server has no sinks (`pulse_input.c:325`).
     Done; the pulse one went with the default-source rework (it names the device the stream got).
-- [ ] **CI: pacman has no retries.** (p3) [chore] (added 2026-12-09) Arch's `pacman -Syu` (`ci.yml:43`, `tools/ci.sh:78`,
+- [x] **CI: pacman has no retries.** (p3) [chore] (added 2026-12-09) (done 2026-12-09 13:43) Arch's `pacman -Syu` (`ci.yml:43`, `tools/ci.sh:78`,
     `:180`) fails a run on a mirror hiccup, as apt did before 928dfb8; give it the same backoff.
 - [ ] **halo: a bench baseline, and sizes for small windows.** (p3) [perf] (added 2026-12-09) halo has no baseline in
     `bench/baselines/`, so `bench-compare` cannot see a regression; its ring (radius 128 plus a 170 px rise) leaves

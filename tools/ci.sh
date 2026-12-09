@@ -54,6 +54,21 @@ apt_install() {
     return 1
 }
 
+# pacman -Syu with the same retries: a mirror mid-sync serves a database and packages that disagree (404s,
+# "invalid or corrupted package"); -Syy before each new try takes fresh databases
+pacman_install() {
+    local i pause=30
+    for i in 1 2 3 4 5; do
+        pacman -Syu --noconfirm --needed "$@" >/dev/null && return 0
+        (( i < 5 )) || break
+        echo "pacman -Syu failed (try $i of 5; again in $pause s)" >&2
+        sleep "$pause"
+        pause=$(( pause * 2 ))
+        pacman -Syy --noconfirm >/dev/null || true
+    done
+    return 1
+}
+
 deps() {
     if [[ ${1:-} == dist ]] && command -v apt-get >/dev/null; then
         # the tarball job: build from the tarball and run its man and units suites only
@@ -75,12 +90,12 @@ deps() {
             xvfb xauth libgl1-mesa-dri mesa-utils x11-apps x11-utils imagemagick python3-pil \
             pulseaudio pulseaudio-utils systemd desktop-file-utils curl feh
     elif command -v pacman >/dev/null; then
-        pacman -Syu --noconfirm --needed \
+        pacman_install \
             base-devel clang meson ninja pkgconf git \
             libpulse libx11 libxext libxrandr libxrender mesa \
             bats bash-completion zsh fish groff man-db util-linux python \
             xorg-server-xvfb xorg-xauth mesa-utils xorg-xwd xorg-xprop xorg-xwininfo imagemagick python-pillow \
-            pulseaudio systemd desktop-file-utils curl feh >/dev/null
+            pulseaudio systemd desktop-file-utils curl feh
     else
         echo "ci.sh: no apt-get or pacman" >&2
         return 1
@@ -177,7 +192,7 @@ install_() {
 
 extras_deps() {
     if command -v pacman >/dev/null; then
-        pacman -S --noconfirm --needed glfw obs-studio simde shellcheck ruff >/dev/null
+        pacman_install glfw obs-studio simde shellcheck ruff
     else
         echo "ci.sh extras-deps: Arch only (ruff and libobs come from its repositories)" >&2
         return 1
