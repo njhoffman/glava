@@ -1483,7 +1483,7 @@ SH
 @test "setxwintype desktop under KWin: a desktop shell's window mapped after GLava's does not hide it" {
     [ "$DISPLAY_MODE" = xvfb ] || skip "needs its own Xvfb display"
     command -v kwin_x11 >/dev/null && command -v dbus-run-session >/dev/null && command -v "${CC:-cc}" >/dev/null \
-        || skip "needs kwin_x11, dbus-run-session and a C compiler"
+        || skip "needs kwin_x11, dbus-run-session and a C compiler (optional)"
     # plasmashell's stand-in: a full-screen desktop-type window on every desktop, mapped after GLava's
     cat > "$SANDBOX/fakedesk.c" <<'C'
 #include <X11/Xlib.h>
@@ -2190,8 +2190,10 @@ PY
 
 # The peak of a 440 Hz tone at AMP (0 to 1) on the FIFO after three seconds, as glava's audio texture holds it
 # (0-255, from a stage drawing the peak over 256 samples), run with ARGS. SHOT_MODULE (gain), SHOT_GEOMETRY
-# ("100 100"), SHOT_SCREEN (the Xvfb screen, 200x200x24) and SHOT_PIXEL ("50 50", printed as R,G,B when set) run
-# another module instead
+# ("100 100"), SHOT_SCREEN (the Xvfb screen, 200x200x24) and SHOT_PIXEL ("50 50", printed as R,G,B when set; "bbox"
+# prints the box around the lit pixels, x0 y0 x1 y1; "sum" its total brightness) run another module instead. SHOT_TONE
+# (25) stops the tone after that many seconds (silence follows); SHOT_WAIT (3) is the seconds from glava's second
+# frame to the shot
 gain_shot() {
     need_shots
     local amp=$1; shift
@@ -2221,7 +2223,7 @@ try:
     while time.time() < start + 25:
         frames = []
         for i in range(n):
-            v = int(32767 * $amp * math.sin(2 * math.pi * 440 * (t + i) / rate))
+            v = int(32767 * $amp * math.sin(2 * math.pi * 440 * (t + i) / rate)) if t < rate * ${SHOT_TONE:-25} else 0
             frames.append(struct.pack("<hh", v, v))
         os.write(fd, b"".join(frames))
         t += n
@@ -2234,7 +2236,7 @@ GLAVA_WM_WAIT=0 timeout 30 "$GLAVA" -a fifo -s "$SANDBOX/audio.fifo" -r 'setsamp
     -r 'setgeometry 0 0 ${SHOT_GEOMETRY:-100 100}' -r 'setprintframes true' -m ${SHOT_MODULE:-gain} $args > "$SANDBOX/glava.log" 2>&1 &
 glava=\$!
 . "$SRCDIR/tests/shoot.bash"
-wait_frames "$SANDBOX/glava.log" 2 \$glava && sleep 3 && shoot "$SANDBOX/shot.png"
+wait_frames "$SANDBOX/glava.log" 2 \$glava && sleep ${SHOT_WAIT:-3} && shoot "$SANDBOX/shot.png"
 kill \$glava \$writer 2>/dev/null
 wait
 SH
@@ -2244,11 +2246,34 @@ SH
 import sys
 from PIL import Image
 img = Image.open(sys.argv[1]).convert("RGB")
-if len(sys.argv) > 2:
+if len(sys.argv) > 2 and sys.argv[2] == "sum":
+    # the image's total brightness, R + G + B over every pixel
+    from PIL import ImageStat
+    print(int(sum(ImageStat.Stat(img).sum)))
+elif len(sys.argv) > 2 and sys.argv[2] == "bbox":
+    # the box around the lit pixels (any channel above 60): x0 y0 x1 y1
+    print(*(img.point(lambda v: 255 if v > 60 else 0).convert("L").getbbox() or (0, 0, 0, 0)))
+elif len(sys.argv) > 2:
     print("%d,%d,%d" % img.getpixel((int(sys.argv[2]), int(sys.argv[3]))))
 else:
     print(img.getpixel((50, 50))[0])
 PY
+}
+
+@test "MIRROR_YX: bars and graph grow from the left edge along the height, not up from the bottom" {
+    [ "$DISPLAY_MODE" = xvfb ] || skip "measures pixels on its own Xvfb display"
+    local m x0 y0 x1 y1
+    for m in bars graph; do
+        # x0 y0 x1 y1 of the lit pixels in a 200x200 window, under a 440 Hz tone
+        SHOT_MODULE=$m SHOT_GEOMETRY="200 200" SHOT_PIXEL=bbox run gain_shot 0.5
+        read -r x0 y0 x1 y1 <<< "$output"
+        # across the width, up from the bottom
+        (( x1 - x0 > 150 && y1 >= 195 && y0 > 30 )) || { echo "$m: $output"; return 1; }
+        SHOT_MODULE=$m SHOT_GEOMETRY="200 200" SHOT_PIXEL=bbox run gain_shot 0.5 -D MIRROR_YX=1
+        read -r x0 y0 x1 y1 <<< "$output"
+        # along the height, out from the left edge
+        (( y1 - y0 > 150 && x0 <= 5 && x1 < 170 )) || { echo "$m MIRROR_YX: $output"; return 1; }
+    done
 }
 
 @test "vu_l, vu_r, peak_l, peak_r: a channel's VU level and held peak in dBFS, as captured (before setautogain)" {
@@ -2316,6 +2341,25 @@ want = 150 + (60 + 22.5) * math.tan(angle)
 row = [x for x in range(300) if img.getpixel((x, 89))[0] > 128]
 assert row and abs(sum(row) / len(row) - want) < 4, (row, want)
 PY
+}
+
+@test "setidle: the vu meters come to rest before glava stops drawing (the frame left on screen is the silent one)" {
+    [ "$DISPLAY_MODE" = xvfb ] || skip "measures pixels on its own Xvfb display"
+    local vu=(-D STYLE=LEDS -D VU_REFERENCE=-6.02 -D 'PALETTE=#00ff00') rest tone settled fps
+    # the image's total brightness: silent from the start (drawing on: idle from the start can stop before the
+    # frames the shot waits for), under the tone, and 14 s after a 1 s tone: the peak holds 1.5 s, then falls 20 dB
+    # a second to the -120 dB floor, and only then does glava stop drawing
+    SHOT_MODULE=vu SHOT_GEOMETRY="400 40" SHOT_PIXEL=sum SHOT_TONE=0 SHOT_WAIT=2 run gain_shot 0.5 -r 'setidle 0' "${vu[@]}"
+    rest=$(grep -xE '[0-9]+' <<< "$output" | tail -1)
+    SHOT_MODULE=vu SHOT_GEOMETRY="400 40" SHOT_PIXEL=sum SHOT_WAIT=1 run gain_shot 0.5 -r 'setidle 1' "${vu[@]}"
+    tone=$(grep -xE '[0-9]+' <<< "$output" | tail -1)
+    SHOT_MODULE=vu SHOT_GEOMETRY="400 40" SHOT_PIXEL=sum SHOT_TONE=1 SHOT_WAIT=14 run gain_shot 0.5 -r 'setidle 1' "${vu[@]}"
+    settled=$(grep -xE '[0-9]+' <<< "$output" | tail -1)
+    # one FPS line a second while it draws: idle, they stop before the shot
+    fps=$(grep -c '^FPS:' "$SANDBOX/glava.log")
+    (( tone > rest * 2 )) || { echo "the tone lit nothing: rest $rest, tone $tone"; return 1; }
+    (( fps <= 10 )) || { echo "never went idle: $fps FPS lines"; cat "$SANDBOX/glava.log"; return 1; }
+    (( settled == rest )) || { echo "left on screen: $settled, at rest $rest (tone $tone)"; return 1; }
 }
 
 @test "setautogain raises a quiet input and lowers a loud one to its level; off, the input is as captured" {

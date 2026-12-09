@@ -165,9 +165,11 @@ Reviewed: 2026-12-08
 - [x] **Tests: coverage gaps.** (p3) [test] (added 2026-12-08) (done 2026-12-08 23:48) 2026-12-08 rescan
     Done: man.bats reads the --list kinds from glava; render.bats checks the shipped modules' stages have no gap;
     cli.bats checks meson.build runs every bats suite but asan.
-- [ ] **Tests: pixel tests for MIRROR_YX and the idle settle.** (p3) [test] (added 2026-12-08) Split from "coverage
+- [x] **Tests: pixel tests for MIRROR_YX and the idle settle.** (p3) [test] (added 2026-12-08) (done 2026-12-09 00:14) Split from "coverage
     gaps". MIRROR_YX is only compiled, never drawn: a pixel test that bars, graph and wave draw along the height.
     The idle settle (1.35.0) has a unit test only: a vu render with `setidle 1` that ends dark.
+    Done: MIRROR_YX draws bars and graph along the height (render.bats); the idle settle test found the settle check
+    counted dB per frame (a falling peak read as at rest at 1500 FPS): fixed, dB per second, with a 1000 FPS unit test.
 - [x] **CI and version details.** (p3) [chore] (added 2026-12-08) (done 2026-12-08 23:47) 2026-12-08 rescan
     Done: version.sh matches only v[0-9]* tags; Arch's git step is -Syu; the weekly run has its own concurrency group,
     and master and tags no longer cancel a run in progress (each release commit gets a full run); the dist job installs

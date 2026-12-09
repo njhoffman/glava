@@ -104,6 +104,9 @@ static void analyse(struct bands* b, const float* lb, const float* rb, size_t bs
     b->has_raw = true;
 }
 
+/* dB a second below which vu_db and peak_db count as at rest */
+#define SETTLED_RATE 0.5F
+
 static float follow(float out, float target, float dt) {
     float tau = target > out ? ATTACK : RELEASE;
     return out + (target - out) * (1.0F - expf(-dt / tau));
@@ -155,15 +158,18 @@ void bands_update(struct bands* b, const float* lb, const float* rb, size_t bsz,
         } else {
             b->peak_db[c] = fmaxf(b->peak_db[c] - PEAK_FALL * dt, BANDS_SILENT_DB);
         }
-        b->vu_step[c]   = fabsf(b->vu_db[c] - vu_before);
-        b->peak_step[c] = fabsf(b->peak_db[c] - peak_before);
+        /* per second, not per update: at 1500 frames a second a peak falling 20 dB/s moves 0.013 dB a frame */
+        if (dt > 0.0F) {
+            b->vu_rate[c]   = fabsf(b->vu_db[c] - vu_before) / dt;
+            b->peak_rate[c] = fabsf(b->peak_db[c] - peak_before) / dt;
+        }
     }
 }
 
 bool bands_settled(const struct bands* b) {
     for (int c = 0; c < 2; ++c)
         if ((b->peak_hold[c] > 0.0F && b->peak_db[c] - b->peak_now[c] >= 0.05F)
-            || b->vu_step[c] >= 0.05F || b->peak_step[c] >= 0.05F)
+            || b->vu_rate[c] >= SETTLED_RATE || b->peak_rate[c] >= SETTLED_RATE)
             return false;
     return true;
 }

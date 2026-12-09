@@ -25,6 +25,7 @@ struct sim {
     double t;          /* seconds of signal so far */
     struct bands b;
     int beats;         /* onsets seen */
+    int fps;           /* frames a second (0: FPS) */
 };
 
 typedef float (*signal_fn)(double t);
@@ -34,10 +35,11 @@ static void sim_init(struct sim* s) {
     bands_reset(&s->b);
 }
 
-/* Run `seconds` of `sig` at FPS frames a second; count the onsets */
+/* Run `seconds` of `sig` at s->fps (or FPS) frames a second; count the onsets */
 static void run(struct sim* s, signal_fn sig, double seconds) {
-    const size_t per = RATE / FPS;
-    for (int f = 0; f < (int) (seconds * FPS); ++f) {
+    const int fps = s->fps ? s->fps : FPS;
+    const size_t per = RATE / fps;
+    for (int f = 0; f < (int) (seconds * fps); ++f) {
         memmove(s->l, s->l + per, (BSZ - per) * sizeof(float));
         memmove(s->r, s->r + per, (BSZ - per) * sizeof(float));
         for (size_t i = 0; i < per; ++i) {
@@ -47,7 +49,7 @@ static void run(struct sim* s, signal_fn sig, double seconds) {
             s->t += 1.0 / RATE;
         }
         float before = s->b.beat;
-        bands_update(&s->b, s->l, s->r, BSZ, RATE, 1.0F / FPS, true);
+        bands_update(&s->b, s->l, s->r, BSZ, RATE, 1.0F / (float) fps, true);
         if (s->b.beat == 1.0F && before != 1.0F) ++s->beats;
     }
 }
@@ -178,6 +180,21 @@ int main(void) {
     if (!(!loud && !held && !falling && bands_settled(&st.b)))
         printf("# loud %d held %d falling %d rest %d (vu %f peak %f)\n", loud, held, falling, bands_settled(&st.b),
                (double) st.b.vu_db[0], (double) st.b.peak_db[0]);
+    /* the same at 1000 frames a second (llvmpipe without vsync): a frame moves the levels far less than at 60 */
+    struct sim fast;
+    sim_init(&fast);
+    fast.fps = 1000;
+    run(&fast, voice, 0.5);
+    run(&fast, silence, 1.0);
+    bool fast_held = bands_settled(&fast.b);
+    run(&fast, silence, 1.5);
+    bool fast_falling = bands_settled(&fast.b);
+    run(&fast, silence, 6.0);
+    ok(!fast_held && !fast_falling && bands_settled(&fast.b),
+       "bands_settled at 1000 frames a second: not while the peak is held or falls; yes once at rest");
+    if (!(!fast_held && !fast_falling && bands_settled(&fast.b)))
+        printf("# held %d falling %d rest %d (vu %f peak %f)\n", fast_held, fast_falling, bands_settled(&fast.b),
+               (double) fast.b.vu_db[0], (double) fast.b.peak_db[0]);
     if (!(fabsf(gained.vu_db[0] + 12.04F) < 0.3F)) printf("# vu %f peak %f\n", (double) gained.vu_db[0], (double) gained.peak_db[0]);
 
     return failures ? 1 : 0;

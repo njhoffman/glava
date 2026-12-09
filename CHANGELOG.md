@@ -19,6 +19,9 @@ Upstream releases up to `v1.6.3` (plus 90 later upstream commits, through `6fc0e
   the checks to run.
 - `DRIFT_STOPS 1` with more than 8 PALETTE colors drifts through the first 8 (it indexed past its shuffle, an error
   on some drivers); `graph` no longer initializes a global from a uniform, which GLSL 3.30 forbids.
+- `setidle`: the `vu` meters' held peak could stay lit after glava went idle on a fast renderer (no vsync): the
+  check that the levels had come to rest measured their move per frame, which at 1500 frames a second is too small
+  to see. It is now per second, whatever the frame rate.
 
 ## [1.38.0] - 2026-12-08
 
