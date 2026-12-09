@@ -113,6 +113,13 @@ void ext_unmap_file(const char* map, size_t len) {
         munmap((void*) map, len);
 }
 
+/* An integer request argument: decimal (`010` is 10, as the pipe reads it), or hex with `0x` */
+long parse_long(const char* s, char** end) {
+    const char* d = s + (*s == '-' || *s == '+');
+    bool hex = d[0] == '0' && (d[1] == 'x' || d[1] == 'X');
+    return strtol(s, end, hex ? 16 : 10);
+}
+
 bool ext_parse_color(const char* str, size_t elem_sz, float** results) {
     size_t t, len = strlen(str), i = 0, s = 0;
     uint8_t elem_bytes[elem_sz];
@@ -121,6 +128,17 @@ bool ext_parse_color(const char* str, size_t elem_sz, float** results) {
         len -= 2;
         str += 2;
     }
+    /* RGB, RRGGBB or RRGGBBAA, as the pipe takes: `#fff` was red, a lone `#` black */
+    char wide[7];
+    if (elem_sz == 2 && len == 3) {
+        for (t = 0; t < 3; ++t)
+            wide[2 * t] = wide[2 * t + 1] = str[t];
+        wide[6] = '\0';
+        str = wide;
+        len = 6;
+    }
+    if (elem_sz == 2 && len != 6 && len != 8)
+        return false;
     for (t = 0; t < len && t < 8; ++t) {
         char c = str[t];
         uint8_t b;
@@ -257,8 +275,22 @@ static struct schar directive(struct glsl_ext* ext, char** args,
                 .pinned      = ext->pinned
             };
 
-            /* recursively process */
+            /* recursively process. A configuration error in it (a soft reload, glava_config_recover): the parent
+               takes the lookup table back, which the child may have moved, before the jump goes on */
+            jmp_buf inc_recover;
+            jmp_buf* inc_outer = glava_config_recover_get();
+            if (inc_outer) {
+                if (setjmp(inc_recover)) {
+                    ext->ss_lookup = next.ss_lookup;
+                    ext_unmap_file(map, map_len);
+                    close(fd);
+                    glava_config_rethrow(inc_outer);
+                }
+                glava_config_recover(&inc_recover);
+            }
             ext_process(&next, target);
+            if (inc_outer)
+                glava_config_recover(inc_outer);
             inherit(ext, &next);
             ext_unmap_file(map, map_len);
             close(fd);
@@ -288,7 +320,23 @@ static struct schar directive(struct glsl_ext* ext, char** args,
                 for (t = 0; !pinned && (handler = &ext->handlers[t])->name != NULL; ++t) {
                     if(!strcmp(handler->name, request)) {
                         found = true;
-                        void** processed_args = malloc(strlen(handler->fmt) * sizeof(void*));
+                        /* calloc: an argument not parsed yet is NULL, for the recovery below */
+                        void** processed_args = calloc(strlen(handler->fmt) + 1, sizeof(void*));
+                        /* a configuration error in the arguments or the handler during a soft reload: free
+                           the arguments parsed (the `s` ones are the line's own), then pass the jump on */
+                        jmp_buf req_recover;
+                        jmp_buf* req_outer = glava_config_recover_get();
+                        if (req_outer) {
+                            if (setjmp(req_recover)) {
+                                status_set_request(NULL, 0);
+                                for (size_t a = 0; handler->fmt[a] != '\0'; ++a)
+                                    if (handler->fmt[a] != 's')
+                                        free(processed_args[a]);
+                                free(processed_args);
+                                glava_config_rethrow(req_outer);
+                            }
+                            glava_config_recover(&req_recover);
+                        }
                     
                         char c;
                         size_t i;
@@ -303,7 +351,7 @@ static struct schar directive(struct glsl_ext* ext, char** args,
                                     /* the whole argument: `12abc` is not 12 */
                                     char* end;
                                     errno = 0;
-                                    long lv = strtol(raw, &end, 0);
+                                    long lv = parse_long(raw, &end);
                                     if (end == raw || *end != '\0' || errno == ERANGE || lv < INT_MIN || lv > INT_MAX)
                                         parse_error(line, f, "request '%s' expects an integer, got '%s'\n",
                                                     request, raw);
@@ -354,6 +402,8 @@ static struct schar directive(struct glsl_ext* ext, char** args,
                         handler->handler(request, processed_args);
                         status_set_request(NULL, 0);
                     
+                        if (req_outer)
+                            glava_config_recover(req_outer);
                         for (i = 0; (c = handler->fmt[i]) != '\0'; ++i)
                             if (c != 's')
                                 free(processed_args[i]);
@@ -527,8 +577,25 @@ void ext_process(struct glsl_ext* ext, const char* f) {
        binding), innermost last, where `))` closes them */
     size_t b_close[8];
     size_t b_close_n = 0;
-    char** args = malloc(sizeof(char*));
-    size_t args_sz = 0;
+    /* volatile: read by the recovery below after a longjmp */
+    char** volatile args = malloc(sizeof(char*));
+    volatile size_t args_sz = 0;
+
+    /* A configuration error during a soft reload jumps out through here (glava_config_recover): free this
+       call's buffers and what `ext` holds, then pass the jump on */
+    jmp_buf recover;
+    jmp_buf* outer = glava_config_recover_get();
+    if (outer) {
+        if (setjmp(recover)) {
+            for (size_t a = 0; a < args_sz; ++a)
+                free(args[a]);
+            free(args);
+            free(sbuf.buf);
+            ext_free(ext);
+            glava_config_rethrow(outer);
+        }
+        glava_config_recover(&recover);
+    }
 
     bool prev_slash = false, comment = false, comment_line = false, prev_asterix = false,
         prev_escape = false, string = false, skip_color_start = false;
@@ -611,7 +678,7 @@ void ext_process(struct glsl_ext* ext, const char* f) {
                     case '#': {
                         /* handle hex color syntax */
                         if (!comment && !string && !skip_color_start) {
-                            if (ext->source[t + 1] == '#') {
+                            if (t + 1 < source_len && ext->source[t + 1] == '#') { /* not past the end */
                                 skip_color_start = true;
                                 goto normal_char;
                             }
@@ -913,6 +980,8 @@ void ext_process(struct glsl_ext* ext, const char* f) {
     }
     ext->processed = sbuf.buf;
     ext->p_len = sbuf.at;
+    if (outer)
+        glava_config_recover(outer);
     
     if (args) {
         for (t = 0; t < args_sz; ++t) {

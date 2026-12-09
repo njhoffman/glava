@@ -24,6 +24,10 @@ extern __attribute__((noreturn)) void glava_config_abort(void);
    reload fails and the running renderer stays. NULL ends it */
 #include <setjmp.h>
 extern void glava_config_recover(jmp_buf* to);
+/* The armed recovery point (NULL: none). Code holding allocations that a jump would leak arms its own point
+   while it runs, frees them when the jump comes, and passes it on with glava_config_rethrow(outer) */
+extern jmp_buf* glava_config_recover_get(void);
+extern __attribute__((noreturn)) void glava_config_rethrow(jmp_buf* outer);
 extern __attribute__((noreturn, visibility("default"))) void (*glava_return)           (void);
 __attribute__((visibility("default")))           void glava_assign_external_ctx (void* ctx);
 __attribute__((visibility("default")))           void glava_entry               (int argc, char** argv, glava_handle* ret);

@@ -630,8 +630,25 @@ static GLuint shaderload(const char*             rpath,
         .path       = raw ? NULL : path
     };
 
-    /* If this is raw input, skip processing */
-    if (!raw) ext_process(&ext, rpath);
+    /* If this is raw input, skip processing. A configuration error in it during a soft reload: free the headers,
+       what `ext` holds and the mapping, then pass the jump on */
+    if (!raw) {
+        jmp_buf recover;
+        jmp_buf* outer = glava_config_recover_get();
+        if (outer) {
+            if (setjmp(recover)) {
+                ext_free(&ext);
+                free(bind_header);
+                free(efmt_header);
+                ext_unmap_file(map, map_len);
+                glava_config_rethrow(outer);
+            }
+            glava_config_recover(&recover);
+        }
+        ext_process(&ext, rpath);
+        if (outer)
+            glava_config_recover(outer);
+    }
 
     /* A module may declare its own #version (upstream #261). The header below has to come first, so the
        module's line is blanked and the header uses the higher version, with the module's profile. */
@@ -1290,7 +1307,7 @@ static bool geometry_parse(const char* const v[4], struct geom_value out[4], cha
             }
             g[t] = (struct geom_value) { f, true };
         } else {
-            long l = strtol(v[t], &end, 0);
+            long l = parse_long(v[t], &end);
             if (end == v[t] || *end != '\0' || errno == ERANGE || l < -1000000 || l > 1000000) {
                 snprintf(err, err_sz, "%s is not a number of pixels or a percentage: '%s'", what[t], v[t]);
                 return false;
@@ -1589,6 +1606,7 @@ struct glava_renderer* rd_new(const char**    paths,        const char* entry,
                 free(gl->pinned);                                           \
             }                                                               \
             free(gl->wincfg);                                               \
+            free(gl->monitor);                                              \
             free(gl->request_specs);                                        \
             free(gl->pipe_values);                                          \
             free(gl);                                                       \
@@ -2414,8 +2432,23 @@ struct glava_renderer* rd_new(const char**    paths,        const char* entry,
 
                             current = s;
                             bool skip;
+                            /* a configuration error in this stage during a soft reload: rd_destroy frees the
+                               stages made so far, this one included, and the directory is closed */
+                            jmp_buf stage_recover;
+                            jmp_buf* stage_outer = glava_config_recover_get();
+                            if (stage_outer) {
+                                if (setjmp(stage_recover)) {
+                                    closedir(dir);
+                                    gl->stages    = stages;
+                                    gl->stages_sz = idx;
+                                    glava_config_rethrow(stage_outer);
+                                }
+                                glava_config_recover(&stage_recover);
+                            }
                             GLuint id = shaderbuild(gl, shaders, data, dd,
                                                     handlers, shader_version, &skip, d->d_name);
+                            if (stage_outer)
+                                glava_config_recover(stage_outer);
                             if (skip && verbose) printf("disabled: '%s'\n", d->d_name);
                             /* check for compilation failure */
                             if (!id && !skip)
@@ -2763,7 +2796,7 @@ static bool pipe_parse(int type, const char* s, union pipe_parsed* out) {
         case STDIN_TYPE_INT: {
             char* end;
             errno = 0;
-            long v = strtol(s, &end, 10);
+            long v = parse_long(s, &end);
             if (end == s || *end != '\0' || errno == ERANGE || v < INT_MIN || v > INT_MAX)
                 return false;
             out->i = (int) v;
@@ -2775,7 +2808,7 @@ static bool pipe_parse(int type, const char* s, union pipe_parsed* out) {
         case STDIN_TYPE_VEC4:
             if (s[0] == '#') {
                 size_t len = strlen(s + 1);
-                if (len != 6 && len != 8)
+                if (len != 3 && len != 6 && len != 8)
                     return false;
                 out->f[3] = 1.0F;
                 float* ptrs[] = { &out->f[0], &out->f[1], &out->f[2], &out->f[3] };

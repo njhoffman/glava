@@ -129,6 +129,11 @@ __attribute__((noreturn, visibility("default"))) void (*glava_return)     (void)
 __attribute__((noreturn, visibility("default"))) void (*glava_abort)      (void) = glava_abort_builtin;
 static jmp_buf* config_recover = NULL;
 void glava_config_recover(jmp_buf* to) { config_recover = to; }
+jmp_buf* glava_config_recover_get(void) { return config_recover; }
+__attribute__((noreturn)) void glava_config_rethrow(jmp_buf* outer) {
+    config_recover = outer;
+    glava_config_abort();
+}
 __attribute__((noreturn)) void glava_config_abort(void) {
     if (config_recover) {
         jmp_buf* to = config_recover;
