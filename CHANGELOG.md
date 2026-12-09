@@ -6,24 +6,7 @@ Upstream releases up to `v1.6.3` (plus 90 later upstream commits, through `6fc0e
 
 ## [Unreleased]
 
-### Changed
-- CI: a push to master no longer cancels the run in progress (each release commit gets a full run before its tag);
-  the weekly run no longer cancels or is cancelled by a push; the tarball job installs only its own dependencies.
-- Completions: bash completes `--define=` and `--config-dir=`; bash and fish offer `--monitor none`.
-- The version from git describes only `v1.2.3` tags.
-
-### Fixed
-- Docs: the `--pipe` binding example shows the palette (`@fg`, `@fg2`); `glava -h`'s `setsamplesize` is bytes of
-  16-bit stereo (1024 = 256 frames) for PulseAudio and the FIFO; `nativeonly` skips its shader stage; the man page
-  lists `image` among the requests the pipe refuses and says when the `reload` event comes; CONTRIBUTING names
-  the checks to run.
-- `DRIFT_STOPS 1` with more than 8 PALETTE colors drifts through the first 8 (it indexed past its shuffle, an error
-  on some drivers); `graph` no longer initializes a global from a uniform, which GLSL 3.30 forbids.
-- `setidle`: the `vu` meters' held peak could stay lit after glava went idle on a fast renderer (no vsync): the
-  check that the levels had come to rest measured their move per frame, which at 1500 frames a second is too small
-  to see. It is now per second, whatever the frame rate.
-
-## [1.38.0] - 2026-12-08
+## [1.38.0] - 2026-12-09
 
 1.37.0 was not released: its CI failed on a terminate/reload race that this release fixes. Its changes are here.
 
@@ -40,6 +23,10 @@ Upstream releases up to `v1.6.3` (plus 90 later upstream commits, through `6fc0e
 - Tests: each xvfb-run waits for its X server to exit; in CI (`GLAVA_TEST_TOOLS_REQUIRED=1`) a test that would skip for
   a missing tool fails, and the log lists the skipped subtests. No fixed waits for windows and zsh completion;
   screenshot tests skip properly when their tools are missing.
+- CI: a push to master no longer cancels the run in progress (each release commit gets a full run before its tag);
+  the weekly run no longer cancels or is cancelled by a push; the tarball job installs only its own dependencies.
+- Completions: bash completes `--define=` and `--config-dir=`; bash and fish offer `--monitor none`.
+- The version from git describes only `v1.2.3` tags.
 
 ### Fixed
 - A configuration error in a soft reload no longer ends glava: a `--pipe` `#define` the preprocessor refuses
@@ -60,6 +47,15 @@ Upstream releases up to `v1.6.3` (plus 90 later upstream commits, through `6fc0e
 - OBS plugin: its first start ended at once (a terminate sent while nothing ran stayed pending).
 - README and the Arch package name libXrandr, which `setmonitor` needs since 1.33.0; README's test packages match CI.
 - CI: teardown shows a leftover process's state and wait channel.
+- Docs: the `--pipe` binding example shows the palette (`@fg`, `@fg2`); `glava -h`'s `setsamplesize` is bytes of
+  16-bit stereo (1024 = 256 frames) for PulseAudio and the FIFO; `nativeonly` skips its shader stage; the man page
+  lists `image` among the requests the pipe refuses and says when the `reload` event comes; CONTRIBUTING names
+  the checks to run.
+- `DRIFT_STOPS 1` with more than 8 PALETTE colors drifts through the first 8 (it indexed past its shuffle, an error
+  on some drivers); `graph` no longer initializes a global from a uniform, which GLSL 3.30 forbids.
+- `setidle`: the `vu` meters' held peak could stay lit after glava went idle on a fast renderer (no vsync): the
+  check that the levels had come to rest measured their move per frame, which at 1500 frames a second is too small
+  to see. It is now per second, whatever the frame rate.
 
 ## [1.36.0] - 2026-12-08
 
