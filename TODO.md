@@ -157,12 +157,11 @@ Reviewed: 2026-12-08
 - [x] **Tests: flaky waits and silent skips.** (p2) [test] (added 2026-12-08) (done 2026-12-08 22:33) 2026-12-08 rescan
     The --print-window tests poll for the ids, zsh_complete.zsh waits for a marker (^U, not ^C, which interrupted the
     completion: 2:36 to 11 s), and tests check their screenshot tools (need_shots) before `run HELPER`.
-- [ ] **Tests: Xvfb outlives its test on loaded runners; display races; skips CI does not see.** (p2) [test] (added 2026-12-08)
-    v1.35.0's tag run failed both ASan jobs in teardown: xvfb-run TERMs its Xvfb without waiting, and the Xvfb was
-    still there after the 5 s grace (the time-uniform test, 4 xvfb-runs). xvfb_run should wait for its sandbox's
-    Xvfb. Parallel suites each start `xvfb-run -a`, which races for a display (unconfirmed): `Xvfb -displayfd`.
-    A CI switch that fails on tool-missing skips. sandbox_procs misses kwin_x11, dbus-daemon, fakedesk and the
-    python writers.
+- [x] **Tests: Xvfb outlives its test on loaded runners; display races; skips CI does not see.** (p2) [test] (added 2026-12-08) (done 2026-12-08 23:12)
+    Done: xvfb-run and xvfb_run wait (xvfb_reap, 15 s) for the sandbox's Xvfb; sandbox_procs also finds kwin_x11,
+    dbus-daemon, fakedesk and python3; GLAVA_TEST_TOOLS_REQUIRED=1 (tools/ci.sh) fails a skip for a missing tool,
+    and CI lists its skipped subtests. Left: the `xvfb-run -a` display race between parallel suites (unconfirmed),
+    in "CI and version details".
 - [ ] **Tests: coverage gaps.** (p3) [test] (added 2026-12-08) 2026-12-08 rescan
     MIRROR_YX is only compiled, never drawn: a pixel test that bars, graph and wave draw along the height. The idle
     settle (1.35.0) has a unit test only: a vu render with `setidle 1` that ends dark. man.bats hardcodes the --list
@@ -176,6 +175,7 @@ Reviewed: 2026-12-08
     runs' concurrency group (cancel-in-progress cancels one or the other); the dist job installs every test
     dependency. Completions: glava.bash's `=` list misses define and config-dir; bash and fish's --monitor values
     miss `none`. zsh_complete.zsh's `#!/usr/bin/env zsh -f` only works through `zsh -f`.
+    Parallel suites each start `xvfb-run -a`, which races for a display (unconfirmed): `Xvfb -displayfd`.
 - [ ] **Benchmarks are behind.** (p3) [perf] (added 2026-12-08) 2026-12-08 rescan The last result is 1.30.0 and the baseline 1.8.0: 1.32's
     window tables, 1.34's bloom stage and the vu module were never measured. Run `just bench-compare` and record.
 
@@ -551,7 +551,7 @@ Reviewed: 2026-12-08
 - [ ] **The OBS plugin ignores its "GLava options" property.** (p3) [feature] (added 2026-12-08) glava-obs/entry.c:
     work_thread always passes argv {"glava"}. Split s->cfg.opts (wordexp with WRDE_NOCMD, so quotes work) into argv.
     Unbuilt here and in CI (no libobs): a CI job with libobs-dev would cover the plugin.
-- [ ] **A pipe `#define` or `#request` can still end glava at a soft reload.** (p2) [bug] (added 2026-12-08) 2026-12-08 rescan
+- [~] **A pipe `#define` or `#request` can still end glava at a soft reload.** (p2) [bug] (added 2026-12-08) 2026-12-08 rescan
     pipe_define accepts any value; at #reload a bad one (`#define COLOR #zz`, `@nosuch` without a default) reaches
     ext_process's parse_error, which exits 2: 1.29.0's undo only counts GLSL compile failures. Likewise
     `#request mod` of an image module on GL 3.3 (images_setup). The man page says glava keeps running. Make
@@ -592,13 +592,14 @@ Reviewed: 2026-12-08
 
 ## 3. Features
 
-- [ ] **Wayland backend.** (p2) [feature] (added 2026-12-04) upstream #250, #257, #244
+- [ ] **Wayland backend.** (p3) [feature] (added 2026-12-04) upstream #250, #257, #244
     Fork Teenarp2003/glava-wayland (10 commits, 2026-06) adds `glava/wayland_wcb.c` with wlr-layer-shell
     (background layer, input passthrough), plus `docs/WAYLAND.md` and a pywal contrib. Review it as the base rather than
     starting over; it also carries the two GCC build fixes above. Click-through on Wayland (#257) comes with layer-shell.
     2026-12-08: boredhero/glava-wayland (a fork of it, 2026-11) adds named Wayland outputs and KDE multi-monitor desktop
     bars (`3c3b3e5`, wayland_wcb.c), Plasma panel offsets (`7a4e47f`) and a contrib/kde manager; review its output
     selection with the base (also "Pick the monitor"). Roonil/WayVes, a Wayland visualizer, is another reference.
+    2026-12-08: deferred to p3, to start later as its own planned project.
 - [x] **Select audio device on the command line.** (p2) [feature] (done 2026-12-04 20:46) upstream #210, #211
     Expose the `setsource` request as a CLI flag. 1.11.0: `-s, --source`.
 - [x] **An explicit setsource is not pinned.** (p3) [bug] (added 2026-12-04) (done 2026-12-05 01:53) the server moves it when the default sink changes
