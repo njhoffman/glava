@@ -19,10 +19,15 @@ static const float edges[4] = { 20.0F, 250.0F, 2000.0F, 16000.0F };
 #define BEAT_GAP     0.2F  /* at most one onset per this many seconds */
 #define BEAT_RISE    0.1F  /* and only while the bass rises, by this much of its peak since the analysis before */
 #define BEAT_DECAY   0.12F
+#define VU_TAU       0.0651F /* a VU meter reaches 99% of a step in 300 ms: 0.3 / ln(100) */
+#define PEAK_HOLD    1.5F    /* seconds a peak is held, */
+#define PEAK_FALL    20.0F   /* then dB a second it falls */
 
 void bands_reset(struct bands* b) {
     memset(b, 0, sizeof(*b));
     b->since_beat = BEAT_GAP;
+    for (int c = 0; c < 2; ++c)
+        b->vu_db[c] = b->peak_db[c] = BANDS_SILENT_DB;
 }
 
 /* In-place radix-2 FFT of n (a power of 2) complex values */
@@ -60,6 +65,16 @@ static void analyse(struct bands* b, const float* lb, const float* rb, size_t bs
     while (n > bsz && n > 64) n >>= 1;
     if (n > bsz) return;
     const float* l = lb + (bsz - n), * r = rb + (bsz - n);
+    for (int c = 0; c < 2; ++c) {
+        const float* x = c ? r : l;
+        float ms = 0.0F, pk = 0.0F;
+        for (size_t i = 0; i < n; ++i) {
+            ms += x[i] * x[i];
+            pk = fmaxf(pk, fabsf(x[i]));
+        }
+        b->raw_ms[c]   = ms / (float) n;
+        b->raw_peak[c] = pk;
+    }
     if (b->window_n != n) {
         for (size_t i = 0; i < n; ++i)
             b->window[i] = 0.5F - 0.5F * (float) cos(2.0 * M_PI * (double) i / (double) (n - 1));
@@ -120,4 +135,20 @@ void bands_update(struct bands* b, const float* lb, const float* rb, size_t bsz,
         b->since_beat = 0.0F;
     }
     b->bass_avg += (b->raw[0] - b->bass_avg) * (1.0F - expf(-dt / AVG_TIME));
+
+    for (int c = 0; c < 2; ++c) {
+        b->vu_ms[c] += (b->raw_ms[c] - b->vu_ms[c]) * (1.0F - expf(-dt / VU_TAU));
+        /* a sine's mean square is half its peak's square: 2 ms is 0 dB for a full-scale sine */
+        float ms = 2.0F * b->vu_ms[c];
+        b->vu_db[c] = ms > 1e-12F ? fmaxf(10.0F * log10f(ms), BANDS_SILENT_DB) : BANDS_SILENT_DB;
+        float pk = b->raw_peak[c] > 1e-6F ? fmaxf(20.0F * log10f(b->raw_peak[c]), BANDS_SILENT_DB) : BANDS_SILENT_DB;
+        if (analysed && pk >= b->peak_db[c]) {
+            b->peak_db[c]   = pk;
+            b->peak_hold[c] = PEAK_HOLD;
+        } else if (b->peak_hold[c] > 0.0F) {
+            b->peak_hold[c] -= dt;
+        } else {
+            b->peak_db[c] = fmaxf(b->peak_db[c] - PEAK_FALL * dt, BANDS_SILENT_DB);
+        }
+    }
 }

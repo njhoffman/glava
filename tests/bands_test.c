@@ -65,7 +65,7 @@ static float kicks(double t) {
 }
 
 int main(void) {
-    printf("1..12\n");
+    printf("1..18\n");
     struct sim s;
 
     sim_init(&s);
@@ -118,6 +118,40 @@ int main(void) {
     for (int i = 0; i < 600; ++i) l[i] = r[i] = 0.5F * (float) sin(2.0 * M_PI * 5000.0 * i / RATE);
     for (int f = 0; f < 60; ++f) bands_update(&small, l, r, 600, RATE, 1.0F / FPS, true);
     ok(small.high > 0.95F && small.bass < 0.2F, "a 600-sample buffer is analysed (512 points)");
+
+    /* VU levels and peaks, dBFS: a sine of amplitude 0.5 is -6.02 */
+    sim_init(&s);
+    run(&s, silence, 0.5);
+    ok(s.b.vu_db[0] <= BANDS_SILENT_DB + 1.0F && s.b.peak_db[0] <= BANDS_SILENT_DB + 1.0F, "silence: vu and peak at the floor");
+    run(&s, voice, 0.05);
+    float early = s.b.vu_db[0];
+    run(&s, voice, 0.25);
+    /* 1 - e^(-50 / 65) of the mean square at 50 ms: -8.7 dB */
+    ok(early < -8.0F && fabsf(s.b.vu_db[0] + 6.02F) < 0.3F,
+       "the VU level rises over 300 ms: below -8 dB at 50 ms, within 0.3 dB of -6.02 at 300 ms");
+    if (!(early < -8.0F && fabsf(s.b.vu_db[0] + 6.02F) < 0.3F))
+        printf("# vu at 50 ms %f, at 300 ms %f\n", (double) early, (double) s.b.vu_db[0]);
+    run(&s, voice, 1.0);
+    ok(fabsf(s.b.peak_db[0] + 6.02F) < 0.2F && fabsf(s.b.vu_db[1] - s.b.vu_db[0]) < 0.01F,
+       "the peak is the amplitude (-6.02 dBFS), and both channels read the same signal alike");
+    run(&s, silence, 1.0);
+    ok(fabsf(s.b.peak_db[0] + 6.02F) < 0.2F && s.b.vu_db[0] < -60.0F, "after it stops, the peak holds for 1.5 s while the VU falls");
+    run(&s, silence, 1.5);
+    /* 0.5 s more of holding, then 1 s of falling: -26 dB */
+    ok(s.b.peak_db[0] < -24.0F && s.b.peak_db[0] > -28.0F, "then the peak falls 20 dB a second");
+    if (!(s.b.peak_db[0] < -24.0F && s.b.peak_db[0] > -28.0F)) printf("# peak %f\n", (double) s.b.peak_db[0]);
+
+    /* one channel: the other stays silent */
+    struct bands one;
+    bands_reset(&one);
+    float ll[BSZ], rr[BSZ];
+    for (int i = 0; i < BSZ; ++i) {
+        ll[i] = 0.25F * (float) sin(2.0 * M_PI * 1000.0 * i / RATE);
+        rr[i] = 0.0F;
+    }
+    for (int f = 0; f < 60; ++f) bands_update(&one, ll, rr, BSZ, RATE, 1.0F / FPS, true);
+    ok(fabsf(one.vu_db[0] + 12.04F) < 0.3F && one.vu_db[1] <= BANDS_SILENT_DB + 1.0F && one.peak_db[1] <= BANDS_SILENT_DB + 1.0F,
+       "left alone: -12.04 dB on the left, the right at the floor");
 
     return failures ? 1 : 0;
 }

@@ -1040,7 +1040,16 @@ static struct gl_bind_src bind_sources[] = {
     #define SRC_CYCLES 10
     { .name = "cycles",    .type = BIND_FLOAT, .src_type = SRC_CYCLES    },
     #define SRC_TIMECYCLE 11
-    { .name = "timecycle", .type = BIND_FLOAT, .src_type = SRC_TIMECYCLE }
+    { .name = "timecycle", .type = BIND_FLOAT, .src_type = SRC_TIMECYCLE },
+    /* each channel's VU level and held peak, dBFS (bands.c) */
+    #define SRC_VU_L 12
+    { .name = "vu_l",   .type = BIND_FLOAT, .src_type = SRC_VU_L   },
+    #define SRC_VU_R 13
+    { .name = "vu_r",   .type = BIND_FLOAT, .src_type = SRC_VU_R   },
+    #define SRC_PEAK_L 14
+    { .name = "peak_l", .type = BIND_FLOAT, .src_type = SRC_PEAK_L },
+    #define SRC_PEAK_R 15
+    { .name = "peak_r", .type = BIND_FLOAT, .src_type = SRC_PEAK_R }
 };
 
 #define window(t, sz) (0.53836 - (0.46164 * cos(TWOPI * (double) t  / (double) sz)))
@@ -1958,7 +1967,8 @@ struct glava_renderer* rd_new(const char**    paths,        const char* entry,
                               (const char*) args[0]);
                       glava_config_abort();
                   }
-                  if (src->src_type >= SRC_BASS && src->src_type <= SRC_BEAT) gl->wants_bands = true;
+                  if ((src->src_type >= SRC_BASS && src->src_type <= SRC_BEAT)
+                      || (src->src_type >= SRC_VU_L && src->src_type <= SRC_PEAK_R)) gl->wants_bands = true;
                   ++current->binds_sz;
                   current->binds = realloc(current->binds, current->binds_sz * sizeof(struct gl_bind));
                   current->binds[current->binds_sz - 1] = (struct gl_bind) {
@@ -3765,6 +3775,10 @@ bool rd_update(struct glava_renderer* r, float* lb, float* rb, size_t bsz, bool 
                 case SRC_BEAT:     glUniform1f(bind->uniform, gl->bands.beat);            break;
                 case SRC_CYCLES:   glUniform1f(bind->uniform, gl->cycles);                break;
                 case SRC_TIMECYCLE: glUniform1f(bind->uniform, gl->timecycle);            break;
+                case SRC_VU_L:     glUniform1f(bind->uniform, gl->bands.vu_db[0]);       break;
+                case SRC_VU_R:     glUniform1f(bind->uniform, gl->bands.vu_db[1]);       break;
+                case SRC_PEAK_L:   glUniform1f(bind->uniform, gl->bands.peak_db[0]);     break;
+                case SRC_PEAK_R:   glUniform1f(bind->uniform, gl->bands.peak_db[1]);     break;
             }
         }
         
