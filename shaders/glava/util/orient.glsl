@@ -1,6 +1,6 @@
-/* Orientation for modules that draw along the window's width: with MIRROR_YX 1 they draw along its height
-   instead (the window's left side; the module's vertical flip puts it on the right). A stage works in "area"
-   coordinates, AREA the size and AREA_POS the fragment's position, and reads the previous stage's texture with
+/* Orientation for modules that draw along the window's width (bars, graph, wave): with MIRROR_YX 1 they draw along
+   its height instead (the window's left side; the module's vertical flip puts it on the right). A stage works in
+   "area" coordinates, AREA the size and AREA_POS the fragment's position, and reads the previous stage's texture with
    AREA_TEXEL(p): the textures stay in window coordinates, so the stages agree without knowing the orientation.
    Include it after the module's settings. */
 

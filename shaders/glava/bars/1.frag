@@ -9,6 +9,7 @@ uniform int audio_sz;
 #include "@bars.glsl"
 #include ":bars.glsl"
 #include ":util/palette.glsl"
+#include ":util/orient.glsl"
 
 #request uniform "audio_l" audio_l
 #request transform audio_l "fft"
@@ -30,37 +31,25 @@ out vec4 fragment;
 
 void main() {
 
-    #if MIRROR_YX == 0
-    #define AREA_WIDTH screen.x
-    #define AREA_HEIGHT screen.y
-    #define AREA_X gl_FragCoord.x
-    #define AREA_Y gl_FragCoord.y
-    #else
-    #define AREA_WIDTH screen.y
-    #define AREA_HEIGHT screen.x
-    #define AREA_X gl_FragCoord.y
-    #define AREA_Y gl_FragCoord.x
-    #endif
-
     #if _CHANNELS == 2
-    float dx = (AREA_X - (AREA_WIDTH / 2));
+    float dx = (AREA_POS.x - (AREA.x / 2));
     #else
     #if INVERT == 1
-    float dx = AREA_WIDTH - AREA_X;
+    float dx = AREA.x - AREA_POS.x;
     #else
-    float dx = AREA_X;
+    float dx = AREA_POS.x;
     #endif
     #endif
     #if FLIP == 0
-    float d = AREA_Y;
+    float d = AREA_POS.y;
     #else
-    float d = AREA_HEIGHT - AREA_Y;
+    float d = AREA.y - AREA_POS.y;
     #endif
     float section = BAR_WIDTH + BAR_GAP;    /* size of section for each bar (including gap) */
     float center =  section / 2.0F;         /* half section, distance to center             */
     float m = abs(mod(dx, section));        /* position in section                          */
     float md = m - center;                  /* position in section from center line         */
-    float nbars = floor((AREA_WIDTH * 0.5F) / section) * 2;
+    float nbars = floor((AREA.x * 0.5F) / section) * 2;
     float p, s;
     if (md < ceil(float(BAR_WIDTH) / 2) && md >= -floor(float(BAR_WIDTH) / 2)) {  /* if not in gap */
         s = dx / section;
