@@ -154,3 +154,14 @@ SH
     refute_asan
     [ "$status" -eq 0 ] && [[ $output == *"check: ok"* ]] || { echo "$status: $output"; return 1; }
 }
+
+@test "18 s of random --pipe lines and reloads (tests/pipe_fuzz.py; GLAVA_FUZZ_SEED for other ones)" {
+    command -v xvfb-run >/dev/null 2>&1 || skip "needs xvfb-run"
+    mkfifo "$SANDBOX/audio.fifo"
+    GLAVA_WM_WAIT=0 run xvfb-run -a -s "-screen 0 640x480x24" timeout -k 5 110 \
+        python3 -I "$SRCDIR/tests/pipe_fuzz.py" "$GLAVA_ASAN" "$SANDBOX/audio.fifo" 18 "${GLAVA_FUZZ_SEED:-1}"
+    [[ $output != *AddressSanitizer* && $output != *LeakSanitizer* && $status -eq 0 ]] || { tail -n 60 <<< "$output"; return 1; }
+    # it got as far as reloading, and some went through
+    [[ $output =~ lines,\ ([0-9]+)\ reloads ]] && (( BASH_REMATCH[1] >= 3 )) || { tail -n 20 <<< "$output"; return 1; }
+    echo "# ${output##*$'\n'}" >&3
+}
