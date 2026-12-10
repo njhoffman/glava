@@ -6,11 +6,14 @@ Upstream releases up to `v1.6.3` (plus 90 later upstream commits, through `6fc0e
 
 ## [Unreleased]
 
+## [1.44.0] - 2026-12-09
+
 ### Added
 - halo: `FIT` (on by default) draws the ring and the particles' rise smaller, all by one factor, in a window too
   small for them (under about 630 px with the defaults), instead of letting them run off its edges. Windows that
   hold them draw as before; `FIT 0` keeps the sizes as set.
 - Benchmarks: `--baseline-add` adds the modules a baseline lacks (a new module) without re-measuring the others.
+  halo and vu are in the GTX 960 baseline now.
 
 ## [1.43.0] - 2026-12-09
 
