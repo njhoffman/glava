@@ -1,4 +1,18 @@
 {
+  "added": {
+    "halo": {
+      "commit": "f373fe6-dirty",
+      "date": "2026-12-10T00:46:11Z",
+      "label": "v1.43.0-2 (halo FIT), quiet machine; halo and vu join the baseline",
+      "version": "1.43.0-2-gf373fe6"
+    },
+    "vu": {
+      "commit": "f373fe6-dirty",
+      "date": "2026-12-10T00:46:11Z",
+      "label": "v1.43.0-2 (halo FIT), quiet machine; halo and vu join the baseline",
+      "version": "1.43.0-2-gf373fe6"
+    }
+  },
   "commit": "7b613bd",
   "date": "2026-12-04T22:52:41Z",
   "label": "baseline v1.9.0, NVIDIA 580.196.07",
@@ -61,6 +75,23 @@
       "spread_pct": 8.39,
       "ups": 173.1
     },
+    "halo": {
+      "complete": true,
+      "cpu_pct": 54.37,
+      "first_frame_ms": 300.299,
+      "fps": 410.722,
+      "frame_ms": {
+        "max": 12.015,
+        "mean": 2.4347,
+        "p50": 2.0403,
+        "p95": 4.3352,
+        "p99": 5.421
+      },
+      "runs": 5,
+      "skipped": 0,
+      "spread_pct": 1.64,
+      "ups": 171.905
+    },
     "radial": {
       "complete": true,
       "cpu_pct": 71.44,
@@ -77,6 +108,23 @@
       "skipped": 0,
       "spread_pct": 8.16,
       "ups": 172.515
+    },
+    "vu": {
+      "complete": true,
+      "cpu_pct": 76.87,
+      "first_frame_ms": 300.926,
+      "fps": 1483.6,
+      "frame_ms": {
+        "max": 7.3857,
+        "mean": 0.674,
+        "p50": 0.5253,
+        "p95": 1.7045,
+        "p99": 1.9841
+      },
+      "runs": 5,
+      "skipped": 0,
+      "spread_pct": 1.76,
+      "ups": 172.178
     },
     "wave": {
       "complete": true,
