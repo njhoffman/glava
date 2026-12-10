@@ -6,6 +6,13 @@ Upstream releases up to `v1.6.3` (plus 90 later upstream commits, through `6fc0e
 
 ## [Unreleased]
 
+## [1.49.1] - 2026-12-10
+
+### Fixed
+- Tests that failed CI now and then: zsh completion on a slow machine, and a wait for the X server without a limit. A
+  render test that runs out of time now shows what was stuck.
+- The palette's reload test took two minutes with uutils' `timeout`, and reloaded nothing with GNU's.
+
 ## [1.49.0] - 2026-12-10
 
 ### Added
