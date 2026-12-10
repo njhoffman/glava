@@ -82,6 +82,8 @@ void ext_process(struct glsl_ext* ext, const char* f);
 const char* ss_path(const char* entry);
 void ext_free   (struct glsl_ext* ext);
 long parse_long (const char* s, char** end);
+/* A bool, in the words shader files and --pipe take alike: true, TRUE, True, t or 1, and the same for false */
+bool ext_parse_bool(const char* str, bool* out);
 bool ext_parse_color(const char* hex, size_t elem_sz, float** results);
 
 /* Map an open shader source for reading. NULL, with errno set, when it is not a regular file (EISDIR

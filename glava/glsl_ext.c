@@ -120,6 +120,22 @@ long parse_long(const char* s, char** end) {
     return strtol(s, end, hex ? 16 : 10);
 }
 
+bool ext_parse_bool(const char* str, bool* out) {
+    static const char* const words[2][5] = {
+        { "false", "FALSE", "False", "f", "0" },
+        { "true",  "TRUE",  "True",  "t", "1" }
+    };
+    for (int v = 0; v < 2; ++v) {
+        for (size_t t = 0; t < sizeof(words[v]) / sizeof(*words[v]); ++t) {
+            if (!strcmp(str, words[v][t])) {
+                *out = v;
+                return true;
+            }
+        }
+    }
+    return false;
+}
+
 bool ext_parse_color(const char* str, size_t elem_sz, float** results) {
     size_t t, len = strlen(str), i = 0, s = 0;
     uint8_t elem_bytes[elem_sz];
@@ -380,21 +396,7 @@ static struct schar directive(struct glsl_ext* ext, char** args,
                                 case 's': { *(char**) &processed_args[i] = raw; break; }
                                 case 'b': {
                                     bool v;
-                                    if (!strcmp(raw, "true")) {
-                                        v = true;
-                                    } else if (!strcmp(raw, "false")) {
-                                        v = false;
-                                    } else if (strlen(raw) == 1) {
-                                        switch (raw[0]) {
-                                            case 't': { v = true; break; }
-                                            case 'f': { v = false; break; }
-                                            case '1': { v = true; break; }
-                                            case '0': { v = false; break; }
-                                            default:
-                                                parse_error_s(line, f, "tried to parse invalid "
-                                                              "raw string into a boolean");
-                                        }
-                                    } else
+                                    if (!ext_parse_bool(raw, &v))
                                         parse_error_s(line, f, "tried to parse invalid "
                                                       "raw string into a boolean");
                                     processed_args[i] = malloc(sizeof(bool));

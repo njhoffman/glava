@@ -1580,6 +1580,8 @@ SH
     [ "$status" -eq 0 ] || { echo "$output"; return 1; }
     run on_display timeout 60 "$GLAVA" "${AUDIO[@]}" --check -m bars --pipe < /dev/null
     [ "$status" -eq 0 ] || { echo "bare --pipe: $output"; return 1; }
+    # no module reads it: a bare --pipe opens the pipe for commands, which is no reason to warn
+    [[ $output != *"no shader stage reads"* ]] || { echo "bare --pipe: $output"; return 1; }
 }
 
 @test "setxwintype desktop under KWin: a desktop shell's window mapped after GLava's does not hide it" {
@@ -1950,6 +1952,38 @@ PY
     # `#requestsetidle 1` is no command: a line without `=` is a value for the default binding, unbound here
     grep -q 'Variable name not bound: "_"' "$SANDBOX/glava.log" || { cat "$SANDBOX/glava.log"; return 1; }
     grep -q "Width: 120" "$SANDBOX/xwininfo" || { cat "$SANDBOX/xwininfo"; return 1; }
+}
+
+@test "--pipe: TRUE and False, which the pipe takes, do not break the reload that meets them again" {
+    [ "$DISPLAY_MODE" = xvfb ] || skip "needs its own Xvfb display, without a window manager"
+    # a quoted number with a space, which only the pipe took, is refused
+    command_run '#request setfullscreencheck TRUE' '#request setprintframes False' '#request setmirror True' \
+        '#request setidle "5 "' '#reload'
+    [ -f "$SANDBOX/alive" ] || { cat "$SANDBOX/glava.log"; return 1; }
+    [ "$(grep -c '"event":"reload"' "$SANDBOX/status.jsonl")" = 1 ] || { cat "$SANDBOX/glava.log"; return 1; }
+    ! grep -q '"event":"reload_failed"' "$SANDBOX/status.jsonl" || { cat "$SANDBOX/glava.log"; return 1; }
+    grep -qF -- '--pipe: #request setidle: argument 1 is not float: "5 "' "$SANDBOX/glava.log" || { cat "$SANDBOX/glava.log"; return 1; }
+    local v
+    for v in TRUE False t 0; do
+        run on_display timeout 60 "$GLAVA" "${AUDIO[@]}" --check -r "setprintframes $v"
+        [ "$status" -eq 0 ] || { echo "-r setprintframes $v: $output"; return 1; }
+    done
+    run on_display timeout 60 "$GLAVA" "${AUDIO[@]}" --check -r "setprintframes maybe"
+    [ "$status" -eq 2 ] || { echo "maybe: $status $output"; return 1; }
+}
+
+@test "--pipe refuses nan and inf, in values and in requests" {
+    [ "$DISPLAY_MODE" = xvfb ] || skip "needs its own Xvfb display, without a window manager"
+    command_run 'fg = nan,0,0,1' 'fg = 0,0,-inf,1' '#request setgravitystep nan' '#request timecycle inf' \
+        '#request setsmoothratio infinity' '#reload'
+    [ -f "$SANDBOX/alive" ] || { cat "$SANDBOX/glava.log"; return 1; }
+    local want
+    for want in 'Bad vec4 value for "fg", ignored: "nan,0,0,1"' 'Bad vec4 value for "fg", ignored: "0,0,-inf,1"' \
+                '--pipe: #request setgravitystep: argument 1 is not float: "nan"' \
+                '--pipe: #request timecycle: argument 1 is not float: "inf"' \
+                '--pipe: #request setsmoothratio: argument 1 is not float: "infinity"'; do
+        grep -qF -- "$want" "$SANDBOX/glava.log" || { echo "missing: $want"; cat "$SANDBOX/glava.log"; return 1; }
+    done
 }
 
 @test "--pipe=background keeps its color over a #reload" {

@@ -2553,21 +2553,21 @@ struct glava_renderer* rd_new(const char**    paths,        const char* entry,
     }
 
     /* a --pipe name that no stage reads: its values would be dropped without a word (a typo, or a -D that replaced
-       the setting holding the binding). "background" sets the clear color, not a uniform */
+       the setting holding the binding). "background" sets the clear color, not a uniform; a bare --pipe is mostly
+       there for the commands */
     {
         size_t u = 0;
         for (struct rd_bind* bd = gl->binds; bd && bd->name != NULL; ++bd, ++u) {
-            if (!strcmp(bd->name, PIPE_BACKGROUND))
+            if (!strcmp(bd->name, PIPE_BACKGROUND) || !strcmp(bd->name, PIPE_DEFAULT))
                 continue;
             bool used = false;
             for (size_t t = 0; t < count && !used; ++t)
                 used = stages[t].shader && stages[t].pipe_uniforms[u] != (GLuint) -1;
             if (used)
                 continue;
-            const char* shown = strcmp(bd->name, PIPE_DEFAULT) ? bd->name : "(default)";
             fprintf(stderr, "Warning: --pipe=%s: no shader stage reads @%s; its values are ignored\n",
-                    shown, bd->name);
-            status_event("pipe", "ss", "state", "unused", "name", shown);
+                    bd->name, bd->name);
+            status_event("pipe", "ss", "state", "unused", "name", bd->name);
         }
     }
 
@@ -2830,14 +2830,15 @@ static const char* const pipe_type_names[] = {
     [STDIN_TYPE_VEC2] = "vec2", [STDIN_TYPE_VEC3]  = "vec3",  [STDIN_TYPE_VEC4] = "vec4"
 };
 
-/* exactly `n` comma-separated floats, spaces allowed around them */
+/* exactly `n` comma-separated floats, spaces allowed around them; nan and inf are refused (a shader draws nothing
+   with one, and it would stay) */
 static bool pipe_parse_floats(const char* s, float* out, int n) {
     for (int k = 0; k < n; ++k) {
         char* end;
         while (*s == ' ') ++s;
         errno = 0;
         out[k] = strtof(s, &end);
-        if (end == s || errno == ERANGE)
+        if (end == s || errno == ERANGE || !isfinite(out[k]))
             return false;
         s = end;
         while (*s == ' ') ++s;
@@ -2856,11 +2857,7 @@ static bool pipe_parse(int type, const char* s, union pipe_parsed* out) {
     memset(out, 0, sizeof(*out));
     switch (type) {
         case STDIN_TYPE_BOOL:
-            if (!strcmp(s, "true") || !strcmp(s, "TRUE") || !strcmp(s, "True") || !strcmp(s, "1")) {
-                out->b = true;
-                return true;
-            }
-            return !strcmp(s, "false") || !strcmp(s, "FALSE") || !strcmp(s, "False") || !strcmp(s, "0");
+            return ext_parse_bool(s, &out->b);
         case STDIN_TYPE_INT: {
             char* end;
             errno = 0;
@@ -3232,7 +3229,8 @@ static void pipe_request(struct glava_renderer* r, char* text) {
     for (size_t t = 0; t < want; ++t) {
         int type = fmt[t] == 'i' ? STDIN_TYPE_INT : fmt[t] == 'f' ? STDIN_TYPE_FLOAT
                  : fmt[t] == 'b' ? STDIN_TYPE_BOOL : STDIN_TYPE_NONE;
-        if (type != STDIN_TYPE_NONE && !pipe_parse(type, args[t], &parsed[t])) {
+        /* no spaces in a quoted number: the text is kept for the reload, where rc.glsl's parser refuses them */
+        if (type != STDIN_TYPE_NONE && (strchr(args[t], ' ') || !pipe_parse(type, args[t], &parsed[t]))) {
             fprintf(stderr, "--pipe: #request %s: argument %zu is not %s: \"%s\"\n", name, t + 1,
                     pipe_type_names[type], args[t]);
             goto done;
