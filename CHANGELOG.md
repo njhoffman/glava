@@ -6,6 +6,18 @@ Upstream releases up to `v1.6.3` (plus 90 later upstream commits, through `6fc0e
 
 ## [Unreleased]
 
+## [1.46.0] - 2026-12-10
+
+### Added
+- halo, radial and circle: `CENTER` fills the inside of the ring with a glowing `ORB`, `RIPPLES`, the `WAVE`form, a round
+  `SCOPE`, turning `MIST`, falling `SPARKS` or `MINIBARS`; `BEAT_RING` throws a ring off on each beat.
+- radial: halo's particles (`PARTICLES`, from the bars' tips with `PARTICLE_LIFT`) and smoke (`SMOKE`).
+- halo: `RING_AMPLIFY` makes its ring the circle module's line, pushed out by the spectrum, with particles rising from it.
+- `BASS_SWELL` in bars, graph, wave, radial, circle and halo: they grow with the bass.
+- Shaders: the `wave_l` and `wave_r` uniforms, a channel's newest samples beside `audio_l`'s spectrum.
+- Gallery: 23 presets for these, from `halo-circle` to `radial-inferno`. Everything is off by default: nothing that was
+  set up before changes.
+
 ## [1.45.0] - 2026-12-10
 
 ### Added

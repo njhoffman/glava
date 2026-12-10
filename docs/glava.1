@@ -1,4 +1,4 @@
-.TH GLAVA 1 2026-12-10 "glava 1.45.0" "User Commands"
+.TH GLAVA 1 2026-12-10 "glava 1.46.0" "User Commands"
 .SH NAME
 glava \- OpenGL audio spectrum visualizer for X11
 .SH SYNOPSIS
@@ -703,6 +703,8 @@ Used inside module shaders:
 .BI "uniform " "source name"
 Bind a built-in value to a uniform:
 .BR prev ", " audio_l ", " audio_r ", " audio_sz ", " screen ", " time ,
+.BR wave_l ", " wave_r
+(a channel's newest 1024 samples, 0 to 1 around 0.5),
 and the music's level as floats from 0 to 1:
 .BR bass ", " mid ", " high
 (each band against its own recent peak) and
