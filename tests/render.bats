@@ -2140,6 +2140,25 @@ near() {
     (( max > 150 )) || { echo "brightest $max: $output"; return 1; }
 }
 
+@test "palette: FLOW moves SPECTRUM's colors along, PULSE takes the bass from the first color to the last" {
+    [ "$DISPLAY_MODE" = xvfb ] || skip "measures pixels on its own Xvfb display"
+    PALETTE_SHOTS=3 PALETTE_GAP=0.5 run palette_shot -D COLOR_MODE=FLOW -D PALETTE_PERIOD=3.7
+    [ "$status" = 0 ] || { echo "$output"; return 1; }
+    local l m r
+    [ "${lines[0]}" != "${lines[1]}" ] && [ "${lines[1]}" != "${lines[2]}" ] || { echo "no flow: $output"; return 1; }
+    run palette_shot -D COLOR_MODE=PULSE
+    [ "$status" = 0 ] || { echo "$output"; return 1; }
+    read -r l m r <<< "${lines[0]}"
+    [ "$l" = "$m" ] && [ "$m" = "$r" ] || { echo "not one color: $output"; return 1; }
+    # the modules' own bass: full on a 80 Hz tone, none on silence
+    local level
+    for level in 0.5 0; do
+        SHOT_MODULE=radial SHOT_FREQ=80 SHOT_GEOMETRY="200 200" SHOT_SCREEN=320x240x24 SHOT_PIXEL="100 20" \
+            run gain_shot $level -D COLOR_MODE=PULSE -D "PALETTE=#ff0000, #00ff00" -D C_RADIUS=80 -D C_LINE=4 -D "OUTLINE=palette_color(0.0, 0.0, 0.0)"
+        if [ $level = 0 ]; then near 255,0,0 "$output"; else near 0,255,0 "$output"; fi || { echo "level $level: $output"; return 1; }
+    done
+}
+
 @test "palette: DRIFT eases every pixel to a new vivid color each period, or with DRIFT_STOPS 1 to a PALETTE stop" {
     [ "$DISPLAY_MODE" = xvfb ] || skip "measures pixels on its own Xvfb display"
     PALETTE_SHOTS=3 PALETTE_GAP=0.7 run palette_shot -D COLOR_MODE=DRIFT -D PALETTE_PERIOD=0.5
@@ -2970,7 +2989,7 @@ check() {
 for m in $("$GLAVA" --list=modules | cut -f1 | grep -vx test); do
     check -m "$m" -D BEAT_FLASH=0.5
     check -m "$m" -D BLOOM=50 -D BLOOM_REACT=0
-    for mode in HEIGHT SPECTRUM LEVEL CYCLE HUE DRIFT; do check -m "$m" -D 'PALETTE=#ff0000' -D COLOR_MODE=$mode; done
+    for mode in HEIGHT SPECTRUM LEVEL CYCLE HUE DRIFT FLOW PULSE; do check -m "$m" -D 'PALETTE=#ff0000' -D COLOR_MODE=$mode; done
     check -m "$m" -D "PALETTE=#ff0000" -D COLOR_MODE=DRIFT -D DRIFT_STOPS=1
     check -m "$m" -D "PALETTE=#ff0000, #00ff00" -D COLOR_MODE=DRIFT -D DRIFT_STOPS=1
     # more stops than the shuffle holds (8): the first 8 drift

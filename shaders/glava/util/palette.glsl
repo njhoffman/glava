@@ -11,6 +11,9 @@
      DRIFT     every bar the same color, easing to a new random one each PALETTE_PERIOD: vivid random hues, or with
                DRIFT_STOPS 1 the PALETTE stops in a shuffled order (each once a round, never one twice in a row).
                Seeded by the period's number, so instances with the same period drift alike
+     FLOW      across the spectrum as SPECTRUM, the palette moving along it (and back to the first) once a
+               PALETTE_PERIOD; what has one color (the wave, halo's ring) moves through the palette as CYCLE
+     PULSE     every bar the same color, from the first when there is no bass to the last at full bass
 
    BEAT_FLASH (0 to 1, 0 when the module's settings lack it) mixes every mode's color toward white by that much on a
    beat (the `beat` uniform), fading out after it. */
@@ -24,6 +27,8 @@
 #define DRIFT    5
 #define CYCLE    3
 #define HUE      4
+#define FLOW     6
+#define PULSE    7
 
 #request uniform "time" time
 uniform float time;      /* seconds (CYCLE, HUE), wrapping every timecycle */
@@ -44,6 +49,9 @@ float palette_phase() {
 #endif
 #request uniform "beat" beat
 uniform float beat; /* 1 on a beat, decaying to 0 */
+/* PULSE's bass, under a name of its own: modules declare `bass` themselves */
+#request uniform "bass" palette_bass
+uniform float palette_bass;
 
 /* The palette, declared in each function that reads it: PALETTE's colors may be --pipe bindings (`@fg:#3366b2`),
    which are uniforms, and a global initializer must be constant. The local array's length is still constant. */
@@ -167,6 +175,10 @@ vec4 palette_mode(float height, float spectrum, float level) {
     return palette_at(level);
     #elif COLOR_MODE == CYCLE
     return palette_loop(palette_phase());
+    #elif COLOR_MODE == FLOW
+    return palette_loop(spectrum + 1.0 - palette_phase());
+    #elif COLOR_MODE == PULSE
+    return palette_at(palette_bass);
     #elif COLOR_MODE == DRIFT
     return palette_drift();
     #elif COLOR_MODE == HUE

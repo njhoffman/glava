@@ -81,15 +81,16 @@ the pipe:
   palette and back to the first; `HUE` turns the hue of the `HEIGHT` gradient through every color; `DRIFT` gives every
   bar one color that eases to a new random one each period: vivid random hues, or with `DRIFT_STOPS` 1 the `PALETTE`
   colors in a shuffled order (each once a round, never the same twice in a row). Instances with the same period
-  drift alike.
-- `PALETTE_PERIOD`: the seconds `CYCLE` and `HUE` take to come round, and `DRIFT`'s seconds per color (30). Any length runs smoothly, and a reload
+  drift alike. `FLOW` moves `SPECTRUM`'s colors along the bars, once round a period; `PULSE` gives every bar one color,
+  from the palette's first with no bass to its last at full bass.
+- `PALETTE_PERIOD`: the seconds `CYCLE`, `HUE` and `FLOW` take to come round, and `DRIFT`'s seconds per color (30). Any length runs smoothly, and a reload
   goes on from the same color.
 - `BEAT_FLASH`: how far every mode's color flashes toward white on a beat, 0 to 1 (0, off). The flash fades in about a
   tenth of a second.
 
 `radial` and `circle` also grow their center with the bass: `BASS_PULSE` is the pixels the radius gains at full bass (0, still).
 
-`wave` draws one color: `CYCLE`, `HUE` and `DRIFT` change it over time, the other modes show the first color. `circle`'s
+`wave` draws one color: `CYCLE`, `HUE`, `DRIFT` and `FLOW` change it over time and `PULSE` with the bass, the other modes show the first color. `circle`'s
 line takes the same modes, and also `SPECTRUM` (the palette by angle, the low end at the start of the line) and `LEVEL`
 (by how far the line reaches out); its `--pipe` binding is `fg` alone, so a palette of more colors comes from
 `-D 'PALETTE=#ff0000, #0000ff'`. `circle`'s `INNER` (the `--pipe` binding `bg`, transparent by default) fills the inside

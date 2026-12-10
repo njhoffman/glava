@@ -9,11 +9,12 @@
 #define BASE_COLOR palette_color(0.0, 0.0, 0.0)
 /* How BASE_COLOR changes (see util/palette.glsl): HEIGHT keeps the first PALETTE color; CYCLE moves
    through the palette and HUE turns the color's hue, once every PALETTE_PERIOD seconds; DRIFT eases to a
-   new random color every PALETTE_PERIOD seconds */
+   new random color every PALETTE_PERIOD seconds; FLOW is CYCLE; PULSE goes from the
+   first color to the last with the bass */
 #define COLOR_MODE HEIGHT
 /* One to eight colors, comma separated, in order. The first is the --pipe binding fg */
 #define PALETTE @fg:vec4(0.7, 0.2, 0.45, 1)
-/* Seconds for CYCLE and HUE to come round, and DRIFT's seconds per color */
+/* Seconds for CYCLE, HUE and FLOW to come round, and DRIFT's seconds per color */
 #define PALETTE_PERIOD 30
 /* DRIFT: 0 drifts between vivid random colors, 1 between the PALETTE colors in a shuffled order */
 #define DRIFT_STOPS 0

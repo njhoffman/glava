@@ -18,11 +18,12 @@
 #define INNER @bg:vec4(0.0)
 /* How OUTLINE changes (see util/palette.glsl): HEIGHT keeps the first PALETTE color; SPECTRUM colors it by angle
    and LEVEL by how far the line reaches out; CYCLE moves through the palette and HUE turns the color's hue, once
-   every PALETTE_PERIOD seconds; DRIFT eases to a new random color every PALETTE_PERIOD seconds */
+   every PALETTE_PERIOD seconds; DRIFT eases to a new random color every PALETTE_PERIOD seconds; FLOW moves SPECTRUM's
+   colors round it; PULSE goes from the first color to the last with the bass */
 #define COLOR_MODE HEIGHT
 /* One to eight colors, comma separated, in order. The first is the --pipe binding fg */
 #define PALETTE @fg:#333333
-/* Seconds for CYCLE and HUE to come round, and DRIFT's seconds per color */
+/* Seconds for CYCLE, HUE and FLOW to come round, and DRIFT's seconds per color */
 #define PALETTE_PERIOD 30
 /* DRIFT: 0 drifts between vivid random colors, 1 between the PALETTE colors in a shuffled order */
 #define DRIFT_STOPS 0
