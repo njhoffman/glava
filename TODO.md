@@ -1106,9 +1106,10 @@ cycle crashed, raw `abort()`s and the OBS audio-buffer leak. The rest, each trac
     Done: `FIT` (default 1) scales the ring and the rise into a window too small for them, by one factor;
     `--baseline-add` put halo (411 fps, p50 2.04 ms at 800x600) and vu (1484 fps) into the GTX 960 baseline
     without re-measuring the others. An A/B against v1.40.0 (two interleaved rounds) matched within 2%.
-- [ ] **bench: compare flags CPU that only follows the frame rate.** (p3) [test] (added 2026-12-09) `cpu_pct` is CPU
+- [x] **bench: compare flags CPU that only follows the frame rate.** (p3) [test] (added 2026-12-09) (done 2026-12-09 21:06) `cpu_pct` is CPU
     time per wall second, and with the frame limiter off it rises with fps: wave is flagged at +33% CPU while its CPU
     per frame fell (0.45 to 0.42 ms). Compare CPU per frame (`cpu_pct / fps`), or show both.
+    Done: `compare` judges `cpu_ms`, CPU per frame derived from both, so old records have it; `cpu_pct` is not judged.
 - [x] **halo options.** (p3) [feature] (added 2026-12-09) (done 2026-12-09 14:14) `SMOKE_SPEED` and `SMOKE_SCALE` as bindings (hard-coded now),
     `PARTICLE_SHAPE` (dots, streaks as in upstream #58's video), `RISE` inward, a ring off, and gallery presets for
     its `SPECTRUM` and `DRIFT` palettes.

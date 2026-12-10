@@ -40,14 +40,15 @@ CHUNK = 256
 
 # Tolerances for `compare`: (metric, direction, percent). Direction +1 means
 # higher is better. Set from two baselines of the same commit (GTX 960, 5 runs
-# each): fps moved up to 7.8%, p50 3.5%, p95 9.2%, p99 30%, cpu 1.9%, first
-# frame 24%, so tail latency and startup get the most room.
+# each): fps moved up to 7.8%, p50 3.5%, p95 9.2%, p99 30%, cpu per frame 5.8%,
+# first frame 24%, so tail latency and startup get the most room. CPU is judged
+# per frame (cpu_ms): the frame limiter is off, so cpu_pct rises with fps.
 TOLERANCES = [
     ('fps',            +1, 12.0),
     ('frame_ms.p50',   -1, 10.0),
     ('frame_ms.p95',   -1, 20.0),
     ('frame_ms.p99',   -1, 35.0),
-    ('cpu_pct',        -1, 15.0),
+    ('cpu_ms',         -1, 15.0),
     ('first_frame_ms', -1, 35.0),
 ]
 NOISY_SPREAD = 15.0  # fps spread across runs (percent) above which a module is reported as noisy
@@ -221,6 +222,9 @@ def _show(path):
 
 
 def _get(d, dotted):
+    if dotted == 'cpu_ms':
+        # milliseconds of CPU per frame; derived, so records from before it have it too
+        return 10.0 * d['cpu_pct'] / d['fps'] if d['fps'] else 0.0
     for part in dotted.split('.'):
         d = d[part]
     return d

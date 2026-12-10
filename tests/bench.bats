@@ -27,6 +27,21 @@ bench() { python3 -I "$BENCH" "$@"; }
     grep -E 'frame_ms\.p50 +1\.000 -> +1\.300 +\+30\.0% +REGRESSION' <<< "$output"
 }
 
+@test "compare: CPU is judged per frame, so more frames per second is no CPU regression" {
+    local mod='import json,sys; d=json.load(open(sys.argv[1])); w=d["modules"]["wave"]; w["fps"]=float(sys.argv[2]); w["cpu_pct"]=float(sys.argv[3]); print(json.dumps(d))'
+    # half again the frames for 40% more CPU: less per frame
+    python3 -c "$mod" "$FIX/baseline.json" 900 70 > "$SANDBOX/fast.json"
+    run bench compare --baseline-file "$FIX/baseline.json" --current-file "$SANDBOX/fast.json" --check --color=never
+    [ "$status" -eq 0 ]
+    grep -E 'cpu_ms +0\.833 -> +0\.778 ' <<< "$output"
+    # the same frames for 40% more CPU
+    python3 -c "$mod" "$FIX/baseline.json" 600 70 > "$SANDBOX/hungry.json"
+    run bench compare --baseline-file "$FIX/baseline.json" --current-file "$SANDBOX/hungry.json" --check --color=never
+    [ "$status" -eq 1 ]
+    [[ $output == *"1 regression"* ]]
+    grep -E 'cpu_ms +0\.833 -> +1\.167 +\+40\.0% +REGRESSION' <<< "$output"
+}
+
 @test "compare: without --check a regression still exits 0" {
     run bench compare --baseline-file "$FIX/baseline.json" --current-file "$FIX/slower.json" --color=never
     [ "$status" -eq 0 ]
