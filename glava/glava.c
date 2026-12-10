@@ -938,6 +938,9 @@ void glava_entry(int argc, char** argv, glava_handle* ret) {
     struct timespec gain_last = { 0 };
     autogain_reset(&gain);
     bool reload_kept = false; /* a soft reload failed and the running renderer goes on: no second ready event */
+    /* the idle state, kept over reloads: the new renderer goes on where the last one was, so `idle` events pair up */
+    bool   idle_kept = false;
+    double silent_kept = 0.0; /* seconds without sound when the last renderer's loop ended */
     char** run_requests = NULL;
     struct glsl_define* run_defines = NULL;
     bool audio_running = false;
@@ -950,6 +953,7 @@ instantiate: {}
     rd_restore_pipe(rd, pipe_state);
     rd_set_overrides(rd, &overrides, &applied);
     copy_overrides(&applied, &overrides);
+    rd->idle = idle_kept;
     pipe_state = NULL;
 
     if (check) {
@@ -1055,6 +1059,16 @@ renderer_ready: {}
     #define IDLE_LEVEL 1e-4F
     struct timespec now, last_sound;
     clock_gettime(CLOCK_MONOTONIC, &last_sound);
+    /* a reload carries on the silence before it; the time it took itself does not count as silence */
+    if (silent_kept > 0.0) {
+        time_t secs = (time_t) silent_kept;
+        last_sound.tv_sec  -= secs;
+        last_sound.tv_nsec -= (long) ((silent_kept - (double) secs) * 1e9);
+        if (last_sound.tv_nsec < 0) {
+            last_sound.tv_nsec += 1000000000;
+            --last_sound.tv_sec;
+        }
+    }
     bool can_idle = !bench.on; /* and setidle above 0, read each frame: a --pipe command can change it */
     #ifdef GLAVA_DEBUG
     can_idle = can_idle && !rd_get_test_mode(rd);
@@ -1190,6 +1204,13 @@ renderer_ready: {}
     }
     #endif
 
+    idle_kept   = rd->idle;
+    silent_kept = 0.0;
+    if (can_idle && rd->idle_delay > 0.0F) {
+        clock_gettime(CLOCK_MONOTONIC, &now);
+        silent_kept = (double) (now.tv_sec - last_sound.tv_sec) + (double) (now.tv_nsec - last_sound.tv_nsec) / 1e9;
+    }
+
     if (bench.on && !bench.done)
         bench_report(&bench, stderr); /* interrupted: report what was measured */
     bench_free(&bench);
@@ -1227,6 +1248,7 @@ renderer_ready: {}
             run_requests = next_requests;
             run_defines  = next_defines;
             rd = next;
+            rd->idle = idle_kept;
             status_event("reload", "");
             goto renderer_ready;
         }

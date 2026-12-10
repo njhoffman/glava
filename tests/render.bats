@@ -1887,6 +1887,23 @@ PY
     [ "$output" = $'"event":"idle","state":"on"\n"event":"idle","state":"off"' ] || { cat "$SANDBOX/status.jsonl"; return 1; }
 }
 
+@test "a soft reload while idle stays idle: sound after it sends the idle event off, silence no second on" {
+    [ "$DISPLAY_MODE" = xvfb ] || skip "needs its own Xvfb display, without a window manager"
+    # silent from the start: idle after 2 s; a reload, well over setidle of silence, another reload (one that fails
+    # too), then sound within setidle of the last reload
+    COMMAND_IDLE="-r 'setidle 2'" command_run 'SH:sleep 3' '#reload' 'SH:sleep 3' '#define BAR_WIDTH abc' '#reload' \
+        '#reload' "SH:timeout 5 python3 -I -c 'import os
+for _ in range(20): os.write(1, os.urandom(4096))' > '$SANDBOX/audio.fifo'"
+    [ -f "$SANDBOX/alive" ] || { cat "$SANDBOX/glava.log"; return 1; }
+    run python3 -I - "$SANDBOX/status.jsonl" <<'PY'
+import json, sys
+seq = [e["event"] + e.get("state", "") for e in map(json.loads, open(sys.argv[1]))
+       if e["event"] in ("idle", "reload", "reload_failed")]
+assert seq[:5] == ["idleon", "reload", "reload_failed", "reload", "idleoff"], seq
+PY
+    [ "$status" -eq 0 ] || { echo "$output"; cat "$SANDBOX/glava.log"; return 1; }
+}
+
 @test "--pipe #request setframerate applies live: the frame limiter follows it" {
     [ "$DISPLAY_MODE" = xvfb ] || skip "needs its own Xvfb display, without a window manager"
     command_run '#request setframerate 0' '#request setprintframes true' 'SH:sleep 2' '#request setframerate 5' \
