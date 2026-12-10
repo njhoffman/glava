@@ -20,7 +20,10 @@ xvfb_run() {
     local screen=$1
     shift
     local rc=0
-    timeout -k 10 120 xvfb-run -a -s "-screen 0 $screen ${XVFB_ARGS:-}" "$@" 3>&- || rc=$? # see xvfb-run in helpers.bash
+    GLAVA_XVFB_STUCK="$SANDBOX/stuck" \
+        timeout -k 10 120 xvfb-run -a -s "-screen 0 $screen ${XVFB_ARGS:-}" "$@" 3>&- || rc=$? # see xvfb-run in helpers.bash
+    # out of time: what was stuck, to the test output itself (callers discard this function's)
+    (( rc != 124 && rc != 137 )) || tail -n 25 "$SANDBOX/stuck" "$SANDBOX"/*.log "$SANDBOX"/*.jsonl 2>/dev/null | sed 's/^/# /' >&3
     xvfb_reap
     return $rc
 }
@@ -2191,7 +2194,8 @@ if wait_frames "$SANDBOX/glava.log" 2 \$glava; then
     shoot "$SANDBOX/shot1.png"
     if [ -n "${PALETTE_RELOAD:-}" ]; then
         frames=\$(grep -c 'FPS: ' "$SANDBOX/glava.log")
-        kill -USR1 \$glava
+        # to glava itself: GNU timeout dies of it (no reload), and uutils' then ignores TERM and its own limit
+        kill -USR1 \$(pgrep -P \$glava -x glava)
         wait_frames "$SANDBOX/glava.log" \$((frames + 2)) \$glava
     fi
     for n in \$(seq 2 ${PALETTE_SHOTS:-2}); do

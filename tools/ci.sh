@@ -129,7 +129,7 @@ test_() {
     # (its "# " lines) are on stdout, in the test log
     if (( rc != 0 )); then
         echo "--- failed subtests (from $BUILD/meson-logs/testlog.txt) ---"
-        grep -A25 '^not ok' "$BUILD/meson-logs/testlog.txt" | grep -E '^(not ok|# )' | cut -c1-300 || true
+        grep -B60 -A25 '^not ok' "$BUILD/meson-logs/testlog.txt" | grep -E '^(not ok|# )' | cut -c1-300 || true
         # a suite meson killed at its time limit leaves nothing in testlog.txt: the tests' own record does
         echo "--- tests started without an end (a suite killed mid-test), then the last 15 lines of $GLAVA_TEST_PROGRESS ---"
         awk '$2 == "start" { open[$3 " " $4] = $0 } $2 == "end" { delete open[$3 " " $4] }

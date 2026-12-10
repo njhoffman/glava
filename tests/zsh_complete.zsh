@@ -12,7 +12,10 @@ zpty -b z zsh -f -i
 zpty -w z "unsetopt zle_bracketed_paste 2>/dev/null; PS1=''; HISTFILE=; HISTSIZE=0; SAVEHIST=0"
 zpty -w z "fpath=(${(q)compdir} \$fpath); autoload -U compinit; compinit -u -D"
 zpty -w z "compadd() { local -a __m; builtin compadd -O __m \"\$@\"; print -rl -- \$__m >> ${(q)out}; builtin compadd \"\$@\"; }"
-zpty -w z "zstyle ':completion:*' list-prompt ''; zstyle ':completion:*' menu no; print -r -- __READY__"
+zpty -w z "zstyle ':completion:*' list-prompt ''; zstyle ':completion:*' menu no"
+# the marker is the next prompt, which zle prints once the terminal is its own. A command printing it is seen before
+# it has run, as zle shows the line, and the terminal itself would then take the ^U below and erase the line with it
+zpty -w z "PS1='__REA''DY__'"
 # each wait gives up after about 30 s (600 empty reads): a loaded CI runner can take seconds for compinit, or for
 # a completion that runs glava (--list=types)
 local buf waited=0

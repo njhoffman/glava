@@ -10,7 +10,7 @@ COMPDIR=${SRCDIR:-$(cd "$BATS_TEST_DIRNAME/.." && pwd)}/completions
 
 # Matches zsh offers for a command line, via a zpty (no history written)
 zsh_complete() {
-    timeout 30 zsh -f "$SRCDIR/tests/zsh_complete.zsh" "$COMPDIR" "$1"
+    timeout 90 zsh -f "$SRCDIR/tests/zsh_complete.zsh" "$COMPDIR" "$1"
 }
 
 bash_complete() {

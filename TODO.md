@@ -181,6 +181,9 @@ Reviewed: 2026-12-09
     "--pipe #request: the buffer settings are checked against each other" hit xvfb_run's 120 s limit (5 lines, 5 s
     of sleeps); 15 runs alone in the same container passed. Watch for it; if it returns, keep glava.log and a ps of
     the sandbox when xvfb_run times out.
+    2026-12-10: v1.48.0's tag run, "a failed reload puts back the window it moved", the same 120 s (gcc); 40 runs under
+    load passed (here one test hung each run for its own reason: uutils' timeout, fixed). tests/bin/xvfb-run waited for its Xvfb without a limit, which may be it (not shown: 360 TERMs to an
+    idle Xvfb all worked); it has one now, and a run out of time prints what was still running and glava's logs.
 - [x] **Parallel suites race for an Xvfb display.** (p3) [test] (added 2026-12-09) (done 2026-12-09 07:58) Each suite
     starts `xvfb-run -a`, which picks a free display number by probing: two at once can pick the same one.
     Confirmed: 15 of 480 runs failed with 32 in parallel ("unable to open display", "Authorization required").
