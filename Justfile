@@ -89,6 +89,10 @@ run *ARGS: build
 gallery: build
     cd glava && GLAVA=../{{ dev }}/glava ../examples/gallery.sh
 
+# the presets one after another, 20 seconds each, with keys in the window (? lists them)
+demo *PRESET: build
+    cd glava && GLAVA=../{{ dev }}/glava ../examples/gallery.sh --demo {{ PRESET }}
+
 # GLava's built-in pixel test (debug builds; tests/render.bats runs it too)
 render-test: build
     cd glava && ../{{ dev }}/glava --run-tests

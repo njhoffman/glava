@@ -1,0 +1,178 @@
+#!/usr/bin/env bats
+# The gallery's demo mode (examples/gallery_demo.py) on Xvfb, and the preset editor (gallery_editor.py) with a fake rofi
+
+load helpers
+
+setup() {
+    glava_setup
+    EX=$SRCDIR/examples
+    export GALLERY_STATE=$SANDBOX/gallery PYTHONDONTWRITEBYTECODE=1
+    export GLAVA_GALLERY_CONFIG=$SANDBOX/mine
+    mkdir -p "$GALLERY_STATE" "$SANDBOX/fake"
+    export PATH=$SANDBOX/fake:$PATH
+    cd "$SRCDIR/glava"
+}
+teardown() { glava_teardown; }
+
+# demo SCRIPT [PRESET]: the demo on Xvfb with generated audio while the bash SCRIPT drives it: `key NAME`, `is TEXT`
+# (waits until demo.json has TEXT), `isnt TEXT`
+demo() {
+    command -v xvfb-run > /dev/null || skip "needs xvfb-run"
+    command -v xdotool > /dev/null || skip "needs xdotool"
+    python3 -c 'import gi; gi.require_version("Gtk", "3.0"); gi.require_foreign("cairo")' 2> /dev/null \
+        || skip "needs GTK 3 for Python"
+    : > "$GALLERY_STATE/synthetic"
+    cat > "$SANDBOX/demo.sh" <<SH
+json=$GALLERY_STATE/demo.json
+is() { local _; for _ in {1..150}; do grep -qF -- "\$1" \$json 2>/dev/null && return; sleep 0.1; done; echo "never: \$1"; cat \$json "$SANDBOX/demo.log"; exit 1; }
+isnt() { local _; for _ in {1..50}; do grep -qF -- "\$1" \$json || return 0; sleep 0.1; done; echo "still: \$1"; cat \$json; exit 1; }
+win() { is '"window": '; python3 -c 'import json, sys; print(json.load(open(sys.argv[1]))["window"])' \$json; }
+key() { xdotool key --window \$(win) "\$1" 2> /dev/null; }
+"$EX/gallery_demo.py" ${2:-} > "$SANDBOX/demo.log" 2>&1 &
+pid=\$!
+$1
+kill \$pid 2>/dev/null; wait \$pid
+SH
+    GLAVA_WM_WAIT=0 run timeout 100 xvfb-run -a -s "-screen 0 800x700x24" bash "$SANDBOX/demo.sh" 3>&-
+    [ "$status" -eq 0 ] || { echo "$output"; cat "$SANDBOX/demo.log"; return 1; }
+}
+
+@test "demo: steps through presets and styles with its keys, rates, and leaves nothing running" {
+    GALLERY_DEMO_SECONDS=200 demo '
+        is "\"preset\": \"bars\", \"style\": \"own\""; is "\"window\": 6"
+        key Right;       is "\"preset\": \"bars-autogain\""
+        key l;           is "\"preset\": \"bars-bass\""
+        key h;           is "\"preset\": \"bars-autogain\""
+        sleep 1.5
+        key L;           is "\"style\": \"aurora\""; is "Aurora 2/"
+        key shift+Left;  is "\"style\": \"own\""
+        key 3;           is "\\u2605\\u2605\\u2605"
+        key question;    is "previous, next preset"
+        key question;    isnt "previous, next preset"
+        key i;           is "setautogain"
+        key i;           isnt "top-right"
+        key i;           is "top-right"; isnt "setautogain"
+        key I;           is " FPS"
+        key I;           is "Memory"
+        key I;           isnt "top-left"
+        key space;       is "\"paused\": true"
+        key c;           is "\"styles\": true"
+        key q
+        for _ in {1..50}; do kill -0 $pid 2>/dev/null || break; sleep 0.1; done
+        ! kill -0 $pid 2>/dev/null || { echo "q did not end it"; exit 1; }' bars
+    grep -q $'^bars-autogain\town\t3\t' "$GLAVA_GALLERY_CONFIG/ratings.tsv" || { cat "$GLAVA_GALLERY_CONFIG/ratings.tsv"; return 1; }
+    [ ! -e "$GALLERY_STATE/demo.pid" ] && [ ! -e "$GALLERY_STATE/demo.json" ]
+    ! compgen -G "$GALLERY_STATE/demo.*/" || return 1
+}
+
+@test "demo: goes on to the next preset by itself, past one that fails and one rated 0; a style in the same window" {
+    mkdir -p "$SANDBOX/presets"
+    printf '# title: %s\n# shows: x\n-m bars\n' A > "$SANDBOX/presets/a.preset"
+    printf '# title: B\n# shows: x\n-m nosuch\n' > "$SANDBOX/presets/b.preset"
+    printf '# title: C\n# shows: x\n-m bars\n' > "$SANDBOX/presets/c.preset"
+    printf '# title: D\n# shows: x\n-m bars\n' > "$SANDBOX/presets/d.preset"
+    GLAVA_GALLERY_DIR=$SANDBOX/presets "$EX/gallery_data.py" rate c own 0
+    GLAVA_GALLERY_DIR=$SANDBOX/presets GALLERY_DEMO_SECONDS=2 demo '
+        is "\"preset\": \"a\""
+        is "\"preset\": \"d\""
+        grep -q "nosuch" '"$GALLERY_STATE"'/failed.b || exit 1
+        key space; is "\"paused\": true"; sleep 1
+        w=$(win); key L; is "\"style\": \"aurora\""; sleep 2
+        [ "$(win)" = "$w" ] || { echo "the style changed the window"; exit 1; }
+        # an edit and the list'"'"'s change of style reach it, and a window closed ends it
+        printf "{\"-D\": {\"AMPLIFY\": \"50\"}, \"-r\": {}}" > '"$GALLERY_STATE"'/edit.d
+        is "s saves"; sleep 1; [ "$(win)" = "$w" ] || { echo "the edit changed the window"; exit 1; }
+        key r; isnt "s saves"; [ ! -e '"$GALLERY_STATE"'/edit.d ] || exit 1
+        GLAVA_GALLERY_CONFIG='"$GLAVA_GALLERY_CONFIG"' '"$EX"'/gallery_data.py style d fire; is "\"style\": \"fire\""'
+}
+
+@test "editor: every setting of every module has a kind it fits, and its choices are all there are" {
+    run python3 - "$EX" <<'PY'
+import sys
+sys.path.insert(0, sys.argv[1])
+import gallery_editor as e
+seen = set()
+for module in ("bars", "circle", "graph", "halo", "radial", "vu", "wave"):
+    s = e.settings(module)
+    assert len(s) > 8, (module, s)
+    for name, default, about in s:
+        seen.add(name)
+        base = e.plain(default)
+        assert "@" not in base, (module, name, base)
+        assert e.wrong(name, default, base) is None, (module, name, base, e.wrong(name, default, base))
+        assert about, (module, name)
+        for v in e.suggestions(name, default, about):
+            assert e.wrong(name, default, v) is None, (module, name, v)
+        if base.isupper() and base.isalpha() and name not in e.CHOICES:
+            assert base in seen | {"OUTLINE"} or base in {n for n, _, _ in s}, "%s: %s has choices" % (module, name)
+assert set(e.CHOICES) <= seen, set(e.CHOICES) - seen
+assert e.kind("PALETTE", "@fg:#cc3333, @fg2:(@fg:#cca0a0)") == "colors"
+assert e.stops(e.plain("@fg:#cc3333, @fg2:(@fg:#cca0a0)")) == ["#cc3333", "#cca0a0"]
+assert e.stops("vec4(1, 0, 0, 1), #fff000") == ["vec4(1, 0, 0, 1)", "#fff000"]
+assert e.kind("AMPLIFY", "PX(@amplify:300)") == "pixels" and e.as_typed("AMPLIFY", "PX(@amplify:300)", "12.5") == "PX(12.5)"
+assert e.wrong("BLOOM", "0", "0.5") and e.wrong("CENTER", "NONE", "BLOB") and e.wrong("COLOR", "#000000", "#12")
+assert e.wrong("AMPLIFY", "PX(@amplify:300)", "PX(3") and e.wrong("PALETTE", "#000000", ", ".join(["#000000"] * 9))
+assert len(e.requests()) > 15 and not any(r[0] in ("mod", "uniform") for r in e.requests())
+PY
+    [ "$status" -eq 0 ] || { echo "$output"; return 1; }
+}
+
+# replies LINE...: a rofi that gives each menu the next reply: ROW (the first row whose text has it), =TEXT (typed) or
+# ESC; the rows each menu showed go to $SANDBOX/menus
+replies() {
+    printf '%s\n' "$@" > "$SANDBOX/replies"
+    cat > "$SANDBOX/fake/rofi" <<'SH'
+#!/usr/bin/env bash
+d=$(dirname "$(dirname "$0")")
+[[ $1 == -help ]] && { echo "-preview-cmd"; exit; }
+mapfile -d $'\n' -t rows < <(tr -d '\0')
+{ echo "== $*"; printf '%s\n' "${rows[@]}"; } >> "$d/menus"
+reply=$(head -n 1 "$d/replies")
+sed -i 1d "$d/replies"
+[[ -z $reply || $reply == ESC ]] && exit 1
+[[ $reply == =* ]] && { echo "-1 ${reply#=}"; exit; }
+for i in "${!rows[@]}"; do [[ ${rows[i]} == *"$reply"* ]] && { echo "$i x"; exit; }; done
+exit 1
+SH
+    chmod +x "$SANDBOX/fake/rofi"
+}
+
+@test "editor: changes a setting, the colors and a request, saves under a new name, over it and as a style" {
+    replies C_LINE =7 ESC "Window, audio" setmirror true ESC ESC Colors '#6040ff' =#112233 "Add a color" '#ffffff' ESC Save =mymist ESC
+    run "$EX/gallery_editor.py" radial-mist
+    [ "$status" -eq 0 ] && [[ ${lines[-1]} == mymist ]] || { echo "$output"; cat "$SANDBOX/menus"; return 1; }
+    run cat "$GLAVA_GALLERY_CONFIG/presets/mymist.preset"
+    [[ $output == *$'# title: mymist\n# shows: your own, from radial-mist\n-m radial\n'* && $output == *"-D CENTER=MIST"* \
+        && $output == *"-D C_LINE=PX(7)"* && $output == *"-r setmirror true"* \
+        && $output == *"-D PALETTE=#112233, #ff60c0, #ffffff"* ]] || { echo "$output"; cat "$SANDBOX/menus"; return 1; }
+    grep -q 'Takes a number of pixels' "$SANDBOX/menus" || { cat "$SANDBOX/menus"; return 1; }
+    # over it, with the colors of the style it is in; then a style of them
+    replies COLOR_MODE LEVEL ESC Colors "Save these" =plum ESC Save "mymist" ESC
+    run "$EX/gallery_editor.py" mymist fire
+    [ "$status" -eq 0 ] || { echo "$output"; return 1; }
+    run cat "$GLAVA_GALLERY_CONFIG/presets/mymist.preset"
+    [[ $output == *"-D COLOR_MODE=LEVEL"* && $output == *"-D PALETTE=#ff3010, #ff9020, #ffe070"* ]] || { echo "$output"; return 1; }
+    [ "$(cat "$GLAVA_GALLERY_CONFIG/styles/plum.style" | tr '\n' '|')" = "# title: plum|# kind: static|-D COLOR_MODE=LEVEL|-D PALETTE=#ff3010, #ff9020, #ffe070|" ] \
+        || { cat "$GLAVA_GALLERY_CONFIG/styles/plum.style"; return 1; }
+    # a wrong value is refused, and reset drops the edits
+    replies BLOOM =nonsense =30 ESC Reset ESC
+    run "$EX/gallery_editor.py" mymist
+    grep -q 'BLOOM takes a whole number' "$SANDBOX/menus" && [ ! -e "$GALLERY_STATE/edit.mymist" ] || { cat "$SANDBOX/menus"; return 1; }
+    # another preset is not overwritten without asking
+    replies BLOOM =30 ESC Save =bars "Keep it" ESC
+    run "$EX/gallery_editor.py" mymist
+    [ ! -e "$GLAVA_GALLERY_CONFIG/presets/bars.preset" ] && [ -e "$GALLERY_STATE/edit.mymist" ]
+}
+
+@test "editor: a new preset, and one with a module of its own keeps it" {
+    replies wave =myown AMPLIFY =200 ESC Save myown ESC
+    run "$EX/gallery_editor.py"
+    [ "$status" -eq 0 ] && [[ ${lines[-1]} == myown ]] || { echo "$output"; cat "$SANDBOX/menus"; return 1; }
+    [ "$(tr '\n' '|' < "$GLAVA_GALLERY_CONFIG/presets/myown.preset")" = "# title: myown|# shows: your own|-m wave|-D AMPLIFY=PX(200)|" ] \
+        || { cat "$GLAVA_GALLERY_CONFIG/presets/myown.preset"; return 1; }
+    "$EX/gallery_data.py" save two-pass-glow myglow own
+    [ -f "$GLAVA_GALLERY_CONFIG/presets/myglow/glow/2.frag" ]
+    [ "$("$EX/gallery_data.py" args myglow | tr '\0' '|')" = "-m|glow|" ]
+    run "$EX/gallery_data.py" save bars ../bad own
+    [ "$status" -ne 0 ] && [[ $output == *"a name is"* ]]
+}

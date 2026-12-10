@@ -104,6 +104,16 @@ rate the preset in the style it has, alt-0 hides it (alt-h shows the hidden ones
 and alt-r reports what your ratings say: the modules, styles and settings you like, and what to try next. Ratings, and
 presets and styles of your own, are in `~/.config/glava/gallery`. It needs fzf and python3.
 
+ctrl-d (or `just demo`, without the list) is demo mode: one preset after another, 20 seconds each, with its name in the
+corner of the window and the list following along. The keys work in its window once that has the focus: `?` lists them
+(arrows or h/l for the preset, with shift for its style; 1 to 3 rate, 0 hides; i its settings, I frame rate and resource
+use; c goes through every style too, a switches to sample audio, space pauses, q leaves). Enter on a preset in the list
+leaves it too. It needs GTK 3 for Python (python3-gi, python3-gi-cairo, gir1.2-gtk-3.0).
+
+alt-e in the list, or e in demo mode, edits a preset in rofi menus: every setting of its module, with what it does and
+takes, its colors, and the window and audio settings. Changes show at once; alt-s (s in demo mode) saves them over the
+preset or under a new name, always in your own directory, and alt-u (r) drops them. alt-n starts a new preset.
+
 A preset is a short text file: `# title:` and `# shows:` lines, then GLava's arguments, one per line:
 
 ```

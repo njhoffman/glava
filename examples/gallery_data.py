@@ -7,6 +7,8 @@
   gallery_data.py style NAME [+1|-1|STYLE]  the preset's current style; or move it along, or set it
   gallery_data.py rate NAME STYLE N       rate the pair 1 to 3, 0 (hide it; remove it when presets are next built), or
                                           - (no rating)
+  gallery_data.py save NAME AS STYLE      the preset as edited, saved in your own presets under the name AS
+  gallery_data.py reset NAME              drop its edits
   gallery_data.py report                  what the ratings say: the modules, styles and settings liked best, and the
                                           unrated pairs they predict
   gallery_data.py prune [--yes]           the presets in the presets directory rated 0 (with --yes, delete them)
@@ -17,10 +19,14 @@ styles it names (`none`: its own colors alone), and so does one of a module of i
 
 Your own presets, styles and ratings are in ~/.config/glava/gallery (GLAVA_GALLERY_CONFIG): presets/NAME.preset,
 styles/NAME.style and ratings.tsv (preset, style, rating, date). A preset or style there takes the place of a shipped
-one with its name. The current styles are in GALLERY_STATE, for as long as the gallery runs.
+one with its name. The current styles, and edits not saved yet (edit.NAME), are in GALLERY_STATE, for as long as the
+gallery runs.
 """
 import datetime
+import json
 import os
+import re
+import shutil
 import sys
 import tempfile
 from pathlib import Path
@@ -59,17 +65,27 @@ def styles_dir():
     return data_dir("styles", "GLAVA_GALLERY_STYLES")
 
 
+def module_of(args):
+    found = "bars"
+    for flag, value in zip(args, args[1:]):
+        if flag == "-m":
+            found = value
+    return found
+
+
 class File:
     """A preset or a style: its `# key:` headers and glava's arguments"""
 
     def __init__(self, path, name):
         self.path, self.name = path, name
-        self.headers, self.args = {}, []
+        self.headers, self.args, self.pipe = {}, [], []
         for line in path.read_text(encoding="utf-8").splitlines():
             if line.startswith("#"):
                 key, sep, value = line[1:].strip().partition(":")
                 if sep:
                     self.headers.setdefault(key, value.strip())
+                    if key == "pipe":
+                        self.pipe.append(value.strip())
             elif line:
                 # a short option splits from its value, a long one stays whole
                 if line[0] == "-" and line[1:2] not in ("-", "") and line[2:3] == " ":
@@ -87,11 +103,7 @@ class File:
 
     @property
     def module(self):
-        found = "bars"
-        for flag, value in zip(self.args, self.args[1:]):
-            if flag == "-m":
-                found = value
-        return found
+        return module_of(self.args)
 
     @property
     def defines(self):
@@ -161,12 +173,109 @@ class Gallery:
         return self.best_style(name)
 
     def args(self, name, style=OWN):
+        """glava's arguments for the preset in the style, with its edits"""
+        return with_edits(self.styled(name, style), read_edits(name))
+
+    def styled(self, name, style):
         if style != OWN and style not in self.styles_of(name):
             fail("%s has no style %s" % (name, style))
         return self.preset(name).with_style(None if style == OWN else self.styles[style])
 
     def style_title(self, style):
         return "its own colors" if style == OWN else self.styles[style].title
+
+
+def edits_file(name):
+    d = os.environ.get("GALLERY_STATE")
+    return Path(d) / ("edit." + name) if d else None
+
+
+def read_edits(name):
+    """The changes to the preset not saved: {"-D": {NAME: value}, "-r": {request: its arguments}}, None for one taken out"""
+    f = edits_file(name)
+    try:
+        e = json.loads(f.read_text(encoding="utf-8")) if f else {}
+    except (OSError, ValueError):
+        e = {}
+    return {"-D": e.get("-D", {}), "-r": e.get("-r", {})}
+
+
+def write_edits(name, edits):
+    f = edits_file(name) or fail("no GALLERY_STATE")
+    if edits["-D"] or edits["-r"]:
+        write_file(f, json.dumps(edits, indent=1) + "\n")
+    else:
+        f.unlink(missing_ok=True)
+
+
+def edited(name):
+    e = read_edits(name)
+    return bool(e["-D"] or e["-r"])
+
+
+SEPARATOR = {"-D": "=", "-r": " "}
+
+
+def with_edits(args, edits):
+    out, i = [], 0
+    while i < len(args):
+        if args[i] in SEPARATOR and i + 1 < len(args):
+            if args[i + 1].partition(SEPARATOR[args[i]])[0] not in edits[args[i]]:
+                out += args[i:i + 2]
+            i += 2
+        else:
+            out.append(args[i])
+            i += 1
+    for flag, sep in SEPARATOR.items():
+        for k, v in edits[flag].items():
+            if v is not None:
+                out += [flag, k + sep + v if v else k]
+    return out
+
+
+# the settings that are a preset's colors, which a style may have
+COLORS = ("COLOR_MODE", "PALETTE", "PALETTE_PERIOD", "DRIFT_STOPS", "BEAT_FLASH", "BLOOM_COLOR")
+NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.+-]*")
+
+
+def check_name(name):
+    if not NAME.fullmatch(name):
+        fail("a name is letters, digits and . _ + -, not %s" % name)
+
+
+def arg_lines(args):
+    out, i = [], 0
+    while i < len(args):
+        if len(args[i]) == 2 and i + 1 < len(args):
+            out.append(args[i] + " " + args[i + 1])
+            i += 2
+        else:
+            out.append(args[i])
+            i += 1
+    return out
+
+
+def save(g, name, as_name, style):
+    """The preset as edited, in the user's presets; the colors of the style it is in too, when those were edited.
+    Returns its file"""
+    check_name(as_name)
+    preset, edits = g.preset(name), read_edits(name)
+    bake = style != OWN and any(k in COLORS for k in edits["-D"])
+    args = with_edits(g.styled(name, style if bake else OWN), edits)
+    head = [x for x in preset.path.read_text(encoding="utf-8").splitlines() if x.startswith("#")]
+    if as_name != name:
+        head = [x for x in head if not re.match(r"# *(title|shows):", x)]
+        head = ["# title: " + as_name, "# shows: your own, from " + name] + head
+    mine = config_dir() / "presets"
+    if preset.path.name == "preset":  # its module goes with it
+        to = mine / as_name / "preset"
+        if preset.path.parent.resolve() != to.parent.resolve():
+            shutil.copytree(preset.path.parent, to.parent, dirs_exist_ok=True)
+    else:
+        to = mine / (as_name + ".preset")
+    write_file(to, "\n".join(head + arg_lines(args)) + "\n")
+    edits_file(name) and edits_file(name).unlink(missing_ok=True)
+    return to
 
 
 def style_state(name):
@@ -224,9 +333,10 @@ def rows(g, hidden):
     width = max([len(n) for n in names] + [0])
     for n in names:
         count, style = len(g.styles_of(n)), g.current_style(n)
-        print("%s\t%-*s %s %s  %s%s" % (n, width, n, stars(0 if g.hidden(n) else g.rating(n, style)),
+        print("%s\t%-*s %s %s  %s%s%s" % (n, width, n, stars(0 if g.hidden(n) else g.rating(n, style)),
                                         "%2d styles" % count if count > 1 else "         ",
-                                        "" if style == OWN else "[%s] " % style, g.preset(n).title))
+                                        "" if style == OWN else "[%s] " % style,
+                                        "(edited) " if edited(n) else "", g.preset(n).title))
 
 
 def set_style(g, name, to):
@@ -342,6 +452,11 @@ def main(argv):
         print(set_style(g, *rest))
     elif cmd == "rate" and len(rest) == 3:
         rate(g, *rest)
+    elif cmd == "save" and len(rest) == 3:
+        print(save(g, *rest))
+    elif cmd == "reset" and len(rest) == 1:
+        g.preset(rest[0])
+        write_edits(rest[0], {"-D": {}, "-r": {}})
     elif cmd == "report":
         report(g)
     elif cmd == "prune":

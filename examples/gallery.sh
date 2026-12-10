@@ -4,6 +4,7 @@
 # directory of its own, so ~/.config/glava is never read or changed.
 #
 #   examples/gallery.sh
+#   examples/gallery.sh --demo [PRESET]    demo mode without the list
 #
 #   enter       run the preset, replacing the window opened last; on a preset that is running, turn it off
 #   alt-enter   run it in another window, beside the others
@@ -11,6 +12,11 @@
 #   alt-1, alt-2, alt-3        rate the preset in its current style; alt-0 hides it, and has it removed when presets
 #                              are next built (in its own colors: the whole preset, else just that style of it);
 #                              alt-backspace takes the rating back
+#   ctrl-d      demo mode: the presets one after another from this one, 20 seconds each, with the preset's name over
+#               the window; keys work in the window (? lists them), and the list follows. ctrl-d again, or enter
+#               on a preset, leaves it
+#   alt-e       edit the preset in rofi menus (alt-n: a new one); a change shows at once where it runs
+#   alt-s       save its edits, over it or under a new name; alt-u drops them
 #   alt-h       show the hidden presets too (alt-backspace brings one back), or hide them again
 #   alt-r       what the ratings say: the modules, styles and settings liked best, and pairs to try next
 #   ctrl-x      close every window the gallery opened (quitting closes them too)
@@ -200,6 +206,7 @@ close_slot() {
 
 close_all() {
     need_state
+    stop_demo
     local w
     for w in "$GALLERY_STATE"/w*; do
         [[ -d $w ]] && close_slot "${w##*/w}"
@@ -218,9 +225,41 @@ running_slots() {
     done
 }
 
+# the demo's process, when it runs
+demo_pid() {
+    local pid
+    pid=$(cat "$GALLERY_STATE/demo.pid" 2>/dev/null) || return 1
+    [[ $(ps -o stat= -p "$pid" 2>/dev/null) == [!Z]* ]] && echo "$pid"
+}
+
+stop_demo() {
+    local pid _
+    pid=$(demo_pid) || return 0
+    kill "$pid" 2>/dev/null || true
+    for _ in {1..40}; do demo_pid > /dev/null || return 0; sleep 0.05; done
+    kill -9 "$pid" 2>/dev/null || true
+}
+
+# demo NAME: start the demo at the preset in place of the gallery's windows, or stop it
+toggle_demo() {
+    need_state
+    if demo_pid > /dev/null; then stop_demo; return; fi
+    close_all
+    rm -f "$GALLERY_STATE/demo.failed"
+    "$here/gallery_demo.py" "$1" < /dev/null > /dev/null 2> "$GALLERY_STATE/demo.log" &
+    local pid=$! _
+    for _ in {1..30}; do
+        [[ ! -f $GALLERY_STATE/demo.pid ]] || return 0
+        kill -0 "$pid" 2>/dev/null || break
+        sleep 0.1
+    done
+    kill -0 "$pid" 2>/dev/null || cp "$GALLERY_STATE/demo.log" "$GALLERY_STATE/failed.$1"
+}
+
 # toggle NAME: close the preset's windows when it is running, else run it in place of the window opened last
 toggle_preset() {
     need_state
+    stop_demo # picking a preset leaves demo mode
     local slots slot
     preset_file "$1" > /dev/null
     mapfile -t slots < <(running_slots "$1")
@@ -279,8 +318,15 @@ run_preset() {
 # change_style NAME +1|-1: the preset's next or previous style; its window, when it has one, takes it
 change_style() {
     need_state
-    local slots
     data style "$1" "$2" > /dev/null
+    refresh "$1"
+}
+
+# refresh NAME: its window anew, with the edits it has now (the demo takes them by itself)
+refresh() {
+    need_state
+    local slots
+    ! demo_pid > /dev/null || return 0
     mapfile -t slots < <(running_slots "$1")
     (( ${#slots[@]} )) || return 0
     echo "${slots[0]}" > "$GALLERY_STATE/last"
@@ -311,6 +357,7 @@ audio_header() {
     [[ -f $GALLERY_STATE/synthetic ]] && audio="generated signal"
     printf 'enter: run/stop  alt-enter: add  ctrl-x: close all\n'
     printf 'shift-left/right: style  alt-1/2/3: rate  alt-0: hide\n'
+    printf 'ctrl-d: demo mode  alt-e: edit  alt-n: new  alt-s: save\n'
     printf 'alt-h: hidden  alt-r: report  ctrl-s: audio (%s)\n' "$audio"
 }
 
@@ -364,10 +411,12 @@ browse() {
     GALLERY_STATE=$(mktemp -d "${XDG_RUNTIME_DIR:-/tmp}/glava-gallery.XXXXXX")
     export GALLERY_STATE
     trap 'close_all; rm -rf "$GALLERY_STATE"' EXIT
-    local s reload
+    local s reload listen=()
+    # the demo moves the list's cursor through this socket; an fzf without sockets runs without
+    fzf --help 2>&1 | grep -q 'listen.*SOCKET' && listen=(--listen="$GALLERY_STATE/fzf.sock")
     s=$(printf '%q' "$self")
     reload="reload-sync($s --rows)+refresh-preview"
-    rows | fzf --delimiter=$'\t' --with-nth=2 --prompt='preset> ' --no-sort --layout=reverse \
+    rows | fzf "${listen[@]}" --delimiter=$'\t' --with-nth=2 --prompt='preset> ' --no-sort --layout=reverse \
         --header="$(audio_header)" \
         --preview="$s --preview {1}" --preview-window='right,60%,wrap,nohidden' \
         --bind="enter:execute-silent($s --toggle {1})+refresh-preview" \
@@ -380,6 +429,11 @@ browse() {
         --bind="alt-3:execute-silent($s --rate {1} 3)+$reload" \
         --bind="alt-0:execute-silent($s --rate {1} 0)+$reload" \
         --bind="alt-bspace:execute-silent($s --rate {1} -)+$reload" \
+        --bind="ctrl-d:execute-silent($s --toggle-demo {1})+refresh-preview" \
+        --bind="alt-e:execute-silent($s --edit {1})+$reload" \
+        --bind="alt-n:execute-silent($s --edit)+$reload" \
+        --bind="alt-s:execute-silent($s --save {1})+$reload" \
+        --bind="alt-u:execute-silent($s --reset {1})+$reload" \
         --bind="alt-h:execute-silent($s --toggle-hidden)+$reload" \
         --bind="alt-r:execute($s --report | less -+F)" \
         --bind="ctrl-s:transform-header($s --toggle-audio)" || true
@@ -394,6 +448,12 @@ case ${1:-} in
     --toggle)       toggle_preset "$2" ;;
     --close-all)    close_all ;;
     --toggle-audio) toggle_audio ;;
+    --toggle-demo)  toggle_demo "$2" ;;
+    --demo)         exec "$here/gallery_demo.py" --focus "${@:2}" ;;
+    --refresh)      refresh "$2" ;;
+    --edit)         if [[ -n ${2:-} ]]; then exec "$here/gallery_editor.py" "$2"; else exec "$here/gallery_editor.py"; fi ;;
+    --save)         exec "$here/gallery_editor.py" --save "$2" "$(current_style "$2")" ;;
+    --reset)        data reset "$2"; refresh "$2" ;;
     --rows)         rows ;;
     --style)        change_style "$2" "$3" ;;
     --rate)         rate "$2" "$3" ;;

@@ -88,14 +88,16 @@ deps() {
             libpulse-dev libx11-dev libxext-dev libxrandr-dev libxrender-dev libgl-dev \
             bats bash-completion zsh fish groff man-db bsdutils python3 \
             xvfb xauth libgl1-mesa-dri mesa-utils x11-apps x11-utils imagemagick python3-pil \
-            pulseaudio pulseaudio-utils systemd desktop-file-utils curl feh
+            pulseaudio pulseaudio-utils systemd desktop-file-utils curl feh \
+            xdotool python3-gi python3-gi-cairo gir1.2-gtk-3.0
     elif command -v pacman >/dev/null; then
         pacman_install \
             base-devel clang meson ninja pkgconf git \
             libpulse libx11 libxext libxrandr libxrender mesa \
             bats bash-completion zsh fish groff man-db util-linux python \
             xorg-server-xvfb xorg-xauth mesa-utils xorg-xwd xorg-xprop xorg-xwininfo imagemagick python-pillow \
-            pulseaudio systemd desktop-file-utils curl feh
+            pulseaudio systemd desktop-file-utils curl feh \
+            xdotool python-gobject python-cairo gtk3
     else
         echo "ci.sh: no apt-get or pacman" >&2
         return 1
