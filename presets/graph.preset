@@ -1,0 +1,3 @@
+# title: Graph, as installed
+# shows: the graph module as installed: one filled curve, red at the base to blue, with a highlighted edge
+-m graph

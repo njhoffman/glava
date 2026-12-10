@@ -1,0 +1,4 @@
+# title: Bars, one spectrum across
+# shows: setmirror true: both channels averaged into one spectrum over the whole width, lows at one side, instead of two mirrored halves
+-m bars
+-r setmirror true

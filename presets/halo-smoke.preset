@@ -1,0 +1,9 @@
+# title: Halo, all smoke
+# shows: halo with SMOKE 100 in large, quick puffs (SMOKE_SCALE, SMOKE_SPEED) and few particles
+-m halo
+-r setgeometry 0 0 600 600
+-D SMOKE=100
+-D SMOKE_SCALE=PX(80)
+-D SMOKE_SPEED=2
+-D PARTICLES=1
+-D PALETTE=#70c0ff, #a080ff

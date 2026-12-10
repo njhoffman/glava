@@ -1,0 +1,7 @@
+# title: Radial that beats with the bass
+# shows: BASS_PULSE: the ring grows with the bass, with a glow (BLOOM) and a flash on the beat (BEAT_FLASH)
+-m radial
+-r setgeometry 0 0 600 600
+-D BASS_PULSE=PX(40)
+-D BLOOM=70
+-D BEAT_FLASH=0.5

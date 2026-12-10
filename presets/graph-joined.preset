@@ -1,0 +1,6 @@
+# title: Graph, joined and colored by frequency
+# shows: JOIN_CHANNELS 1 runs the two channels into one curve in the middle instead of dropping to zero there; COLOR_MODE SPECTRUM colors each column by its frequency
+-m graph
+-D JOIN_CHANNELS=1
+-D COLOR_MODE=SPECTRUM
+-D PALETTE=#ff3030, #ffd030, #40e060, #30c0ff, #8050ff

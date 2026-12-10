@@ -1,0 +1,4 @@
+# title: Bars, level at any volume
+# shows: setautogain 0.6: the audio is scaled so its peak follows that level, so a quiet track fills the window as a loud one does (turn the volume down to see it)
+-m bars
+-r setautogain 0.6

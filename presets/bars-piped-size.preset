@@ -1,0 +1,7 @@
+# title: Sizes from the pipe
+# shows: --pipe=NAME:float: a numeric setting changed on standard input while GLava runs (here once, the bars' width and height)
+# pipe: bar_width = 14
+# pipe: amplify = 500
+-m bars
+--pipe=bar_width:float
+--pipe=amplify:float

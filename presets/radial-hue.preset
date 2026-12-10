@@ -1,5 +1,6 @@
 # title: Radial, hue turning
 # shows: COLOR_MODE HUE: the HEIGHT gradient with its hue turned through every color once a PALETTE_PERIOD (20 s)
 -m radial
+-r setgeometry 0 0 600 600
 -D COLOR_MODE=HUE
 -D PALETTE_PERIOD=20

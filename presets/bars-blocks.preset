@@ -1,0 +1,8 @@
+# title: Wide blocks with a bright outline
+# shows: sizes the other way from bars-fine: wide bars (BAR_WIDTH), wide gaps, a thick BAR_OUTLINE in a color of its own
+-m bars
+-D BAR_WIDTH=PX(18)
+-D BAR_GAP=PX(6)
+-D BAR_OUTLINE_WIDTH=2
+-D BAR_OUTLINE=#80ffd0
+-D PALETTE=#103830, #208060

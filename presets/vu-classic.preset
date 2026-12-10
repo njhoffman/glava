@@ -1,0 +1,8 @@
+# title: VU meters, cream face
+# shows: the dial's colors: a cream FACE, dark SCALE_COLOR and NEEDLE_COLOR, as old hi-fi meters had
+-m vu
+-r setgeometry 0 0 600 200
+-D FACE=#f0e4c0
+-D SCALE_COLOR=#302820
+-D NEEDLE_COLOR=#201810
+-D RED_ZONE=#c02020

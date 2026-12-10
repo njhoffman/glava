@@ -1,0 +1,4 @@
+# title: Bars hanging from the top
+# shows: FLIP 1: the bars grow down from the window's top edge
+-m bars
+-D FLIP=1

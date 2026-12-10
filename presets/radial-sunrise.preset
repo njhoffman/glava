@@ -1,0 +1,7 @@
+# title: Radial, rising from the edge
+# shows: CENTER_OFFSET_Y moves the center to the window's bottom edge, leaving a half circle; ROTATE turns the low end to the top
+-m radial
+-r setgeometry 0 0 640 360
+-D CENTER_OFFSET_Y=180
+-D ROTATE=(-PI / 2)
+-D PALETTE=#ff8030, #ffe080

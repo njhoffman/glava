@@ -1,0 +1,4 @@
+# title: Graph, the other direction
+# shows: DIRECTION -1: each half runs the other way along the width (the lows and highs change places)
+-m graph
+-D DIRECTION=-1

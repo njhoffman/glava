@@ -1,0 +1,6 @@
+# title: Bars that flash on the beat
+# shows: BEAT_FLASH: the colors jump toward white on each beat, and BLOOM_REACT 100 makes the glow follow the music's level, gone in silence
+-m bars
+-D BEAT_FLASH=0.7
+-D BLOOM=80
+-D BLOOM_REACT=100

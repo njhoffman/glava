@@ -1,0 +1,6 @@
+# title: Graph colored by its height
+# shows: COLOR_MODE LEVEL: each column takes one color from how high the graph is there
+-m graph
+-D COLOR_MODE=LEVEL
+-D PALETTE=#20c040, #e0d020, #ff3020
+-D GRADIENT=PX(160)

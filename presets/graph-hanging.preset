@@ -1,0 +1,4 @@
+# title: Graph hanging from the top
+# shows: INVERT 1: the graph grows down from the window's top edge
+-m graph
+-D INVERT=1

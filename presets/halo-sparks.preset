@@ -1,0 +1,9 @@
+# title: Halo, sparks alone
+# shows: halo with SMOKE 0 and BLOOM 0: only the particles, smaller and more of them (SECTORS, PARTICLES, PARTICLE_SIZE)
+-m halo
+-r setgeometry 0 0 600 600
+-D SMOKE=0
+-D BLOOM=0
+-D SECTORS=96
+-D PARTICLES=5
+-D PARTICLE_SIZE=PX(3.5)

@@ -5,7 +5,7 @@
 #
 #   examples/gallery.sh
 #
-#   enter       run the preset, replacing the window opened last
+#   enter       run the preset, replacing the window opened last; on a preset that is running, turn it off
 #   alt-enter   run it in another window, beside the others
 #   ctrl-x      close every window the gallery opened (quitting closes them too)
 #   ctrl-s      switch the audio of windows opened next: the default output, or a generated signal (tones
@@ -151,6 +151,9 @@ preview() {
     fi
     printf '\n%sglava %s%s\n' "$dim" "$(shell_words "${args[@]}")" "$off"
     local state=${GALLERY_STATE:-}
+    if [[ -n $state && -n $(running_slots "$1") ]]; then
+        printf '\n%sRunning: enter turns it off%s\n' "$green" "$off"
+    fi
     if [[ -n $state && -f $state/failed.$1 ]]; then
         printf '\n%sThe last run failed:%s\n' "$red" "$off"
         tail -n 8 "$state/failed.$1"
@@ -177,6 +180,30 @@ close_all() {
     rm -f "$GALLERY_STATE/last"
 }
 
+# running_slots NAME: the slots of the windows showing the preset, one per line (not one closed by hand)
+running_slots() {
+    local w
+    for w in "$GALLERY_STATE"/w*; do
+        [[ -f $w/pid && -f $w/name && $(< "$w/name") == "$1" ]] || continue
+        # a zombie (its window closed, nothing reaped it yet) is not running
+        [[ $(ps -o stat= -p "$(< "$w/pid")" 2>/dev/null) == [!Z]* ]] || continue
+        echo "${w##*/w}"
+    done
+}
+
+# toggle NAME: close the preset's windows when it is running, else run it in place of the window opened last
+toggle_preset() {
+    need_state
+    local slots slot
+    preset_file "$1" > /dev/null
+    mapfile -t slots < <(running_slots "$1")
+    (( ${#slots[@]} )) || { run_preset replace "$1"; return; }
+    for slot in "${slots[@]}"; do
+        close_slot "$slot"
+        [[ $(cat "$GALLERY_STATE/last" 2>/dev/null) != "$slot" ]] || rm -f "$GALLERY_STATE/last"
+    done
+}
+
 # run replace|add NAME
 run_preset() {
     need_state
@@ -192,13 +219,15 @@ run_preset() {
     fi
     w=$GALLERY_STATE/w$slot
     mkdir -p "$w/config"
+    echo "$name" > "$w/name"
     # a configuration directory of its own: the preset's modules, the installed rc.glsl and settings otherwise
     if [[ ${f##*/} == preset ]]; then
         (cd "$(dirname "$f")" && find . -mindepth 1 -maxdepth 1 ! -name preset -exec cp -r {} "$w/config/" \;)
     fi
     args=(--config-dir "$w/config"
           -r "setgeometry $((40 + 50 * (slot % 8))) $((60 + 40 * (slot % 8))) 640 360"
-          -r "settitle \"GLava gallery: $name\"")
+          -r "settitle \"GLava gallery: $name\""
+          -r "setfocused false") # the keys stay with the list
     if [[ -f $GALLERY_STATE/synthetic ]]; then
         mkfifo "$w/audio.fifo"
         args+=(-a fifo -s "$w/audio.fifo")
@@ -222,7 +251,7 @@ run_preset() {
 audio_header() {
     local audio=default
     [[ -f $GALLERY_STATE/synthetic ]] && audio="generated signal"
-    printf 'enter: run  alt-enter: add  ctrl-x: close all  ctrl-s: audio (%s)\n' "$audio"
+    printf 'enter: run/stop  alt-enter: add  ctrl-x: close all  ctrl-s: audio (%s)\n' "$audio"
 }
 
 toggle_audio() {
@@ -277,9 +306,9 @@ browse() {
     list | fzf --delimiter=$'\t' --tabstop=20 --prompt='preset> ' --no-sort --layout=reverse \
         --header="$(audio_header)" \
         --preview="$s --preview {1}" --preview-window='right,60%,wrap,nohidden' \
-        --bind="enter:execute-silent($s --run replace {1})+refresh-preview" \
+        --bind="enter:execute-silent($s --toggle {1})+refresh-preview" \
         --bind="alt-enter:execute-silent($s --run add {1})+refresh-preview" \
-        --bind="ctrl-x:execute-silent($s --close-all)" \
+        --bind="ctrl-x:execute-silent($s --close-all)+refresh-preview" \
         --bind="ctrl-s:transform-header($s --toggle-audio)" || true
 }
 
@@ -289,6 +318,7 @@ case ${1:-} in
     --args)         preset_args "$2" ;;
     --preview)      preview "$2" ;;
     --run)          run_preset "$2" "$3" ;;
+    --toggle)       toggle_preset "$2" ;;
     --close-all)    close_all ;;
     --toggle-audio) toggle_audio ;;
     --signal)       signal "$2" "$3" ;;

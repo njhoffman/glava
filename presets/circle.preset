@@ -1,0 +1,4 @@
+# title: Circle, as installed
+# shows: the circle module as installed: a thin line around a ring, pushed out by the spectrum at each angle (dark gray, so a light background shows it best)
+-m circle
+-r setgeometry 0 0 600 600

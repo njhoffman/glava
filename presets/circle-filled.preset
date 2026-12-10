@@ -1,0 +1,7 @@
+# title: Circle, filled
+# shows: C_FILL 1: the space between the line and the ring is filled, and INNER colors the inside
+-m circle
+-r setgeometry 0 0 600 600
+-D C_FILL=1
+-D INNER=#20283c
+-D PALETTE=#5aa0ff

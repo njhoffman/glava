@@ -1,6 +1,7 @@
 # title: Circle, hue turning
 # shows: the circle module; its line color turns through every hue (HUE)
 -m circle
+-r setgeometry 0 0 600 600
 -D COLOR_MODE=HUE
 -D PALETTE=#e04040
 -D PALETTE_PERIOD=10

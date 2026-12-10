@@ -1,0 +1,9 @@
+# title: Neon wave
+# shows: a thick wave (MAX_THICKNESS) with a strong, wide glow (BLOOM, BLOOM_RADIUS) and no dark outline
+-m wave
+-D MIN_THICKNESS=PX(3)
+-D MAX_THICKNESS=PX(8)
+-D OUTLINE=#00000000
+-D PALETTE=#30ffd0
+-D BLOOM=100
+-D BLOOM_RADIUS=PX(24)

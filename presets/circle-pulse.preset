@@ -1,0 +1,8 @@
+# title: Circle that beats with the bass
+# shows: BASS_PULSE: the ring grows with the bass, here with a glow (BLOOM)
+-m circle
+-r setgeometry 0 0 600 600
+-D BASS_PULSE=PX(50)
+-D BLOOM=80
+-D C_LINE=PX(3)
+-D PALETTE=#ff5a8c

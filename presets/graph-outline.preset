@@ -1,0 +1,6 @@
+# title: Graph with an outline
+# shows: DRAW_OUTLINE 1: a line in the OUTLINE color along the graph's edge
+-m graph
+-D DRAW_OUTLINE=1
+-D OUTLINE=#ffffff
+-D PALETTE=#204060, #3080a0

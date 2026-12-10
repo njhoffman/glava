@@ -136,7 +136,7 @@ exec sleep 30'
     first=$(cat "$GALLERY_STATE/w0/pid") second=$(cat "$GALLERY_STATE/w1/pid")
     running "$first" && running "$second"
     run cat "$SANDBOX/glava.log"
-    [[ ${lines[0]} == "--config-dir $GALLERY_STATE/w0/config -r setgeometry 40 60 640 360 -r settitle \"GLava gallery: bars-piped\" -m bars --pipe=fg --pipe=bg" ]] \
+    [[ ${lines[0]} == "--config-dir $GALLERY_STATE/w0/config -r setgeometry 40 60 640 360 -r settitle \"GLava gallery: bars-piped\" -r setfocused false -m bars --pipe=fg --pipe=bg" ]] \
         || { echo "$output"; return 1; }
     [[ ${lines[1]} == *"/w1/config "*"two-pass-glow"*"-m glow" && ${lines[2]} == *"/w1/config "*"wave"*"-m wave"* ]] \
         || { echo "$output"; return 1; }
@@ -147,6 +147,63 @@ exec sleep 30'
     local _
     for _ in $(seq 20); do running "$first" || running "$second" || break; sleep 0.1; done
     ! running "$first" && ! running "$second"
+}
+
+@test "gallery's enter: runs a preset, turns it off when it is running, runs it again when it was closed by hand" {
+    gallery_setup
+    local GLAVA=$GLAVA_GALLERY_RUN pid _
+    export GLAVA
+    "$EX/gallery.sh" --toggle bars 3>&-
+    pid=$(cat "$GALLERY_STATE/w0/pid")
+    running "$pid"
+    run "$EX/gallery.sh" --preview bars
+    [[ $output == *"Running: enter turns it off"* ]] || { echo "$output"; return 1; }
+    "$EX/gallery.sh" --toggle bars 3>&-
+    [ -z "$(ls -d "$GALLERY_STATE"/w* 2>/dev/null)" ] && [ ! -e "$GALLERY_STATE/last" ]
+    for _ in $(seq 20); do running "$pid" || break; sleep 0.1; done
+    ! running "$pid"
+    run "$EX/gallery.sh" --preview bars
+    [[ $output != *"Running:"* ]] || { echo "$output"; return 1; }
+    # another preset replaces it; a second window of its own is turned off with the first, the others stay
+    "$EX/gallery.sh" --toggle bars 3>&-
+    "$EX/gallery.sh" --run add wave 3>&-
+    "$EX/gallery.sh" --run add bars 3>&-
+    "$EX/gallery.sh" --toggle bars 3>&-
+    [ "$(cat "$GALLERY_STATE"/w*/name)" = wave ] || { cat "$GALLERY_STATE"/w*/name; return 1; }
+    "$EX/gallery.sh" --toggle graph 3>&-
+    [ "$(cat "$GALLERY_STATE"/w*/name | sort | tr '\n' ' ')" = "graph wave " ] || { cat "$GALLERY_STATE"/w*/name; return 1; }
+    "$EX/gallery.sh" --toggle halo 3>&-
+    [ "$(cat "$GALLERY_STATE"/w*/name | sort | tr '\n' ' ')" = "halo wave " ] || { cat "$GALLERY_STATE"/w*/name; return 1; }
+    # its window closed by hand: enter runs it again
+    pid=$(cat "$GALLERY_STATE/w$(cat "$GALLERY_STATE/last")/pid")
+    kill "$pid"
+    for _ in $(seq 20); do running "$pid" || break; sleep 0.1; done
+    "$EX/gallery.sh" --toggle halo 3>&-
+    [ "$(cat "$GALLERY_STATE/w$(cat "$GALLERY_STATE/last")/pid")" != "$pid" ]
+    [ "$(cat "$GALLERY_STATE"/w*/name | sort | tr '\n' ' ')" = "halo wave " ] || { cat "$GALLERY_STATE"/w*/name; return 1; }
+    run "$EX/gallery.sh" --toggle nosuch
+    [ "$status" -ne 0 ]
+    "$EX/gallery.sh" --close-all
+}
+
+@test "the gallery has every module as installed, and a preset for each main setting" {
+    local m mode args
+    for m in "$SRCDIR"/shaders/glava/*/1.frag; do
+        m=$(basename "$(dirname "$m")")
+        [[ $m == test || $m == util ]] && continue
+        args=$("$EX/gallery.sh" --args "$m" | tr '\0' ' ') || { echo "no preset $m"; return 1; }
+        [[ $args =~ ^-m\ $m\ (-r\ setgeometry\ [0-9\ ]*)?$ ]] || { echo "$m is not as installed: $args"; return 1; }
+    done
+    for mode in SPECTRUM LEVEL CYCLE HUE DRIFT; do
+        grep -q "^-D COLOR_MODE=$mode$" "$SRCDIR"/presets/*.preset || { echo "no preset: COLOR_MODE $mode"; return 1; }
+    done
+    local s
+    for s in "bars DIRECTION" "bars FLIP" "bars MIRROR_YX" "bars BLOOM" "bars BEAT_FLASH" "circle C_FILL" "circle BASS_PULSE" \
+             "graph DIRECTION" "graph INVERT" "graph MIRROR_YX" "graph JOIN_CHANNELS" "graph DRAW_OUTLINE" \
+             "radial NBARS" "radial BASS_PULSE" "radial CENTER_OFFSET_Y" "wave CHANNEL" "wave MIRROR_YX" "wave BLOOM" \
+             "halo RISE" "halo PARTICLE_SHAPE" "halo SMOKE" "vu STYLE" "vu LAYOUT" "vu PEAK_NEEDLE" "vu FACE"; do
+        grep -lx -- "-m ${s% *}" "$SRCDIR"/presets/*.preset | xargs grep -q "^-D ${s#* }=" || { echo "no preset: $s"; return 1; }
+    done
 }
 
 @test "gallery's generated signal feeds a window's FIFO; a preset that fails is reported and leaves nothing running" {

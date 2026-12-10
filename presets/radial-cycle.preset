@@ -1,6 +1,7 @@
 # title: Radial, cycling pastels
 # shows: COLOR_MODE CYCLE: all bars one color, moving through the PALETTE and back once a PALETTE_PERIOD
 -m radial
+-r setgeometry 0 0 600 600
 -D COLOR_MODE=CYCLE
 -D PALETTE=#ffb3ba, #ffdfba, #ffffba, #baffc9, #bae1ff
 -D PALETTE_PERIOD=15

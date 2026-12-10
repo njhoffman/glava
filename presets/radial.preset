@@ -1,0 +1,4 @@
+# title: Radial, as installed
+# shows: the radial module as installed: bars standing out from a ring, pale at the tips
+-m radial
+-r setgeometry 0 0 600 600

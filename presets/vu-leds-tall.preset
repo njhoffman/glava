@@ -1,0 +1,8 @@
+# title: LED meters, upright
+# shows: STYLE LEDS in a tall window: the ladders stand side by side, with more SEGMENTS, a glow, and a blue PALETTE
+-m vu
+-D STYLE=LEDS
+-D SEGMENTS=32
+-D PALETTE=#2060ff, #30c0ff, #c0f0ff
+-D BLOOM=60
+-r setgeometry 0 0 160 600

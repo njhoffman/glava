@@ -113,8 +113,8 @@ itself and keeps its own colors; copy it again (`glava -C`) or change its `COLOR
 ## Layouts
 
 `bars` and `graph` draw each channel on its own half of the window, the left channel on the left. `bars`'
-`DIRECTION 0` (the default) puts the high frequencies in the middle and mirrors the lows out to the sides;
-`DIRECTION 1` puts the lows in the middle. `INVERT` swaps the channels in `bars`; `setmirror` in `rc.glsl` shows one
+`DIRECTION 0` (the default) puts the low frequencies in the middle and the highs at the edges;
+`DIRECTION 1` puts the lows at the edges. `INVERT` swaps the channels in `bars`; `setmirror` in `rc.glsl` shows one
 channel (or both mixed) on both halves; with it, `bars` and `graph` draw one spectrum across the window, lows on the
 left (highs with `bars`' `DIRECTION 1` or `graph`'s `DIRECTION -1`; `DISABLE_MONO 1` keeps the halves). `wave`'s `CHANNEL` is `LEFT` (the default), `RIGHT` or `MIX`; `circle` takes
 `radial`'s `CENTER_OFFSET_X`, `CENTER_OFFSET_Y` (pixels; positive values move the center left and down) and
@@ -131,8 +131,8 @@ percentage geometry, a vertical module stays along a monitor's edge:
 #request setgeometry 92% 0 8% 100%   /* along the primary monitor's right edge */
 ```
 
-Gallery presets (`just gallery`) show them: `bars-outward`, `bars-vertical`,
-`graph-vertical`, `wave-vertical`.
+Gallery presets (`just gallery`) show them: `bars-outward`, `bars-mono`, `bars-hanging`,
+`bars-vertical`, `graph-vertical`, `wave-vertical`, `radial-sunrise` (`CENTER_OFFSET_Y`).
 
 ## Bloom
 

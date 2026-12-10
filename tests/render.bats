@@ -2283,7 +2283,7 @@ PY
 # (0-255, from a stage drawing the peak over 256 samples), run with ARGS. SHOT_MODULE (gain), SHOT_GEOMETRY
 # ("100 100"), SHOT_SCREEN (the Xvfb screen, 200x200x24) and SHOT_PIXEL ("50 50", printed as R,G,B when set; "bbox"
 # prints the box around the lit pixels, x0 y0 x1 y1; "sum" its total brightness) run another module instead. SHOT_TONE
-# (25) stops the tone after that many seconds (silence follows); SHOT_WAIT (3) is the seconds from glava's second
+# (25) stops the tone after that many seconds (silence follows), SHOT_FREQ (440) is its pitch in Hz; SHOT_WAIT (3) is the seconds from glava's second
 # frame to the shot
 gain_shot() {
     need_shots
@@ -2314,7 +2314,7 @@ try:
     while time.time() < start + 25:
         frames = []
         for i in range(n):
-            v = int(32767 * $amp * math.sin(2 * math.pi * 440 * (t + i) / rate)) if t < rate * ${SHOT_TONE:-25} else 0
+            v = int(32767 * $amp * math.sin(2 * math.pi * ${SHOT_FREQ:-440} * (t + i) / rate)) if t < rate * ${SHOT_TONE:-25} else 0
             frames.append(struct.pack("<hh", v, int(v * ${SHOT_RIGHT:-1})))
         os.write(fd, b"".join(frames))
         t += n
@@ -2351,6 +2351,43 @@ else:
 PY
 }
 
+@test "bars' DIRECTION: the low frequencies are in the middle with 0, at the edges with 1" {
+    [ "$DISPLAY_MODE" = xvfb ] || skip "measures pixels on its own Xvfb display"
+    local dir
+    for dir in 0 1; do
+        SHOT_MODULE=bars SHOT_GEOMETRY="200 200" SHOT_FREQ=80 SHOT_PIXEL=bbox run gain_shot 0.5 -D DIRECTION=$dir
+        [ "$status" -eq 0 ] || { echo "$output"; return 1; }
+        # lit pixels well above the bottom: how many in the middle half, how many in the outer two quarters
+        run python3 -I -c '
+import sys
+from PIL import Image
+img = Image.open(sys.argv[1]).convert("RGB")
+mid = edge = 0
+for y in range(150):
+    for x in range(200):
+        if max(img.getpixel((x, y))) > 60:
+            if 50 <= x < 150: mid += 1
+            else: edge += 1
+print(mid, edge)' "$SANDBOX/shot.png"
+        local mid=${output% *} edge=${output#* }
+        if (( dir )); then (( edge > 100 && mid < edge / 10 )); else (( mid > 100 && edge < mid / 10 )); fi \
+            || { echo "DIRECTION $dir: middle, edges: $output"; return 1; }
+    done
+}
+
+@test "setfocused false: the window asks the window manager not to focus it (a user time of 0); true does not" {
+    [ "$DISPLAY_MODE" = xvfb ] || skip "needs its own Xvfb display"
+    command -v xprop >/dev/null || skip "needs xprop"
+    local f
+    for f in false true; do
+        COMMAND_GEOMETRY="-r setfocused\\ $f" command_run \
+            "SH:xprop -id \$(sed -n 's/.*\"window\":\"\([^\"]*\)\".*/\\1/p' '$SANDBOX/status.jsonl' | tail -n 1) _NET_WM_USER_TIME > '$SANDBOX/time.$f' 2>&1"
+        command rm -f "$SANDBOX/stdin.fifo"
+    done
+    grep -q '= 0$' "$SANDBOX/time.false" || { cat "$SANDBOX/time.false" "$SANDBOX/glava.log"; return 1; }
+    grep -q 'not found' "$SANDBOX/time.true" || { cat "$SANDBOX/time.true"; return 1; }
+}
+
 @test "MIRROR_YX: bars and graph grow from the left edge along the height, not up from the bottom" {
     [ "$DISPLAY_MODE" = xvfb ] || skip "measures pixels on its own Xvfb display"
     local m x0 y0 x1 y1
@@ -2358,12 +2395,13 @@ PY
         # x0 y0 x1 y1 of the lit pixels in a 200x200 window, under a 440 Hz tone
         SHOT_MODULE=$m SHOT_GEOMETRY="200 200" SHOT_PIXEL=bbox run gain_shot 0.5
         read -r x0 y0 x1 y1 <<< "$output"
-        # across the width, up from the bottom
-        (( x1 - x0 > 150 && y1 >= 195 && y0 > 30 )) || { echo "$m: $output"; return 1; }
+        # up from the bottom, on both halves. A clean tone lights two narrow peaks, a stuttering one the whole
+        # width, so the box is no sure width
+        (( x0 < 80 && x1 > 120 && y1 >= 195 && y0 > 30 )) || { echo "$m: $output"; return 1; }
         SHOT_MODULE=$m SHOT_GEOMETRY="200 200" SHOT_PIXEL=bbox run gain_shot 0.5 -D MIRROR_YX=1
         read -r x0 y0 x1 y1 <<< "$output"
         # along the height, out from the left edge
-        (( y1 - y0 > 150 && x0 <= 5 && x1 < 170 )) || { echo "$m MIRROR_YX: $output"; return 1; }
+        (( y0 < 80 && y1 > 120 && x0 <= 5 && x1 < 170 )) || { echo "$m MIRROR_YX: $output"; return 1; }
     done
 }
 
