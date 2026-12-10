@@ -16,6 +16,7 @@
 #include <dlfcn.h>
 
 #include <X11/Xlib.h>
+#include <X11/Xutil.h>
 #include <X11/extensions/Xrender.h>
 #include <X11/extensions/shape.h>
 #include <X11/Xatom.h>
@@ -333,6 +334,18 @@ static void process_events(struct glxwin* w) {
             case MapNotify:
                 apply_clickthrough(w);
                 XFlush(display);
+                break;
+            case KeyPress:
+                /* a program that drives glava (--status-fd) may take keys in its window */
+                if (status_enabled()) {
+                    char text[8];
+                    KeySym sym = NoSymbol;
+                    XLookupString(&ev.xkey, text, sizeof(text), &sym, NULL);
+                    const char* name = XKeysymToString(sym);
+                    if (name && !IsModifierKey(sym))
+                        status_event("key", "siii", "key", name, "shift", !!(ev.xkey.state & ShiftMask),
+                                     "ctrl", !!(ev.xkey.state & ControlMask), "alt", !!(ev.xkey.state & Mod1Mask));
+                }
                 break;
             case VisibilityNotify:
                 switch (ev.xvisibility.state) {

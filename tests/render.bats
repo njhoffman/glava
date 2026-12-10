@@ -1434,6 +1434,28 @@ PY
     [ "$status" -eq 0 ] || { echo "$output"; cat "$SANDBOX/status.jsonl"; return 1; }
 }
 
+@test "--status-fd: a key pressed in the window, with its modifiers" {
+    [ "$DISPLAY_MODE" = xvfb ] || skip "needs its own Xvfb display, without a window manager"
+    command -v xdotool > /dev/null || skip "needs xdotool"
+    cat > "$SANDBOX/keys.sh" <<SH
+GLAVA_WM_WAIT=0 "$GLAVA" -a fifo -s "$SANDBOX/audio.fifo" -r 'setgeometry 0 0 200 150' --status-fd=7 \
+    7> "$SANDBOX/status.jsonl" 2> "$SANDBOX/glava.log" &
+pid=\$!
+for _ in \$(seq 150); do grep -q ready "$SANDBOX/status.jsonl" && break; sleep 0.1; done
+w=\$(sed -n 's/.*"window":"\([^"]*\)".*/\1/p' "$SANDBOX/status.jsonl")
+for k in h H ctrl+Left space; do xdotool key --window \$((w)) \$k 2>/dev/null; sleep 0.2; done
+for _ in \$(seq 50); do grep -q space "$SANDBOX/status.jsonl" && break; sleep 0.1; done
+kill -TERM \$pid; wait \$pid
+SH
+    xvfb_run 320x240x24 bash "$SANDBOX/keys.sh" > /dev/null 2>&1
+    run grep '"event":"key"' "$SANDBOX/status.jsonl"
+    [ "${lines[0]}" = '{"event":"key","key":"h","shift":0,"ctrl":0,"alt":0}' ] \
+        && [ "${lines[1]}" = '{"event":"key","key":"H","shift":1,"ctrl":0,"alt":0}' ] \
+        && [ "${lines[2]}" = '{"event":"key","key":"Left","shift":0,"ctrl":1,"alt":0}' ] \
+        && [ "${lines[3]}" = '{"event":"key","key":"space","shift":0,"ctrl":0,"alt":0}' ] && [ "${#lines[@]}" = 4 ] \
+        || { cat "$SANDBOX/status.jsonl"; return 1; }
+}
+
 @test "--status-fd: errors with their file and line (a stage, an included file's #request), then exit 2" {
     "$GLAVA" --copy-config >/dev/null
     mkdir -p "$USERDIR/broken" "$USERDIR/inc"
