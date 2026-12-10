@@ -644,6 +644,17 @@ define_module() {
     [[ $output == *'1.frag":4('* || $output == *"(4)"* || $output == *"1.frag:4:"* ]] || { echo "$output"; return 1; }
 }
 
+@test "an unpiped @name:default that ends its line keeps the line numbers after it" {
+    define_module
+    # three of them: each counted its newline twice, so the error on line 6 was reported on line 9
+    printf '#define A @x:vec4(1.0)\n#define B @y:#ffffff\n#define C @z:0.5\nout vec4 fragColor;\nvoid main() { fragColor = A; }\n#expand nosuch nosuch\n' \
+        > "$USERDIR/defmod/1.frag"
+    # with --pipe=other the bindings are parsed, and unpiped
+    run xvfb "" timeout 20 "$GLAVA" "${AUDIO[@]}" --check -m defmod --pipe=other < /dev/null
+    [ "$status" -eq 2 ] || { echo "status $status: $output"; return 1; }
+    [[ $output == *'1.frag:6] #expand'* ]] || { echo "$output"; return 1; }
+}
+
 @test "--config-dir loads modules and settings from that directory" {
     local dir=$SANDBOX/elsewhere
     mkdir -p "$dir/dirmod"
@@ -2507,6 +2518,40 @@ GLSL
     local r g b
     IFS=, read -r r g b <<< "$output"
     (( r > 190 && r < 215 && g > 90 && g < 115 && b > 250 )) || { echo "left, right, spectrum and start: $output"; cat "$SANDBOX/glava.log"; return 1; }
+}
+
+@test "a module that binds audio_r before audio_l shows each channel as its own" {
+    [ "$DISPLAY_MODE" = xvfb ] || skip "measures pixels on its own Xvfb display"
+    need_shots
+    "$GLAVA" --copy-config >/dev/null
+    mkdir -p "$USERDIR/order"
+    # red: the left spectrum's peak, green: the right's; only the left has a tone. At 20 FPS every frame has new audio
+    # (the averaging pass runs only then)
+    local order first second
+    for order in "l r" "r l"; do
+        read -r first second <<< "$order"
+        cat > "$USERDIR/order/1.frag" <<GLSL
+#request uniform "audio_$first" audio_$first
+#request transform audio_$first "fft"
+uniform sampler1D audio_$first;
+#request uniform "audio_$second" audio_$second
+#request transform audio_$second "fft"
+uniform sampler1D audio_$second;
+out vec4 fragment;
+void main() {
+    float l = 0.0, r = 0.0;
+    for (int i = 0; i < 256; ++i) {
+        float x = (float(i) + 0.5) / 256.0;
+        l = max(l, texture(audio_l, x).r);
+        r = max(r, texture(audio_r, x).r);
+    }
+    fragment = vec4(step(0.05, l), step(0.05, r), 0.0, 1.0);
+}
+GLSL
+        rm -f "$SANDBOX/shot.png"
+        SHOT_MODULE=order SHOT_RIGHT=0 SHOT_PIXEL="50 50" run gain_shot 0.8 -r 'setframerate 20'
+        [ "$output" = 255,0,0 ] || { echo "audio_$first first: $output (want 255,0,0)"; cat "$SANDBOX/glava.log"; return 1; }
+    done
 }
 
 @test "bars' DIRECTION: the low frequencies are in the middle with 0, at the edges with 1" {

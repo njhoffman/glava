@@ -848,7 +848,9 @@ void ext_process(struct glsl_ext* ext, const char* f) {
                         if (!m) {
                             if (parsed_default && b_restart > 0) {
                                 /* To emit the default, we push back the cursor to where it starts
-                                   and simply resume parsing from a normal context. */
+                                   and simply resume parsing from a normal context. The newline that
+                                   ended it is read, and counted, again. */
+                                if (at == '\n') --line;
                                 t = b_restart;
                             } else parse_error(line, f,
                                                "Unexpected `--pipe` binding name '@%s' while parsing GLSL."

@@ -3510,6 +3510,8 @@ static void window_upkeep(struct gl_data* gl) {
 /* Upload each channel's newest WAVE_SAMPLES samples, 0 to 1 around 0.5. They start where the left channel last rises
    through zero, so a steady tone stands still instead of sliding from frame to frame. */
 #define WAVE_SAMPLES 1024
+#define AVG_UNIT 3   /* the averaging pass's frames (16 at most): past the `prev`, audio_l and audio_r units, which
+                        hold what the stage reads (offset from the channel's own, the left's covered the right's) */
 #define WAVE_UNIT 40 /* texture units past any the audio passes use */
 static void wave_upload(struct gl_data* gl, const float* lb, const float* rb, size_t sz) {
     size_t n = sz < WAVE_SAMPLES ? sz : WAVE_SAMPLES, start = sz - n;
@@ -3963,7 +3965,7 @@ bool rd_update(struct glava_renderer* r, float* lb, float* rb, size_t bsz, bool 
                             bind_1d_fbo(av, sz);
                             glUseProgram(gl->av_prog);
                             for (int t = 0; t < (int) gr->out_sz; ++t) {
-                                GLuint c_off = offset + 1 + t;
+                                GLuint c_off = AVG_UNIT + t;
                                 glActiveTexture(GL_TEXTURE0 + c_off);
                                 /* Textures are bound in descending order, such that
                                    t0 is the most recent, and t[max - 1] is the last. */
