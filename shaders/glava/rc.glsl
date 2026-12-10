@@ -15,7 +15,8 @@
    See documentation for more details. */
 #request mod bars
 
-/* Window hints */
+/* Window hints. `setfocused false` opens the window without taking
+   the keyboard focus, where the window manager allows it */
 #request setfloating  false
 #request setdecorated true
 #request setfocused   false

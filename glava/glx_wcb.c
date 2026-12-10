@@ -181,7 +181,8 @@ struct glxwin {
     char override_state;
 };
 
-static Atom ATOM__MOTIF_WM_HINTS, ATOM_WM_DELETE_WINDOW, ATOM_WM_PROTOCOLS, ATOM__NET_ACTIVE_WINDOW, ATOM__XROOTPMAP_ID;
+static Atom ATOM__MOTIF_WM_HINTS, ATOM_WM_DELETE_WINDOW, ATOM_WM_PROTOCOLS, ATOM__NET_ACTIVE_WINDOW,
+    ATOM__NET_WM_USER_TIME, ATOM__XROOTPMAP_ID;
 
 static GLXContext sharelist_ctx;
 static bool       sharelist_assigned = false;
@@ -259,6 +260,7 @@ static void init(void) {
     intern(WM_DELETE_WINDOW,   true);
     intern(WM_PROTOCOLS,       true);
     intern(_NET_ACTIVE_WINDOW, false);
+    intern(_NET_WM_USER_TIME,  false);
     intern(_XROOTPMAP_ID,      false);
 
     #undef intern
@@ -555,7 +557,14 @@ static void* create_and_bind(const char* name, const char* class,
     XSetClassHint(display, w->w, &((XClassHint) { .res_name = (char*) class, .res_class = (char*) class }));
 
     apply_decorations(w->w);
-    
+
+    /* `setfocused false`: a user time of 0 is how EWMH has a window ask not to take the focus when it opens */
+    if (!focused) {
+        unsigned long user_time = 0;
+        XChangeProperty(display, w->w, ATOM__NET_WM_USER_TIME, XA_CARDINAL, 32, PropModeReplace,
+                        (unsigned char*) &user_time, 1);
+    }
+
     XStoreName(display, w->w, name);
     
     XSetWMProtocols(display, w->w, &ATOM_WM_DELETE_WINDOW, 1);
