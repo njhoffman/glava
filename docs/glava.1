@@ -1,4 +1,4 @@
-.TH GLAVA 1 2026-12-10 "glava 1.46.0" "User Commands"
+.TH GLAVA 1 2026-12-10 "glava 1.47.0" "User Commands"
 .SH NAME
 glava \- OpenGL audio spectrum visualizer for X11
 .SH SYNOPSIS
@@ -808,16 +808,18 @@ says:
 .B CYCLE
 (every bar one color, moving through the palette),
 .B HUE
-(the gradient with its hue turning) or
+(the gradient with its hue turning),
+.B FLOW
+(the spectrum's colors, moving along it),
+.B PULSE
+(the palette's first color to its last, with the bass) or
 .B DRIFT
 (every bar one color, easing to a new random one each period;
 .B DRIFT_STOPS
 1 takes the palette's colors in a shuffled order instead);
 .B PALETTE_PERIOD
 is the seconds
-.B CYCLE
-and
-.B HUE
+.BR CYCLE ", " HUE " and " FLOW
 take to come round, and
 .BR DRIFT 's
 seconds per color:

@@ -6,6 +6,20 @@ Upstream releases up to `v1.6.3` (plus 90 later upstream commits, through `6fc0e
 
 ## [Unreleased]
 
+## [1.47.0] - 2026-12-10
+
+### Added
+- Gallery: 25 color styles for every preset (`styles/*.style`), from fire and ice to flowing and bass-driven ones. The
+  list shows how many each preset takes; shift-left and shift-right step through them.
+- Gallery: ratings of a preset in a color style. alt-1 to alt-3 rate it, alt-0 hides it, alt-r reports which modules,
+  styles and settings are liked best and what to try next. Ratings, and presets and styles of your own, are in
+  `~/.config/glava/gallery`.
+- `COLOR_MODE FLOW`, the palette moving along the spectrum, and `PULSE`, the palette followed by the bass, in every
+  module.
+
+### Changed
+- The gallery now needs python3.
+
 ## [1.46.0] - 2026-12-10
 
 ### Added
