@@ -1,0 +1,6 @@
+# title: Drifting jewels
+# kind: dynamic
+-D COLOR_MODE=DRIFT
+-D PALETTE=#e0115f, #20c070, #3070f0, #a050e0, #ffbf30
+-D PALETTE_PERIOD=8
+-D DRIFT_STOPS=1

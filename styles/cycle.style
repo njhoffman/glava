@@ -1,0 +1,5 @@
+# title: Color cycle
+# kind: dynamic
+-D COLOR_MODE=CYCLE
+-D PALETTE=#ff4040, #ffc040, #40e080, #40a0ff, #c050ff
+-D PALETTE_PERIOD=20

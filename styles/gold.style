@@ -1,0 +1,4 @@
+# title: Gold
+# kind: static
+-D COLOR_MODE=HEIGHT
+-D PALETTE=#c88a20, #f0c040, #fff0b0

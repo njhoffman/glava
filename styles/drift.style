@@ -1,0 +1,5 @@
+# title: Drifting colors
+# kind: dynamic
+-D COLOR_MODE=DRIFT
+-D PALETTE=#ffffff
+-D PALETTE_PERIOD=8

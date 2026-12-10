@@ -1,0 +1,6 @@
+# title: Ember, lit by the bass
+# kind: dynamic
+-D COLOR_MODE=PULSE
+-D PALETTE=#802010, #ff5010, #ffe0a0
+-D BLOOM=60
+-D BEAT_FLASH=0.3

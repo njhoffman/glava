@@ -1059,6 +1059,21 @@ wallpaper and the windows, colors changed live from a menu). Checked against thi
 
     1.22.0: --strict (with --check) exits 2 on a --define that matches nothing; link failures name the stage file (or the background overlay); an offscreen window sets no swap interval, so --check under Xvfb prints no swap-control warning.
 
+## 7. Gallery: color styles, demo mode, preset editor
+
+Asked for 2026-12-10, in three releases. Decided then: the demo's text is a Python/GTK overlay that drives glava; the
+user's presets, styles and ratings are in `~/.config/glava/gallery`; styles are shared by every preset.
+
+- [x] **Color styles and ratings in the fzf list.** (p2) [feature] (added 2026-12-10) (done 2026-12-10 11:16) 1.47.0
+- [ ] **Demo mode.** (p2) [feature] (added 2026-12-10) an overlay with the preset's name and rating, and keys
+    Name top right; `?` keys; `i` preset details; `I` FPS, then resource use, then hidden; `e` editor; arrows or h/l
+    previous and next preset, with shift (H/L) style; 1 to 3 and 0 rate; `s`/`r` save and reset a changed preset; a key to
+    cycle styles too (`c`) or only the best one; a key for sample or live audio (`a`); space pauses. Next preset every 20 s;
+    the fzf list follows it, picking one there leaves demo mode, and a key there returns to it.
+    Needs key and FPS events on `--status-fd`.
+- [ ] **Preset editor.** (p2) [feature] (added 2026-12-10) rofi menus over every setting of a preset and style, with what it does
+    and takes (rofi's `-preview-cmd`); saving over the preset (the default) or under a new name.
+
 ## Completed
 
 ### 7. 2026-12-09 rescan (completed 2026-12-09)

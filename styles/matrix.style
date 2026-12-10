@@ -1,0 +1,4 @@
+# title: Matrix
+# kind: static
+-D COLOR_MODE=HEIGHT
+-D PALETTE=#10c040, #60ff80, #e0ffe8

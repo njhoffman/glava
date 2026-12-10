@@ -1,0 +1,4 @@
+# title: Heat, by loudness
+# kind: static
+-D COLOR_MODE=LEVEL
+-D PALETTE=#3060ff, #c040e0, #ff4040, #ffe060

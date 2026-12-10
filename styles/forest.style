@@ -1,0 +1,4 @@
+# title: Forest
+# kind: static
+-D COLOR_MODE=HEIGHT
+-D PALETTE=#2e8b40, #7cc040, #e0e080

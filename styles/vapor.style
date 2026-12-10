@@ -1,0 +1,4 @@
+# title: Vaporwave
+# kind: static
+-D COLOR_MODE=HEIGHT
+-D PALETTE=#ff5fd0, #a06cff, #40e0ff

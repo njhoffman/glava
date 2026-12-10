@@ -1,0 +1,4 @@
+# title: Ice
+# kind: static
+-D COLOR_MODE=HEIGHT
+-D PALETTE=#3a8cff, #80d8ff, #f0fcff

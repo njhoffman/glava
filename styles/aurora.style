@@ -1,0 +1,4 @@
+# title: Aurora
+# kind: static
+-D COLOR_MODE=SPECTRUM
+-D PALETTE=#30ffa0, #30c0d0, #8060ff, #e060d0

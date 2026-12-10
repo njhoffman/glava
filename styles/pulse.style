@@ -1,0 +1,4 @@
+# title: Bass pulse
+# kind: dynamic
+-D COLOR_MODE=PULSE
+-D PALETTE=#3050e0, #b040e0, #ff4080, #ffd080

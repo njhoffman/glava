@@ -1,0 +1,5 @@
+# title: Flowing lava
+# kind: dynamic
+-D COLOR_MODE=FLOW
+-D PALETTE=#ff2010, #ff7018, #ffd050, #ff7018
+-D PALETTE_PERIOD=8

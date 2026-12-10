@@ -1,0 +1,4 @@
+# title: Ocean
+# kind: static
+-D COLOR_MODE=HEIGHT
+-D PALETTE=#1478d0, #18b8c8, #90ffe0

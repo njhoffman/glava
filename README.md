@@ -96,7 +96,13 @@ the window, smoothing, piped colors, a translucent window and a two-pass module 
 that make it, against the installed defaults; Enter runs it in its own window, or turns it off if it is running
 (alt-enter opens it beside the others, ctrl-x closes them all). The windows leave the keyboard focus with the list,
 where the window manager allows it. Presets get a configuration directory of their own, so `~/.config/glava` is never touched. On a
-machine that plays nothing, ctrl-s switches new windows to a generated signal (needs python3).
+machine that plays nothing, ctrl-s switches new windows to a generated signal.
+
+Each preset also comes in some 25 color styles (`styles/*.style`: fire, ice, neon, flowing and bass-driven ones), and the
+list says how many: shift-left and shift-right step through them, on a running preset in its window. alt-1 to alt-3
+rate the preset in the style it has, alt-0 hides it (alt-h shows the hidden ones, alt-backspace takes a rating back),
+and alt-r reports what your ratings say: the modules, styles and settings you like, and what to try next. Ratings, and
+presets and styles of your own, are in `~/.config/glava/gallery`. It needs fzf and python3.
 
 A preset is a short text file: `# title:` and `# shows:` lines, then GLava's arguments, one per line:
 

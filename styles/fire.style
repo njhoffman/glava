@@ -1,0 +1,4 @@
+# title: Fire
+# kind: static
+-D COLOR_MODE=HEIGHT
+-D PALETTE=#ff3010, #ff9020, #ffe070

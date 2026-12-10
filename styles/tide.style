@@ -1,0 +1,5 @@
+# title: Flowing tide
+# kind: dynamic
+-D COLOR_MODE=FLOW
+-D PALETTE=#2060e0, #20c0d0, #a0fff0, #20c0d0
+-D PALETTE_PERIOD=12

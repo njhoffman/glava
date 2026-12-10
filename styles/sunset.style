@@ -1,0 +1,4 @@
+# title: Sunset
+# kind: static
+-D COLOR_MODE=HEIGHT
+-D PALETTE=#ff4f6d, #ff8a4a, #ffd27a

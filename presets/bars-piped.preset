@@ -2,6 +2,7 @@
 # shows: --pipe=fg and --pipe=bg: the colors arrive on standard input (here once; examples/pywal-colors.sh keeps them in step with pywal)
 # pipe: fg = #ff4f8b
 # pipe: bg = #ffd0e0
+# styles: none
 -m bars
 --pipe=fg
 --pipe=bg

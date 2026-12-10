@@ -189,6 +189,7 @@ if not get_option('standalone')
   install_man(man_page)
   # the example presets examples/gallery.sh browses
   install_subdir('presets', install_dir: datadir / 'glava')
+  install_subdir('styles', install_dir: datadir / 'glava')
 endif
 install_subdir('resources', install_dir: resource_dir)
 

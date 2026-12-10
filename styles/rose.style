@@ -1,0 +1,4 @@
+# title: Rose
+# kind: static
+-D COLOR_MODE=HEIGHT
+-D PALETTE=#d03070, #ff80b0, #ffe0ec

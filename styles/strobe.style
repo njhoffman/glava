@@ -1,0 +1,5 @@
+# title: Beat flash
+# kind: dynamic
+-D COLOR_MODE=HEIGHT
+-D PALETTE=#5030ff, #c040ff
+-D BEAT_FLASH=0.9

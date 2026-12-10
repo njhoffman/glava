@@ -7,6 +7,12 @@
 #
 #   enter       run the preset, replacing the window opened last; on a preset that is running, turn it off
 #   alt-enter   run it in another window, beside the others
+#   shift-left, shift-right    the previous or next color style (on a running preset, in its window too)
+#   alt-1, alt-2, alt-3        rate the preset in its current style; alt-0 hides it, and has it removed when presets
+#                              are next built (in its own colors: the whole preset, else just that style of it);
+#                              alt-backspace takes the rating back
+#   alt-h       show the hidden presets too (alt-backspace brings one back), or hide them again
+#   alt-r       what the ratings say: the modules, styles and settings liked best, and pairs to try next
 #   ctrl-x      close every window the gallery opened (quitting closes them too)
 #   ctrl-s      switch the audio of windows opened next: the default output, or a generated signal (tones
 #               sweeping across the spectrum over a beat) for a machine that plays nothing
@@ -16,8 +22,11 @@
 # description, then glava's arguments, one per line: a short option and its value (`-D NAME=VALUE`,
 # `-r REQUEST ARGS`, `-m MODULE`) or a long option with `=` (`--pipe=fg`).
 #
+# A color style is styles/NAME.style: `-D` lines that take the place of the preset's. Your own presets and styles, and
+# the ratings, are in ~/.config/glava/gallery (GLAVA_GALLERY_CONFIG); see gallery_data.py, which reads them all.
+#
 # GLAVA (glava) is the binary to run, GLAVA_GALLERY_DIR the presets directory, GLAVA_SHADERS the installed shaders
-# the preview compares with. Needs fzf; the generated signal needs python3.
+# the preview compares with. Needs fzf and python3.
 set -euo pipefail
 
 self=$(realpath "$0")
@@ -46,10 +55,12 @@ shaders_dir() {
 
 # preset_file NAME: the preset's file
 preset_file() {
-    local dir
+    local dir own=${GLAVA_GALLERY_CONFIG:-${XDG_CONFIG_HOME:-$HOME/.config}/glava/gallery}/presets
     dir=$(presets_dir)
     [[ $1 != */* && $1 != .* ]] || { echo "gallery: no preset $1" >&2; exit 1; }
-    if [[ -f $dir/$1.preset ]]; then echo "$dir/$1.preset"
+    if [[ -f $own/$1.preset ]]; then echo "$own/$1.preset"
+    elif [[ -f $own/$1/preset ]]; then echo "$own/$1/preset"
+    elif [[ -f $dir/$1.preset ]]; then echo "$dir/$1.preset"
     elif [[ -f $dir/$1/preset ]]; then echo "$dir/$1/preset"
     else echo "gallery: no preset $1" >&2; exit 1
     fi
@@ -57,6 +68,11 @@ preset_file() {
 
 # header FILE KEY: the text of `# KEY:` lines
 header() { sed -n "s/^# $2: *//p" "$1"; }
+
+data() { python3 "$here/gallery_data.py" "$@"; }
+
+# current_style NAME: the color style the preset has now
+current_style() { data style "$1"; }
 
 # preset_args NAME: glava's arguments, each ended by a NUL
 preset_args() {
@@ -102,13 +118,24 @@ preview() {
     f=$(preset_file "$1")
     shaders=$(shaders_dir)
     [[ ${f##*/} == preset ]] && own=$(dirname "$f")
-    mapfile -d '' args < <(preset_args "$1")
+    local style styles rating
+    style=$(current_style "$1")
+    mapfile -d '' args < <(data args "$1" "$style")
     for (( i = 0; i < ${#args[@]}; ++i )); do
         [[ ${args[i]} == -m ]] && module=${args[i + 1]:-bars}
     done
-    printf '%s%s%s\n\n' "$bold" "$(header "$f" title)" "$off"
+    printf '%s%s%s\n' "$bold" "$(header "$f" title)" "$off"
+    styles=$(data styles "$1")
+    rating=$(awk -F '\t' -v s="$style" '$1 == s { print $4 }' <<< "$styles")
+    printf 'Style %s: %s' "$(awk -F '\t' -v s="$style" '$1 == s { n = NR } END { print n "/" NR }' <<< "$styles")" \
+        "$(awk -F '\t' -v s="$style" '$1 == s { print $2 ($3 == "dynamic" ? ", moving" : "") }' <<< "$styles")"
+    case $rating in
+        '') printf ', not rated\n\n' ;;
+        0)  printf ', rated 0 (hidden)\n\n' ;;
+        *)  printf ', rated %s\n\n' "$rating" ;;
+    esac
     header "$f" shows
-    sed -n '/^# \(title\|shows\|pipe\):/d; s/^# \{0,1\}//p' "$f"
+    sed -n '/^# \(title\|shows\|pipe\|styles\):/d; s/^# \{0,1\}//p' "$f"
     printf '\n%sSettings, against the installed defaults:%s\n' "$bold" "$off"
     for (( i = 0; i < ${#args[@]}; ++i )); do
         a=${args[i]}
@@ -207,8 +234,9 @@ toggle_preset() {
 # run replace|add NAME
 run_preset() {
     need_state
-    local mode=$1 name=$2 f slot w args=() n
+    local mode=$1 name=$2 f slot w args=() n style
     f=$(preset_file "$name")
+    style=$(current_style "$name")
     if [[ $mode == replace && -f $GALLERY_STATE/last ]]; then
         slot=$(cat "$GALLERY_STATE/last")
         close_slot "$slot"
@@ -226,7 +254,7 @@ run_preset() {
     fi
     args=(--config-dir "$w/config"
           -r "setgeometry $((40 + 50 * (slot % 8))) $((60 + 40 * (slot % 8))) 640 360"
-          -r "settitle \"GLava gallery: $name\""
+          -r "settitle \"GLava gallery: $name$([[ $style == own ]] || echo " ($style)")\""
           -r "setfocused false") # the keys stay with the list
     if [[ -f $GALLERY_STATE/synthetic ]]; then
         mkfifo "$w/audio.fifo"
@@ -235,7 +263,7 @@ run_preset() {
         echo $! > "$w/signal.pid"
     fi
     header "$f" pipe > "$w/stdin"
-    mapfile -d '' -O "${#args[@]}" args < <(preset_args "$name")
+    mapfile -d '' -O "${#args[@]}" args < <(data args "$name" "$style")
     "$glava_bin" "${args[@]}" < "$w/stdin" > "$w/log" 2>&1 &
     echo $! > "$w/pid"
     echo "$slot" > "$GALLERY_STATE/last"
@@ -248,10 +276,42 @@ run_preset() {
     fi
 }
 
+# change_style NAME +1|-1: the preset's next or previous style; its window, when it has one, takes it
+change_style() {
+    need_state
+    local slots
+    data style "$1" "$2" > /dev/null
+    mapfile -t slots < <(running_slots "$1")
+    (( ${#slots[@]} )) || return 0
+    echo "${slots[0]}" > "$GALLERY_STATE/last"
+    run_preset replace "$1"
+}
+
+# rate NAME N: the preset in its current style
+rate() {
+    need_state
+    if [[ $2 == - ]] && data styles "$1" | grep -q $'^own\t.*\t0$'; then
+        data rate "$1" own - # a hidden preset, brought back
+    else
+        data rate "$1" "$(current_style "$1")" "$2"
+    fi
+}
+
+rows() {
+    if [[ -f ${GALLERY_STATE:-/nonexistent}/hidden ]]; then data rows --hidden; else data rows; fi
+}
+
+toggle_hidden() {
+    need_state
+    if [[ -f $GALLERY_STATE/hidden ]]; then rm -f "$GALLERY_STATE/hidden"; else : > "$GALLERY_STATE/hidden"; fi
+}
+
 audio_header() {
     local audio=default
     [[ -f $GALLERY_STATE/synthetic ]] && audio="generated signal"
-    printf 'enter: run/stop  alt-enter: add  ctrl-x: close all  ctrl-s: audio (%s)\n' "$audio"
+    printf 'enter: run/stop  alt-enter: add  ctrl-x: close all\n'
+    printf 'shift-left/right: style  alt-1/2/3: rate  alt-0: hide\n'
+    printf 'alt-h: hidden  alt-r: report  ctrl-s: audio (%s)\n' "$audio"
 }
 
 toggle_audio() {
@@ -297,18 +357,31 @@ while True:
 }
 
 browse() {
-    command -v fzf > /dev/null || { echo "gallery: needs fzf" >&2; exit 1; }
+    local c
+    for c in fzf python3; do
+        command -v "$c" > /dev/null || { echo "gallery: needs $c" >&2; exit 1; }
+    done
     GALLERY_STATE=$(mktemp -d "${XDG_RUNTIME_DIR:-/tmp}/glava-gallery.XXXXXX")
     export GALLERY_STATE
     trap 'close_all; rm -rf "$GALLERY_STATE"' EXIT
-    local s
+    local s reload
     s=$(printf '%q' "$self")
-    list | fzf --delimiter=$'\t' --tabstop=20 --prompt='preset> ' --no-sort --layout=reverse \
+    reload="reload-sync($s --rows)+refresh-preview"
+    rows | fzf --delimiter=$'\t' --with-nth=2 --prompt='preset> ' --no-sort --layout=reverse \
         --header="$(audio_header)" \
         --preview="$s --preview {1}" --preview-window='right,60%,wrap,nohidden' \
         --bind="enter:execute-silent($s --toggle {1})+refresh-preview" \
         --bind="alt-enter:execute-silent($s --run add {1})+refresh-preview" \
         --bind="ctrl-x:execute-silent($s --close-all)+refresh-preview" \
+        --bind="shift-left:execute-silent($s --style {1} -1)+$reload" \
+        --bind="shift-right:execute-silent($s --style {1} +1)+$reload" \
+        --bind="alt-1:execute-silent($s --rate {1} 1)+$reload" \
+        --bind="alt-2:execute-silent($s --rate {1} 2)+$reload" \
+        --bind="alt-3:execute-silent($s --rate {1} 3)+$reload" \
+        --bind="alt-0:execute-silent($s --rate {1} 0)+$reload" \
+        --bind="alt-bspace:execute-silent($s --rate {1} -)+$reload" \
+        --bind="alt-h:execute-silent($s --toggle-hidden)+$reload" \
+        --bind="alt-r:execute($s --report | less -+F)" \
         --bind="ctrl-s:transform-header($s --toggle-audio)" || true
 }
 
@@ -321,6 +394,11 @@ case ${1:-} in
     --toggle)       toggle_preset "$2" ;;
     --close-all)    close_all ;;
     --toggle-audio) toggle_audio ;;
+    --rows)         rows ;;
+    --style)        change_style "$2" "$3" ;;
+    --rate)         rate "$2" "$3" ;;
+    --toggle-hidden) toggle_hidden ;;
+    --report)       data report ;;
     --signal)       signal "$2" "$3" ;;
     *)              sed -n '2,/^set -euo/{/^set -euo/d;s/^# \{0,1\}//p}' "$self" >&2; exit 2 ;;
 esac

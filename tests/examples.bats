@@ -194,8 +194,8 @@ exec sleep 30'
         args=$("$EX/gallery.sh" --args "$m" | tr '\0' ' ') || { echo "no preset $m"; return 1; }
         [[ $args =~ ^-m\ $m\ (-r\ setgeometry\ [0-9\ ]*)?$ ]] || { echo "$m is not as installed: $args"; return 1; }
     done
-    for mode in SPECTRUM LEVEL CYCLE HUE DRIFT; do
-        grep -q "^-D COLOR_MODE=$mode$" "$SRCDIR"/presets/*.preset || { echo "no preset: COLOR_MODE $mode"; return 1; }
+    for mode in SPECTRUM LEVEL CYCLE HUE DRIFT FLOW PULSE; do
+        grep -q "^-D COLOR_MODE=$mode$" "$SRCDIR"/presets/*.preset "$SRCDIR"/styles/*.style || { echo "no preset: COLOR_MODE $mode"; return 1; }
     done
     local s
     for s in "bars DIRECTION" "bars FLIP" "bars MIRROR_YX" "bars BLOOM" "bars BEAT_FLASH" "circle C_FILL" "circle BASS_PULSE" \
@@ -205,6 +205,96 @@ exec sleep 30'
              "radial BEAT_RING" "bars BASS_SWELL" "halo RISE" "halo PARTICLE_SHAPE" "halo SMOKE" "vu STYLE" "vu LAYOUT" "vu PEAK_NEEDLE" "vu FACE"; do
         grep -lx -- "-m ${s% *}" "$SRCDIR"/presets/*.preset | xargs grep -q "^-D ${s#* }=" || { echo "no preset: $s"; return 1; }
     done
+}
+
+@test "every color style has a title, a kind, a mode and a palette, and sets only what every module has" {
+    local f n=0 d m
+    for f in "$SRCDIR"/styles/*.style; do
+        n=$((n + 1))
+        grep -q '^# title: .' "$f" && grep -qE '^# kind: (static|dynamic)$' "$f" && grep -q '^-D COLOR_MODE=[A-Z]*$' "$f" \
+            && grep -qE '^-D PALETTE=#[0-9a-f]{6}(, #[0-9a-f]{6}){0,7}$' "$f" || { echo "$f"; cat "$f"; return 1; }
+        ! grep -vE '^(# (title|kind): |-D [A-Z_]+=)' "$f" || { echo "$f: a line of another kind"; return 1; }
+        while read -r d; do
+            for m in bars graph wave radial circle halo vu; do
+                grep -q "^#define $d " "$SRCDIR/shaders/glava/$m.glsl" || { echo "$f: $m has no $d"; return 1; }
+            done
+        done < <(sed -n 's/^-D \([A-Z_]*\)=.*/\1/p' "$f")
+    done
+    (( n >= 20 ))
+}
+
+@test "gallery styles: they take the place of the preset's own colors, step round, and run in the window; the list counts them" {
+    gallery_setup
+    local data=$EX/gallery_data.py
+    run bash -c '"$1" args bars-spectrum fire | tr "\0" "|"' _ "$data"
+    [ "$output" = "-m|bars|-D|COLOR_MODE=HEIGHT|-D|PALETTE=#ff3010, #ff9020, #ffe070|" ] || { echo "$output"; return 1; }
+    run "$data" args bars-glsl fire
+    [ "$status" -ne 0 ] && [[ $output == *"bars-glsl has no style fire"* ]]
+    local n first
+    n=$("$data" styles bars | wc -l)
+    [ "$n" -eq $(( $(ls "$SRCDIR"/styles/*.style | wc -l) + 1 )) ]
+    first=$("$data" styles bars | sed -n '2s/\t.*//p')
+    run "$EX/gallery.sh" --rows
+    [[ ${lines[0]} == $'bars\tbars '*" $n styles  Bars, as installed" ]] || { echo "$output"; return 1; }
+    [ "$(grep -c '^bars-glsl.* styles ' <<< "$output")" = 0 ]
+    local GLAVA=$GLAVA_GALLERY_RUN
+    export GLAVA
+    "$EX/gallery.sh" --style bars +1 # not running: nothing starts
+    [ ! -e "$SANDBOX/glava.log" ] && [ "$("$data" style bars)" = "$first" ]
+    "$EX/gallery.sh" --toggle bars 3>&-
+    grep -q "GLava gallery: bars ($first)" "$SANDBOX/glava.log"
+    "$EX/gallery.sh" --run add wave 3>&-
+    "$EX/gallery.sh" --style bars -1 3>&- # in its own window, not the one opened last
+    [ "$(cat "$GALLERY_STATE/w0/name") $(cat "$GALLERY_STATE/w1/name")" = "bars wave" ]
+    [[ $(tail -n 1 "$SANDBOX/glava.log") == *'"GLava gallery: bars" '*"-m bars" ]] || { cat "$SANDBOX/glava.log"; return 1; }
+    "$EX/gallery.sh" --style bars -1 3>&- # round from the first to the last
+    [ "$("$data" style bars)" = "$("$data" styles bars | tail -n 1 | cut -f 1)" ]
+    "$EX/gallery.sh" --close-all
+    # a preset, a style and a preset's own list of styles, in the user's directory
+    mkdir -p "$XDG_CONFIG_HOME/glava/gallery/presets" "$XDG_CONFIG_HOME/glava/gallery/styles"
+    printf '# title: Mine\n# shows: x\n# styles: plum fire\n-m wave\n' > "$XDG_CONFIG_HOME/glava/gallery/presets/mine.preset"
+    printf '# title: Plum\n# kind: static\n-D PALETTE=#702060\n' > "$XDG_CONFIG_HOME/glava/gallery/styles/plum.style"
+    run "$data" styles mine
+    [ "$(cut -f 1 <<< "$output" | tr '\n' ' ')" = "own fire plum " ] || { echo "$output"; return 1; }
+    run "$EX/gallery.sh" --preview mine
+    [[ ${lines[0]} == Mine && ${lines[1]} == "Style 1/3: its own colors, not rated" ]] || { echo "$output"; return 1; }
+}
+
+@test "gallery ratings: kept in a file, the best style first, 0 hides a style or the preset, reported and pruned" {
+    gallery_setup
+    local data=$EX/gallery_data.py file=$XDG_CONFIG_HOME/glava/gallery/ratings.tsv
+    run "$data" report
+    [[ $output == "No ratings yet"* ]]
+    "$EX/gallery.sh" --rate wave 2
+    "$data" rate wave fire 3
+    "$data" rate wave ice 0
+    "$data" rate wave nosuch 3 && return 1
+    "$data" rate wave fire 4 && return 1
+    [ "$(cut -f 1-3 "$file" | tr '\t\n' ' |')" = "wave fire 3|wave ice 0|wave own 2|" ] || { cat "$file"; return 1; }
+    [ "$("$data" style wave)" = fire ]
+    ! "$data" styles wave | grep -q '^ice' || return 1
+    run "$EX/gallery.sh" --rows
+    grep -q $'^wave\t.* \*\*\* .* styles  \[fire\] ' <<< "$output" || { echo "$output"; return 1; }
+    run "$EX/gallery.sh" --report
+    [[ $output == *"3 ratings, 1.7 on average"* && $output == *"wave, Fire"* ]] || { echo "$output"; return 1; }
+    # the whole preset, hidden, shown on request, pruned and brought back
+    mkdir -p "$SANDBOX/presets"
+    cp "$SRCDIR"/presets/{bars,wave}.preset "$SANDBOX/presets/"
+    export GLAVA_GALLERY_DIR=$SANDBOX/presets
+    "$EX/gallery.sh" --rate bars 0
+    run "$EX/gallery.sh" --rows
+    [[ $output != *$'bars\t'* && $output == *$'wave\t'* ]] || { echo "$output"; return 1; }
+    "$EX/gallery.sh" --toggle-hidden
+    run "$EX/gallery.sh" --rows
+    [[ $output == *$'bars\tbars x  '* ]] || { echo "$output"; return 1; }
+    run "$data" prune
+    [[ $output == *"bars.preset: rated 0" && -f $SANDBOX/presets/bars.preset ]]
+    "$EX/gallery.sh" --rate bars -
+    run "$data" prune --yes
+    [ -z "$output" ]
+    "$data" rate bars own 0
+    "$data" prune --yes
+    [ ! -e "$SANDBOX/presets/bars.preset" ] && [ -e "$SANDBOX/presets/wave.preset" ]
 }
 
 @test "gallery's generated signal feeds a window's FIFO; a preset that fails is reported and leaves nothing running" {

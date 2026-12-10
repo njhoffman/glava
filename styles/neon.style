@@ -1,0 +1,5 @@
+# title: Neon
+# kind: static
+-D COLOR_MODE=SPECTRUM
+-D PALETTE=#ff20a0, #8040ff, #20e0ff
+-D BLOOM=80
