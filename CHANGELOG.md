@@ -6,6 +6,24 @@ Upstream releases up to `v1.6.3` (plus 90 later upstream commits, through `6fc0e
 
 ## [Unreleased]
 
+## [1.45.0] - 2026-12-10
+
+### Added
+- Gallery: 26 more presets, so every module's main settings have one: each module as installed (`circle`, `graph`,
+  `radial` and `wave` now too), bars that flash, hang or cross the window, filled and pulsing circles, a joined graph, a
+  radial rising from the edge, a neon wave, halo's sparks and smoke, cream VU dials and more. The colorful `circle`,
+  `graph` and `wave` presets are `circle-hue`, `graph-gradient` and `wave-cycle` now.
+
+### Changed
+- Gallery: Enter on a preset that is running turns it off; the preview says when one is running.
+- `setfocused false`, the default, now does what it says: GLava's window opens without taking the keyboard focus, where
+  the window manager honors `_NET_WM_USER_TIME` (i3 does). It had no effect before. `setfocused true` for the old way.
+- Gallery: the windows leave the focus with the list.
+
+### Fixed
+- The documentation and the `bars-outward` preset had `bars`' `DIRECTION` backwards: 0, the default, has the low
+  frequencies in the middle, 1 at the edges.
+
 ## [1.44.1] - 2026-12-09
 
 ### Fixed

@@ -1,4 +1,4 @@
-.TH GLAVA 1 2026-12-09 "glava 1.44.1" "User Commands"
+.TH GLAVA 1 2026-12-10 "glava 1.45.0" "User Commands"
 .SH NAME
 glava \- OpenGL audio spectrum visualizer for X11
 .SH SYNOPSIS
@@ -495,6 +495,8 @@ Background color as floats from 0 to 1.
 .TP
 .BR setfloating ", " setdecorated ", " setfocused ", " setmaximized " \fIBOOL\fP"
 Window manager hints.
+.B setfocused false
+(the default) opens the window without taking the keyboard focus.
 .TP
 .BI "setxwintype " type
 EWMH window type:
