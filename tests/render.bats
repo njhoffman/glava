@@ -412,9 +412,9 @@ PY
     [ "$DISPLAY_MODE" = xvfb ] || skip "measures pixels on its own Xvfb display"
     need_shots
     pipe_module
-    run pipe_brightness "fg = #$(printf 'f%.0s' {1..200})"$'\n'
-    grep -q "longer than 127 characters, ignored" "$SANDBOX/glava.log" || { cat "$SANDBOX/glava.log"; return 1; }
-    # the cut line is not applied (its first 127 characters were before)
+    run pipe_brightness "fg = #$(printf 'f%.0s' {1..5000})"$'\n'
+    grep -q "longer than 4095 characters, ignored" "$SANDBOX/glava.log" || { cat "$SANDBOX/glava.log"; return 1; }
+    # the cut line is not applied (its first characters were once)
     (( output < 50 )) || { echo "brightness $output"; return 1; }
 }
 
@@ -2089,12 +2089,63 @@ level_module() {
     ! grep -q "restarting the audio\|window settings changed" "$SANDBOX/glava.log" || { cat "$SANDBOX/glava.log"; return 1; }
 }
 
+@test "--pipe: a #define of 4000 characters, with a binding's default that long, works" {
+    [ "$DISPLAY_MODE" = xvfb ] || skip "measures pixels on its own Xvfb display"
+    need_shots
+    level_module
+    local ones line
+    ones=$(printf ' * 1.0%.0s' {1..650}) # 3900 characters; the limit was 127, and 255 for a default
+    line="#define LEVEL @lvl:(1.0$ones)"
+    (( ${#line} > 3900 && ${#line} < 4096 )) || { echo "line of ${#line}"; return 1; }
+    PIPE_ARGS="--pipe=fg --pipe=lvl:float -v" run pipe_brightness "$line"$'\n#reload\n'
+    (( output > 200 )) || { echo "brightness $output after #reload"; cat "$SANDBOX/glava.log"; return 1; }
+}
+
+@test "--pipe #undef: a #define goes back to its -D value, or the module's own" {
+    [ "$DISPLAY_MODE" = xvfb ] || skip "measures pixels on its own Xvfb display"
+    need_shots
+    level_module
+    PIPE_ARGS="--pipe=fg" run pipe_brightness $'#define LEVEL 1.0\n#define OTHER 1\n#undef LEVEL\n#reload\n'
+    (( output < 30 )) || { echo "module's own: brightness $output"; cat "$SANDBOX/glava.log"; return 1; }
+    # OTHER is kept, and no module reads it
+    grep -q 'Warning: --define OTHER:' "$SANDBOX/glava.log" || { cat "$SANDBOX/glava.log"; return 1; }
+    ! grep -q 'define LEVEL' "$SANDBOX/glava.log" || { cat "$SANDBOX/glava.log"; return 1; }
+    rm -f "$SANDBOX/stdin.fifo" "$SANDBOX/shot.png"
+    PIPE_ARGS="--pipe=fg -D LEVEL=1.0" run pipe_brightness $'#define LEVEL 0.0\n#undef  LEVEL \n#undef LEVEL\n#reload\n'
+    (( output > 200 )) || { echo "-D: brightness $output"; cat "$SANDBOX/glava.log"; return 1; }
+    ! grep -q -- '--pipe: #undef' "$SANDBOX/glava.log" || { cat "$SANDBOX/glava.log"; return 1; }
+}
+
+@test "--pipe #undef stops the warnings of a define only the module before had; a bad name only warns" {
+    [ "$DISPLAY_MODE" = xvfb ] || skip "needs its own Xvfb display, without a window manager"
+    command_run '#define NBARS_X 3' '#reload' '#undef 1X' '#undef' '#undef A B' '#undef NBARS_X' '#reload'
+    [ -f "$SANDBOX/alive" ] || { cat "$SANDBOX/glava.log"; return 1; }
+    [ "$(grep -c '"event":"reload"' "$SANDBOX/status.jsonl")" = 2 ] || { cat "$SANDBOX/status.jsonl"; return 1; }
+    [ "$(grep -c 'Warning: --define NBARS_X' "$SANDBOX/glava.log")" = 1 ] || { cat "$SANDBOX/glava.log"; return 1; }
+    [ "$(grep -c -- '--pipe: #undef takes one NAME' "$SANDBOX/glava.log")" = 3 ] || { cat "$SANDBOX/glava.log"; return 1; }
+}
+
+@test "--pipe #reload ID: the reload and reload_failed events give the ID, the last of several; plain ones have none" {
+    [ "$DISPLAY_MODE" = xvfb ] || skip "needs its own Xvfb display, without a window manager"
+    command_run '#reload' '#reload 7' $'#reload 8\n#reload look-9.a_b:c\n#reload' '#define BAR_WIDTH abc' '#reload 10' \
+        USR1 '#request settitle "Other"' '#reload  12 ' "#reload $(printf 'x%.0s' {1..65})" '#reload a"b' '#reload a b'
+    [ -f "$SANDBOX/alive" ] || { cat "$SANDBOX/glava.log"; return 1; }
+    run grep '"event":"reload' "$SANDBOX/status.jsonl"
+    [ "$output" = '{"event":"reload"}
+{"event":"reload","id":"7"}
+{"event":"reload","id":"look-9.a_b:c"}
+{"event":"reload_failed","id":"10"}
+{"event":"reload"}
+{"event":"reload","id":"12"}' ] || { echo "$output"; cat "$SANDBOX/glava.log"; return 1; }
+    [ "$(grep -c -- '--pipe: #reload takes at most an ID' "$SANDBOX/glava.log")" = 3 ] || { cat "$SANDBOX/glava.log"; return 1; }
+}
+
 @test "a reload makes a new window only when the window settings changed, and restarts audio only for its own" {
     [ "$DISPLAY_MODE" = xvfb ] || skip "needs its own Xvfb display, without a window manager"
     "$GLAVA" --copy-config >/dev/null
     local rc=$USERDIR/rc.glsl
     command_run USR1 "SH:echo '#request settitle \"Other\"' >> '$rc'" '#reload' \
-        "SH:echo '#request setsamplerate 44100' >> '$rc'" '#reload' '#reload extra' '#define 1X 2' '#define' \
+        "SH:echo '#request setsamplerate 44100' >> '$rc'" '#reload' '#reload extra words' '#define 1X 2' '#define' \
         '#define X'
     [ -f "$SANDBOX/alive" ] || { cat "$SANDBOX/glava.log"; return 1; }
     # USR1: same settings; the title: a new window; the sample rate: the same window, audio restarted
@@ -2103,7 +2154,7 @@ level_module() {
     [ "$(grep -c "restarting the audio input" "$SANDBOX/glava.log")" = 1 ] || { cat "$SANDBOX/glava.log"; return 1; }
     grep -q "Other" "$SANDBOX/xwininfo" || { cat "$SANDBOX/xwininfo"; return 1; }
     [ "$(grep -c '"event":"reload"' "$SANDBOX/status.jsonl")" = 3 ] || { cat "$SANDBOX/status.jsonl"; return 1; }
-    grep -qF -- '--pipe: #reload takes no arguments: "#reload extra"' "$SANDBOX/glava.log" || { cat "$SANDBOX/glava.log"; return 1; }
+    grep -qF -- '--pipe: #reload takes at most an ID (up to 64 letters, digits and "._:-"): "#reload extra words"' "$SANDBOX/glava.log" || { cat "$SANDBOX/glava.log"; return 1; }
     [ "$(grep -c -- '--pipe: #define needs a NAME' "$SANDBOX/glava.log")" = 2 ] || { cat "$SANDBOX/glava.log"; return 1; }
 }
 

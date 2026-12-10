@@ -239,6 +239,12 @@ static struct glsl_define* merge_defines(const struct glsl_define* defines, size
     return run;
 }
 
+/* A reload's status event, with the ID of the `#reload ID` it answers when one was given */
+static void reload_event(const char* event, const char* id) {
+    if (id[0]) status_event(event, "s", "id", id);
+    else       status_event(event, "");
+}
+
 static void free_overrides(struct rd_overrides* o) {
     for (size_t t = 0; t < o->requests_sz; ++t)
         free(o->requests[t]);
@@ -1224,6 +1230,9 @@ renderer_ready: {}
     bool reload_signal  = __atomic_exchange_n(&reload, false, __ATOMIC_SEQ_CST);
     bool reload_request = __atomic_exchange_n(&rd->reload_request, false, __ATOMIC_SEQ_CST);
     bool reloading      = reload_signal || reload_request;
+    char reload_id[sizeof(rd->reload_id)];
+    memcpy(reload_id, rd->reload_id, sizeof(reload_id));
+    rd->reload_id[0] = '\0';
     if (glava_terminate_pending())
         reloading = false; /* a terminate wins over a reload asked for before it */
     if (reloading) {
@@ -1249,7 +1258,7 @@ renderer_ready: {}
             run_defines  = next_defines;
             rd = next;
             rd->idle = idle_kept;
-            status_event("reload", "");
+            reload_event("reload", reload_id);
             goto renderer_ready;
         }
         free(next_requests);
@@ -1257,7 +1266,7 @@ renderer_ready: {}
         if (rd_reload_failed(rd)) {
             /* the commands since the last reload are dropped, the live requests applied since kept */
             copy_overrides(&overrides, &applied);
-            status_event("reload_failed", "");
+            reload_event("reload_failed", reload_id);
             __atomic_store_n(&rd->alive, true, __ATOMIC_SEQ_CST);
             reload_kept = true;
             goto renderer_ready;
@@ -1278,7 +1287,7 @@ renderer_ready: {}
     run_requests = NULL;
     run_defines  = NULL;
     if (reloading) {
-        status_event("reload", "");
+        reload_event("reload", reload_id);
         goto instantiate;
     }
 

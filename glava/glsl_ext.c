@@ -580,7 +580,7 @@ void ext_process(struct glsl_ext* ext, const char* f) {
     bool quoted = false, arg_start = false, b_sep = false, b_spc = false, b_pre = true;
     int b_br = 0;
     char cbuf[9];
-    char bbuf[256];
+    char bbuf[4096]; /* a --pipe line can define a binding this long */
     /* Piped bindings with a default compile to `(_SET_name ? _IN_name : (default))`: the default is parsed again
        as GLSL, and these are the source positions where the open defaults end (the character that ended each
        binding), innermost last, where `))` closes them */

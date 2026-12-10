@@ -10,6 +10,7 @@
      {"event":"error","kind":"shader","file":"/path/bars/1.frag","line":12,"message":"..."}
      {"event":"audio","state":"opened","backend":"fifo","source":"/tmp/mpd.fifo"}
      {"event":"reload"}
+     {"event":"reload","id":"42"}
      {"event":"exit","status":0}
 
    With no status descriptor every call returns at once. A reader that goes away stops the events, not GLava. */

@@ -186,8 +186,10 @@ the default is
 .B vec4
 also accepts
 .BR #rgb ", " #rrggbb " or " #rrggbbaa .
-A value must parse whole, with exactly as many components as the type has; any other line is
-reported on standard error and ignored, as is a line longer than 127 characters. Line ends may be
+A value must parse whole, with exactly as many components as the type has (and no
+.BR nan " or " inf );
+any other line is
+reported on standard error and ignored, as is a line longer than 4095 characters. Line ends may be
 CRLF, and spaces or tabs may surround
 .BR = .
 Without
@@ -404,19 +406,30 @@ seconds and drawing pauses, or drawing resumes.
 .BR state " (" unused ") and " name :
 no shader stage reads that
 .B \-\-pipe
-binding, so its values are ignored (a warning goes to standard error too).
+binding, so its values are ignored (a warning goes to standard error too). Not for a
+.B \-\-pipe
+without a name, which may be there for the commands alone.
 .TP
 .B reload
 a reload
 .RB ( SIGUSR1 " or " #reload )
 went ahead: the new shaders took over the window, or a new window is about to be made;
 .B ready
-follows.
+follows. One that answers
+.BI "#reload " ID
+gives that
+.B id
+(a string). Several asked for at once are one reload and one event, with the last
+.IR ID .
 .TP
 .B reload_failed
 a reload that kept the window failed to compile or had a configuration error (the
 .B error
-events before it say why) and was undone: the running shaders stay.
+events before it say why) and was undone: the running shaders stay. It gives the
+.B id
+as
+.B reload
+does.
 .TP
 .B key
 a key was pressed in the window (with the GLX backend):
@@ -913,9 +926,24 @@ from the next reload on, as
 would (it replaces a
 .B \-D
 of the same name); several can be sent before one reload.
+.BI "#undef " NAME
+drops it again, from the next reload on:
+.I NAME
+goes back to its
+.B \-D
+value, or the module's own.
 .B #reload
 reloads like
 .BR SIGUSR1 .
+.BI "#reload " ID
+(up to 64 letters, digits and
+.BR . ", " _ ", " : " and " \- )
+does too, and the
+.BR reload " or " reload_failed
+event of
+.B \-\-status\-fd
+gives the
+.IR ID .
 A reload re-reads
 .I rc.glsl
 and the module, and keeps the window and its OpenGL context unless the settings that make the window changed
@@ -929,7 +957,7 @@ If a shader then fails to compile (a
 value that is not GLSL, say), or the configuration has an error (a bad color, a
 .BI @ name
 with no default, a request its handler refuses), the reload is undone: the window keeps the running shaders where it was, and the
-.BR #request " and " #define
+.BR #request ", " #define " and " #undef
 commands sent since the last reload are dropped, while those that applied at once stay.
 A reload that makes a new window cannot be undone: one that fails ends glava as a start would.
 .PP

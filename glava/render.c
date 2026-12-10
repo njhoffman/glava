@@ -3268,16 +3268,22 @@ done:
     free(line);
 }
 
-/* A --pipe line starting with `#`: a command when the word after it is one; false leaves the line to be
-   read as a value (a color such as `#ff0000` for the default binding) */
+/* The length of the identifier `text` starts with, up to a space or the end; 0 when it is none */
+static size_t define_name_len(const char* text) {
+    size_t nlen = strcspn(text, " ");
+    if (text[0] >= '0' && text[0] <= '9')
+        return 0;
+    for (size_t c = 0; c < nlen; ++c)
+        if (!isalnum((unsigned char) text[c]) && text[c] != '_')
+            return 0;
+    return nlen;
+}
+
 /* `#define NAME VALUE`: NAME's value from the next reload on, like -D NAME=VALUE (VALUE may be empty) */
 static void pipe_define(struct glava_renderer* r, char* text) {
     while (*text == ' ') ++text;
-    size_t nlen = strcspn(text, " ");
-    bool ok = nlen > 0 && !(text[0] >= '0' && text[0] <= '9');
-    for (size_t c = 0; ok && c < nlen; ++c)
-        ok = isalnum((unsigned char) text[c]) || text[c] == '_';
-    if (!ok) {
+    size_t nlen = define_name_len(text);
+    if (!nlen) {
         fprintf(stderr, "--pipe: #define needs a NAME (an identifier) and a VALUE: \"#define %s\"\n", text);
         return;
     }
@@ -3300,11 +3306,57 @@ static void pipe_define(struct glava_renderer* r, char* text) {
     ++o->defines_sz;
 }
 
+/* `#undef NAME`: drops a `#define NAME` from the next reload on, so NAME has its -D value again, or the module's.
+   One that was never defined is no mistake: a driver can drop every name it may have set */
+static void pipe_undef(struct glava_renderer* r, char* text) {
+    while (*text == ' ') ++text;
+    size_t nlen = define_name_len(text);
+    if (!nlen || text[nlen + strspn(text + nlen, " ")]) {
+        fprintf(stderr, "--pipe: #undef takes one NAME (an identifier): \"#undef %s\"\n", text);
+        return;
+    }
+    struct rd_overrides* o = r->gl->overrides;
+    for (size_t t = 0; o && t < o->defines_sz; ++t) {
+        if (strlen(o->define_names[t]) == nlen && !strncmp(o->define_names[t], text, nlen)) {
+            free(o->define_names[t]);
+            free(o->define_values[t]);
+            --o->defines_sz;
+            memmove(&o->define_names[t],  &o->define_names[t + 1],  sizeof(char*) * (o->defines_sz - t));
+            memmove(&o->define_values[t], &o->define_values[t + 1], sizeof(char*) * (o->defines_sz - t));
+            return;
+        }
+    }
+}
+
+/* `#reload`, or `#reload ID`: the ID (letters, digits and `._:-`) comes back in the reload's status event. Several in
+   one frame are one reload, with the last ID given */
+static void pipe_reload(struct glava_renderer* r, const char* text) {
+    while (*text == ' ') ++text;
+    size_t len = strcspn(text, " ");
+    bool ok = !text[len + strspn(text + len, " ")];
+    for (size_t c = 0; ok && c < len; ++c)
+        ok = isalnum((unsigned char) text[c]) || strchr("._:-", text[c]);
+    if (!ok || len >= sizeof(r->reload_id)) {
+        fprintf(stderr, "--pipe: #reload takes at most an ID (up to %zu letters, digits and \"._:-\"): "
+                "\"#reload %s\"\n", sizeof(r->reload_id) - 1, text);
+        return;
+    }
+    if (len) {
+        memcpy(r->reload_id, text, len);
+        r->reload_id[len] = '\0';
+    }
+    /* glava.c reloads when the loop ends: the window and audio stay when the new settings allow it */
+    __atomic_store_n(&r->reload_request, true,  __ATOMIC_SEQ_CST);
+    __atomic_store_n(&r->alive,          false, __ATOMIC_SEQ_CST);
+}
+
 static bool command_word(const char* line, const char* word) {
     size_t n = strlen(word);
     return !strncmp(line, word, n) && (line[n] == ' ' || line[n] == '\0');
 }
 
+/* A --pipe line starting with `#`: a command when the word after it is one; false leaves the line to be
+   read as a value (a color such as `#ff0000` for the default binding) */
 static bool pipe_command(struct glava_renderer* r, char* line) {
     if (command_word(line, "#request")) {
         pipe_request(r, line + 8);
@@ -3315,15 +3367,11 @@ static bool pipe_command(struct glava_renderer* r, char* line) {
         return true;
     }
     if (command_word(line, "#reload")) {
-        for (const char* p = line + 7; *p; ++p) {
-            if (*p != ' ') {
-                fprintf(stderr, "--pipe: #reload takes no arguments: \"%s\"\n", line);
-                return true;
-            }
-        }
-        /* glava.c reloads when the loop ends: the window and audio stay when the new settings allow it */
-        __atomic_store_n(&r->reload_request, true,  __ATOMIC_SEQ_CST);
-        __atomic_store_n(&r->alive,          false, __ATOMIC_SEQ_CST);
+        pipe_reload(r, line + 7);
+        return true;
+    }
+    if (command_word(line, "#undef")) {
+        pipe_undef(r, line + 6);
         return true;
     }
     return false;
@@ -3336,7 +3384,7 @@ void rd_set_overrides(struct glava_renderer* r, struct rd_overrides* o, struct r
 
 static void pipe_poll(struct glava_renderer* r) {
     struct gl_data* gl = r->gl;
-    static char     stdin_buf_store[128] = {};
+    static char     stdin_buf_store[4096] = {}; /* a line and its NUL */
     static char*    stdin_buf            = stdin_buf_store;
     static int      stdin_select         = STDIN_TYPE_NONE;
     static size_t   stdin_idx            = 0;
@@ -3360,8 +3408,8 @@ static void pipe_poll(struct glava_renderer* r) {
                 if (stdin_idx < (sizeof(stdin_buf_store) / sizeof(*stdin_buf_store)) - 1)
                     stdin_buf[stdin_idx++] = c;
                 else if (!stdin_long) {
-                    fprintf(stderr, "--pipe line longer than %zu characters, ignored: \"%.*s...\"\n",
-                            sizeof(stdin_buf_store) - 1, (int) stdin_idx, stdin_buf_store);
+                    fprintf(stderr, "--pipe line longer than %zu characters, ignored: \"%.80s...\"\n",
+                            sizeof(stdin_buf_store) - 1, stdin_buf_store);
                     stdin_long = true;
                 }
             } else {

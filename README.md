@@ -137,6 +137,8 @@ A program that starts GLava can follow it with `--status-fd=N`: JSON lines on a 
 
 Several drivers can share one GLava: `{ examples/pywal-colors.sh & examples/volume-amplify.sh & wait; } | glava --pipe=fg --pipe=bg --pipe=amplify:float`.
 
+The pipe also takes commands (`#request`, `#define`, `#undef`, `#reload`), described in [docs/configuration.md](docs/configuration.md) and `glava(1)`.
+
 ## Starting GLava with the session
 
 An install (not a standalone build) includes a systemd user unit that runs `glava -d`, restarting it when it fails but not on a configuration error:

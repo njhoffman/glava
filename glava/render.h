@@ -10,6 +10,7 @@
 typedef struct glava_renderer {
     volatile bool alive;
     volatile bool reload_request; /* a --pipe `#reload`: end the loop (alive false) and reload */
+    char    reload_id[65];        /* the last `#reload ID`'s, for the status event that answers it; "" for none */
     bool    mirror_input;
     size_t  bufsize_request, rate_request, samplesize_request;
     int     latency_request; /* setlatency: capture fragment in ms, 0 for the read size */
@@ -94,7 +95,8 @@ struct rd_pipe_state;
 struct rd_overrides {
     char** requests;
     size_t requests_sz;
-    /* `#define NAME VALUE` commands, for the next reload: they replace the -D value of NAME, or add one */
+    /* `#define NAME VALUE` commands, for the next reload: they replace the -D value of NAME, or add one.
+       `#undef NAME` drops one */
     char** define_names;
     char** define_values;
     size_t defines_sz;

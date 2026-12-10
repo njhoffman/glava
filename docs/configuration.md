@@ -260,16 +260,20 @@ $ { echo '#request setgeometry 0 0 1920 300'; sleep 5; echo '#request setbg 2020
 ```
 
 `#define NAME VALUE` sets a `#define` from the next reload on, like `-D NAME=VALUE` (it replaces a `-D` of the same
-name), and `#reload` reloads like `SIGUSR1`. A reload re-reads `rc.glsl` and the module in the same window and OpenGL
+name); `#undef NAME` drops it again, back to the `-D` value or the module's own. `#reload` reloads like `SIGUSR1`. A reload re-reads `rc.glsl` and the module in the same window and OpenGL
 context, so it takes a few frames, unless a setting that makes the window changed (`setopacity`, `setxwintype`,
 `addxwinstate`, `settitle`, `setversion`, `setswap`, `setclickthrough`, the window hints): then GLava makes a new
 window. The audio input keeps running unless its own settings changed, and so do piped values, the
 `--pipe=background` color included. If a shader then fails to compile (a `#define` value that is not GLSL, say), or
 the configuration has an error (a bad color, an `@name` with no default, a request its handler refuses), the reload
-is undone: the window keeps the running shaders where it was, and the `#request` and `#define` commands sent
+is undone: the window keeps the running shaders where it was, and the `#request`, `#define` and `#undef` commands sent
 since the last reload are dropped, so the next reload does not meet them; the requests that applied at once stay. With
 `--status-fd` it sends a `reload_failed` event after the errors. A hard reload (a new window) cannot be
-undone, and one that fails ends GLava as a start would.
+undone, and one that fails ends GLava as a start would. A line can be up to 4095 characters long.
+
+A program that drives GLava can tell its reloads apart: `#reload ID` gives the ID (up to 64 letters, digits and
+`._:-`) back in the event, `{"event":"reload","id":"42"}` or `{"event":"reload_failed","id":"42"}`. Several reloads
+asked for at once become one, whose event has the last ID.
 
 ```bash
 $ { sleep 5; echo '#define INVERT 1'; echo '#define BAR_OUTLINE_WIDTH 2'; echo '#reload'; cat; } | glava -m bars --pipe=fg
