@@ -6,6 +6,12 @@ Upstream releases up to `v1.6.3` (plus 90 later upstream commits, through `6fc0e
 
 ## [Unreleased]
 
+## [1.44.1] - 2026-12-09
+
+### Fixed
+- Benchmarks: `compare` judges CPU time per frame (`cpu_ms`) instead of per second of wall time, which rises with the
+  frame rate and so flagged a module that only drew more frames. `history --metric cpu_ms` shows it over time.
+
 ## [1.44.0] - 2026-12-09
 
 ### Added
