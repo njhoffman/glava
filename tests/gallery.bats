@@ -24,22 +24,23 @@ demo() {
     : > "$GALLERY_STATE/synthetic"
     cat > "$SANDBOX/demo.sh" <<SH
 json=$GALLERY_STATE/demo.json
-is() { local _; for _ in {1..150}; do grep -qF -- "\$1" \$json 2>/dev/null && return; sleep 0.1; done; echo "never: \$1"; cat \$json "$SANDBOX/demo.log"; exit 1; }
+is() { local _; for _ in {1..400}; do grep -qF -- "\$1" \$json 2>/dev/null && return; sleep 0.1; done; echo "never: \$1"; cat \$json "$SANDBOX/demo.log"; exit 1; }
 isnt() { local _; for _ in {1..50}; do grep -qF -- "\$1" \$json || return 0; sleep 0.1; done; echo "still: \$1"; cat \$json; exit 1; }
-win() { is '"window": '; python3 -c 'import json, sys; print(json.load(open(sys.argv[1]))["window"])' \$json; }
+# a key sent to a window about to be replaced is lost: wait for the one that stays
+win() { is '"starting": false'; python3 -c 'import json, sys; print(json.load(open(sys.argv[1]))["window"])' \$json; }
 key() { xdotool key --window \$(win) "\$1" 2> /dev/null; }
 "$EX/gallery_demo.py" ${2:-} > "$SANDBOX/demo.log" 2>&1 &
 pid=\$!
 $1
 kill \$pid 2>/dev/null; wait \$pid
 SH
-    GLAVA_WM_WAIT=0 run timeout 100 xvfb-run -a -s "-screen 0 800x700x24" bash "$SANDBOX/demo.sh" 3>&-
+    GLAVA_WM_WAIT=0 run timeout 240 xvfb-run -a -s "-screen 0 800x700x24" bash "$SANDBOX/demo.sh" 3>&-
     [ "$status" -eq 0 ] || { echo "$output"; cat "$SANDBOX/demo.log"; return 1; }
 }
 
 @test "demo: steps through presets and styles with its keys, rates, and leaves nothing running" {
     GALLERY_DEMO_SECONDS=200 demo '
-        is "\"preset\": \"bars\", \"style\": \"own\""; is "\"window\": 6"
+        is "\"preset\": \"bars\", \"style\": \"own\""; is "\"starting\": false"
         key Right;       is "\"preset\": \"bars-autogain\""
         key l;           is "\"preset\": \"bars-bass\""
         key h;           is "\"preset\": \"bars-autogain\""

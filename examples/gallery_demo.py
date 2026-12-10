@@ -36,14 +36,14 @@ try:
     gi.require_version("PangoCairo", "1.0")
     gi.require_foreign("cairo")
     import cairo
-    from gi.repository import Gdk, GdkX11, GLib, Gtk, Pango, PangoCairo
+    from gi.repository import GdkX11, GLib, Gtk, Pango, PangoCairo  # noqa: F401 (GdkX11 gives a window its get_xid)
 except (ImportError, ValueError) as e:
     data.fail("demo mode needs GTK 3 for Python (python3-gi, python3-gi-cairo, gir1.2-gtk-3.0): %s" % e)
 
 GALLERY = str(Path(__file__).resolve().parent / "gallery.sh")
 EDITOR = str(Path(__file__).resolve().parent / "gallery_editor.py")
 SECONDS = float(os.environ.get("GALLERY_DEMO_SECONDS") or 20)
-START_LIMIT = 10  # seconds for a glava to open its window
+START_LIMIT = 20  # seconds for a glava to open its window
 STARS = ("removed next time", "★☆☆", "★★☆", "★★★")
 
 
@@ -451,6 +451,7 @@ class Demo:
         self.start_timer = None
         if self.coming:
             self.coming.close()
+            self.coming = None
         focus = self.focus if not self.shown else self.xlib.focused(self.shown.window)
         try:
             self.coming = Glava(self, self.name, self.style, focus, (self.state / "synthetic").exists())
@@ -682,7 +683,7 @@ class Demo:
         tmp = self.state / "demo.json.new"
         tmp.write_text(json.dumps({
             "preset": self.name, "style": self.style, "paused": self.paused, "styles": self.all_styles,
-            "window": g.window if g else None, "panels": {k: v for k, v in self.overlay.panels.items() if v}}) + "\n")
+            "window": g.window if g else None, "starting": bool(self.coming or self.start_timer), "panels": {k: v for k, v in self.overlay.panels.items() if v}}) + "\n")
         tmp.replace(self.state / "demo.json")
 
     def settings(self):

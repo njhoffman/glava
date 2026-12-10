@@ -336,7 +336,7 @@ refresh() {
 # rate NAME N: the preset in its current style
 rate() {
     need_state
-    if [[ $2 == - ]] && data styles "$1" | grep -q $'^own\t.*\t0$'; then
+    if [[ $2 == - ]] && grep -q $'^own\t.*\t0$' < <(data styles "$1"); then
         data rate "$1" own - # a hidden preset, brought back
     else
         data rate "$1" "$(current_style "$1")" "$2"
@@ -413,7 +413,7 @@ browse() {
     trap 'close_all; rm -rf "$GALLERY_STATE"' EXIT
     local s reload listen=()
     # the demo moves the list's cursor through this socket; an fzf without sockets runs without
-    fzf --help 2>&1 | grep -q 'listen.*SOCKET' && listen=(--listen="$GALLERY_STATE/fzf.sock")
+    grep -q 'listen.*SOCKET' < <(fzf --help 2>&1) && listen=(--listen="$GALLERY_STATE/fzf.sock")
     s=$(printf '%q' "$self")
     reload="reload-sync($s --rows)+refresh-preview"
     rows | fzf "${listen[@]}" --delimiter=$'\t' --with-nth=2 --prompt='preset> ' --no-sort --layout=reverse \
