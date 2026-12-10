@@ -6,6 +6,26 @@ Upstream releases up to `v1.6.3` (plus 90 later upstream commits, through `6fc0e
 
 ## [Unreleased]
 
+## [1.49.0] - 2026-12-10
+
+### Added
+- `--pipe`: `#reload ID` gives its ID back in the `reload` or `reload_failed` event (`"id"`), so a program that asks for
+  several knows which one it is told about.
+- `--pipe`: `#undef NAME` drops a `#define`: the next reload goes back to the `-D` value, or the module's own.
+- `--pipe`: lines can be 4095 characters long (127 before), and so can the default of a binding (`@fg:(...)`, 255 before).
+
+### Changed
+- A reload keeps the idle state and how long it had been silent, instead of starting `setidle`'s wait again.
+- `--pipe` without a name no longer warns that no shader reads it: it may be there for the commands.
+- `--pipe` refuses `nan` and `inf`, which stayed over reloads.
+
+### Fixed
+- `--status-fd`: after a reload while idle, the `idle` event for `off` could go missing when sound came back, or a second
+  `on` come.
+- `#request NAME TRUE` (or `True`, `FALSE`, `False`) on the pipe made every later reload fail; `rc.glsl` and `-r` take them too now.
+- A module that binds `audio_r` before `audio_l` no longer shows the left channel on the right.
+- Error line numbers after a binding with a default at the end of its line, when nothing is piped to it.
+
 ## [1.48.0] - 2026-12-10
 
 ### Added

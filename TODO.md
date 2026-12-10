@@ -896,7 +896,9 @@ Reviewed: 2026-12-09
 - Reference only (2026-12-08): GlavaSharp (Neo-vortex, a C#/Rust rewrite, upstream #265); Krzysztofci/bing-glava-suite
   (a Python GUI and multi-instance manager driving GLava, its roadmap asks for a `glava-ctl`, see section 6).
 
-## 6. Driving GLava from another program
+## Completed
+
+### 6. Driving GLava from another program (completed 2026-12-10)
 
 What backdrop (github.com/njhoffman/backdrop, `src/visualizer/GlavaVisualizer.js`, `VisualizerManager.js`) works
 around today, and what would let it drive GLava as one layer of several (up to four instances per monitor between the
@@ -1058,40 +1060,50 @@ wallpaper and the windows, colors changed live from a menu). Checked against thi
     bad define among what it should report: a `--check --strict` failing on it would let backdrop drop its 1x1 probe.
 
     1.22.0: --strict (with --check) exits 2 on a --define that matches nothing; link failures name the stage file (or the background overlay); an offscreen window sets no swap interval, so --check under Xvfb prints no swap-control warning.
-- [ ] **A soft reload while idle never says `idle off`.** (p2) [bug] (added 2026-12-10)
+- [x] **A soft reload while idle never says `idle off`.** (p2) [bug] (added 2026-12-10) (done 2026-12-10 15:10)
     The new renderer starts with `idle = false` and `last_sound` reset (`glava/glava.c`, `rd_new`), and no event
     says so: when sound returns within `setidle` seconds of the reload no `off` is ever sent, so backdrop keeps the
     window at opacity 0; without sound a second `on` comes. Carry both over a reload (and `reload_kept`), or send
     `off`. Test in `render.bats`.
-- [ ] **Match `reload` events to the reloads asked for.** (p2) [feature] (added 2026-12-10)
+    Done (1.49.0): a reload carries over the idle state and how long it had been silent (the reload's own time
+    does not count), so the events pair up.
+- [x] **Match `reload` events to the reloads asked for.** (p2) [feature] (added 2026-12-10) (done 2026-12-10 15:10)
     Several `#reload`s in one frame become one reload and one event, so a caller counting them falls one behind and
     takes a later `reload_failed` for the wrong settings. Accept `#reload ID` and give the last ID in `reload` and
     `reload_failed`.
-- [ ] **`#request NAME TRUE` on the pipe breaks every later reload.** (p3) [bug] (added 2026-12-10)
+    Done (1.49.0): `#reload ID` (up to 64 letters, digits and `._:-`) comes back as `"id"` in both events; a plain
+    reload's have none. Several at once give the last ID.
+- [x] **`#request NAME TRUE` on the pipe breaks every later reload.** (p3) [bug] (added 2026-12-10) (done 2026-12-10 15:10)
     The pipe's bool takes TRUE and True (`glava/render.c`), the config parser does not (`glava/glsl_ext.c`), and the
     kept raw text is a parse error at the next reload. One parser for both, or keep the normalized form.
-- [ ] **Error line numbers drift after an unpiped `@name:default`.** (p3) [bug] (added 2026-12-10)
+    Done (1.49.0): both use one parser (`ext_parse_bool`), so rc.glsl and `-r` take TRUE and True too.
+- [x] **Error line numbers drift after an unpiped `@name:default`.** (p3) [bug] (added 2026-12-10) (done 2026-12-10 15:10)
     In a file with one at the end of a line the newline is counted twice (`glava/glsl_ext.c`, BIND emit: the unbound
     branch lacks the piped ones' `if (at == '\n') --line`).
-- [ ] **A module binding `audio_r` before `audio_l` shows the left channel on the right.** (p3) [bug] (added 2026-12-10)
+    Done (1.49.0): the newline that ended the binding is counted once.
+- [x] **A module binding `audio_r` before `audio_l` shows the left channel on the right.** (p3) [bug] (added 2026-12-10) (done 2026-12-10 15:10)
     The averaging pass (`glava/render.c`, `c_off = offset + 1 + t`) binds the left's history over the right's unit
     2, already set for the stage. Bind the averaging inputs clear of the audio units.
-- [ ] **A bare `--pipe` warns that it is unused.** (p3) [bug] (added 2026-12-10)
+    Done (1.49.0): the averaging frames have texture units of their own (3 to 18).
+- [x] **A bare `--pipe` warns that it is unused.** (p3) [bug] (added 2026-12-10) (done 2026-12-10 15:10)
     At start and on each reload: `--pipe=(default): no shader stage reads @_`, with a `pipe` event, though it opens
     the pipe for commands alone. Skip the default binding there.
-- [ ] **The pipe accepts `nan` and `inf`.** (p3) [bug] (added 2026-12-10)
+    Done (1.49.0): the default binding no longer warns.
+- [x] **The pipe accepts `nan` and `inf`.** (p3) [bug] (added 2026-12-10) (done 2026-12-10 15:10)
     `pipe_parse_floats` and the `f` requests (`setgravitystep nan`, `timecycle inf`) take them, and they stay over
     reloads. Require `isfinite`.
-- [ ] **Let a pipe line be longer than 127 characters.** (p3) [feature] (added 2026-12-10)
+    Done (1.49.0): both are refused, in values and in requests.
+- [x] **Let a pipe line be longer than 127 characters.** (p3) [feature] (added 2026-12-10) (done 2026-12-10 15:10)
     `stdin_buf_store[128]`: backdrop restarts GLava for a longer one (a raw COLOR expression). 1024 or more.
-- [ ] **`#undef NAME` on the pipe.** (p3) [feature] (added 2026-12-10)
+    Done (1.49.0): up to 4095 characters, also in a binding's default (255 before).
+- [x] **`#undef NAME` on the pipe.** (p3) [feature] (added 2026-12-10) (done 2026-12-10 15:10)
     Overrides can be replaced but never dropped, so after `#request mod` each define only the old module had warns
     on every reload for the life of the process. `#undef NAME` goes back to `-D` or the module's own value.
-- [ ] **A bounded pipe fuzz in `tests/asan.bats`.** (p3) [test] (added 2026-12-10)
+    Done (1.49.0): from the next reload on; a reload that fails takes it back, like a `#define`.
+- [x] **A bounded pipe fuzz in `tests/asan.bats`.** (p3) [test] (added 2026-12-10) (done 2026-12-10 15:10)
     Two 45 s runs of random pipe lines and reloads against an ASan build found nothing; a seeded 15-20 s version
     keeps it so.
-
-## Completed
+    Done (1.49.0): `tests/pipe_fuzz.py`, 18 s and about 100 reloads; GLAVA_FUZZ_SEED for other lines.
 
 ### 7. Gallery: color styles, demo mode, preset editor (completed 2026-12-10)
 
