@@ -1,0 +1,6 @@
+# title: Radial with ripples
+# shows: CENTER RIPPLES: rings spread inside the bars' ring, brighter with the bass
+-m radial
+-r setgeometry 0 0 600 600
+-D CENTER=RIPPLES
+-D PALETTE=#20ffb0, #2080ff

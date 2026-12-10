@@ -27,6 +27,8 @@
 #define MIRROR_YX 0
 /* Outline color */
 #define OUTLINE @bg:vec4(0.15, 0.15, 0.15, 1)
+/* How much taller the wave grows at full bass (0.5 is half again; 0 is off) */
+#define BASS_SWELL @bass_swell:0.0
 /* Bloom: a glow around what the module draws, BLOOM percent strong (a whole number, 0 to 100; 0 is off, and on it
    costs one more pass), reaching BLOOM_RADIUS pixels; BLOOM_REACT percent of it follows the music's level (0 glows
    steadily) */

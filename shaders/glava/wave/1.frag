@@ -23,6 +23,12 @@ out vec4 fragment;
 #include ":util/palette.glsl"
 #include ":util/orient.glsl"
 
+#ifndef BASS_SWELL
+#define BASS_SWELL 0.0
+#endif
+#request uniform "bass" bass
+uniform float bass; /* 0-1 */
+
 #ifndef CHANNEL
 #define CHANNEL LEFT
 #endif
@@ -41,7 +47,7 @@ float sample_at(float u) {
 /* the sample under a column; the first and last columns' neighbours stay inside the window, where the texture would
    wrap to the other end and draw a line across */
 #define index(offset) \
-    ((sample_at(clamp(AREA_POS.x + offset, 0.0, AREA.x - 1.0) / AREA.x) - 0.5) * AMPLIFY) + 0.5F
+    ((sample_at(clamp(AREA_POS.x + offset, 0.0, AREA.x - 1.0) / AREA.x) - 0.5) * AMPLIFY * (1.0 + bass * max(float(BASS_SWELL), 0.0))) + 0.5F
 
 void main() {
     float

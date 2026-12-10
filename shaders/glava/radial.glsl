@@ -52,6 +52,45 @@
 #define BAR_OUTLINE OUTLINE
 /* (DEPRECATED) outline width (in pixels, set to 0 to disable outline drawing) */
 #define BAR_OUTLINE_WIDTH 0
+/* How much taller the bars grow, and further the particles go, at full bass (0.5 is half again; 0 is off) */
+#define BASS_SWELL @bass_swell:0.0
+/* What fills the inside of the ring: NONE; ORB, a glowing ball that swells with the bass and the beat; RIPPLES, rings
+   sent out from the middle, brighter with the bass; WAVE, the waveform across it; SCOPE, the waveform bent round a
+   smaller ring; MIST, slowly turning smoke that thickens with the bass; SPARKS, particles falling toward the middle;
+   MINIBARS, a small spectrum */
+#define CENTER NONE
+/* The fill's color: h runs from 0 in the middle to 1 at the ring (with WAVE and MINIBARS, up from the middle line),
+   pos is the place on the spectrum (0 low, 1 high), level the bass (with MINIBARS, the bar's own) */
+#define CENTER_COLOR palette_color(h, pos, level)
+/* How solid the fill is (0 to 1) */
+#define CENTER_OPACITY @center_opacity:0.8
+/* How tall WAVE, SCOPE and MINIBARS are (1 the usual) */
+#define CENTER_AMPLIFY @center_amplify:1.0
+/* A ring thrown off on each beat, in percent of full strength (a whole number, 0 to 100; 0 is off) */
+#define BEAT_RING 0
+/* Sparks off the ring, as halo's: how many at each of SECTORS places round it (a whole number each; 0 PARTICLES is
+   off and costs nothing). They are bright with the spectrum at their angle, and the beat swells them by BEAT_SWELL */
+#define PARTICLES 0
+#define SECTORS 72
+/* Where they start: 0 on the ring, 1 at the tips of the bars */
+#define PARTICLE_LIFT @particle_lift:0.6
+/* How far they rise before they are gone, and their size there (pixels); the seconds they take */
+#define SPREAD PX(@spread:140)
+#define PARTICLE_SIZE PX(@particle_size:5)
+#define PARTICLE_LIFE @particle_life:2.0
+/* How bright the spectrum makes them */
+#define PARTICLE_GAIN @particle_gain:10
+#define BEAT_SWELL @beat_swell:0.6
+/* DOT, or STREAK, drawn out along the way they go */
+#define PARTICLE_SHAPE DOT
+/* Their color: h is how far one has risen (0 to 1), pos its place on the spectrum, level the spectrum there */
+#define PARTICLE_COLOR palette_color(h, pos, level)
+/* Smoke drifting off the ring, as halo's: percent of full strength (a whole number, 0 to 100; 0 is off), its color,
+   its pace and the size of its puffs (pixels) */
+#define SMOKE 0
+#define SMOKE_COLOR palette_color(1.0, 1.0, 1.0)
+#define SMOKE_SPEED @smoke_speed:1.0
+#define SMOKE_SCALE PX(@smoke_scale:46)
 /* Bloom: a glow around what the module draws, BLOOM percent strong (a whole number, 0 to 100; 0 is off, and on it
    costs one more pass), reaching BLOOM_RADIUS pixels; BLOOM_REACT percent of it follows the music's level (0 glows
    steadily) */

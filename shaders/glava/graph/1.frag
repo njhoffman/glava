@@ -47,6 +47,12 @@ uniform int audio_sz;
 #include ":util/palette.glsl"
 #include ":util/orient.glsl"
 
+#ifndef BASS_SWELL
+#define BASS_SWELL 0.0
+#endif
+#request uniform "bass" bass
+uniform float bass; /* 0-1 */
+
 #request uniform "audio_l" audio_l
 #request transform audio_l "fft"
 uniform sampler1D audio_l;
@@ -95,7 +101,7 @@ highp float pixel; /* 1 / AREA.x, set in main: a global's initializer must be co
 float get_line_height(in sampler1D tex, float idx) {
     float s = smooth_audio_adj(tex, audio_sz, idx / half_w, pixel);
     /* scale the data upwards so we can see it */
-    s *= VSCALE;
+    s *= VSCALE * (1.0 + bass * max(float(BASS_SWELL), 0.0));
     /* clamp far ends of the screen down to make the ends of the graph smoother */
 
     #if _MONO == 1
@@ -143,7 +149,7 @@ void main() {
     #else
     #define _JOIN_AT 0.0
     #endif
-    middle = VSCALE * (smooth_audio_adj(audio_l, audio_sz, _JOIN_AT, pixel)
+    middle = VSCALE * (1.0 + bass * max(float(BASS_SWELL), 0.0)) * (smooth_audio_adj(audio_l, audio_sz, _JOIN_AT, pixel)
                        + smooth_audio_adj(audio_r, audio_sz, _JOIN_AT, pixel)) / 2;
     #endif
 

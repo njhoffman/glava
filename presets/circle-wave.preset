@@ -1,0 +1,8 @@
+# title: Circle round a wave
+# shows: CENTER WAVE in the circle module: the waveform inside the spectrum's line
+-m circle
+-r setgeometry 0 0 600 600
+-D CENTER=WAVE
+-D C_LINE=PX(3)
+-D PALETTE=#60e0ff
+-D BLOOM=70

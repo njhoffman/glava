@@ -144,6 +144,24 @@ colors drawn.
 `BLOOM_RADIUS` and `BLOOM_REACT` are `--pipe` bindings (`bloom_radius`, `bloom_react`). It works with every
 `setopacity` mode.
 
+## Rings: what fills them, and what comes off them
+
+`halo`, `radial` and `circle` share a set of effects (`util/ringfx.glsl`), all off by default:
+
+- `CENTER` fills the inside of the ring: `ORB` (a glowing ball that swells with the bass and the beat), `RIPPLES` (rings
+  sent out from the middle), `WAVE` (the waveform across it), `SCOPE` (the waveform bent round a smaller ring), `MIST`
+  (slowly turning smoke that thickens with the bass), `SPARKS` (particles falling toward the middle) or `MINIBARS` (a
+  small spectrum). `CENTER_COLOR`, `CENTER_OPACITY` and `CENTER_AMPLIFY` adjust it.
+- `BEAT_RING`, a percentage, throws a ring off on each beat.
+- `radial` takes `halo`'s particles (`PARTICLES 4` turns them on; `PARTICLE_LIFT` starts them between the ring, 0, and
+  the bars' tips, 1) and smoke (`SMOKE`).
+- `halo`'s `RING_AMPLIFY PX(150)` turns its ring into the `circle` module's line, pushed out by the spectrum, with the
+  particles rising from it.
+
+`BASS_SWELL` makes `bars`, `graph`, `wave`, `radial` and `circle` draw taller with the bass and sends `halo`'s and
+`radial`'s particles further (0.5 is half again at full bass); `BASS_PULSE` grows the ring itself. Gallery presets to
+start from: `halo-nova`, `halo-circle-mist`, `radial-inferno`, `radial-embers`, `circle-wave`.
+
 ## VU meters
 
 The `vu` module shows two VU meters, the left channel and the right, side by side (above each other in a window
@@ -310,7 +328,12 @@ uniform float beat;
 uniform float vu_l;
 #request uniform "peak_l" peak_l /* its peak, dBFS, held 1.5 s and then falling 20 dB a second; vu_r, peak_r: right */
 uniform float peak_l;
+#request uniform "wave_l" wave_l /* the left channel's newest 1024 samples, 0 to 1 around 0.5, starting on a rise */
+uniform sampler1D wave_l;        /* through zero so a steady tone stands still; wave_r: right */
 ```
+
+`audio_l` and `audio_r` hold one transform a frame, shared by every stage; `wave_l` and `wave_r` are always the
+waveform, so a module can draw both.
 
 Each band runs from 0 to 1 against its own peak of the last few seconds, so a quiet track moves as much as a loud one,
 and silence is 0. `smooth_audio`:

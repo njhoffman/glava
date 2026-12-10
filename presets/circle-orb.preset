@@ -1,0 +1,12 @@
+# title: Circle with a beating heart
+# shows: CENTER ORB in the circle module, the line turning through every hue
+-m circle
+-r setgeometry 0 0 600 600
+-D CENTER=ORB
+-D C_LINE=PX(3)
+-D BASS_PULSE=PX(20)
+-D BEAT_RING=70
+-D COLOR_MODE=HUE
+-D PALETTE_PERIOD=12
+-D PALETTE=#e04040, #f0c040
+-D BLOOM=60

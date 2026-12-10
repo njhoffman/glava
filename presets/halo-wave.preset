@@ -1,0 +1,6 @@
+# title: Halo round a wave
+# shows: CENTER WAVE: the waveform runs across the inside of the ring
+-m halo
+-r setgeometry 0 0 600 600
+-D CENTER=WAVE
+-D PALETTE=#ff70b0, #8050ff

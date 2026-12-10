@@ -1290,6 +1290,11 @@ CHECK_MATRIX=(
     "vu -D STYLE=LEDS" "vu -D LAYOUT=SIDE" "vu -D LAYOUT=STACK -D STYLE=LEDS" "vu -D FLIP=1 -D STYLE=LEDS"
     "vu -D PEAK_NEEDLE=1" "vu -D DISABLE_MONO=1 -r setmirror\ true"
     "bars -D BLOOM=50 -D BLOOM_COLOR=#00ffff80" "vu -D BLOOM=50 -r setopacity\ none"
+    "halo -D CENTER=ORB -D BEAT_RING=50" "halo -D CENTER=RIPPLES" "halo -D CENTER=WAVE" "halo -D CENTER=SCOPE -D INVERT=1"
+    "halo -D CENTER=MIST" "halo -D CENTER=SPARKS" "halo -D CENTER=MINIBARS" "halo -D RING_AMPLIFY=100 -D BASS_SWELL=1" "halo -D PARTICLES=0"
+    "radial -D PARTICLES=4 -D PARTICLE_SHAPE=STREAK" "radial -D SMOKE=50 -D BEAT_RING=50" "radial -D CENTER=WAVE"
+    "radial -D CENTER=SCOPE -D INVERT=1" "radial -D CENTER=SPARKS" "radial -D CENTER=MINIBARS" "radial -D CENTER=MIST -r setopacity\\ none"
+    "circle -D CENTER=WAVE" "circle -D CENTER=SPARKS" "circle -D CENTER=MIST -D BEAT_RING=50"
     "halo -D SMOKE=0" "halo -D BLOOM=0" "halo -D INVERT=1 -D COLOR_MODE=SPECTRUM" "halo -D PARTICLES=1 -D SECTORS=8"
 )
 
@@ -2349,6 +2354,101 @@ elif len(sys.argv) > 2:
 else:
     print(img.getpixel((50, 50))[0])
 PY
+}
+
+@test "CENTER fills the inside of the ring in halo, radial and circle, NONE leaves it empty; radial's PARTICLES and SMOKE light the outside" {
+    [ "$DISPLAY_MODE" = xvfb ] || skip "measures pixels on its own Xvfb display"
+    need_shots
+    # lit IN-FROM IN-TO OUT-FROM: pixels lit between two distances from the middle, and past a third
+    lit() {
+        python3 -I - "$SANDBOX/shot.png" "$@" <<'PY'
+import math, sys
+from PIL import Image
+img = Image.open(sys.argv[1]).convert("RGB")
+lo, hi, past = map(float, sys.argv[2:])
+inside = outside = 0
+for y in range(400):
+    for x in range(400):
+        if max(img.getpixel((x, y))) > 25:
+            d = math.hypot(x - 200, y - 200)
+            if lo <= d <= hi: inside += 1
+            if d >= past: outside += 1
+print(inside, outside)
+PY
+    }
+    local m c got base
+    for m in halo radial circle; do
+        for c in NONE ORB WAVE SCOPE MIST SPARKS MINIBARS; do
+            SHOT_MODULE=$m SHOT_GEOMETRY="400 400" SHOT_SCREEN=640x480x24 SHOT_FREQ=80 SHOT_PIXEL="0 0" \
+                run gain_shot 0.5 -D BLOOM=0 -D CENTER=$c -D PALETTE=#ffffff -D C_RADIUS=128 $([ $m = halo ] && echo "-D SMOKE=0 -D FIT=0")
+            [ "$status" -eq 0 ] || { echo "$m $c: $output"; return 1; }
+            got=$(lit 0 112 190); got=${got% *}
+            if [ $c = NONE ]; then (( got == 0 )); else (( got > 100 )); fi || { echo "$m CENTER $c: $got lit inside"; return 1; }
+        done
+    done
+    local set
+    for set in "" "-D PARTICLES=4" "-D SMOKE=100"; do
+        SHOT_MODULE=radial SHOT_GEOMETRY="400 400" SHOT_SCREEN=640x480x24 SHOT_FREQ=80 SHOT_PIXEL="0 0" \
+            run gain_shot 0.5 -D AMPLIFY=40 -D C_RADIUS=70 -D PALETTE=#ffffff -D PARTICLE_GAIN=100 $set
+        got=$(lit 0 1 125); got=${got#* }
+        if [ -z "$set" ]; then base=$got; else (( got > base + 50 )) || { echo "radial $set: $got lit outside, $base without"; return 1; }; fi
+    done
+}
+
+@test "BASS_SWELL: bars, graph, wave and radial draw taller with the bass; 0 as before" {
+    [ "$DISPLAY_MODE" = xvfb ] || skip "measures pixels on its own Xvfb display"
+    local m a b
+    for m in bars graph radial; do
+        local opts=()
+        [ $m = radial ] && opts=(-D C_RADIUS=40 -D AMPLIFY=80)
+        [ $m = radial ] || opts=(-D AMPLIFY=100 -D VSCALE=100)
+        SHOT_MODULE=$m SHOT_GEOMETRY="300 300" SHOT_SCREEN=320x320x24 SHOT_FREQ=80 SHOT_PIXEL=sum run gain_shot 0.3 "${opts[@]}" -D PALETTE=#ffffff
+        a=$output
+        SHOT_MODULE=$m SHOT_GEOMETRY="300 300" SHOT_SCREEN=320x320x24 SHOT_FREQ=80 SHOT_PIXEL=sum run gain_shot 0.3 "${opts[@]}" -D PALETTE=#ffffff -D BASS_SWELL=1
+        b=$output
+        (( b > a * 11 / 10 )) || { echo "$m: $a, with BASS_SWELL $b"; return 1; }
+    done
+    # the wave: the height of the box round it
+    local x0 y0 x1 y1
+    for m in 0 1; do
+        SHOT_MODULE=wave SHOT_GEOMETRY="300 300" SHOT_SCREEN=320x320x24 SHOT_FREQ=80 SHOT_PIXEL=bbox \
+            run gain_shot 0.3 -D AMPLIFY=200 -D PALETTE=#ffffff -D BASS_SWELL=$m
+        read -r x0 y0 x1 y1 <<< "$output"
+        if (( m )); then b=$((y1 - y0)); else a=$((y1 - y0)); fi
+    done
+    (( a > 20 && b > a * 13 / 10 )) || { echo "wave: $a high, with BASS_SWELL $b"; return 1; }
+}
+
+@test "wave_l, wave_r: a channel's samples as captured, beside an FFT of the same channel in the same stage" {
+    [ "$DISPLAY_MODE" = xvfb ] || skip "measures pixels on its own Xvfb display"
+    need_shots
+    "$GLAVA" --copy-config >/dev/null
+    mkdir -p "$USERDIR/waves"
+    cat > "$USERDIR/waves/1.frag" <<'GLSL'
+#request uniform "audio_l" audio_l
+#request transform audio_l "fft"
+uniform sampler1D audio_l;
+#request uniform "wave_l" wave_l
+uniform sampler1D wave_l;
+#request uniform "wave_r" wave_r
+uniform sampler1D wave_r;
+out vec4 fragment;
+void main() {
+    float l = 0.0, r = 0.0, f = 0.0;
+    for (int i = 0; i < 256; ++i) {
+        float x = (float(i) + 0.5) / 256.0;
+        l = max(l, abs(texture(wave_l, x).r - 0.5) * 2.0);
+        r = max(r, abs(texture(wave_r, x).r - 0.5) * 2.0);
+        f = max(f, texture(audio_l, x).r);
+    }
+    /* the first sample in blue's place would be 0: it starts on a rise through zero */
+    fragment = vec4(l, r, f > 0.05 && abs(texture(wave_l, 0.0).r - 0.5) < 0.1 ? 1.0 : 0.0, 1.0);
+}
+GLSL
+    SHOT_MODULE=waves SHOT_RIGHT=0.5 SHOT_PIXEL="50 50" run gain_shot 0.8
+    local r g b
+    IFS=, read -r r g b <<< "$output"
+    (( r > 190 && r < 215 && g > 90 && g < 115 && b > 250 )) || { echo "left, right, spectrum and start: $output"; cat "$SANDBOX/glava.log"; return 1; }
 }
 
 @test "bars' DIRECTION: the low frequencies are in the middle with 0, at the edges with 1" {

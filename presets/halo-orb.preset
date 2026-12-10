@@ -1,0 +1,7 @@
+# title: Halo with a beating heart
+# shows: CENTER ORB: a glowing ball in the ring swells with the bass, and BEAT_RING throws a ring off on each beat
+-m halo
+-r setgeometry 0 0 600 600
+-D CENTER=ORB
+-D BEAT_RING=80
+-D BASS_PULSE=PX(25)

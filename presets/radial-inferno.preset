@@ -1,0 +1,14 @@
+# title: Inferno
+# shows: nearly everything on the radial module: streaks off the bars, smoke, mist inside, beat rings, bass-driven bars and a glow
+-m radial
+-r setgeometry 0 0 600 600
+-D PARTICLES=4
+-D PARTICLE_SHAPE=STREAK
+-D SMOKE=70
+-D CENTER=MIST
+-D BEAT_RING=90
+-D BASS_SWELL=0.4
+-D BASS_PULSE=PX(20)
+-D BLOOM=70
+-D AMPLIFY=PX(180)
+-D PALETTE=#ff3010, #ff9020, #ffe060

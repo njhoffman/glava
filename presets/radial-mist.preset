@@ -1,0 +1,7 @@
+# title: Radial, full of mist
+# shows: CENTER MIST: slow smoke turns inside the ring and thickens with the bass
+-m radial
+-r setgeometry 0 0 600 600
+-D CENTER=MIST
+-D BASS_PULSE=PX(20)
+-D PALETTE=#6040ff, #ff60c0

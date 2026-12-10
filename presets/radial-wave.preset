@@ -1,0 +1,7 @@
+# title: Radial round a wave
+# shows: CENTER WAVE: the waveform across the inside of the ring
+-m radial
+-r setgeometry 0 0 600 600
+-D CENTER=WAVE
+-D PALETTE=#30ffd0, #3080ff
+-D BLOOM=40

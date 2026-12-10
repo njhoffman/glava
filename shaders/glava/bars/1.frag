@@ -11,6 +11,12 @@ uniform int audio_sz;
 #include ":util/palette.glsl"
 #include ":util/orient.glsl"
 
+#ifndef BASS_SWELL
+#define BASS_SWELL 0.0
+#endif
+#request uniform "bass" bass
+uniform float bass; /* 0-1 */
+
 #request uniform "audio_l" audio_l
 #request transform audio_l "fft"
 uniform sampler1D audio_l;
@@ -97,7 +103,7 @@ void main() {
         }
         #undef smooth_f
 
-        v *= AMPLIFY;                    /* amplify result                                  */
+        v *= AMPLIFY * (1.0 + bass * max(float(BASS_SWELL), 0.0)); /* amplify result */
         if (d < v - BAR_OUTLINE_WIDTH) { /* if within range of the reported frequency, draw */
             #if BAR_OUTLINE_WIDTH > 0
             if (md < ceil(float(BAR_WIDTH) / 2) - BAR_OUTLINE_WIDTH && md >= -floor(float(BAR_WIDTH) / 2) + BAR_OUTLINE_WIDTH)

@@ -39,6 +39,25 @@
 /* Whether to apply a post-processing image smoothing effect
    1 to enable, 0 to disable. Improves performance if disabled. */
 #define C_SMOOTH 1
+/* How much further the line reaches out at full bass (0.5 is half again; 0 is off) */
+#define BASS_SWELL @bass_swell:0.0
+/* What fills the inside of the ring: NONE; ORB, a glowing ball that swells with the bass and the beat; RIPPLES, rings
+   sent out from the middle, brighter with the bass; WAVE, the waveform across it; SCOPE, the waveform bent round a
+   smaller ring; MIST, slowly turning smoke that thickens with the bass; SPARKS, particles falling toward the middle;
+   MINIBARS, a small spectrum */
+#define CENTER NONE
+/* The fill's color: h runs from 0 in the middle to 1 at the ring (with WAVE and MINIBARS, up from the middle line),
+   pos is the place on the spectrum (0 low, 1 high), level the bass (with MINIBARS, the bar's own) */
+#define CENTER_COLOR palette_color(h, pos, level)
+/* How solid the fill is (0 to 1) */
+#define CENTER_OPACITY @center_opacity:0.8
+/* How tall WAVE, SCOPE and MINIBARS are (1 the usual) */
+#define CENTER_AMPLIFY @center_amplify:1.0
+/* A ring thrown off on each beat, in percent of full strength (a whole number, 0 to 100; 0 is off) */
+#define BEAT_RING 0
+/* How far BEAT_RING goes, and how large CENTER SPARKS's particles are (pixels) */
+#define SPREAD PX(@spread:120)
+#define PARTICLE_SIZE PX(@particle_size:5)
 /* Bloom: a glow around what the module draws, BLOOM percent strong (a whole number, 0 to 100; 0 is off, and on it
    costs one more pass), reaching BLOOM_RADIUS pixels; BLOOM_REACT percent of it follows the music's level (0 glows
    steadily) */

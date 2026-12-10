@@ -1,0 +1,5 @@
+# title: Bars that swell with the bass
+# shows: BASS_SWELL: every bar grows with the bass, up to twice as tall
+-m bars
+-D BASS_SWELL=1.0
+-D PALETTE=#402080, #ff50a0

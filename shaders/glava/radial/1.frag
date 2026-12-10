@@ -26,12 +26,25 @@ uniform sampler1D audio_l;
 #request transform audio_r "fft"
 uniform sampler1D audio_r;
 
+/* the module's names for what the effects take */
+#define FX_COLOR(h, pos, level) radial_particle_color(h, pos, level)
+#define FX_LEFT -1.0
+#ifndef PARTICLE_LIFT
+#define PARTICLE_LIFT 0.6
+#endif
+#define FX_LIFT (float(AMPLIFY) * float(PARTICLE_LIFT))
+#ifndef PARTICLE_COLOR
+#define PARTICLE_COLOR palette_color(h, pos, level)
+#endif
+vec4 radial_particle_color(float h, float pos, float level) { return PARTICLE_COLOR; }
+#include ":util/ringfx.glsl"
+
 out vec4 fragment;
 
 #define TWOPI 6.28318530718
 #define PI 3.14159265359
 
-void main() {
+void radial() {
     
     #if _USE_ALPHA > 0
     #define APPLY_FRAG(f, c) f = vec4(f.rgb * f.a + c.rgb * (1 - clamp(f.a, 0, 1)), max(c.a, f.a))
@@ -72,7 +85,7 @@ void main() {
             float v;
             if (idx > 0) v = smooth_f(audio_l);                            /* left buffer */
             else         v = smooth_f(audio_r);                            /* right buffer */
-            v *= AMPLIFY;                                                  /* amplify */
+            v *= AMPLIFY * (1.0 + bass * max(float(BASS_SWELL), 0.0)); /* amplify */
             #undef smooth_f
             /* offset to fragment distance from inner circle */
             #if _USE_ALPHA > 0
@@ -113,4 +126,29 @@ void main() {
         }
     }
     fragment = APPLY_FRAG(fragment, vec4(0, 0, 0, 0)); /* default frag color */
+}
+
+void main() {
+    radial();
+
+    /* the effects, under the bars and the ring */
+    #if CENTER != NONE || BEAT_RING > 0 || PARTICLES > 0 || SMOKE > 0
+    vec2 at = vec2(gl_FragCoord.x - (screen.x / 2) + CENTER_OFFSET_X, gl_FragCoord.y - (screen.y / 2) + CENTER_OFFSET_Y);
+    float d = length(at);
+    float radius = C_RADIUS + bass * float(BASS_PULSE);
+    vec4 under = vec4(0.0);
+    #if SMOKE > 0
+    under = fx_smoke(at, d, radius);
+    #endif
+    #if BEAT_RING > 0
+    under = over(fx_beat_ring(d, radius), under);
+    #endif
+    #if CENTER != NONE
+    under = over(fx_center(at, d, radius - float(C_LINE) * 0.5), under);
+    #endif
+    #if PARTICLES > 0
+    under = over(fx_particles(at, d, radius, OUTWARD, float(SPREAD), PARTICLES), under);
+    #endif
+    fragment = over(fragment, under);
+    #endif
 }

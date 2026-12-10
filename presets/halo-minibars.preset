@@ -1,0 +1,6 @@
+# title: Halo round a spectrum
+# shows: CENTER MINIBARS: small bars in the ring, lows in the middle
+-m halo
+-r setgeometry 0 0 600 600
+-D CENTER=MINIBARS
+-D PALETTE=#ffd060, #ff5040

@@ -1,0 +1,7 @@
+# title: Halo round a scope
+# shows: CENTER SCOPE: the waveform bent round a smaller ring, left channel on one side and right on the other
+-m halo
+-r setgeometry 0 0 600 600
+-D CENTER=SCOPE
+-D PALETTE=#a0ff60, #20c0a0
+-D RING_AMPLIFY=PX(90)

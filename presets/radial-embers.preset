@@ -1,0 +1,7 @@
+# title: Radial, embers inside
+# shows: CENTER SPARKS: particles fall from the ring toward the middle, as halo's RISE INWARD
+-m radial
+-r setgeometry 0 0 600 600
+-D CENTER=SPARKS
+-D PALETTE=#ff4020, #ffc040
+-D BLOOM=50

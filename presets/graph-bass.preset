@@ -1,0 +1,7 @@
+# title: Graph that swells with the bass
+# shows: BASS_SWELL: the whole curve grows with the bass, with a glow that follows the music
+-m graph
+-D BASS_SWELL=1.0
+-D BLOOM=70
+-D BLOOM_REACT=100
+-D PALETTE=#103060, #20c0ff

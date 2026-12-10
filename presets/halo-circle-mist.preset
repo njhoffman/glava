@@ -1,0 +1,8 @@
+# title: Halo circle, full of mist
+# shows: RING_AMPLIFY's spectrum line round CENTER MIST, smoke turning inside the ring that thickens with the bass
+-m halo
+-r setgeometry 0 0 600 600
+-D RING_AMPLIFY=PX(130)
+-D CENTER=MIST
+-D PALETTE=#50ffc0, #3060ff
+-D BEAT_RING=60

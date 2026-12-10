@@ -1,0 +1,13 @@
+# title: Supernova
+# shows: nearly everything: a spectrum ring (RING_AMPLIFY), an ORB that beats, streaks the bass throws further (BASS_SWELL), beat rings and a strong glow
+-m halo
+-r setgeometry 0 0 800 800
+-D RING_AMPLIFY=PX(110)
+-D CENTER=ORB
+-D PARTICLE_SHAPE=STREAK
+-D BASS_SWELL=0.6
+-D BEAT_RING=100
+-D BASS_PULSE=PX(30)
+-D BLOOM=80
+-D COLOR_MODE=SPECTRUM
+-D PALETTE=#3a86ff, #8338ec, #ff006e, #fb5607, #ffbe0b

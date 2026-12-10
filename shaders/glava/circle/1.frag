@@ -32,6 +32,8 @@ uniform sampler1D audio_l;
 #request transform audio_r "fft"
 uniform sampler1D audio_r;
 
+#include ":util/ringfx.glsl"
+
 out vec4 fragment;
 
 #define TWOPI 6.28318530718
@@ -57,7 +59,7 @@ float apply_smooth(float theta) {
     float v;
     if (idx > 0) v = smooth_f(audio_l);
     else         v = smooth_f(audio_r);
-    v *= AMPLIFY;      
+    v *= AMPLIFY * (1.0 + bass * max(float(BASS_SWELL), 0.0));
     #undef smooth_f
     return v;
 }
@@ -73,9 +75,14 @@ void main() {
     float
         adj0 = theta + adv,
         adj1 = theta - adv;
-    d -= C_RADIUS + bass * float(BASS_PULSE); /* the center, grown with the bass */
+    float radius = C_RADIUS + bass * float(BASS_PULSE); /* the center, grown with the bass */
+    float from_center = d;
+    d -= radius;
     if (d < -(float(C_LINE) / 2.0F)) {
         fragment = INNER;
+        #if CENTER != NONE
+        fragment = over(fx_center(vec2(dx, dy), from_center, radius), fragment);
+        #endif
     } else {
         float v = apply_smooth(theta);
         c_pos   = abs(circle_idx(theta)) / (PI + 0.001F);
@@ -97,5 +104,8 @@ void main() {
         if (BOUNDS)  {
             fragment = OUTLINE;
         }
+        #if BEAT_RING > 0
+        fragment = over(fragment, fx_beat_ring(from_center, radius));
+        #endif
     }
 }

@@ -1,0 +1,10 @@
+# title: Circle, full of mist
+# shows: CENTER MIST in the circle module, with a line the bass throws further (BASS_SWELL) and beat rings (BEAT_RING)
+-m circle
+-r setgeometry 0 0 600 600
+-D CENTER=MIST
+-D C_LINE=PX(3)
+-D BASS_SWELL=0.5
+-D BEAT_RING=60
+-D PALETTE=#ff80d0, #7050ff
+-D BLOOM=60

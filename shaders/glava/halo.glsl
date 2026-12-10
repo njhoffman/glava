@@ -13,6 +13,9 @@
 #define BASS_PULSE PX(@bass_pulse:10)
 /* ring line thickness (pixels) */
 #define C_LINE PX(@c_line:2)
+/* How far the spectrum pushes the ring's line out, as the circle module's (pixels; 0 is a plain ring). The particles
+   rise from the line */
+#define RING_AMPLIFY PX(@ring_amplify:0)
 /* ring color */
 #define RING palette_color(0.0, 0.0, 0.0)
 /* How far a particle rises before it is gone (pixels) */
@@ -71,6 +74,22 @@
 /* Offset of the ring's center (pixels) */
 #define CENTER_OFFSET_Y @center_offset_y:0
 #define CENTER_OFFSET_X @center_offset_x:0
+/* How much further the particles go at full bass (0.5 is half again; 0 is off) */
+#define BASS_SWELL @bass_swell:0.0
+/* What fills the inside of the ring: NONE; ORB, a glowing ball that swells with the bass and the beat; RIPPLES, rings
+   sent out from the middle, brighter with the bass; WAVE, the waveform across it; SCOPE, the waveform bent round a
+   smaller ring; MIST, slowly turning smoke that thickens with the bass; SPARKS, particles falling toward the middle;
+   MINIBARS, a small spectrum */
+#define CENTER NONE
+/* The fill's color: h runs from 0 in the middle to 1 at the ring (with WAVE and MINIBARS, up from the middle line),
+   pos is the place on the spectrum (0 low, 1 high), level the bass (with MINIBARS, the bar's own) */
+#define CENTER_COLOR palette_color(h, pos, level)
+/* How solid the fill is (0 to 1) */
+#define CENTER_OPACITY @center_opacity:0.8
+/* How tall WAVE, SCOPE and MINIBARS are (1 the usual) */
+#define CENTER_AMPLIFY @center_amplify:1.0
+/* A ring thrown off on each beat, in percent of full strength (a whole number, 0 to 100; 0 is off) */
+#define BEAT_RING 0
 /* Bloom: a glow around what the module draws, BLOOM percent strong (a whole number, 0 to 100; 0 is off, and on it
    costs one more pass), reaching BLOOM_RADIUS pixels; BLOOM_REACT percent of it follows the music's level (0 glows
    steadily) */

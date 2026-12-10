@@ -1,0 +1,11 @@
+# title: Radial with a beating heart
+# shows: CENTER ORB, with the bars growing on the bass (BASS_SWELL), a ring thrown off on the beat (BEAT_RING) and a pulsing radius
+-m radial
+-r setgeometry 0 0 600 600
+-D CENTER=ORB
+-D BEAT_RING=80
+-D BASS_SWELL=0.5
+-D BASS_PULSE=PX(20)
+-D BLOOM=50
+-D AMPLIFY=PX(220)
+-D PALETTE=#ff2060, #ffb060

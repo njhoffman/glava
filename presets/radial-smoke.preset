@@ -1,0 +1,8 @@
+# title: Radial in smoke
+# shows: SMOKE on the radial module: halo's smoke drifting out between the bars
+-m radial
+-r setgeometry 0 0 600 600
+-D SMOKE=80
+-D PALETTE=#4080ff, #a0c0ff
+-D BLOOM=40
+-D AMPLIFY=PX(220)

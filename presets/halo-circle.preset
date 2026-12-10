@@ -1,0 +1,6 @@
+# title: Halo round a circle
+# shows: RING_AMPLIFY: the ring is the circle module's line, pushed out by the spectrum, and the particles rise from it
+-m halo
+-r setgeometry 0 0 600 600
+-D RING_AMPLIFY=PX(150)
+-D PALETTE=#60d0ff, #b060ff

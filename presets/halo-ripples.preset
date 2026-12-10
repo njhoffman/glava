@@ -1,0 +1,6 @@
+# title: Halo with ripples
+# shows: CENTER RIPPLES: rings spread from the middle of the halo, brighter with the bass
+-m halo
+-r setgeometry 0 0 600 600
+-D CENTER=RIPPLES
+-D PALETTE=#40e0ff, #4060ff

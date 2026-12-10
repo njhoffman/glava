@@ -201,7 +201,8 @@ exec sleep 30'
     for s in "bars DIRECTION" "bars FLIP" "bars MIRROR_YX" "bars BLOOM" "bars BEAT_FLASH" "circle C_FILL" "circle BASS_PULSE" \
              "graph DIRECTION" "graph INVERT" "graph MIRROR_YX" "graph JOIN_CHANNELS" "graph DRAW_OUTLINE" \
              "radial NBARS" "radial BASS_PULSE" "radial CENTER_OFFSET_Y" "wave CHANNEL" "wave MIRROR_YX" "wave BLOOM" \
-             "halo RISE" "halo PARTICLE_SHAPE" "halo SMOKE" "vu STYLE" "vu LAYOUT" "vu PEAK_NEEDLE" "vu FACE"; do
+             "halo RING_AMPLIFY" "halo CENTER" "radial CENTER" "radial PARTICLES" "radial SMOKE" "circle CENTER" \
+             "radial BEAT_RING" "bars BASS_SWELL" "halo RISE" "halo PARTICLE_SHAPE" "halo SMOKE" "vu STYLE" "vu LAYOUT" "vu PEAK_NEEDLE" "vu FACE"; do
         grep -lx -- "-m ${s% *}" "$SRCDIR"/presets/*.preset | xargs grep -q "^-D ${s#* }=" || { echo "no preset: $s"; return 1; }
     done
 }

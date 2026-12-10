@@ -1,0 +1,8 @@
+# title: Radial throwing sparks
+# shows: PARTICLES on the radial module: halo's sparks, from near the tips of the bars (PARTICLE_LIFT)
+-m radial
+-r setgeometry 0 0 600 600
+-D PARTICLES=4
+-D PALETTE=#ff6030, #ffd080
+-D BLOOM=50
+-D AMPLIFY=PX(200)

@@ -1,0 +1,7 @@
+# title: Wave that swells with the bass
+# shows: BASS_SWELL: the waveform grows with the bass, with a flash on the beat (BEAT_FLASH)
+-m wave
+-D BASS_SWELL=1.0
+-D BEAT_FLASH=0.8
+-D BLOOM=60
+-D PALETTE=#8040ff
