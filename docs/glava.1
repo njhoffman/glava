@@ -1,4 +1,4 @@
-.TH GLAVA 1 2026-12-10 "glava 1.47.0" "User Commands"
+.TH GLAVA 1 2026-12-10 "glava 1.48.0" "User Commands"
 .SH NAME
 glava \- OpenGL audio spectrum visualizer for X11
 .SH SYNOPSIS
@@ -417,6 +417,14 @@ follows.
 a reload that kept the window failed to compile or had a configuration error (the
 .B error
 events before it say why) and was undone: the running shaders stay.
+.TP
+.B key
+a key was pressed in the window (with the GLX backend):
+.B key
+(its X name, as
+.BR space ", " Left " or " H ),
+.BR shift ", " ctrl " and " alt
+(1 while held), for a program that gives the window keys of its own.
 .TP
 .B exit
 GLava is exiting, with its exit

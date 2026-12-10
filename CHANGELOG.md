@@ -6,6 +6,18 @@ Upstream releases up to `v1.6.3` (plus 90 later upstream commits, through `6fc0e
 
 ## [Unreleased]
 
+## [1.48.0] - 2026-12-10
+
+### Added
+- Gallery: demo mode (ctrl-d in the list, or `just demo`). The presets one after another, 20 seconds each, with the
+  preset's name and rating over the window and keys in it: the next preset or style, ratings, the settings, frame rate
+  and resource use, sample or live audio, pause. The list's cursor follows.
+- `--status-fd`: `key` events, for the keys pressed in the window.
+- Gallery: a preset editor in rofi menus (alt-e, or e in demo mode; alt-n a new preset). Every setting of the module,
+  with what it does and takes beside the list, the palette color by color, and the window and audio settings. Changes
+  show at once, and are saved over the preset or under a new name in `~/.config/glava/gallery`; colors can be saved as a
+  style.
+
 ## [1.47.0] - 2026-12-10
 
 ### Added
