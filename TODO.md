@@ -1059,11 +1059,9 @@ wallpaper and the windows, colors changed live from a menu). Checked against thi
 
     1.22.0: --strict (with --check) exits 2 on a --define that matches nothing; link failures name the stage file (or the background overlay); an offscreen window sets no swap interval, so --check under Xvfb prints no swap-control warning.
 
-## 7. 2026-12-09 rescan
+## Completed
 
-Three reviews (C core; audio, X11, CLI and OBS; shaders, docs, tests and CI). Fixed in 1.42.0: halo read a quarter of
-its ring past the spectrum's end, its smoke jumped each minute, `setsmoothpass false` drew nothing, an `#include`
-cycle crashed, raw `abort()`s and the OBS audio-buffer leak. The rest, each traced in the code:
+### 7. 2026-12-09 rescan (completed 2026-12-09)
 
 - [x] **PulseAudio: the default source aborts when no server is up yet.** (p1) [bug] (added 2026-12-09) (done 2026-12-09 13:32)
     `pulse_input.c:50-78`: with no source named, `init()` connects without `PA_CONTEXT_NOFAIL` and aborts on
