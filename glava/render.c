@@ -225,6 +225,8 @@ struct gl_data {
     float time, timecycle, cycles; /* cycles: how many times time has wrapped */
     double time_start; /* monotonic seconds at the first frame, 0 before it */
     bool wants_bands;  /* a stage binds bass, mid, high or beat */
+    GLuint wave_tex[2]; /* the wave_l and wave_r uniforms (0: no linked stage reads one) */
+    bool wave_ready;    /* wave_tex holds samples */
     bool background_piped; /* clear_color came from --pipe=background (kept across reloads) */
     struct rd_overrides* applied; /* the overrides the running renderer has: its own, and live requests since */
     const char** paths;    /* the shader search path rd_new was given (the caller's, it outlives the renderer) */
@@ -1070,7 +1072,12 @@ static struct gl_bind_src bind_sources[] = {
     #define SRC_PEAK_L 14
     { .name = "peak_l", .type = BIND_FLOAT, .src_type = SRC_PEAK_L },
     #define SRC_PEAK_R 15
-    { .name = "peak_r", .type = BIND_FLOAT, .src_type = SRC_PEAK_R }
+    { .name = "peak_r", .type = BIND_FLOAT, .src_type = SRC_PEAK_R },
+    /* each channel's newest samples, untransformed (audio_l and audio_r hold one transform a frame, shared by all) */
+    #define SRC_WAVE_L 16
+    { .name = "wave_l", .type = BIND_SAMPLER1D, .src_type = SRC_WAVE_L },
+    #define SRC_WAVE_R 17
+    { .name = "wave_r", .type = BIND_SAMPLER1D, .src_type = SRC_WAVE_R }
 };
 
 #define window(t, sz) (0.53836 - (0.46164 * cos(TWOPI * (double) t  / (double) sz)))
@@ -2682,6 +2689,20 @@ struct glava_renderer* rd_new(const char**    paths,        const char* entry,
     
     gl->audio_tex_r = create_1d_tex();
     gl->audio_tex_l = create_1d_tex();
+    /* only when a linked stage reads them: the compiler drops a uniform the settings leave unused */
+    for (size_t st = 0; st < gl->stages_sz; ++st)
+        for (size_t bi = 0; bi < gl->stages[st].binds_sz; ++bi) {
+            const struct gl_bind* wb = &gl->stages[st].binds[bi];
+            if ((wb->src_type != SRC_WAVE_L && wb->src_type != SRC_WAVE_R) || wb->uniform == (GLuint) -1
+                || gl->wave_tex[0])
+                continue;
+            for (int ch = 0; ch < 2; ++ch) {
+                gl->wave_tex[ch] = create_1d_tex();
+                glTexParameteri(GL_TEXTURE_1D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+                glTexParameteri(GL_TEXTURE_1D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+                glTexParameteri(GL_TEXTURE_1D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+            }
+        }
     
     if (gl->interpolate) {
         /* Allocate six buffers at once */
@@ -3486,6 +3507,29 @@ static void window_upkeep(struct gl_data* gl) {
     }
 }
 
+/* Upload each channel's newest WAVE_SAMPLES samples, 0 to 1 around 0.5. They start where the left channel last rises
+   through zero, so a steady tone stands still instead of sliding from frame to frame. */
+#define WAVE_SAMPLES 1024
+#define WAVE_UNIT 40 /* texture units past any the audio passes use */
+static void wave_upload(struct gl_data* gl, const float* lb, const float* rb, size_t sz) {
+    size_t n = sz < WAVE_SAMPLES ? sz : WAVE_SAMPLES, start = sz - n;
+    size_t stop = start > WAVE_SAMPLES ? start - WAVE_SAMPLES : 0;
+    for (size_t t = start; t > stop; --t) {
+        if (lb[t - 1] < 0.0F && lb[t] >= 0.0F) {
+            start = t;
+            break;
+        }
+    }
+    const float* src[2] = { lb, rb };
+    float out[WAVE_SAMPLES];
+    for (int ch = 0; ch < 2; ++ch) {
+        for (size_t t = 0; t < n; ++t)
+            out[t] = (src[ch][start + t] + 1.0F) / 2.0F;
+        glActiveTexture(GL_TEXTURE0 + WAVE_UNIT + ch);
+        update_1d_tex(gl->wave_tex[ch], n, out);
+    }
+}
+
 bool rd_update(struct glava_renderer* r, float* lb, float* rb, size_t bsz, bool modified) {
     struct gl_data* gl = r->gl;
     size_t t, a, fbsz = bsz * sizeof(float);
@@ -3557,6 +3601,12 @@ bool rd_update(struct glava_renderer* r, float* lb, float* rb, size_t bsz, bool 
         gl->bands_last = bnow;
         gl->bands.input_gain = r->autogain_applied;
         bands_update(&gl->bands, lb, rb, bsz, r->rate_used ? r->rate_used : (unsigned int) r->rate_request, dt, modified);
+    }
+
+    /* the wave_l and wave_r uniforms: before anything below scales or transforms the samples in place */
+    if (gl->wave_tex[0] && (modified || !gl->wave_ready)) {
+        wave_upload(gl, lb, rb, bsz);
+        gl->wave_ready = true;
     }
 
     /* Force disable interpolation if the update rate is close to or higher than the frame rate */
@@ -4008,6 +4058,14 @@ bool rd_update(struct glava_renderer* r, float* lb, float* rb, size_t bsz, bool 
                 case SRC_VU_R:     glUniform1f(bind->uniform, gl->bands.vu_db[1]);       break;
                 case SRC_PEAK_L:   glUniform1f(bind->uniform, gl->bands.peak_db[0]);     break;
                 case SRC_PEAK_R:   glUniform1f(bind->uniform, gl->bands.peak_db[1]);     break;
+                case SRC_WAVE_L:
+                case SRC_WAVE_R: {
+                    int ch = bind->src_type == SRC_WAVE_R;
+                    glActiveTexture(GL_TEXTURE0 + WAVE_UNIT + ch);
+                    glBindTexture(GL_TEXTURE_1D, gl->wave_tex[ch]);
+                    glUniform1i(bind->uniform, WAVE_UNIT + ch);
+                    break;
+                }
             }
         }
         
@@ -4191,7 +4249,7 @@ static void delete_gl_objects(struct gl_data* gl) {
     GLuint progs[] = { gl->sm_prog, gl->av_prog, gl->gr_prog, gl->p_prog, gl->bg_prog };
     for (size_t t = 0; t < sizeof(progs) / sizeof(*progs); ++t)
         if (progs[t]) glDeleteProgram(progs[t]);
-    GLuint texs[] = { gl->audio_tex_r, gl->audio_tex_l, gl->bg_tex };
+    GLuint texs[] = { gl->audio_tex_r, gl->audio_tex_l, gl->bg_tex, gl->wave_tex[0], gl->wave_tex[1] };
     for (size_t t = 0; t < sizeof(texs) / sizeof(*texs); ++t)
         if (texs[t]) glDeleteTextures(1, &texs[t]);
     if (gl->overlay.vbuf) glDeleteBuffers(1, &gl->overlay.vbuf);
