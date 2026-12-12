@@ -64,6 +64,10 @@ hosts only once its tag is pushed. Running it here replaces the `just release` l
 
 - `glava/cli_info.c`: help text, `--list=KIND`, `--completion=SHELL`. Its `cli_requests[]` must match the
   `handlers[]` table in `render.c`, and `cli_options[]` the getopt table in `glava.c` (tests fail otherwise).
+  The help follows help-format v1 (`~/.claude/CLAUDE.md`): `--help`, the commands' pages (`cli_commands[]`:
+  `help`, `completion`) and `glava help TOPIC` for modules, requests, values (`cli_values[]`: every request's
+  fixed values need a row), module settings and entry files. The zsh and fish switch descriptions are copies of
+  `cli_options[]`'s; `tests/help.bats` checks the layout, the summaries and that the scripts agree.
 - `glava/status.c`: `--status-fd` events (JSON lines). New user-visible errors go through `status_config_error`
   or `status_error` so callers get them too; `tests/status_test.c` covers the line format.
 - `completions/`: the zsh/bash/fish scripts; `tools/embed_completions.py` compiles them into the binary.
@@ -71,7 +75,7 @@ hosts only once its tag is pushed. Running it here replaces the `just release` l
 
 ## Testing
 
-`just test` (or `meson test -C build-dev`) runs the bats suites in `tests/`: `cli.bats`, `completion.bats` (bash via
+`just test` (or `meson test -C build-dev`) runs the bats suites in `tests/`: `cli.bats`, `help.bats`, `completion.bats` (bash via
 `tests/bash_complete.bash`, zsh in a zpty via `tests/zsh_complete.zsh`, no history written; fish via `complete -C`,
 skipped where fish is not installed, as on the dev machine, but run in CI), `man.bats`.
 Each test runs in a sandbox with its own shader paths, so they never touch `~/.config/glava`.

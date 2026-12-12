@@ -23,12 +23,24 @@ struct cli_paths {
 /* Parse a `--color` argument; false if it is not auto, always or never. */
 bool cli_parse_color(const char* arg, enum cli_color* out);
 
-/* Resolve CLI_COLOR_AUTO for `stream`: color when it is a terminal and
-   NO_COLOR is unset; FORCE_COLOR (non-empty) forces color on. */
+/* Resolve CLI_COLOR_AUTO for `stream`: color when it is a terminal; NO_COLOR (non-empty) turns it off,
+   CLICOLOR_FORCE or FORCE_COLOR (non-empty, not 0) on. */
 bool cli_use_color(enum cli_color mode, FILE* stream);
 
+/* `glava --help`, in help-format v1 (the width from FZF_PREVIEW_COLUMNS, COLUMNS or the terminal) */
 void cli_print_help(FILE* stream, bool color, const char* audio_default,
                     const struct cli_paths* paths);
+
+/* True for glava's commands, the words `help` and `completion` */
+bool cli_is_command(const char* name);
+
+/* `glava COMMAND --help`; false for a word that is not a command */
+bool cli_print_command_help(FILE* stream, bool color, const char* name);
+
+/* `glava help TOPIC`: a command, module, request, value, module setting or entry file; false when TOPIC is none
+   of them */
+bool cli_print_topic(FILE* stream, bool color, const char* topic, const char* audio_default,
+                     const struct cli_paths* paths);
 
 enum cli_list_result { CLI_LIST_OK, CLI_LIST_UNKNOWN, CLI_LIST_FAILED /* reported on stderr */ };
 

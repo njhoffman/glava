@@ -1,4 +1,4 @@
-# bash completion for glava (printed by `glava --completion=bash`)
+# bash completion for glava (printed by `glava completion bash` or `glava --completion=bash`)
 #
 # Modules, requests, backends, GLSL types and entry files come from
 # `glava --list=KIND`, so they follow the installed and user shaders.
@@ -39,6 +39,21 @@ _glava_module() {
             -m?*) printf '%s' "${w#-m}"; return ;;
         esac
     done
+}
+
+# True when the line before the cursor has the command $1 (help, completion) as a word of its own, not as the value
+# of a switch that takes one (-m help)
+_glava_is_command() {
+    local i
+    for ((i = 1; i < COMP_CWORD; i++)); do
+        if [[ ${COMP_WORDS[i]} == "$1" ]]; then
+            case ${COMP_WORDS[i-1]} in
+                -[rmebasD]|--request|--force-mod|--entry|--backend|--audio|--source|--define|--color|--list|--completion|--config-dir|--status-fd|--monitor) ;;
+                *) return 0 ;;
+            esac
+        fi
+    done
+    return 1
 }
 
 # words, cword and split belong to _init_completion's interface
@@ -86,7 +101,14 @@ _glava() {
         --monitor)
             mapfile -t COMPREPLY < <(compgen -W "primary none $(_glava_list monitors)" -- "$cur"); return ;;
         --list)
-            mapfile -t COMPREPLY < <(compgen -W "modules requests backends audio types entries options defines monitors" -- "$cur"); return ;;
+            mapfile -t COMPREPLY < <(compgen -W "modules requests backends audio types entries options defines monitors topics values" -- "$cur"); return ;;
+        help)
+            # glava help TOPIC: the topics glava lists (module settings and entry files are not among them)
+            _glava_is_command help || return
+            mapfile -t COMPREPLY < <(compgen -W "$(_glava_list topics)" -- "$cur"); return ;;
+        completion)
+            _glava_is_command completion || return
+            mapfile -t COMPREPLY < <(compgen -W "zsh bash fish" -- "$cur"); return ;;
         --completion)
             mapfile -t COMPREPLY < <(compgen -W "zsh bash fish" -- "$cur"); return ;;
         --pipe|--stdin)
@@ -112,6 +134,12 @@ _glava() {
             fi
             return ;;
     esac
+
+    # glava's commands, as the first word that is not a switch or a switch's value
+    if [[ $cur != -* ]] && ! _glava_is_command help && ! _glava_is_command completion; then
+        mapfile -t COMPREPLY < <(compgen -W "help completion" -- "$cur")
+        return
+    fi
 
     if [[ $cur == -* ]]; then
         local opts

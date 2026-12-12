@@ -1,6 +1,7 @@
 #!/usr/bin/env -S zsh -f
 # usage: zsh_complete.zsh COMPLETION_DIR LINE
-# Print the matches zsh offers for LINE (completion at its end), one per line.
+# Print the matches zsh offers for LINE (completion at its end), one per line; with ZCOMP_GROUPS=1, each as
+# GROUP<TAB>MATCH, the group named for its tag (group-name '').
 # Runs an interactive `zsh -f` in a zpty with history off, so nothing reaches
 # the user's history file.
 emulate -L zsh
@@ -11,7 +12,13 @@ export HISTFILE= SHELL_HISTORY=off
 zpty -b z zsh -f -i
 zpty -w z "unsetopt zle_bracketed_paste 2>/dev/null; PS1=''; HISTFILE=; HISTSIZE=0; SAVEHIST=0"
 zpty -w z "fpath=(${(q)compdir} \$fpath); autoload -U compinit; compinit -u -D"
-zpty -w z "compadd() { local -a __m; builtin compadd -O __m \"\$@\"; print -rl -- \$__m >> ${(q)out}; builtin compadd \"\$@\"; }"
+if [[ ${ZCOMP_GROUPS:-} == 1 ]]; then
+  # the group a match goes to: compadd's -J or -V argument (-2V options too; before the - or -- that ends compadd's options)
+  zpty -w z "compadd() { local -a __m; local __g= __i; builtin compadd -O __m \"\$@\"; for (( __i = 1; __i < \$#; __i++ )); do case \${@[__i]} in (-|--) break ;; (-[[:alnum:]]#[JV]) __g=\${@[__i+1]}\$'\\t' ;; esac; done; (( \$#__m )) && print -rl -- \"\${(@)__m/#/\$__g}\" >> ${(q)out}; builtin compadd \"\$@\"; }"
+  zpty -w z "zstyle ':completion:*' group-name ''"
+else
+  zpty -w z "compadd() { local -a __m; builtin compadd -O __m \"\$@\"; print -rl -- \$__m >> ${(q)out}; builtin compadd \"\$@\"; }"
+fi
 zpty -w z "zstyle ':completion:*' list-prompt ''; zstyle ':completion:*' menu no"
 # the marker is the next prompt, which zle prints once the terminal is its own. A command printing it is seen before
 # it has run, as zle shows the line, and the terminal itself would then take the ^U below and erase the line with it

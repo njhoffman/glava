@@ -11,8 +11,8 @@ ESC=$'\033'
 @test "--help exits 0 and shows every section" {
     run "$GLAVA" --help
     [ "$status" -eq 0 ]
-    [[ $output == usage:\ glava* ]]
-    for section in options: backends: examples: config:; do
+    [[ $output == "glava - "* ]]
+    for section in Usage: Description: Commands: Switches: Environment: Files: Examples: "See also:"; do
         [[ $output == *"$section"* ]] || { echo "missing $section"; return 1; }
     done
 }
@@ -30,12 +30,15 @@ ESC=$'\033'
     [[ $output != *"$ESC"* ]]
 }
 
-@test "--color=always colors help, with notifyd's palette" {
+@test "--color=always colors help: bold headings, one accent for switches, dim placeholders" {
+    local accent="${ESC}[38;2;85;187;221m"
     run "$GLAVA" --help --color=always
     [ "$status" -eq 0 ]
-    [[ $output == *"${ESC}[1;34musage: ${ESC}[0m${ESC}[1;35mglava${ESC}[0m"* ]]   # heading, prog
-    [[ $output == *"${ESC}[1;32m-h${ESC}[0m, ${ESC}[1;36m--help${ESC}[0m"* ]]      # short, long
-    [[ $output == *"${ESC}[32mREQUEST${ESC}[0m"* ]]                                # metavar
+    [[ $output == "${ESC}[1mglava${ESC}[22m - "* ]]                                      # line 1
+    [[ $output == *"${ESC}[1mUsage:${ESC}[22m"* ]]                                       # heading
+    [[ $output == *"${accent}-h${ESC}[39m, ${accent}--help${ESC}[39m"* ]]                  # short, long
+    [[ $output == *"${ESC}[2mREQUEST${ESC}[22m"* ]]                                      # placeholder
+    [[ $output == *"${ESC}[2m(auto,${ESC}[22m"* ]]                                       # allowed values
 }
 
 @test "--color may come after --help" {
@@ -68,7 +71,7 @@ ESC=$'\033'
 
 @test "plain help fits in 80 columns" {
     # HOME in the sandbox: the config line shows ~/..., as for a user, not the long temp path
-    HOME=$SANDBOX run "$GLAVA" --help --color=never
+    HOME=$SANDBOX run env -u COLUMNS -u FZF_PREVIEW_COLUMNS "$GLAVA" --help --color=never
     local long
     long=$(awk 'length > 80' <<< "$output")
     [ -z "$long" ] || { echo "$long"; return 1; }
@@ -85,8 +88,8 @@ ESC=$'\033'
 }
 
 @test "help lists this build's backends with their defaults" {
-    run "$GLAVA" --help --color=never
-    [[ $output == *"audio    pulseaudio (default), fifo"* ]]
+    FZF_PREVIEW_COLUMNS=100 run "$GLAVA" --help --color=never
+    [[ $output == *"Audio input backend (pulseaudio, fifo; default: pulseaudio)"* ]] || { echo "$output"; return 1; }
 }
 
 @test "--list=options matches the getopt table" {
@@ -188,7 +191,7 @@ ESC=$'\033'
 @test "--list rejects unknown kinds and names the valid ones" {
     run "$GLAVA" --list=shaders
     [ "$status" -eq 2 ]
-    [[ $output == *'unknown --list kind "shaders" (modules, requests, backends, audio, types, entries, options, defines, monitors)'* ]]
+    [[ $output == *'unknown --list kind "shaders" (modules, requests, backends, audio, types, entries, options, defines, monitors, topics, values)'* ]]
 }
 
 @test "unknown options fail" {
@@ -292,15 +295,15 @@ make_xdg_module() {
     [ "$STANDALONE" = 0 ] || skip "standalone builds use the source tree's userconf"
     local pwhome
     pwhome=$(getent passwd "$(id -u)" | cut -d: -f6)
-    # help shows the user directory as its "config:" line, $HOME as ~
+    # help shows the user directory in its Files section, $HOME as ~
     XDG_CONFIG_HOME= HOME=$SANDBOX/h run "$GLAVA" -h
-    [[ $output == *"config:   ~/.config/glava/rc.glsl"* ]] || { echo "empty: $output"; return 1; }
+    [[ $output == *"  ~/.config/glava/rc.glsl  "* ]] || { echo "empty: $output"; return 1; }
     XDG_CONFIG_HOME=rel/conf HOME=$SANDBOX/h run "$GLAVA" -h
-    [[ $output == *"config:   ~/.config/glava/rc.glsl"* ]] || { echo "relative: $output"; return 1; }
+    [[ $output == *"  ~/.config/glava/rc.glsl  "* ]] || { echo "relative: $output"; return 1; }
     XDG_CONFIG_HOME=$SANDBOX/x HOME=$SANDBOX/h run "$GLAVA" -h
-    [[ $output == *"config:   $SANDBOX/x/glava/rc.glsl"* ]] || { echo "absolute: $output"; return 1; }
+    [[ $output == *"  $SANDBOX/x/glava/rc.glsl"* ]] || { echo "absolute: $output"; return 1; }
     run env -u HOME -u XDG_CONFIG_HOME "$GLAVA" -h
-    [[ $output == *"config:   $pwhome/.config/glava/rc.glsl"* ]] || { echo "no HOME (expected $pwhome): $output"; return 1; }
+    [[ $output == *"  $pwhome/.config/glava/rc.glsl"* ]] || { echo "no HOME (expected $pwhome): $output"; return 1; }
 }
 
 @test "XDG_CONFIG_DIRS: an entry with an rc.glsl loads its module; the stock util/ still comes from the install path" {

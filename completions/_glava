@@ -1,13 +1,29 @@
 #compdef glava
-# zsh completion for glava (printed by `glava --completion=zsh`)
+# zsh completion for glava (printed by `glava completion zsh` or `glava --completion=zsh`)
 #
-# Modules, requests, backends, GLSL types and entry files come from
-# `glava --list=KIND`, so they follow the installed and user shaders.
+# Modules, requests, backends, GLSL types, entry files and the values switches and requests take come from
+# `glava --list=KIND`, so they follow the installed and user shaders; every value comes with its summary
+# (`glava --list=values`), and `glava help WORD` explains it. The switch descriptions are the help's
+# (tests/help.bats checks them). Commands, switches and values are offered in groups of their own.
 
 # Run the glava being completed (it may be a build-tree binary)
 _glava_list() {
   local cmd=${words[1]:-glava}
   _call_program glava-list "${(q)cmd}" --list=$1 2>/dev/null
+}
+
+# _glava_values OWNER TAG DESCR [_describe options]: the values of a switch (--color) or a request (setopacity),
+# with their summaries
+_glava_values() {
+  local owner=$1 tag=$2 descr=$3
+  shift 3
+  local -a items
+  local o w s
+  _glava_list values | while IFS=$'\t' read -r o w s; do
+    [[ $o == "$owner" && -n $w ]] && items+=("${w//:/\\:}:$s")
+  done
+  (( $#items )) || return 1
+  _describe -t $tag $descr items "$@"
 }
 
 # name<TAB>info lines -> name:info for _describe
@@ -21,10 +37,28 @@ _glava_described() {
   _describe -t $tag $descr items
 }
 
-_glava_modules()  { _glava_described modules 'module' modules }
-_glava_backends() { _glava_described backends 'window backend' backends }
-_glava_audio()    { _glava_described audio 'audio backend' audio }
+_glava_modules()  { _glava_values --force-mod modules 'module' }
+_glava_backends() { _glava_values --backend backends 'window backend' }
+_glava_audio()    { _glava_values --audio audio 'audio backend' }
 _glava_entries()  { _glava_described entries 'entry file' entries; _path_files -g '*.glsl(-.)'; _path_files -/ }
+
+# glava's commands, with their summaries (the help's Commands section)
+_glava_commands() {
+  local -a cmds=(
+    'help:Show the help for a command, module, request or value'
+    'completion:Print the zsh, bash or fish completion script'
+  )
+  _describe -t commands 'command' cmds
+}
+
+# The word after a command: help's topics, completion's shells
+_glava_command_arg() {
+  case ${line[1]} in
+    help)       _glava_described topics 'help topic' topics ;;
+    completion) _glava_values --completion shells 'shell' ;;
+    *)          _message 'glava takes no other arguments' ;;
+  esac
+}
 
 # -D NAME=VALUE: NAME= from the settings of the module the line names (-m, else bars), with their comments
 _glava_defines() {
@@ -46,20 +80,27 @@ _glava_defines() {
   _describe -t defines 'module setting' items -S '='
 }
 
+# primary and none (with their summaries), then the display's monitors with their geometry
 _glava_monitors() {
-  local -a mons=(primary:'the primary monitor' none:'the whole screen') line
+  local -a mons line
+  _glava_values --monitor monitor-values 'monitor'
   for line in ${(f)"$(_glava_list monitors)"}; do
     mons+=("${line%%$'\t'*}:${${line#*$'\t'}%%$'\t'*}")
   done
-  _describe -t monitors 'monitor' mons
+  (( $#mons )) && _describe -t monitors 'monitor' mons
 }
 
+# auto (with its summary), PulseAudio's sources with their sample formats, files (a FIFO)
 _glava_sources() {
-  local -a sources=(auto)
+  local -a sources
+  local id name driver spec state
+  _glava_values setsource source-values 'audio source'
   if (( $+commands[pactl] )); then
-    sources+=(${(f)"$(pactl list short sources 2>/dev/null | cut -f2)"})
+    pactl list short sources 2>/dev/null | while IFS=$'\t' read -r id name driver spec state; do
+      [[ -n $name ]] && sources+=("${name//:/\\:}:${spec:-PulseAudio source} ${state:+($state)}")
+    done
   fi
-  _describe -t sources 'audio source' sources
+  (( $#sources )) && _describe -t sources 'audio source' sources
   _files
 }
 
@@ -87,12 +128,7 @@ _glava_request() {
   for line in $lines; do
     IFS=$'\t' read -r name args choices desc <<< "$line"
     if [[ $name == $req ]]; then
-      if [[ -n $choices ]]; then
-        local -a vals=(${=choices})
-        _describe -t values "$args" vals
-      else
-        _message -e values "$args"
-      fi
+      _glava_values $req values "$args" || _message -e values "$args"
       return
     fi
   done
@@ -101,46 +137,51 @@ _glava_request() {
 
 _glava_pipe() {
   if compset -P '*:'; then
-    local -a types=(${(f)"$(_glava_list types)"})
-    _describe -t types 'GLSL type' types
+    _glava_values --pipe types 'GLSL type'
   else
     _message -e binds 'BIND (identifier), optionally :TYPE'
   fi
 }
 
+_glava_colors() { _glava_values --color colors 'when' }
+_glava_kinds()  { _glava_values --list kinds 'kind' }
+_glava_shells() { _glava_values --completion shells 'shell' }
+
 # -h, -C and --list exclude the other actions only: help reads --color, -C --config-dir and -v, and --list -m,
 # --config-dir and -a
 _glava() {
-  local -a types
+  local context state state_descr line
+  typeset -A opt_args
   _arguments -s -S \
-    '(-h --help -V --version -C --copy-config --list --completion *)'{-h,--help}'[show help and exit]' \
-    '(- *)'{-V,--version}'[show the version and exit]' \
-    '(-v --verbose)'{-v,--verbose}'[print details while running]' \
-    '(-d --desktop)'{-d,--desktop}'[run as a desktop window]' \
-    '*'{-r+,--request=}'[evaluate a request after rc.glsl]:request:_glava_request' \
-    '(-m --force-mod)'{-m+,--force-mod=}'[load this module]:module:_glava_modules' \
-    '(-e --entry)'{-e+,--entry=}'[entry file instead of rc.glsl]:entry file:_glava_entries' \
-    '(-b --backend)'{-b+,--backend=}'[window backend]:backend:_glava_backends' \
-    '(-a --audio)'{-a+,--audio=}'[audio input backend]:audio backend:_glava_audio' \
-    '(-s --source)'{-s+,--source=}'[audio source]:audio source:_glava_sources' \
-    '*'{-D+,--define=}"[override the module's #define NAME]:NAME=VALUE:_glava_defines" \
-    '(-i --stdin)*'{-p-,--pipe=-}'[read @BIND values from stdin]::bind:_glava_pipe' \
-    '(-p --pipe -i --stdin)'{-i-,--stdin=-}'[read one value from stdin (deprecated)]::type:->stdin_type' \
-    '(-h --help -V --version -C --copy-config --list --completion *)'{-C,--copy-config}'[copy the installed config to the user directory]' \
-    '--color=[color help output]:when:(auto always never)' \
-    '(-h --help -V --version -C --copy-config --list --completion *)--list=[list names for completion]:kind:(modules requests backends audio types entries options defines monitors)' \
-    '(- *)--completion=[print a completion script]:shell:(zsh bash fish)' \
-    '--check[compile the shaders offscreen; exit 2 on errors]' \
-    '--strict[with --check, fail on an unused --define]' \
-    '--print-window[print the X window id once it is mapped]' \
-    '--config-dir=[user configuration directory]:directory:_files -/' \
-    '--status-fd=[events as JSON lines on descriptor FD]:file descriptor:' \
-    '--monitor=[put the window on this monitor]:monitor:_glava_monitors' \
+    '(-h --help -V --version -C --copy-config --list --completion)'{-h,--help}'[Show this help and exit]' \
+    '(- : *)'{-V,--version}'[Show the version and build type and exit]' \
+    '(-v --verbose)'{-v,--verbose}'[Print backend, shader and audio details]' \
+    '(-d --desktop)'{-d,--desktop}'[Run as a desktop window for the detected window manager]' \
+    '*'{-r+,--request=}'[Evaluate REQUEST after rc.glsl; repeatable (glava help REQUEST)]:request:_glava_request' \
+    '(-m --force-mod)'{-m+,--force-mod=}'[Load MODULE instead of the one rc.glsl requests]:module:_glava_modules' \
+    '(-e --entry)'{-e+,--entry=}'[Entry file to load instead of rc.glsl]:entry file:_glava_entries' \
+    '(-b --backend)'{-b+,--backend=}'[Window backend]:backend:_glava_backends' \
+    '(-a --audio)'{-a+,--audio=}'[Audio input backend]:audio backend:_glava_audio' \
+    '(-s --source)'{-s+,--source=}"[Audio source: a PulseAudio source, or the FIFO's path with -a fifo]:audio source:_glava_sources" \
+    '*'{-D+,--define=}"[Override the module's #define NAME; repeatable (glava help NAME)]:NAME=VALUE:_glava_defines" \
+    '(-i --stdin)*'{-p-,--pipe=-}'[Read @BIND from stdin as lines of BIND = value; repeatable]::bind:_glava_pipe' \
+    '(-p --pipe -i --stdin)'{-i-,--stdin=-}'[Deprecated, use --pipe]::type:->stdin_type' \
+    '(-h --help -V --version -C --copy-config --list --completion : *)'{-C,--copy-config}'[Copy the installed config to the user directory to edit it]' \
+    '--color=[Color the help]:when:_glava_colors' \
+    '(-h --help -V --version -C --copy-config --list --completion : *)--list=[List the names of KIND, one per line, for scripts and completion]:kind:_glava_kinds' \
+    '(- : *)--completion=[Print the completion script for SHELL, as glava completion does]:shell:_glava_shells' \
+    '--check[Compile the shaders offscreen and exit; exit 2 on errors]' \
+    '--strict[With --check, fail on an unused --define]' \
+    '--print-window[Print the X window id once the window is mapped]' \
+    '--config-dir=[User configuration directory]:directory:_files -/' \
+    '--status-fd=[Write events as JSON lines to descriptor FD]:file descriptor:' \
+    '--monitor=[Put the window on this monitor: an output, primary or an index]:monitor:_glava_monitors' \
+    '1: :_glava_commands' \
+    '2: :_glava_command_arg' \
     && return 0
   case $state in
     stdin_type)
-      types=(${(f)"$(_glava_list types)"})
-      _describe -t types 'GLSL type' types
+      _glava_values --pipe types 'GLSL type'
       ;;
   esac
 }

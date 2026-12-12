@@ -899,9 +899,11 @@ Reviewed: 2026-12-09
 - Reference only (2026-12-08): GlavaSharp (Neo-vortex, a C#/Rust rewrite, upstream #265); Krzysztofci/bing-glava-suite
   (a Python GUI and multi-instance manager driving GLava, its roadmap asks for a `glava-ctl`, see section 6).
 
-## 8. Help format (2026-12-12)
+## Completed
 
-- [ ] **Help and completion in help-format v1, with its completion data.** (p2) [feature] (added 2026-12-12)
+### 8. Help format (2026-12-12) (completed 2026-12-12)
+
+- [x] **Help and completion in help-format v1, with its completion data.** (p2) [feature] (added 2026-12-12) (done 2026-12-12 06:46)
   `glava`: the "--help format" and its "Completion data" rule in `~/.claude/CLAUDE.md` (settled with
   the musicman and fzf-tab sessions, 2026-12-11/12; fzf-tab's list and previews read it):
   - `--help`, `SUB --help`, `-h` and `help SUB` the same text: line 1 `NAME [SUB] - summary` (at most
@@ -924,8 +926,6 @@ Reviewed: 2026-12-09
     brought in line for every command, in files the fork owns.
   When it lands, `~/.shell`'s `ftb_help_preview_commands` (zsh/plugin-configs/fzf-tab.zsh) gets
   `glava`, so fzf-tab previews their help.
-
-## Completed
 
 ### 6. Driving GLava from another program (completed 2026-12-10)
 

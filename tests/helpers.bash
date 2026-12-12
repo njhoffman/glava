@@ -89,7 +89,7 @@ glava_setup() {
     export XDG_CONFIG_DIRS=$SANDBOX/xdg  # never the host's /etc/xdg
     export PATH=$SANDBOX/bin:$PATH
     export HISTFILE='' SHELL_HISTORY=off
-    unset NO_COLOR FORCE_COLOR
+    unset NO_COLOR FORCE_COLOR CLICOLOR_FORCE COLUMNS FZF_PREVIEW_COLUMNS
     cd "$SANDBOX/run" || return 1
     if "$GLAVA" --version | grep -q standalone; then
         STANDALONE=1

@@ -1,4 +1,4 @@
-.TH GLAVA 1 2026-12-10 "glava 1.49.1" "User Commands"
+.TH GLAVA 1 2026-12-12 "glava 1.50.0" "User Commands"
 .SH NAME
 glava \- OpenGL audio spectrum visualizer for X11
 .SH SYNOPSIS
@@ -29,6 +29,12 @@ glava \- OpenGL audio spectrum visualizer for X11
 .B glava
 .BI \-\-completion= shell
 .br
+.B glava help
+.RI [ topic ]
+.br
+.B glava completion
+.BR zsh " | " bash " | " fish
+.br
 .B glava
 .B \-\-check
 .RI [ options ]
@@ -49,6 +55,59 @@ With
 becomes a desktop window: it detects the window manager and applies its
 .BI env_ name .glsl
 settings, so it sits under other windows and lets clicks through.
+.SH COMMANDS
+.TP
+.BI "help " \fR[\fPtopic\fR]\fP
+Show the help for a command, module, request or value, and exit. Without
+.IR topic ,
+the same as
+.BR \-\-help .
+.I topic
+is a command, a module
+.RB ( "glava help bars" ),
+a request
+.RB ( setopacity ),
+a value a switch or a request takes
+.RB ( native ", " pulseaudio ", " modules ),
+a module setting
+.RB ( BLOOM ,
+in every module that has it) or an entry file
+.RB ( rc.glsl ).
+.B glava \-\-list=topics
+lists the topics with their summaries (but the module settings and entry files).
+An unknown topic is an error (exit 2).
+.B "glava help"
+.IR command ,
+.B glava
+.I command
+.B \-\-help
+and
+.B \-h
+print the same page.
+.TP
+.BI "completion " shell
+Print the completion script for
+.BR zsh ", " bash " or " fish ,
+as
+.B \-\-completion
+does.
+.PP
+The help pages share one layout: the first line names the page and sums it up, then come
+.BR Usage ,
+.BR Description ,
+.BR Commands ,
+.BR Arguments ,
+.BR Switches ,
+.BR Environment ,
+.BR Files ,
+.B Examples
+and
+.B See also
+(those a page has). They wrap to
+.BR FZF_PREVIEW_COLUMNS ,
+else
+.BR COLUMNS ,
+else the terminal's width (at most 100 columns; 80 when none is known).
 .SH OPTIONS
 .TP
 .BR \-h ", " \-\-help
@@ -285,6 +344,18 @@ the X display's monitors, left to right: name,
 and
 .B primary
 for the primary one
+.TP
+.B topics
+the words
+.B glava help
+explains: name and a one-line summary
+.TP
+.B values
+the literal values switches and requests take: the switch
+.RB ( \-\-color )
+or request
+.RB ( setopacity ),
+the value and a one-line summary; the completion scripts show the summaries
 .RE
 .TP
 .BI \-\-completion= shell
@@ -1050,11 +1121,17 @@ backend is the default only when it is set.
 .TP
 .B NO_COLOR
 When set and non-empty, help is not colored (unless
-.BR \-\-color=always ).
+.BR \-\-color=always ),
+whatever
+.B CLICOLOR_FORCE
+says.
 .TP
-.B FORCE_COLOR
-When set and non-empty, help is colored even when not on a terminal (unless
+.BR CLICOLOR_FORCE ", " FORCE_COLOR
+When set, non-empty and not 0, help is colored even when not on a terminal (unless
 .BR \-\-color=never ).
+.TP
+.BR FZF_PREVIEW_COLUMNS ", " COLUMNS
+The width help wraps to, the first that is set (at most 100).
 .TP
 .B GLAVA_WM_WAIT
 Seconds to wait at startup for an EWMH window manager (default 5; 0 does not wait).

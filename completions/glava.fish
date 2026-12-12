@@ -1,4 +1,4 @@
-# fish completion for glava (printed by `glava --completion=fish`)
+# fish completion for glava (printed by `glava completion fish` or `glava --completion=fish`)
 #
 # Modules, requests, backends, GLSL types and entry files come from
 # `glava --list=KIND`, so they follow the installed and user shaders.
@@ -74,28 +74,45 @@ function __glava_request
     end
 end
 
+# the values of a switch (--color) or a request, with their summaries (glava --list=values)
+function __glava_values
+    for line in (__glava_list values)
+        set -l f (string split \t -- $line)
+        test "$f[1]" = "$argv[1]"; and printf '%s\t%s\n' $f[2] $f[3]
+    end
+end
+
+# true when the command line holds no command yet (help, completion)
+function __glava_no_command
+    not __fish_seen_subcommand_from help completion
+end
+
 complete -c glava -f
-complete -c glava -s h -l help        -d 'show help and exit'
-complete -c glava -s V -l version     -d 'show the version and exit'
-complete -c glava -s v -l verbose     -d 'print details while running'
-complete -c glava -s d -l desktop     -d 'run as a desktop window'
-complete -c glava -s r -l request     -x -a '(__glava_request)' -d 'evaluate a request after rc.glsl'
-complete -c glava -s m -l force-mod   -x -a '(__glava_list modules)' -d 'load this module'
-complete -c glava -s e -l entry       -r -F -a '(__glava_list entries)' -d 'entry file instead of rc.glsl'
-complete -c glava -s b -l backend     -x -a '(__glava_list backends)' -d 'window backend'
-complete -c glava -s a -l audio       -x -a '(__glava_list audio)' -d 'audio input backend'
-complete -c glava -s s -l source      -r -F -a 'auto (command -q pactl; and pactl list short sources 2>/dev/null | cut -f2)' -d 'audio source: PulseAudio source or FIFO path'
-complete -c glava -s D -l define      -x -a '(__glava_defines)' -d "override the module's #define NAME (NAME=VALUE)"
-complete -c glava -s p -l pipe        -d 'read @BIND values from stdin (--pipe=BIND[:TYPE])'
+complete -c glava -n __glava_no_command -a help       -d 'Show the help for a command, module, request or value'
+complete -c glava -n __glava_no_command -a completion -d 'Print the zsh, bash or fish completion script'
+complete -c glava -n '__fish_seen_subcommand_from help' -a '(__glava_list topics)'
+complete -c glava -n '__fish_seen_subcommand_from completion' -a '(__glava_values --completion)'
+complete -c glava -s h -l help        -d 'Show this help and exit'
+complete -c glava -s V -l version     -d 'Show the version and build type and exit'
+complete -c glava -s v -l verbose     -d 'Print backend, shader and audio details'
+complete -c glava -s d -l desktop     -d 'Run as a desktop window for the detected window manager'
+complete -c glava -s r -l request     -x -a '(__glava_request)' -d 'Evaluate REQUEST after rc.glsl; repeatable (glava help REQUEST)'
+complete -c glava -s m -l force-mod   -x -a '(__glava_values --force-mod)' -d 'Load MODULE instead of the one rc.glsl requests'
+complete -c glava -s e -l entry       -r -F -a '(__glava_list entries)' -d 'Entry file to load instead of rc.glsl'
+complete -c glava -s b -l backend     -x -a '(__glava_values --backend)' -d 'Window backend'
+complete -c glava -s a -l audio       -x -a '(__glava_values --audio)' -d 'Audio input backend'
+complete -c glava -s s -l source      -r -F -a 'auto (command -q pactl; and pactl list short sources 2>/dev/null | cut -f2)' -d "Audio source: a PulseAudio source, or the FIFO's path with -a fifo"
+complete -c glava -s D -l define      -x -a '(__glava_defines)' -d "Override the module's #define NAME; repeatable (glava help NAME)"
+complete -c glava -s p -l pipe        -d 'Read @BIND from stdin as lines of BIND = value; repeatable'
 # its TYPE is optional, so glava takes it attached only (--stdin=TYPE): fish would offer it as the next word
-complete -c glava -s i -l stdin       -d 'read one value from stdin (deprecated, --stdin=TYPE)'
-complete -c glava -s C -l copy-config -d 'copy the installed config to the user directory'
-complete -c glava -l color            -x -a 'auto always never' -d 'color help output'
-complete -c glava -l list             -x -a 'modules requests backends audio types entries options defines monitors' -d 'list names for completion'
-complete -c glava -l completion       -x -a 'zsh bash fish' -d 'print a completion script'
-complete -c glava -l check            -d 'compile the shaders offscreen; exit 2 on errors'
-complete -c glava -l strict           -d 'with --check, fail on an unused --define'
-complete -c glava -l print-window     -d 'print the X window id once it is mapped'
-complete -c glava -l config-dir       -x -a '(__fish_complete_directories)' -d 'user configuration directory'
-complete -c glava -l status-fd        -x -d 'events as JSON lines on descriptor FD'
-complete -c glava -l monitor          -x -a 'primary none (__glava_list monitors | string replace \t\t \t)' -d 'put the window on this monitor'
+complete -c glava -s i -l stdin       -d 'Deprecated, use --pipe'
+complete -c glava -s C -l copy-config -d 'Copy the installed config to the user directory to edit it'
+complete -c glava -l color            -x -a '(__glava_values --color)' -d 'Color the help'
+complete -c glava -l list             -x -a '(__glava_values --list)' -d 'List the names of KIND, one per line, for scripts and completion'
+complete -c glava -l completion       -x -a '(__glava_values --completion)' -d 'Print the completion script for SHELL, as glava completion does'
+complete -c glava -l check            -d 'Compile the shaders offscreen and exit; exit 2 on errors'
+complete -c glava -l strict           -d 'With --check, fail on an unused --define'
+complete -c glava -l print-window     -d 'Print the X window id once the window is mapped'
+complete -c glava -l config-dir       -x -a '(__fish_complete_directories)' -d 'User configuration directory'
+complete -c glava -l status-fd        -x -d 'Write events as JSON lines to descriptor FD'
+complete -c glava -l monitor          -x -a '(__glava_values --monitor) (__glava_list monitors | string replace \t\t \t)' -d 'Put the window on this monitor: an output, primary or an index'

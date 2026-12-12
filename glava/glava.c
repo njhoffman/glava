@@ -834,7 +834,13 @@ void glava_entry(int argc, char** argv, glava_handle* ret) {
         }
     }
 
-    /* glava takes no operands: one is a mistake, often a value meant for an option whose value must be attached */
+    /* glava's commands, `help [TOPIC]` and `completion SHELL`; any other operand is a mistake, often a value meant
+       for an option whose value must be attached */
+    const char* command = NULL, * operand = NULL;
+    if (optind < argc && cli_is_command(argv[optind])) {
+        command = argv[optind++];
+        if (optind < argc) operand = argv[optind++];
+    }
     if (optind < argc) {
         fprintf(stderr, "Unexpected argument '%s'", argv[optind]);
         const char* prev = argv[optind - 1];
@@ -852,6 +858,28 @@ void glava_entry(int argc, char** argv, glava_handle* ret) {
     const char** system_shader_paths = shader_search_path(user_path, install_path);
     const struct cli_paths cli_paths = {
         .user = user_path, .system = install_path, .system_dirs = &system_shader_paths[1] };
+    if (command) {
+        bool color = cli_use_color(color_mode, stdout);
+        if (show_help || (!strcmp(command, "help") && operand && cli_is_command(operand))) {
+            /* `glava SUB --help`, `glava SUB -h` and `glava help SUB` are the same page */
+            cli_print_command_help(stdout, color, show_help ? command : operand);
+            glava_return();
+        }
+        if (!strcmp(command, "help")) {
+            if (!operand)
+                cli_print_help(stdout, color, audio_impl_name, &cli_paths);
+            else if (!cli_print_topic(stdout, color, operand, audio_impl_name, &cli_paths)) {
+                fprintf(stderr, "Error: no help topic \"%s\" (glava --list=topics lists them)\n", operand);
+                glava_config_abort();
+            }
+            glava_return();
+        }
+        if (!operand) {
+            fprintf(stderr, "Error: glava completion needs a shell: zsh, bash or fish\n");
+            glava_config_abort();
+        }
+        completion_shell = operand;
+    }
     if (strict && !check && !show_help) {
         fprintf(stderr, "Error: --strict only applies to --check\n");
         glava_config_abort();

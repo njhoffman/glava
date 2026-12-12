@@ -6,6 +6,29 @@ Upstream releases up to `v1.6.3` (plus 90 later upstream commits, through `6fc0e
 
 ## [Unreleased]
 
+## [1.50.0] - 2026-12-12
+
+### Added
+- `glava help [TOPIC]`: a page for each command, module (`glava help bars`), request (`setopacity`), value a switch or
+  a request takes (`native`, `pulseaudio`, a `--list` kind), module setting (`BLOOM`, in every module that has it) and
+  entry file. An unknown topic is an error (exit 2).
+- `glava --list=topics` lists the topics and `glava --list=values` the values of every switch and request, each with a
+  one-line summary.
+- `glava completion zsh|bash|fish`, the same as `--completion=SHELL`. `glava COMMAND --help`, `-h` and
+  `glava help COMMAND` print the same page.
+- The zsh completion shows a summary for every value it offers (modules, backends, `--list` kinds, request values,
+  GLSL types, shells, `--color` values, PulseAudio sources) and offers the commands and the switches in groups of
+  their own; bash and fish complete the commands, help's topics and completion's shells.
+
+### Changed
+- `--help` follows one layout, shared by every help page: a summary line, then Usage, Description, Commands,
+  Switches, Environment, Files, Examples and See also. Descriptions wrap in one column to `FZF_PREVIEW_COLUMNS`,
+  `COLUMNS` or the terminal's width (at most 100, 80 when none is known), with allowed values and defaults in
+  parentheses; headings are bold, commands and switches in one accent color, placeholders dim.
+- `CLICOLOR_FORCE` colors the help as `FORCE_COLOR` does, and `NO_COLOR` now wins over both; a value of `0` no longer
+  forces color.
+- The switch descriptions in `--list=options` and in the zsh and fish completion are the help's.
+
 ## [1.49.1] - 2026-12-10
 
 ### Fixed
