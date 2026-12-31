@@ -338,7 +338,18 @@ static bool same_file(const char* a, const char* b) {
     return !stat(a, &sa) && !stat(b, &sb) && sa.st_dev == sb.st_dev && sa.st_ino == sb.st_ino;
 }
 
-static void copy_cfg(const char* path, const char* dest, bool verbose) {
+/* End a command that only prints: a full disk or a closed pipe is a failure, not a short output with status 0 */
+__attribute__((noreturn)) static void printed(void) {
+    if (fflush(stdout) || ferror(stdout)) {
+        fprintf(stderr, "Error: writing the standard output failed: %s\n", strerror(errno));
+        glava_abort();
+    }
+    glava_return();
+}
+
+/* false when a file or link could not be copied (each one said why) */
+static bool copy_cfg(const char* path, const char* dest, bool verbose) {
+    bool ok = true;
     size_t
         sl   = strlen(path),
         tl   = strlen(dest),
@@ -381,6 +392,7 @@ static void copy_cfg(const char* path, const char* dest, bool verbose) {
             /* stat follows links: a shader directory made of links (stow, Nix) copies what they point to */
             struct stat st;
             if (stat(p, &st)) {
+                ok = false;
                 fprintf(stderr, "failed to stat '%s': %s\n", p, strerror(errno));
             } else
                 type = S_ISREG(st.st_mode) ? 1 : (S_ISDIR(st.st_mode) ? 2 : 0);
@@ -401,22 +413,26 @@ static void copy_cfg(const char* path, const char* dest, bool verbose) {
                     break;
                 }
                 if ((source = open(p, O_RDONLY)) < 0) {
+                    ok = false;
                     fprintf(stderr, "failed to open (source) '%s': %s\n", p, strerror(errno));
                     goto cleanup;
                 }
                 if ((dest = open(f, O_TRUNC | O_WRONLY | O_CREAT,
                                  S_IRUSR | S_IWUSR | S_IRGRP | S_IWGRP | S_IROTH | S_IWOTH)) < 0) {
+                    ok = false;
                     fprintf(stderr, "failed to open (destination) '%s': %s\n", f, strerror(errno));
                     goto cleanup;
                 }
                 while ((r = read(source, buf, pgsz)) > 0) {
                     for (a = 0; a < r && (w = write(dest, buf + a, r - a)) > 0; a += w);
                     if (w < 0) {
+                        ok = false;
                         fprintf(stderr, "error while writing '%s': %s\n", f, strerror(errno));
                         goto cleanup;
                     }
                 }
                 if (r < 0) {
+                    ok = false;
                     fprintf(stderr, "error while reading '%s': %s\n", p, strerror(errno));
                     goto cleanup;
                 }
@@ -439,6 +455,7 @@ static void copy_cfg(const char* path, const char* dest, bool verbose) {
                     if (verbose)
                         printf("symlink '%s' -> '%s'\n", target, f);
                 } else if (errno != EEXIST) {
+                    ok = false;
                     fprintf(stderr, "failed to symlink '%s' -> '%s': %s\n", target, f, strerror(errno));
                 } else {
                     /* A link from an older copy (an install since moved or removed) is replaced; a
@@ -448,10 +465,11 @@ static void copy_cfg(const char* path, const char* dest, bool verbose) {
                     if (ol >= 0) {
                         old[ol] = '\0';
                         if (strcmp(old, target)) {
-                            if (unlink(f) || symlink(target, f))
+                            if (unlink(f) || symlink(target, f)) {
+                                ok = false;
                                 fprintf(stderr, "failed to replace symlink '%s' -> '%s': %s\n",
                                         target, f, strerror(errno));
-                            else if (verbose)
+                            } else if (verbose)
                                 printf("symlink '%s' -> '%s' (was '%s')\n", target, f, old);
                         }
                     }
@@ -461,6 +479,7 @@ static void copy_cfg(const char* path, const char* dest, bool verbose) {
         }
     }
     closedir(dir);
+    return ok;
 }
 
 #include "version.h"
@@ -698,7 +717,7 @@ void glava_entry(int argc, char** argv, glava_handle* ret) {
             case '?': glava_config_abort(); break;
             case 'V':
                 puts(GLAVA_VERSION_STRING);
-                glava_return();
+                printed();
                 break;
             case OPT_COLOR:
                 if (!cli_parse_color(optarg, &color_mode)) {
@@ -881,7 +900,7 @@ void glava_entry(int argc, char** argv, glava_handle* ret) {
         if (show_help || (!strcmp(command, "help") && operand && cli_is_command(operand))) {
             /* `glava SUB --help`, `glava SUB -h` and `glava help SUB` are the same page */
             cli_print_command_help(stdout, color, show_help ? command : operand);
-            glava_return();
+            printed();
         }
         if (!strcmp(command, "help")) {
             if (!operand)
@@ -890,7 +909,7 @@ void glava_entry(int argc, char** argv, glava_handle* ret) {
                 fprintf(stderr, "Error: no help topic \"%s\" (glava --list=topics lists them)\n", operand);
                 glava_config_abort();
             }
-            glava_return();
+            printed();
         }
         if (!operand) {
             fprintf(stderr, "Error: glava completion needs a shell: zsh, bash or fish\n");
@@ -898,13 +917,17 @@ void glava_entry(int argc, char** argv, glava_handle* ret) {
         }
         completion_shell = operand;
     }
+    if (copy_mode && check) {
+        fprintf(stderr, "Error: --check and --copy-config do different things: run one, then the other\n");
+        glava_config_abort();
+    }
     if (strict && !check && !show_help) {
         fprintf(stderr, "Error: --strict only applies to --check\n");
         glava_config_abort();
     }
     if (show_help) {
         cli_print_help(stdout, cli_use_color(color_mode, stdout), audio_impl_name, &cli_paths);
-        glava_return();
+        printed();
     }
     if (list_kind) {
         enum cli_list_result listed = cli_list(stdout, list_kind, audio_impl_name, force, &cli_paths);
@@ -917,7 +940,7 @@ void glava_entry(int argc, char** argv, glava_handle* ret) {
             fprintf(stderr, ")\n");
             glava_config_abort();
         }
-        glava_return();
+        printed();
     }
     if (completion_shell) {
         if (!cli_completion(stdout, completion_shell)) {
@@ -925,12 +948,13 @@ void glava_entry(int argc, char** argv, glava_handle* ret) {
                     completion_shell);
             glava_config_abort();
         }
-        glava_return();
+        printed();
     }
 
     if (copy_mode) {
-        copy_cfg(config_source(system_shader_paths), user_path, verbose);
-        glava_return();
+        if (!copy_cfg(config_source(system_shader_paths), user_path, verbose))
+            glava_abort();
+        printed();
     }
 
     /* Handle `--force` argument as a request override */

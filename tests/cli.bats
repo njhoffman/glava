@@ -402,6 +402,30 @@ make_xdg_module() {
     diff -r "$SRCDIR/shaders/glava" "$SANDBOX/tree/shaders/glava"
 }
 
+@test "--copy-config fails when a file cannot be written, and refuses --check" {
+    [ "$(id -u)" -ne 0 ] || skip "root writes anywhere"
+    mkdir "$SANDBOX/ro"
+    chmod 555 "$SANDBOX/ro"
+    run "$GLAVA" --config-dir "$SANDBOX/ro" --copy-config
+    chmod 755 "$SANDBOX/ro"
+    [ "$status" -eq 1 ] || { echo "status $status: $output"; return 1; }
+    [[ $output == *"failed to open (destination)"* ]] || { echo "$output"; return 1; }
+    run "$GLAVA" --config-dir "$SANDBOX/new" --check --copy-config
+    [ "$status" -eq 2 ] || { echo "status $status: $output"; return 1; }
+    [ ! -e "$SANDBOX/new" ]
+}
+
+@test "commands that print fail when the output cannot be written (a full disk)" {
+    [ -c /dev/full ] || skip "needs /dev/full"
+    local args
+    for args in --version --help --list=modules --completion=zsh "help bars" "completion bash" "help completion"; do
+        # shellcheck disable=SC2086 # words
+        run bash -c '"$0" "$@" > /dev/full' "$GLAVA" $args
+        [ "$status" -eq 1 ] || { echo "$args: status $status: $output"; return 1; }
+        [[ $output == *"standard output failed"* ]] || { echo "$args: $output"; return 1; }
+    done
+}
+
 @test "a positional argument is an error, with a hint for a detached --pipe value or a module name" {
     run "$GLAVA" radial
     [ "$status" -eq 2 ] && [[ $output == *"Unexpected argument 'radial': a module is chosen with -m radial"* ]] \
