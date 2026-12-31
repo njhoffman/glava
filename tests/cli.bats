@@ -568,3 +568,22 @@ PY
     assert_line_in_output "mine IDLE: no shader of the module reads it"
     [ "$(wc -l <<< "$output")" -eq 2 ] || { echo "$output"; return 1; }
 }
+
+@test "--copy-config keeps edited files as NAME.bak, .bak.1, ... and leaves unchanged ones alone" {
+    local dir=$SANDBOX/again
+    "$GLAVA" --config-dir "$dir" --copy-config
+    run "$GLAVA" --config-dir "$dir" --copy-config
+    [ "$status" -eq 0 ]
+    [ -z "$output" ] || { echo "$output"; return 1; }
+    run find "$dir" -name '*.bak*'
+    [ -z "$output" ] || { echo "$output"; return 1; }
+    echo '// first' >> "$dir/rc.glsl"
+    run "$GLAVA" --config-dir "$dir" --copy-config
+    [ "$status" -eq 0 ]
+    [[ $output == *"rc.glsl' was changed: kept as "*"rc.glsl.bak'"* ]] || { echo "$output"; return 1; }
+    echo '// second' >> "$dir/rc.glsl"
+    "$GLAVA" --config-dir "$dir" --copy-config
+    [ "$(tail -n 1 "$dir/rc.glsl.bak")" = '// first' ]
+    [ "$(tail -n 1 "$dir/rc.glsl.bak.1")" = '// second' ]
+    cmp "$dir/rc.glsl" "$SRCDIR/shaders/glava/rc.glsl"
+}

@@ -348,6 +348,35 @@ __attribute__((noreturn)) static void printed(void) {
     glava_return();
 }
 
+static bool same_contents(const char* a, const char* b) {
+    FILE* fa = fopen(a, "rb"), * fb = fopen(b, "rb");
+    bool same = fa && fb;
+    while (same) {
+        char ba[4096], bb[4096];
+        size_t na = fread(ba, 1, sizeof(ba), fa), nb = fread(bb, 1, sizeof(bb), fb);
+        same = na == nb && !memcmp(ba, bb, na) && !ferror(fa) && !ferror(fb);
+        if (na < sizeof(ba)) break;
+    }
+    if (fa) fclose(fa);
+    if (fb) fclose(fb);
+    return same;
+}
+
+/* An edited file about to be replaced moves to NAME.bak, or NAME.bak.1, .2, ... when there is one already */
+static bool back_up(const char* f) {
+    char to[strlen(f) + 24];
+    struct stat st;
+    snprintf(to, sizeof(to), "%s.bak", f);
+    for (unsigned n = 1; !lstat(to, &st); ++n)
+        snprintf(to, sizeof(to), "%s.bak.%u", f, n);
+    if (rename(f, to)) {
+        fprintf(stderr, "could not back up '%s', so it stays as it is: %s\n", f, strerror(errno));
+        return false;
+    }
+    printf("'%s' was changed: kept as '%s'\n", f, to);
+    return true;
+}
+
 /* false when a file or link could not be copied (each one said why) */
 static bool copy_cfg(const char* path, const char* dest, bool verbose) {
     bool ok = true;
@@ -412,6 +441,18 @@ static bool copy_cfg(const char* path, const char* dest, bool verbose) {
                     if (verbose)
                         printf("keep '%s', a link to '%s'\n", f, p);
                     break;
+                }
+                struct stat there;
+                if (!stat(f, &there)) {
+                    if (S_ISREG(there.st_mode) && same_contents(p, f)) {
+                        if (verbose)
+                            printf("keep '%s', the same as '%s'\n", f, p);
+                        break;
+                    }
+                    if (!back_up(f)) {
+                        ok = false;
+                        break;
+                    }
                 }
                 if ((source = open(p, O_RDONLY)) < 0) {
                     ok = false;

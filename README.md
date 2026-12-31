@@ -55,7 +55,7 @@ The distribution packages below build upstream's 1.6.3, without this fork's chan
 
 GLava will start by looking for an entry point in the user configuration folder (`~/.config/glava/rc.glsl`), and will fall back to an `rc.glsl` in the `glava/` folder of each `$XDG_CONFIG_DIRS` entry, then the shader installation folder (`/etc/xdg/glava`), which also provides any file a configuration folder leaves out. The entry point will specify a module to load and should set global configuration variables. Configuration for specific modules can be done in their respective `.glsl` files, which the module itself will include.
 
-You should start by running `glava --copy-config`. This will copy over default configuration files and create symlinks to modules in your user config folder. A user configuration directory may also hold only the files you change, such as a lone `rc.glsl`: what it lacks (module settings, `util/`) comes from the system configuration (see `docs/configuration.md`).
+You should start by running `glava --copy-config`. This will copy over default configuration files and create symlinks to modules in your user config folder. A user configuration directory may also hold only the files you change, such as a lone `rc.glsl`: what it lacks (module settings, `util/`) comes from the system configuration (see `docs/configuration.md`). Running `--copy-config` again brings the defaults of a newer version; a file you changed is kept as `FILE.bak`.
 
 To embed GLava in your desktop (for EWMH compliant window managers), run it with the `--desktop` flag and then position it accordingly with `#request setgeometry x y width height` in your `rc.glsl`.
 
