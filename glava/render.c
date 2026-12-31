@@ -2790,7 +2790,7 @@ struct glava_renderer* rd_new(const char**    paths,        const char* entry,
     if (gl->interpolate) {
         /* Allocate six buffers at once */
         size_t isz = (r->bufsize_request / gl->bufscale);
-        float* ibuf = malloc(isz * 6 * sizeof(float));
+        float* ibuf = calloc(isz * 6, sizeof(float)); /* the first interpolated frame reads all of it */
         
         gl->interpolate_buf[IB_START_LEFT ] = &ibuf[isz * IB_START_LEFT ]; /* left channel keyframe start  */
         gl->interpolate_buf[IB_END_LEFT   ] = &ibuf[isz * IB_END_LEFT   ]; /* left channel keyframe end    */

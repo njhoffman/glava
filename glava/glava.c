@@ -1073,8 +1073,9 @@ renderer_ready: {}
     if (!audio_running) {
         b0 = malloc(rd->bufsize_request * sizeof(float));
         b1 = malloc(rd->bufsize_request * sizeof(float));
-        lb = malloc(rd->bufsize_request * sizeof(float));
-        rb = malloc(rd->bufsize_request * sizeof(float));
+        /* silence: the first frames can draw them before any audio arrives */
+        lb = calloc(rd->bufsize_request, sizeof(float));
+        rb = calloc(rd->bufsize_request, sizeof(float));
         for (t = 0; t < rd->bufsize_request; ++t) {
             b0[t] = 0.0F;
             b1[t] = 0.0F;
