@@ -244,6 +244,16 @@ def aggregate(reports):
     return out
 
 
+def unreliable(m):
+    """Why a module's numbers do not count (frames skipped by a hidden window, a run cut short), or ''."""
+    why = []
+    if m.get('skipped'):
+        why.append(f"{m['skipped']} frames skipped: window hidden?")
+    if not m.get('complete', True):
+        why.append('a run ended before its last frame')
+    return ', '.join(why)
+
+
 def default_modules(glava):
     out = subprocess.run([glava, '--list=modules'], cwd=os.path.join(ROOT, 'glava'),
                          check=False, capture_output=True, text=True).stdout
@@ -262,7 +272,7 @@ def cmd_run(args):
     machine = machine_info()
     record = {
         'schema': SCHEMA,
-        'date': datetime.datetime.now(datetime.UTC).strftime('%Y-%m-%dT%H:%M:%SZ'),
+        'date': datetime.datetime.now(datetime.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ'),  # noqa: UP017 (datetime.UTC needs Python 3.11)
         'version': glava_version(glava),
         'commit': git_commit(),
         'label': args.label,
@@ -271,26 +281,54 @@ def cmd_run(args):
                      'size': args.size, 'audio': 'fifo'},
         'modules': {},
     }
+    failed = {}
+    interrupted = False
     with tempfile.TemporaryDirectory(prefix='glava-bench.') as tmp:
         fifo = os.path.join(tmp, 'audio.fifo')
         os.mkfifo(fifo)
         for module in modules:
             reports = []
-            for i in range(args.runs):
-                print(f'  {module:<8} run {i + 1}/{args.runs}', file=sys.stderr, flush=True)
-                reports.append(run_once(glava, module, args, fifo))
+            try:
+                for i in range(args.runs):
+                    print(f'  {module:<8} run {i + 1}/{args.runs}', file=sys.stderr, flush=True)
+                    reports.append(run_once(glava, module, args, fifo))
+            except RuntimeError as e:
+                # the other modules' numbers are still good: go on, and record them
+                print(e, file=sys.stderr, flush=True)
+                failed[module] = str(e).splitlines()[0]
+                continue
+            except KeyboardInterrupt:
+                interrupted = True
+                break
             record['modules'][module] = aggregate(reports)
             m = record['modules'][module]
-            skipped = f"  ({m['skipped']} frames skipped: window hidden?)" if m['skipped'] else ''
+            why = unreliable(m)
+            note = f'  (unreliable: {why})' if why else ''
             print(f"{module:<8} {m['fps']:9.1f} fps  p50 {m['frame_ms']['p50']:6.3f} ms  "
                   f"p99 {m['frame_ms']['p99']:6.3f} ms  cpu {m['cpu_pct']:5.1f}%  "
-                  f"first frame {m['first_frame_ms']:6.0f} ms{skipped}", flush=True)
+                  f"first frame {m['first_frame_ms']:6.0f} ms{note}", flush=True)
+
+    if failed:
+        record['failed'] = failed
+    if interrupted:
+        print('interrupted: the module being measured and those after it are not recorded', file=sys.stderr)
+    if failed:
+        print(f"failed: {', '.join(failed)}", file=sys.stderr)
+    status = 130 if interrupted else 1 if failed else 0
+    if not record['modules']:
+        print('nothing measured, nothing recorded', file=sys.stderr)
+        return status or 1
 
     results = os.path.join(args.dir, 'results', machine['key'] + '.jsonl')
     os.makedirs(os.path.dirname(results), exist_ok=True)
     with open(results, 'a') as f:
         f.write(json.dumps(record, sort_keys=True) + '\n')
     print(f'appended to {_show(results)}')
+    bad = [m for m, v in record['modules'].items() if unreliable(v)]
+    if (args.baseline or args.baseline_add) and (status or bad):
+        print(f"the baseline is unchanged: {'unreliable: ' + ', '.join(bad) if bad else 'not every module was measured'}",
+              file=sys.stderr)
+        return status or 1
     if args.baseline_add:
         # the modules measured now join the baseline; the others keep their numbers (re-measuring them would
         # re-baseline them). Each added one records the version it was measured at
@@ -319,7 +357,7 @@ def cmd_run(args):
             json.dump(record, f, indent=2, sort_keys=True)
             f.write('\n')
         print(f'baseline written to {_show(path)}')
-    return 0
+    return status
 
 
 # comparing
@@ -407,11 +445,22 @@ def cmd_compare(args):
         name = module if module != last else ''
         print(f'{name:<8} {metric:<15} {b:10.3f} -> {c:10.3f}  {delta:+7.1f}%  {paint(code, status)}')
         last = module
+    # numbers that do not count cannot pass, whatever they are
+    unsure = 0
+    for name, r in (('current', current), ('baseline', baseline)):
+        for m, v in r['modules'].items():
+            why = unreliable(v) if m in current['modules'] else ''
+            if why:
+                unsure += 1
+                print(f"{m:<8} {paint('1;31', 'UNRELIABLE')} in the {name} ({why}); measure it again")
+    for m, why in current.get('failed', {}).items():
+        unsure += 1
+        print(f"{m:<8} {paint('1;31', 'FAILED')} in the current run ({why})")
     noisy = [m for m, v in current['modules'].items() if v.get('spread_pct', 0) > NOISY_SPREAD]
     if noisy:
         print(f"noisy runs (fps spread > {NOISY_SPREAD:g}%): {', '.join(noisy)}; rerun with more --runs")
     print(f"{regressions} regression{'' if regressions == 1 else 's'}")
-    return 1 if args.check and regressions else 0
+    return 1 if args.check and (regressions or unsure) else 0
 
 
 def cmd_history(args):
@@ -456,7 +505,7 @@ def main(argv=None):
     c.add_argument('--machine', help='machine key (default: this machine)')
     c.add_argument('--baseline-file', help='baseline JSON instead of bench/baselines/<machine>.json')
     c.add_argument('--current-file', help='result JSON instead of the newest recorded run')
-    c.add_argument('--check', action='store_true', help='exit 1 when anything regressed')
+    c.add_argument('--check', action='store_true', help='exit 1 when anything regressed, failed or was measured unreliably')
     c.add_argument('--color', choices=['auto', 'always', 'never'], default='auto')
     c.set_defaults(func=cmd_compare)
 

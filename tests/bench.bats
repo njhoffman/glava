@@ -70,6 +70,64 @@ bench() { python3 -I "$BENCH" "$@"; }
     [[ $output == *"no baseline for nothing"* ]]
 }
 
+@test "compare: a run with skipped frames, cut short or failed does not pass --check, however good its numbers" {
+    local mod='import json,sys; d=json.load(open(sys.argv[1])); exec(sys.argv[2]); print(json.dumps(d))' case want
+    while IFS='|' read -r case want; do
+        python3 -I -c "$mod" "$FIX/same.json" "$case" > "$SANDBOX/bad.json"
+        run bench compare --baseline-file "$FIX/baseline.json" --current-file "$SANDBOX/bad.json" --check --color=never
+        [ "$status" -eq 1 ] || { echo "$case: $output"; return 1; }
+        [[ $output == *"$want"* && $output == *"0 regressions"* ]] || { echo "$case: $output"; return 1; }
+    done <<'CASES'
+d["modules"]["bars"]["skipped"] = 40|UNRELIABLE in the current (40 frames skipped: window hidden?)
+d["modules"]["wave"]["complete"] = False|UNRELIABLE in the current (a run ended before its last frame)
+d["failed"] = {"wave": "wave: no GLAVA_BENCH report"}; del d["modules"]["wave"]|FAILED in the current run (wave: no GLAVA_BENCH report)
+CASES
+    # an unreliable baseline is no better
+    python3 -I -c "$mod" "$FIX/baseline.json" 'd["modules"]["bars"]["skipped"] = 40' > "$SANDBOX/bad.json"
+    run bench compare --baseline-file "$SANDBOX/bad.json" --current-file "$FIX/same.json" --check --color=never
+    [ "$status" -eq 1 ]
+    [[ $output == *"UNRELIABLE in the baseline"* ]]
+}
+
+# a glava that reports made-up numbers at once: none for the module `broken`, skipped frames for `hidden`
+fake_bench_glava() {
+    cat > "$SANDBOX/glava" <<'SH'
+#!/bin/bash
+[[ $1 != --version ]] || { echo "GLava v9.9.9 (release, standalone)"; exit; }
+skipped=0
+for a in "$@"; do
+    [[ $a != "mod broken" ]] || { echo "no such module" >&2; exit 1; }
+    [[ $a != "mod hidden" ]] || skipped=7
+done
+echo "GLAVA_BENCH {\"complete\": true, \"skipped\": $skipped, \"fps\": 500, \"ups\": 60, \"cpu_pct\": 50, \"first_frame_ms\": 90, \"frame_ms\": {\"mean\": 2, \"p50\": 2, \"p95\": 3, \"p99\": 4, \"max\": 5}}" >&2
+SH
+    chmod +x "$SANDBOX/glava"
+}
+
+@test "run: a module that fails leaves the others recorded, and a baseline is only written from a good run" {
+    fake_bench_glava
+    export DISPLAY=${DISPLAY:-:none}
+    local dir=$SANDBOX/benchdir
+    run bench --dir "$dir" run --glava "$SANDBOX/glava" --runs 1 --modules bars,broken,wave --baseline
+    [ "$status" -eq 1 ] || { echo "$output"; return 1; }
+    [[ $output == *"broken: no GLAVA_BENCH report"*"failed: broken"*"the baseline is unchanged"* ]] || { echo "$output"; return 1; }
+    [ ! -e "$dir/baselines" ]
+    run python3 -I -c 'import json,sys; r=json.loads(open(sys.argv[1]).read()); print(*sorted(r["modules"]), "/", *r["failed"])' "$dir"/results/*.jsonl
+    [ "$output" = "bars wave / broken" ]
+    run bench --dir "$dir" run --glava "$SANDBOX/glava" --runs 1 --modules bars,hidden --baseline
+    [ "$status" -eq 1 ]
+    [[ $output == *"the baseline is unchanged: unreliable: hidden"* ]] || { echo "$output"; return 1; }
+    [ ! -e "$dir/baselines" ]
+    run bench --dir "$dir" run --glava "$SANDBOX/glava" --runs 1 --modules bars,wave --baseline
+    [ "$status" -eq 0 ] || { echo "$output"; return 1; }
+    [ "$(ls "$dir/baselines" | wc -l)" = 1 ]
+    [ "$(cat "$dir"/results/*.jsonl | wc -l)" = 3 ]
+    # nothing measured: nothing recorded
+    run bench --dir "$dir" run --glava "$SANDBOX/glava" --runs 1 --modules broken
+    [ "$status" -eq 1 ]
+    [ "$(cat "$dir"/results/*.jsonl | wc -l)" = 3 ]
+}
+
 @test "history: one row per recorded run" {
     local dir=$SANDBOX/benchdir key=test-gpu_test-cpu
     mkdir -p "$dir/results"
