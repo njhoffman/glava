@@ -26,6 +26,8 @@ run_unit() {
 
 @test "shader #version scanner" { run_unit glsl_version_test; }
 
+@test "shader preprocessor: colors, requests, comments, line numbers" { run_unit glsl_ext_test; }
+
 @test "band levels and beat onsets" { run_unit bands_test; }
 
 @test "X images OpenGL cannot take, as RGBA" { run_unit ximage_test; }

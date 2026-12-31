@@ -262,6 +262,14 @@ status_test = executable('status_test',
   install:      false)
 test('status', status_test, protocol: 'tap')
 
+# The shader preprocessor: colors, #request, #define, line numbers (C, no GL); --fuzz in tests/asan.bats
+glsl_ext_test = executable('glsl_ext_test',
+  sources:      ['tests/glsl_ext_test.c', 'glava/glsl_ext.c', 'glava/status.c'],
+  include_directories: include_directories('glava'),
+  dependencies: glava_dependencies,
+  install:      false)
+test('glsl_ext', glsl_ext_test, protocol: 'tap')
+
 # CLI, completion and man page tests (bats); `meson test -C BUILD`
 bats = find_program('bats', required: false)
 if bats.found()

@@ -513,12 +513,19 @@ static char* apply_defines(const char* src, size_t len, struct glsl_define* defi
         n_append(&out, name_end - start, &src[start]);
         append(&out, " ");
         append(&out, hit->value);
-        /* drop the old value, keeping a newline for each line it continued onto */
-        while (end < len && end > start && src[end - 1] == '\\') {
-            append(&out, "\n");
-            start = end + 1;
-            end = start;
-            while (end < len && src[end] != '\n') ++end;
+        /* drop the old value, keeping a newline for each line it went on over: after a trailing backslash, or in a
+           block comment */
+        bool block = false, to_eol = false;
+        for (end = name_end; end < len; ++end) {
+            if (src[end] == '\n') {
+                if (!block && src[end - 1] != '\\') break;
+                append(&out, "\n");
+            } else if (block) {
+                if (src[end] == '*' && end + 1 < len && src[end + 1] == '/') { block = false; ++end; }
+            } else if (!to_eol && src[end] == '/' && end + 1 < len) {
+                if      (src[end + 1] == '*') { block = true; ++end; }
+                else if (src[end + 1] == '/') to_eol = true;
+            }
         }
         if (end < len) append(&out, "\n");
         i = end + 1;
@@ -529,6 +536,32 @@ static char* apply_defines(const char* src, size_t len, struct glsl_define* defi
     }
     *out_len = out.at;
     return out.buf;
+}
+
+/* A copy of SRC without a UTF-8 byte order mark and with Unix line endings, as editors on Windows save neither; NULL
+   when it has them already */
+static char* normalize(const char* src, size_t len, size_t* out_len) {
+    size_t from = len >= 3 && !memcmp(src, "\xEF\xBB\xBF", 3) ? 3 : 0, n = 0;
+    bool crlf = false;
+    for (size_t t = from; t + 1 < len && !crlf; ++t)
+        crlf = src[t] == '\r' && src[t + 1] == '\n';
+    if (!from && !crlf)
+        return NULL;
+    char* out = malloc(len + 1);
+    for (size_t t = from; t < len; ++t)
+        if (src[t] != '\r' || t + 1 >= len || src[t + 1] != '\n')
+            out[n++] = src[t];
+    out[n] = '\0';
+    *out_len = n;
+    return out;
+}
+
+/* Whether the `#` at src[0] starts a color (6 or 8 hex digits and no more) rather than a directive; none of GLSL's
+   or GLava's directives has such a name */
+static bool color_at(const char* src, size_t len) {
+    size_t n = 1;
+    while (n < len && isxdigit((unsigned char) src[n])) ++n;
+    return (n == 7 || n == 9) && (n == len || !(isalnum((unsigned char) src[n]) || src[n] == '_'));
 }
 
 const char* ss_path(const char* entry) { return entry + strlen(entry) + 1; }
@@ -561,6 +594,16 @@ void ext_process(struct glsl_ext* ext, const char* f) {
         .bsize = 256
     };
 
+    {
+        size_t normal_len;
+        char* normal = normalize(ext->source, ext->source_len, &normal_len);
+        if (normal) {
+            free_after(ext, normal);
+            ext->source     = normal;
+            ext->source_len = normal_len;
+        }
+    }
+
     if (ext->defines) {
         size_t rewritten_len;
         char* rewritten = apply_defines(ext->source, ext->source_len, ext->defines, &rewritten_len);
@@ -576,7 +619,7 @@ void ext_process(struct glsl_ext* ext, const char* f) {
     char at;
     int state = LINE_START;
     size_t macro_start_idx = 0, arg_start_idx = 0, cbuf_idx, bbuf_idx, b_restart;
-    size_t line = 1;
+    size_t line = 1, macro_line = 1; /* macro_line: where the directive being read starts */
     bool quoted = false, arg_start = false, b_sep = false, b_spc = false, b_pre = true;
     int b_br = 0;
     char cbuf[9];
@@ -631,7 +674,14 @@ void ext_process(struct glsl_ext* ext, const char* f) {
                             state = GLSL;
                             break;
                         }
+                        if (color_at(&ext->source[t], source_len - t)) { /* an argument on a line of its own */
+                            prev_slash = prev_asterix = prev_escape = false;
+                            state = COLOR;
+                            cbuf_idx = 0;
+                            continue;
+                        }
                         macro_start_idx = t;
+                        macro_line = line;
                         state = MACRO;
                         continue;
                     }
@@ -691,6 +741,7 @@ void ext_process(struct glsl_ext* ext, const char* f) {
                                 skip_color_start = true;
                                 goto normal_char;
                             }
+                            prev_slash = prev_asterix = prev_escape = false; /* `/#fff/` has no comment */
                             state = COLOR;
                             cbuf_idx = 0;
                             continue;
@@ -751,10 +802,14 @@ void ext_process(struct glsl_ext* ext, const char* f) {
                             n_append(&sbuf, 2, "))");
                             --b_close_n;
                         }
-                        state = at == '\n' ? LINE_START : GLSL;
-                        if (cbuf_idx >= 8)
-                            continue;
-                        else goto copy; /* copy character if it ended the sequence */
+                        state = GLSL;
+                        if (cbuf_idx < 8) {
+                            /* the character that ended the color is not part of it: read it again as GLSL, where it
+                               can start a comment (`#ff0000// see issue #12`) */
+                            if (at == '\n') --line;
+                            --t;
+                        }
+                        continue;
                 }
             }
             case BIND: { /* parse bind syntax (@name:default -> __IN_name | default)*/
@@ -901,6 +956,15 @@ void ext_process(struct glsl_ext* ext, const char* f) {
                             arg_start = true;
                             args_sz = 0;
                             *args = NULL;
+                            quoted = false;
+                            if (at == '\n' || at == '\0') {
+                                /* nothing after the name: read the line's end again as the directive's, or the next
+                                   line would be its arguments */
+                                arg_start_idx = t;
+                                if (at == '\n') --line;
+                                --t;
+                                continue;
+                            }
                         }
                     }
                     case '0' ... '9':
@@ -911,14 +975,22 @@ void ext_process(struct glsl_ext* ext, const char* f) {
                     case 'A' ... 'Z':
                         continue;
                     default:
+                        /* a directive GLava leaves to GLSL, with no blank after its name: `#if(1)`, `#endif//x`.
+                           What follows is read as GLSL, comments included */
+                        if (t - macro_start_idx > 1) {
+                            n_append(&sbuf, t - macro_start_idx, &ext->source[macro_start_idx]);
+                            state = GLSL;
+                            --t;
+                            continue;
+                        }
                     macro_parse_error:
                         /* invalid char, malformed! */
                         parse_error(line, f, "Unexpected character '%c' while parsing GLSL directive", at);
                 }
             }
                 /* scope-violating macro to copy the result of the currently parsed argument */
-                #define copy_arg(end)                                   \
-                    do { if (end - arg_start_idx > 0) {                 \
+                #define copy_arg(end, empty)                            \
+                    do { if (end - arg_start_idx > 0 || (empty)) {      \
                             ++args_sz;                                  \
                             args = realloc(args, sizeof(char*) * args_sz); \
                             args[args_sz - 1] = malloc((end - arg_start_idx) + 1); \
@@ -934,9 +1006,17 @@ void ext_process(struct glsl_ext* ext, const char* f) {
                     case '\t':
                     case '\n':
                     case '\0':
+                        /* blanks before a #define's name: `#define   WIDTH 5` */
+                        if (state == DEFINE && t == arg_start_idx && (at == ' ' || at == '\t')) {
+                            ++arg_start_idx;
+                            continue;
+                        }
+                        if (quoted && (at == '\n' || at == '\0'))
+                            parse_error_s((at == '\n' ? line - 1 : line), f,
+                                          "a directive's argument has an opening \" and no closing one");
                         if (!quoted) {
                             /* end arg */
-                            copy_arg(t);
+                            copy_arg(t, false);
                             arg_start = true;
                             arg_start_idx = t + 1;
                         } else arg_start = false;
@@ -945,7 +1025,8 @@ void ext_process(struct glsl_ext* ext, const char* f) {
                             /* end directive */
                             size_t a;
                             /* `line` already counts the newline that ends the directive: report the directive's own */
-                            struct schar r = directive(ext, args, args_sz, state, at == '\n' ? line - 1 : line, f);
+                            size_t own_line = at == '\n' ? line - 1 : line;
+                            struct schar r = directive(ext, args, args_sz, state, own_line, f);
                             for (a = 0; a < args_sz; ++a) {
                                 free(args[a]);
                             }
@@ -954,7 +1035,11 @@ void ext_process(struct glsl_ext* ext, const char* f) {
                             if (r.buf) {
                                 n_append(&sbuf, r.sz, r.buf);
                                 append(&sbuf, "\n");
-                                se_append(&sbuf, 48, "#line %d %d\n", line, ss_cur);
+                                /* a #define itself follows this, still on its own line */
+                                se_append(&sbuf, 48, "#line %d %d\n", (int) (state == DEFINE ? own_line : line), ss_cur);
+                            } else {
+                                for (size_t n = macro_line; n < line; ++n) /* the lines it took up */
+                                    append(&sbuf, "\n");
                             }
                             if (state == DEFINE) skip_macro();
                             else state = LINE_START;
@@ -966,8 +1051,8 @@ void ext_process(struct glsl_ext* ext, const char* f) {
                     case '"':
                         if (state == DEFINE) goto arg; /* do not handle quoting for #define */
                         if (quoted) {
-                            /* end arg */
-                            copy_arg(t);
+                            /* end arg; `""` is one, empty */
+                            copy_arg(t, true);
                             quoted = false;
                             arg_start = true;
                             arg_start_idx = t + 1;
@@ -976,6 +1061,26 @@ void ext_process(struct glsl_ext* ext, const char* f) {
                             quoted = true;
                         } else arg_start = false;
                         break;
+                    case '/':
+                        /* a comment after the arguments ends them: its quotes and words are no arguments. Only where
+                           an argument could start: `/tmp//audio.fifo` is a path */
+                        if (state != DEFINE && !quoted && t == arg_start_idx && t + 1 < source_len) {
+                            if (ext->source[t + 1] == '/') {
+                                while (t + 1 < source_len && ext->source[t + 1] != '\n') ++t;
+                                arg_start_idx = t + 1;
+                                continue;
+                            }
+                            if (ext->source[t + 1] == '*') {
+                                for (t += 2; t < source_len; ++t) {
+                                    if (ext->source[t] == '\n') ++line;
+                                    if (ext->source[t] == '*' && t + 1 < source_len && ext->source[t + 1] == '/') break;
+                                }
+                                if (t < source_len) ++t; /* the closing slash */
+                                else --t;                /* no end: the file's end is read next */
+                                arg_start_idx = t + 1;
+                                continue;
+                            }
+                        }
                     default: {
                         arg: arg_start = false;
                     }

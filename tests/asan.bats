@@ -165,3 +165,12 @@ SH
     [[ $output =~ lines,\ ([0-9]+)\ reloads ]] && (( BASH_REMATCH[1] >= 3 )) || { tail -n 20 <<< "$output"; return 1; }
     echo "# ${output##*$'\n'}" >&3
 }
+
+@test "the shader preprocessor on 20000 random inputs (tests/glsl_ext_test.c; GLAVA_FUZZ_SEED for other ones)" {
+    local bin
+    bin=$(dirname "$GLAVA_ASAN")/glsl_ext_test
+    [ -x "$bin" ] || skip "glsl_ext_test is not built next to $GLAVA_ASAN"
+    run timeout 100 "$bin" --fuzz 20000 "${GLAVA_FUZZ_SEED:-1}"
+    refute_asan
+    [ "$status" -eq 0 ] && [[ $output == *"20000 inputs"* ]] || { tail -n 40 <<< "$output"; return 1; }
+}
