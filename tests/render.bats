@@ -3723,3 +3723,41 @@ print("red", len(red), "furthest", max(red, default=0), "bars to", max(blue))
 assert max(red, default=0) > max(blue) - 6
 PY
 }
+
+@test "rc.glsl includes @file and :file; a module named with -m may have a space; inf is refused; no module is an event" {
+    "$GLAVA" --copy-config >/dev/null
+    mkdir -p "$USERDIR/my mod"
+    printf 'out vec4 fragColor;\nvoid main() { fragColor = vec4(1.0); }\n' > "$USERDIR/my mod/1.frag"
+    printf '#include "@smooth_parameters.glsl"\n#include ":mine.glsl"\n' > "$USERDIR/inc.glsl"
+    printf '#request mod "my mod"\n' > "$USERDIR/mine.glsl"
+    render -e inc.glsl
+    assert_rendered
+    render -m "my mod"
+    assert_rendered
+    render -r 'setsmoothfactor inf'
+    [ "$status" -eq 2 ] || { echo "$status: $output"; return 1; }
+    [[ $output == *"expects a number, got 'inf'"* ]] || { echo "$output"; return 1; }
+    printf '#request setgeometry 0 0 100 100\n' > "$USERDIR/none.glsl"
+    render -e none.glsl --status-fd=1
+    [ "$status" -eq 2 ] || { echo "$status: $output"; return 1; }
+    [[ $output == *'"event":"error","kind":"config"'*"No module was selected in none.glsl"* ]] || { echo "$output"; return 1; }
+}
+
+@test "--pipe: a value for the default binding may end in spaces" {
+    [ "$DISPLAY_MODE" = xvfb ] || skip "measures pixels on its own Xvfb display"
+    need_shots
+    "$GLAVA" --copy-config >/dev/null
+    mkdir -p "$USERDIR/plain"
+    printf '#if USE_STDIN == 1\n#define IN STDIN\n#endif\nout vec4 fragColor;\nvoid main() { fragColor = IN; }\n' > "$USERDIR/plain/1.frag"
+    cat > "$SANDBOX/run.sh" <<SH
+. "$SRCDIR/tests/shoot.bash"
+{ printf '#00ff00  \n'; sleep 8; } | GLAVA_WM_WAIT=0 timeout 10 "$GLAVA" -a fifo -s "$SANDBOX/audio.fifo" -m plain --stdin=vec4 \
+    -r 'setgeometry 0 0 100 100' -r 'setidle 0' -r 'setprintframes true' > "$SANDBOX/glava.log" 2>&1 &
+wait_frames "$SANDBOX/glava.log" 2 \$! && shoot "$SANDBOX/shot.png"
+kill \$! 2>/dev/null; wait
+SH
+    xvfb "" bash "$SANDBOX/run.sh" >/dev/null 2>&1
+    shot_check <<'PY'
+assert img.getpixel((50, 50)) == (0, 255, 0), img.getpixel((50, 50))
+PY
+}

@@ -1628,6 +1628,7 @@ struct glava_renderer* rd_new(const char**    paths,        const char* entry,
     
     if (!backend) {
         fprintf(stderr, "No backend available for the active windowing system\n");
+        status_error("config", NULL, 0, "No backend available for the active windowing system");
         if (wcbs_idx == 0) {
             fprintf(stderr, "None have been compiled into this build.\n");
         } else {
@@ -2224,6 +2225,8 @@ struct glava_renderer* rd_new(const char**    paths,        const char* entry,
             .source     = map,
             .source_len = map_len,
             .cd         = data,
+            .cfd        = data, /* `:file` and `@file` includes, as in a module */
+            .dd         = dd,
             .handlers   = handlers
         };
         
@@ -2338,6 +2341,7 @@ struct glava_renderer* rd_new(const char**    paths,        const char* entry,
                 "No module was selected, edit '%s' to load "
                 "a module with `#request mod [name]`\n",
                 entry);
+        status_error("config", NULL, 0, "No module was selected in %s", entry);
         glava_config_abort();
     }
     
@@ -3500,6 +3504,7 @@ static void pipe_poll(struct glava_renderer* r) {
             } else {
                 if (stdin_idx == 0 || stdin_long)
                     goto reset;
+                while (stdin_idx > 0 && stdin_buf[stdin_idx - 1] == ' ') --stdin_idx;
                 stdin_buf[stdin_idx] = '\0';
                 while (*stdin_buf == ' ') ++stdin_buf;
                 if (stdin_buf[0] == '#' && pipe_command(r, stdin_buf))

@@ -6,10 +6,10 @@
 #include <stdarg.h>
 #include <errno.h>
 #include <limits.h>
+#include <math.h>
 #include <string.h>
 #include <ctype.h>
 #include <dirent.h>
-#include <sys/mman.h>
 #include <sys/types.h>
 #include <sys/stat.h>
 #include <fcntl.h>
@@ -101,16 +101,32 @@ const char* ext_map_file(int fd, size_t* len) {
     }
     if (st.st_size == 0)
         return "";
-    void* map = mmap(NULL, st.st_size, PROT_READ, MAP_SHARED, fd, 0);
-    if (map == MAP_FAILED)
-        return NULL;
-    *len = st.st_size;
+    /* a copy, not a mapping: an editor that truncates the file while a reload reads it would end glava (SIGBUS) */
+    char* map = malloc((size_t) st.st_size);
+    size_t at = 0;
+    while (map && at < (size_t) st.st_size) {
+        ssize_t n = pread(fd, map + at, (size_t) st.st_size - at, (off_t) at);
+        if (n < 0 && errno == EINTR) continue;
+        if (n < 0) {
+            int err = errno;
+            free(map);
+            errno = err;
+            return NULL;
+        }
+        if (n == 0) break;
+        at += (size_t) n;
+    }
+    if (map && at == 0) {
+        free(map);
+        return "";
+    }
+    *len = map ? at : 0;
     return map;
 }
 
 void ext_unmap_file(const char* map, size_t len) {
     if (len)
-        munmap((void*) map, len);
+        free((void*) map);
 }
 
 /* An integer request argument: decimal (`010` is 10, as the pipe reads it), or hex with `0x` */
@@ -386,7 +402,7 @@ static struct schar directive(struct glsl_ext* ext, char** args,
                                 case 'f': {
                                     char* end;
                                     float fv = strtof(raw, &end);
-                                    if (end == raw || *end != '\0')
+                                    if (end == raw || *end != '\0' || !isfinite(fv))
                                         parse_error(line, f, "request '%s' expects a number, got '%s'\n",
                                                     request, raw);
                                     processed_args[i] = malloc(sizeof(float));

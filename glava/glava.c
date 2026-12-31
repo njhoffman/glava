@@ -942,9 +942,9 @@ void glava_entry(int argc, char** argv, glava_handle* ret) {
 
     /* Handle `--force` argument as a request override */
     if (force) {
-        const size_t bsz = 5 + strlen(force);
+        const size_t bsz = sizeof("mod \"\"") + strlen(force);
         char* force_req_buf = malloc(bsz);
-        snprintf(force_req_buf, bsz, "mod %s", force);
+        snprintf(force_req_buf, bsz, "mod \"%s\"", force);
         append_buf(requests, &requests_sz, force_req_buf);
         append_buf(owned, &owned_sz, force_req_buf);
     }
@@ -969,6 +969,7 @@ void glava_entry(int argc, char** argv, glava_handle* ret) {
 
     if (!impl) {
         fprintf(stderr, "The specified audio backend (\"%s\") is not available.\n", audio_impl_name);
+        status_error("config", NULL, 0, "The audio backend \"%s\" is not available", audio_impl_name);
         glava_config_abort();
     }
 
