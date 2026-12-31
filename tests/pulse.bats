@@ -120,6 +120,31 @@ stop_glava() {
     stop_glava || { echo "no exit on TERM"; cat "$SANDBOX/glava.log"; return 1; }
 }
 
+@test "a suspended sink is silence, not a frozen picture, and its audio comes back" {
+    timeout 60 pacat --playback -d sinka --format=s16le --rate=44100 --channels=2 < /dev/urandom 2>/dev/null 3>&- &
+    local player=$!
+    start_glava sinka.monitor -m wave -r 'setprintframes true' -r 'setidle 0'
+    wait_source sinka.monitor
+    # moving N: N more reports with over 20 updates a second, within 20 s
+    moving() {
+        local from _ n
+        from=$(grep -c '^FPS: ' "$SANDBOX/glava.log" || true)
+        for _ in $(seq 200); do
+            n=$(sed -n 's/^FPS: .*UPS: \([0-9.]*\).*/\1/p' "$SANDBOX/glava.log" | awk -v f="$from" 'NR > f + 1 && $1 > 20 { n++ } END { print n + 0 }')
+            [ "$n" -ge "$1" ] && return 0
+            sleep 0.1
+        done
+        echo "no updates"; tail -n 20 "$SANDBOX/glava.log"; return 1
+    }
+    moving 2
+    pactl suspend-sink sinka 1
+    moving 3
+    pactl suspend-sink sinka 0
+    moving 2
+    kill "$player" 2>/dev/null; wait "$player" 2>/dev/null || true
+    stop_glava || { echo "no exit on TERM"; cat "$SANDBOX/glava.log"; return 1; }
+}
+
 @test "setsource auto follows the default sink" {
     start_glava auto
     wait_source sinka.monitor

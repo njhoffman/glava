@@ -50,6 +50,7 @@ struct capture {
     size_t chunk_len; /* floats in chunk */
     size_t chunk_at;
     bool streaming;   /* the stream is recording */
+    struct timespec heard; /* when it last delivered audio: a suspended sink's delivers none */
     char target[256]; /* the source the stream records: the named one, or the default sink's monitor ("" for the
                          server's default source, when it has no sinks) */
     bool server_changed; /* the server's defaults changed (auto: see that the stream is on the default sink) */
@@ -95,6 +96,7 @@ static void stream_read_cb(pa_stream* s, size_t nbytes, void* userdata) {
             }
         }
         pa_stream_drop(s);
+        clock_gettime(CLOCK_MONOTONIC, &c->heard);
     }
 }
 
@@ -238,6 +240,8 @@ static void* entry(void* data) {
     struct timespec tick = { .tv_sec = 0, .tv_nsec = 50 * 1000000 };
     if (silence_ns < tick.tv_nsec) tick.tv_nsec = silence_ns;
     double silent_for = 0;
+    /* a stream that delivers nothing for this long (seconds) has a suspended sink, not a late fragment: silence, too */
+    double grace = 0.5 + 2.0 * audio->latency_ms / 1000.0;
 
     bool reported = false; /* "waiting for" was printed */
     const char* why = NULL;
@@ -265,6 +269,7 @@ static void* entry(void* data) {
             pa_stream_state_t st = pa_stream_get_state(c.stream);
             if (st == PA_STREAM_READY && !c.streaming) {
                 c.streaming = true;
+                clock_gettime(CLOCK_MONOTONIC, &c.heard);
                 /* the device it got (with auto, a stream the server moved may be on another than asked for) */
                 const char* dev = pa_stream_get_device_name(c.stream);
                 if (dev) snprintf(c.target, sizeof(c.target), "%s", dev);
@@ -321,12 +326,18 @@ static void* entry(void* data) {
                 }
             }
         }
-        bool streaming = c.streaming;
+        bool streaming = c.streaming, stalled = false;
+        if (streaming) {
+            struct timespec now;
+            clock_gettime(CLOCK_MONOTONIC, &now);
+            stalled = (double) (now.tv_sec - c.heard.tv_sec) + (double) (now.tv_nsec - c.heard.tv_nsec) / 1e9 > grace;
+            if (stalled) c.chunk_at = 0; /* half an update from before: not to be joined with what comes after */
+        }
 
         pa_threaded_mainloop_unlock(c.loop);
 
-        if (!streaming) {
-            if (!reported && why) {
+        if (!streaming || stalled) {
+            if (!streaming && !reported && why) {
                 const char* name = source_named ? audio->source : c.target[0] ? c.target : NULL;
                 fprintf(stderr, "waiting for PulseAudio source \"%s\": %s\n", name ? name : "default", why);
                 status_event("audio", "ssss", "state", "waiting", "backend", "pulseaudio", "source", name,
