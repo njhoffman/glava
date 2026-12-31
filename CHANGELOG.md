@@ -6,6 +6,8 @@ Upstream releases up to `v1.6.3` (plus 90 later upstream commits, through `6fc0e
 
 ## [Unreleased]
 
+## [1.57.1] - 2026-12-31
+
 ### Fixed
 
 - The spectrum no longer shows every frequency twice: a tone also stood at half the sample rate less its own frequency,
