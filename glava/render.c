@@ -2223,7 +2223,9 @@ struct glava_renderer* rd_new(const char**    paths,        const char* entry,
         /* '/' + "env_" + ".glsl" + \0 = 11 */
         size_t bsz = d_len + name_len + 11;
         char se_buf[bsz];
-        snprintf(se_buf, bsz, "%s/%s", data, entry);
+        /* a full path is that file; its modules and `:file` includes still come from the shader directories */
+        bool full_path = entry[0] == '/';
+        snprintf(se_buf, bsz, "%s/%s", full_path ? "" : data, full_path ? entry + 1 : entry);
         
         int fd = open(se_buf, O_RDONLY);
         if (fd == -1) {
@@ -2232,6 +2234,9 @@ struct glava_renderer* rd_new(const char**    paths,        const char* entry,
                 errno != ENOTDIR &&
                 errno != ELOOP     ) {
                 status_config_error("Failed to load entry '%s': %s", se_buf, strerror(errno));
+                glava_config_abort();
+            } else if (full_path) {
+                status_config_error("No entry file '%s'", entry);
                 glava_config_abort();
             } else continue;
         }
@@ -2244,10 +2249,18 @@ struct glava_renderer* rd_new(const char**    paths,        const char* entry,
         entry_map_len = map_len;
         entry_map     = map;
 
+        /* a plain include is looked up beside the entry file */
+        char entry_dir[bsz];
+        snprintf(entry_dir, bsz, "%s", full_path ? se_buf : data);
+        if (full_path) {
+            char* end = strrchr(entry_dir, '/');
+            end[end == entry_dir ? 1 : 0] = '\0';
+        }
+
         struct glsl_ext ext = {
             .source     = map,
             .source_len = map_len,
-            .cd         = data,
+            .cd         = entry_dir,
             .cfd        = data, /* `:file` and `@file` includes, as in a module */
             .dd         = dd,
             .handlers   = handlers
@@ -2259,6 +2272,7 @@ struct glava_renderer* rd_new(const char**    paths,        const char* entry,
         entry_map = NULL;
         ext_unmap_file(map, map_len);
         close(fd);
+        ext.cd = data;
 
         if (auto_desktop) {
             if (env) {
