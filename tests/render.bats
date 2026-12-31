@@ -1959,6 +1959,51 @@ print(100 * n // (im.width * im.height))
 PY
 }
 
+@test "started before the compositor: glava copies the wallpaper, then reloads for native opacity once one runs" {
+    [ "$DISPLAY_MODE" = xvfb ] || skip "needs its own Xvfb display, without a compositor"
+    need_shots feh
+    convert -size 320x240 "xc:#204060" "$SANDBOX/wall.png" 2>/dev/null
+    # owns the selection a compositor does
+    cat > "$SANDBOX/compositor.py" <<'PY'
+import ctypes, time
+x = ctypes.CDLL("libX11.so.6")
+x.XOpenDisplay.restype = x.XDefaultRootWindow.restype = x.XCreateSimpleWindow.restype = x.XInternAtom.restype = ctypes.c_void_p
+V, U = ctypes.c_void_p, ctypes.c_ulong
+x.XDefaultRootWindow.argtypes = [V]
+x.XCreateSimpleWindow.argtypes = [V, V] + [ctypes.c_int] * 5 + [U, U]
+x.XInternAtom.argtypes = [V, ctypes.c_char_p, ctypes.c_int]
+x.XSetSelectionOwner.argtypes = [V, V, V, U]
+x.XSync.argtypes = [V, ctypes.c_int]
+d = x.XOpenDisplay(None)
+w = x.XCreateSimpleWindow(d, x.XDefaultRootWindow(d), 0, 0, 1, 1, 0, 0, 0)
+x.XSetSelectionOwner(d, x.XInternAtom(d, b"_NET_WM_CM_S0", 0), w, 0)
+x.XSync(d, 0)
+time.sleep(60)
+PY
+    cat > "$SANDBOX/late.sh" <<SH
+xprop -root -spy > /dev/null 2>&1 & holder=\$!
+sleep 0.5
+feh --bg-fill "$SANDBOX/wall.png"
+GLAVA_WM_WAIT=0 timeout 40 "$GLAVA" -a fifo -s "$SANDBOX/audio.fifo" -r 'setgeometry 0 0 320 240' --print-window \
+    -r 'setidle 1' > "$SANDBOX/glava.log" 2>&1 & glava=\$!
+ids() { grep -cE '^0x[0-9a-f]+\$' "$SANDBOX/glava.log"; }
+wait_ids() { for _ in \$(seq 150); do (( \$(ids) >= \$1 )) && return; sleep 0.1; done; return 1; }
+wait_ids 1 || echo "no window"
+sleep 1.5
+echo "windows before: \$(ids)"
+python3 -I "$SANDBOX/compositor.py" & cm=\$!
+wait_ids 2 || echo "no new window"
+xwininfo -id "\$(grep -E '^0x[0-9a-f]+\$' "$SANDBOX/glava.log" | tail -n 1)" | grep Depth
+sleep 2.5
+echo "windows after: \$(ids)"
+kill \$glava \$holder \$cm
+wait
+SH
+    run xvfb_run 320x240x24 bash "$SANDBOX/late.sh"
+    [[ $output == *"windows before: 1"*"Depth: 32"*"windows after: 2"* ]] || { echo "$output"; cat "$SANDBOX/glava.log"; return 1; }
+    grep -q 'A compositor started' "$SANDBOX/glava.log"
+}
+
 @test "with no compositor, native opacity copies the wallpaper instead of drawing black, and says so" {
     [ "$DISPLAY_MODE" = xvfb ] || skip "needs its own Xvfb display, without a compositor"
     need_shots feh
@@ -2885,6 +2930,75 @@ SH
         # along the height, out from the left edge
         (( y0 < 80 && y1 > 120 && x0 <= 5 && x1 < 170 )) || { echo "$m MIRROR_YX: $output"; return 1; }
     done
+}
+
+@test "setavgframes and setavgwindow smooth without changing the height, on the GPU and the CPU" {
+    [ "$DISPLAY_MODE" = xvfb ] || skip "measures pixels on its own Xvfb display"
+    need_shots
+    "$GLAVA" --copy-config >/dev/null
+    mkdir -p "$USERDIR/level"
+    printf '%s\n' '#request uniform "audio_l" a' '#request transform a "fft"' 'uniform sampler1D a;' 'out vec4 fragment;' \
+        'void main() { float m = 0.0; for (int i = 0; i < textureSize(a, 0); ++i) m = max(m, texelFetch(a, i, 0).r);' \
+        '    fragment = vec4(vec3(m), 1.0); }' > "$USERDIR/level/1.frag"
+    level() {
+        SHOT_MODULE=level SHOT_PIXEL="50 50" gain_shot 0.02 -r 'setgravitystep 0.1' "$@" | cut -d, -f1
+    }
+    local want got opts
+    want=$(level)
+    (( want > 20 && want < 235 )) || { echo "default: $want, not measurable"; return 1; }
+    for opts in "setavgframes 1" "setavgframes 2" "setavgframes 3" "setavgframes 16" "setavgwindow false" "setaccelfft false"; do
+        got=$(level -r "$opts")
+        (( got - want <= 6 && want - got <= 6 )) || { echo "$opts: $got, default $want"; return 1; }
+    done
+}
+
+@test "radial: bars over particles keep their color, a translucent outline its alpha, 1 pixel bars and lines are drawn" {
+    [ "$DISPLAY_MODE" = xvfb ] || skip "measures pixels on its own Xvfb display"
+    need_shots
+    # "wrong": a red whose green and blue were taken off by the brighter thing under it (an alpha above 1 did)
+    color() {
+        SHOT_MODULE=radial SHOT_FREQ=80 SHOT_GEOMETRY="300 300" SHOT_SCREEN=320x320x24 gain_shot 0.5 -D C_RADIUS=60 \
+            -D 'COLOR=#cc3333' "$@" > /dev/null
+        python3 -I - "$SANDBOX/shot.png" <<'PY'
+import sys
+from collections import Counter
+from PIL import Image
+im = Image.open(sys.argv[1]).convert("RGB")
+px = [im.getpixel((x, y)) for x in range(300) for y in range(300)]
+c = Counter(px)
+print("bar", sum(n for p, n in c.items() if all(abs(a - b) < 4 for a, b in zip(p, (204, 51, 51)))),
+      "wrong", sum(n for p, n in c.items() if p[0] > 190 and p[1] < 40), "lit", sum(n for p, n in c.items() if max(p) > 40))
+PY
+    }
+    local out
+    out=$(color -D PARTICLES=48 -D PARTICLE_SIZE=12 -D PALETTE=#ffffff)
+    [[ $out =~ bar\ ([0-9]+)\ wrong\ ([0-9]+) ]]
+    (( BASH_REMATCH[1] > 200 && BASH_REMATCH[2] == 0 )) || { echo "over particles: $out"; return 1; }
+    out=$(color -D BAR_WIDTH=1 -D C_LINE=0)
+    [[ $out =~ lit\ ([0-9]+) ]]
+    (( BASH_REMATCH[1] > 100 )) || { echo "BAR_WIDTH=1: $out"; return 1; }
+    out=$(color -D BAR_WIDTH=0 -D C_LINE=1 -D OUTLINE=#ffffff)
+    [[ $out =~ lit\ ([0-9]+) ]]
+    (( BASH_REMATCH[1] > 100 )) || { echo "C_LINE=1: $out"; return 1; }
+    # half of white over black is 128; applied twice it was 64
+    SHOT_MODULE=radial SHOT_GEOMETRY="300 300" SHOT_SCREEN=320x320x24 SHOT_PIXEL="150 90" run gain_shot 0 \
+        -D C_RADIUS=60 -D C_LINE=20 -D OUTLINE=#ffffff80
+    near 128,128,128 "${lines[0]}" || { echo "outline: $output"; return 1; }
+}
+
+@test "halo: an offset center keeps the ring's size while it fits, and half of it near an edge" {
+    [ "$DISPLAY_MODE" = xvfb ] || skip "measures pixels on its own Xvfb display"
+    need_shots
+    width() {
+        SHOT_MODULE=halo SHOT_GEOMETRY="600 200" SHOT_SCREEN=640x240x24 SHOT_PIXEL=bbox gain_shot 0 -D SMOKE=0 -D BLOOM=0 \
+            -D CENTER=NONE -D PARTICLES=0 -D RING=#ffffff "$@" | awk '{ print $3 - $1 }'
+    }
+    local centered offset edge
+    centered=$(width); offset=$(width -D CENTER_OFFSET_X=150); edge=$(width -D CENTER_OFFSET_X=290)
+    echo "centered $centered, offset $offset, near the edge $edge"
+    (( centered > 40 && offset - centered <= 2 && centered - offset <= 2 ))
+    # the center is 10 pixels from the edge, so the edge cuts off most of one half
+    (( edge > centered / 4 ))
 }
 
 @test "a channel bound in two stages is transformed once, and different transforms are warned about" {
