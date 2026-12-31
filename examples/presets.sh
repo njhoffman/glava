@@ -27,6 +27,10 @@ fi
 
 name=$1
 [[ $name != current && $name != */* && -d $dir/$name ]] || { echo "presets: no preset $name in $dir" >&2; exit 1; }
+if [[ -e $dir/current && ! -L $dir/current ]]; then
+    echo "presets: $dir/current is not a link; rename it, so the script can make its link there" >&2
+    exit 1
+fi
 ln -sfn "$name" "$dir/current"
 if pkill -USR1 -x glava; then
     echo "presets: $name, glava reloaded"

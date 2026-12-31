@@ -12,6 +12,16 @@ file=${WAL_COLORS:-${XDG_CACHE_HOME:-$HOME/.cache}/wal/colors}
 fg=${WAL_FG:-4} bg=${WAL_BG:-0}
 poll=${WAL_POLL:-2}
 
+# glava reads this script's output: tail holds the same pipe and ends when its reader does, even with nothing to write
+# (it follows this file, which does not grow: uutils' tail looks at its reader only for a regular file)
+watch=
+if [[ -p /dev/stdout ]]; then
+    tail -n 0 -f "${BASH_SOURCE[0]}" &
+    watch=$!
+fi
+trap '[[ -z $watch ]] || kill "$watch" 2>/dev/null || true' EXIT
+glava_gone() { [[ -n $watch ]] && ! kill -0 "$watch" 2>/dev/null; }
+
 emit() {
     local colors=()
     mapfile -t colors < "$file" || return 0
@@ -24,8 +34,9 @@ emit() {
 }
 
 last=
-while :; do
-    stamp=$(stat -c %Y:%s "$file" 2>/dev/null || echo missing)
+while ! glava_gone; do
+    # %.Y: with the fraction, for two changes within a second
+    stamp=$(stat -c %.Y:%s "$file" 2>/dev/null || echo missing)
     if [[ $stamp != "$last" ]]; then
         if [[ $stamp == missing ]]; then
             echo "pywal-colors: waiting for $file" >&2

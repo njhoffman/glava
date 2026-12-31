@@ -27,6 +27,30 @@ fake() { printf '#!/usr/bin/env bash\n%s\n' "$2" > "$SANDBOX/fake/$1" && chmod +
     [ "$output" = $'fg = #444444\nbg = #000011\nfg = #00bb00\nbg = #aa0000' ] || { echo "$output"; return 1; }
 }
 
+@test "pywal-colors and volume-amplify end when glava does, with nothing new to write" {
+    printf '#000011\n#111111\n#222222\n#333333\n#444444\n' > "$SANDBOX/colors"
+    fake pactl 'case $1 in get-sink-volume) echo "Volume: front-left: 32768 /  50% / -18.06 dB" ;;
+        subscribe) echo $$ > "'"$SANDBOX"'/pactl.pid"; exec sleep 60 ;; esac'
+    local s rc
+    for s in pywal-colors volume-amplify; do
+        # head is glava: it takes the first line and goes
+        rc=0
+        WAL_COLORS=$SANDBOX/colors WAL_POLL=0.2 timeout 15 bash -c '"$1" | head -n 1 > "$2"' _ "$EX/$s.sh" "$SANDBOX/out" 3>&- || rc=$?
+        [ "$rc" -eq 0 ] || { echo "$s: $rc (124: it was still running)"; return 1; }
+        [ -s "$SANDBOX/out" ] || { echo "$s wrote nothing"; return 1; }
+    done
+    if kill -0 "$(cat "$SANDBOX/pactl.pid")" 2>/dev/null; then echo "pactl was left running"; return 1; fi
+}
+
+@test "presets refuses a real directory named current" {
+    mkdir -p "$SANDBOX/presets/plain" "$SANDBOX/presets/current"
+    fake pkill 'exit 0'
+    GLAVA_PRESETS=$SANDBOX/presets run "$EX/presets.sh" plain
+    [ "$status" -eq 1 ]
+    [[ $output == *"is not a link"* ]] || { echo "$output"; return 1; }
+    [ -z "$(ls -A "$SANDBOX/presets/current")" ]
+}
+
 @test "mpd-album-colors writes one color per album, the same each time it plays" {
     # as mpc: a bare | in the format is "or", so only what stands before it is printed
     fake mpc 'a=${ALBUM:-Artist|Album}; case $1 in current) if [[ $3 == *"%#|%"* ]]; then echo "$a"; else echo "${a%%|*}"; fi ;; idle) exit 1 ;; esac'
