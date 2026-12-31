@@ -310,7 +310,9 @@ static void* entry(void* data) {
             if (c.stream) {
                 pa_stream_set_state_callback(c.stream, stream_state_cb, &c);
                 pa_stream_set_read_callback(c.stream, stream_read_cb, &c);
-                pa_stream_flags_t flags = PA_STREAM_NOFLAGS;
+                /* the server lowers the source's latency to the fragment asked for (as pa_simple does); without it,
+                   PulseAudio keeps the device's own, up to 2 s, and sends that much audio at once */
+                pa_stream_flags_t flags = PA_STREAM_ADJUST_LATENCY;
                 if (source_named)
                     flags |= PA_STREAM_DONT_MOVE; /* keep the named source when the default sink changes */
                 if (pa_stream_connect_record(c.stream, source, &pb, flags) < 0) {

@@ -52,10 +52,12 @@ wait_log() {
     echo "no '$1' in the log"; cat "$SANDBOX/glava.log"; return 1
 }
 
-# start_glava SOURCE: glava on its own Xvfb display, recording SOURCE; GLAVA_PID is xvfb-run's
+# start_glava SOURCE [ARG...]: glava on its own Xvfb display, recording SOURCE; GLAVA_PID is xvfb-run's
 start_glava() {
+    local source=$1
+    shift
     GLAVA_WM_WAIT=0 xvfb-run -a -s "-screen 0 320x240x24" "$GLAVA" -r 'setgeometry 0 0 200 150' \
-        -r "setsource $1" > "$SANDBOX/glava.log" 2>&1 3>&- &
+        -r "setsource $source" "$@" > "$SANDBOX/glava.log" 2>&1 3>&- &
     GLAVA_PID=$!
 }
 
@@ -98,6 +100,23 @@ stop_glava() {
     wait_source sinka.monitor
     # the stream is up before glava logs it: wait for the line rather than read the log once
     wait_log 'PulseAudio source "sinka.monitor" opened'
+    stop_glava || { echo "no exit on TERM"; cat "$SANDBOX/glava.log"; return 1; }
+}
+
+@test "audio arrives as it is played, not a server buffer (up to 2 s) at a time" {
+    # noise at the sink; each second's report counts the audio updates (UPS): about 86 (22050 Hz, 256 samples), and
+    # 0 to 2 when the server holds audio back. 20 leaves room for a loaded machine
+    timeout 60 pacat --playback -d sinka --format=s16le --rate=44100 --channels=2 < /dev/urandom 2>/dev/null 3>&- &
+    local player=$! ok=
+    start_glava sinka.monitor -m wave -r 'setprintframes true'
+    wait_source sinka.monitor
+    for _ in $(seq 200); do
+        ok=$(sed -n 's/^FPS: .*UPS: \([0-9.]*\).*/\1/p' "$SANDBOX/glava.log" | awk '$1 > 20 { n++ } END { print n + 0 }')
+        [ "$ok" -ge 3 ] && break
+        sleep 0.1
+    done
+    kill "$player" 2>/dev/null; wait "$player" 2>/dev/null || true
+    [ "$ok" -ge 3 ] || { cat "$SANDBOX/glava.log"; return 1; }
     stop_glava || { echo "no exit on TERM"; cat "$SANDBOX/glava.log"; return 1; }
 }
 
