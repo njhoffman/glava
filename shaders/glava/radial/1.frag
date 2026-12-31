@@ -51,6 +51,7 @@ void radial() {
     fragment = #00000000;
     #else
     #define APPLY_FRAG(f, c) f = c
+    fragment = vec4(0.0);
     #endif
     
     /* To handle jagged edges, we alias in the shader by using alpha layer blending.
@@ -65,7 +66,7 @@ void radial() {
     if (d > radius - (float(C_LINE) / 2.0F) && d < radius + (float(C_LINE) / 2.0F)) {
         APPLY_FRAG(fragment, OUTLINE);
         #if _USE_ALPHA > 0
-        fragment.a *= clamp(((C_LINE / 2) - abs(radius - d)) * C_ALIAS_FACTOR, 0, 1);
+        fragment.a *= clamp(((float(C_LINE) / 2.0) - abs(radius - d)) * C_ALIAS_FACTOR, 0, 1);
         #else
         return; /* return immediately if there is no alpha blending available */
         #endif
@@ -75,7 +76,7 @@ void radial() {
         const float center = ((TWOPI / NBARS) / 2.0F); /* center line angle */
         float m = mod(theta, section);                 /* position in section (radians) */
         float ym = d * sin(center - m);                /* distance from center line (cartesian coords) */
-        if (abs(ym) < BAR_WIDTH / 2) {                 /* if within width, draw audio */
+        if (abs(ym) < float(BAR_WIDTH) / 2.0) {        /* if within width, draw audio */
             float idx = ring_index(theta, ROTATE);     /* position (radians) in texture, [-pi, pi) */
             #if INVERT == 0
             idx = -idx;                                /* Invert if needed */
@@ -89,7 +90,7 @@ void radial() {
             #undef smooth_f
             /* offset to fragment distance from inner circle */
             #if _USE_ALPHA > 0
-            #define ALIAS_FACTOR (((BAR_WIDTH / 2) - abs(ym)) * BAR_ALIAS_FACTOR)
+            #define ALIAS_FACTOR clamp(((float(BAR_WIDTH) / 2.0) - abs(ym)) * BAR_ALIAS_FACTOR, 0.0, 1.0)
             d -= radius; /* start bar overlapping the inner circle for blending */
             #else
             #define ALIAS_FACTOR 1
@@ -98,7 +99,7 @@ void radial() {
             if (d <= v - BAR_OUTLINE_WIDTH) {
                 vec4 r;
                 #if BAR_OUTLINE_WIDTH > 0
-                if (abs(ym) < (BAR_WIDTH / 2) - BAR_OUTLINE_WIDTH)
+                if (abs(ym) < (float(BAR_WIDTH) / 2.0) - BAR_OUTLINE_WIDTH)
                     r = COLOR;
                 else
                     r = BAR_OUTLINE;
@@ -125,7 +126,6 @@ void radial() {
             #endif
         }
     }
-    fragment = APPLY_FRAG(fragment, vec4(0, 0, 0, 0)); /* default frag color */
 }
 
 void main() {
