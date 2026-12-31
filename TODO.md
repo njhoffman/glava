@@ -35,7 +35,7 @@ Reviewed: 2026-12-31
 
 ## Audio input
 
-- [ ] **On a real PulseAudio server the capture gets about one update a second.** (p1) [bug] (added 2026-12-31) since 1.16.5; PipeWire is not affected
+- [x] **On a real PulseAudio server the capture gets about one update a second.** (p1) [bug] (added 2026-12-31) (done 2026-12-31 10:54) since 1.16.5; PipeWire is not affected
     `pulse_input.c` connects its stream with `PA_STREAM_NOFLAGS`; `pa_simple`, used until 58156a6, set
     `PA_STREAM_ADJUST_LATENCY`. Without it the server keeps the source's own latency (1.6 s seen on a null sink) and
     sends it in one block. Reproduced against a private server with noise playing: UPS 0 to 2; with the flag added, one
@@ -128,7 +128,7 @@ Reviewed: 2026-12-31
 
 ## Shader modules
 
-- [ ] **`SAMPLE_RANGE 1.0` hangs glava until SIGKILL.** (p1) [bug] (added 2026-12-31) `util/smooth.glsl` scale_audio; upstream #166 ("it freezes my computer")
+- [x] **`SAMPLE_RANGE 1.0` hangs glava until SIGKILL.** (p1) [bug] (added 2026-12-31) (done 2026-12-31 10:54) `util/smooth.glsl` scale_audio; upstream #166 ("it freezes my computer")
     `-log(0)` is infinite and the sampling loops never end; `smooth_parameters.glsl` itself names 1.0 as a value.
     Reproduced on llvmpipe: no frame, SIGTERM ignored; a GPU may hang or reset. Clamp the log's argument and
     smin/smax to the texture, and test at 1.0.
@@ -156,7 +156,7 @@ Reviewed: 2026-12-31
     `util/smooth.glsl` smooth_audio fetches texel `tex_sz`; clamp to `tex_sz - 1`. The earlier JOIN_CHANNELS fix missed it.
 - [ ] **vu: NEEDLE dials slide out of tall or narrow windows.** (p3) [bug] (added 2026-12-31) `vu/1.frag:56`
     The pivot follows the height, the radius the width: at 120x400 with setmirror only the arc's top is left.
-- [ ] **A small setsmoothfactor blanks the lows.** (p3) [bug] (added 2026-12-31) `util/smooth.glsl`: 0/0 with one texel in range
+- [x] **A small setsmoothfactor blanks the lows.** (p3) [bug] (added 2026-12-31) (done 2026-12-31 10:54) `util/smooth.glsl`: 0/0 with one texel in range
     `setsmoothfactor 0.001` removes the middle bars. Take the nearest texel when the weights are 0, and check the range.
 - [ ] **Smaller module bugs.** (p3) [bug] (added 2026-12-31)
     - `CENTER MINIBARS` ignores INVERT, and its sides are the reverse of halo's ring (`util/ringfx.glsl:318`).
@@ -174,7 +174,7 @@ Reviewed: 2026-12-31
 
 ## Command line, status and completions
 
-- [ ] **`--copy-config` empties the installed shaders through a symlink.** (p1) [bug] (added 2026-12-31) `glava.c:385` opens the source, then truncates the same file
+- [x] **`--copy-config` empties the installed shaders through a symlink.** (p1) [bug] (added 2026-12-31) (done 2026-12-31 10:54) `glava.c:385` opens the source, then truncates the same file
     With `~/.config/glava` (or `--config-dir`) a symlink to a writable install, as `~/.local/etc/xdg` is, every file ends
     at 0 bytes and the exit status is 0 (reproduced). Compare device and inode, and write a temporary file then rename.
 - [ ] **`--copy-config` overwrites edited files without a word.** (p2) [feature] (added 2026-12-31) only the man page says so
@@ -232,7 +232,7 @@ Reviewed: 2026-12-31
 
 ## Tests, CI and packaging
 
-- [ ] **The weekly CI has failed on Arch since 2026-12-21.** (p1) [test] (added 2026-12-31) `tests/render.bats:1728`; it blocks the next release's tarball
+- [x] **The weekly CI has failed on Arch since 2026-12-21.** (p1) [test] (added 2026-12-31) (done 2026-12-31 10:54) `tests/render.bats:1728`; it blocks the next release's tarball
     Arch's Xvfb 26.1 reports a 1280x1024 monitor on a 320x240 screen (checked with xrandr in a container), so `--monitor
     0` in percent comes out wrong. Give Xvfb `-crtcs 1@320x240` where it has the switch, or clip monitors to the root
     window in xwin_monitors. The `release` job needs every test job.

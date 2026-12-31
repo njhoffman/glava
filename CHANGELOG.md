@@ -6,6 +6,17 @@ Upstream releases up to `v1.6.3` (plus 90 later upstream commits, through `6fc0e
 
 ## [Unreleased]
 
+## [1.50.1] - 2026-12-31
+
+### Fixed
+- On a PulseAudio server (not PipeWire) audio arrived about once a second, in blocks of up to 2 s, since 1.16.5: the
+  capture asks the server for a low latency again.
+- `--copy-config` emptied the installed shaders when the user's configuration directory, or a file in it, was a link to
+  them. A linked directory is now an error, and a linked file stays a link.
+- `SAMPLE_RANGE 1.0`, the whole FFT output, hung glava until it was killed (upstream #166).
+- A smoothing range of about one FFT texel (a very small `setsmoothfactor`) takes that texel's value instead of 0/0.
+- The tests on Arch's Xvfb 26.1, which reports a 1280x1024 monitor whatever the screen's size.
+
 ## [1.50.0] - 2026-12-12
 
 ### Added
