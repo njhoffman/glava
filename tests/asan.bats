@@ -174,3 +174,18 @@ SH
     refute_asan
     [ "$status" -eq 0 ] && [[ $output == *"20000 inputs"* ]] || { tail -n 40 <<< "$output"; return 1; }
 }
+
+@test "a setbufsize, or a scaled one, that is not a power of two stays inside the audio buffer" {
+    command -v xvfb-run >/dev/null || skip "needs xvfb-run"
+    mkfifo "$SANDBOX/audio.fifo"
+    cat > "$SANDBOX/sizes.sh" <<'SH'
+exec 9<> "$2/audio.fifo"
+head -c 60000 /dev/urandom >&9
+for size in "1000 1" "4095 1" "6000 1" "8192 3"; do
+    GLAVA_WM_WAIT=0 timeout -s TERM 3 "$1" -a fifo -s "$2/audio.fifo" -r 'setgeometry 0 0 200 150' -r 'setidle 0' \
+        -r "setbufsize ${size% *}" -r "setbufscale ${size#* }" -r 'setsamplesize 256' -m bars
+done
+SH
+    run xvfb-run -a bash "$SANDBOX/sizes.sh" "$GLAVA_ASAN" "$SANDBOX"
+    [[ $output != *"ERROR: AddressSanitizer"* && $output != *"No entry file"* ]] || { echo "$output"; return 1; }
+}

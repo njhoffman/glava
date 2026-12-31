@@ -168,11 +168,14 @@ Reviewed: 2026-12-31
 - [ ] **A last-frame uniform, and a waterfall module.** (p3) [feature] (added 2026-12-31) upstream #233; Neo-vortex/GlavaSharp has a `history` uniform
     `prev` is the previous pass, never the previous frame. A pair of framebuffers for stages that ask gives trails and a
     spectrogram. Check GlavaSharp's license before borrowing.
-- [ ] **High frequencies also show as low ones.** (p2) [bug] (added 2026-12-31) `render.c` transform_fft
+- [x] **An odd setbufsize writes past the audio buffer.** (p1) [bug] (added 2026-12-31) (done 2026-12-31 17:33) `render.c` transform_fft
+    The FFT assumed a power of two: `setbufsize 1000`, 4095 or 6000 wrote past the heap buffer (ASan). It now transforms the
+    newest samples that are a power of two and stretches the result.
+- [x] **High frequencies also show as low ones.** (p2) [bug] (added 2026-12-31) (done 2026-12-31 17:33) `render.c` transform_fft
     It gives the FFT n real samples as n/2 complex numbers and never separates the result, so a tone at f also stands at
     half the sample rate minus f, and stronger there. Measured: 20 kHz at 44100 Hz fills the bar for 2 kHz; at the default
     22050 Hz, 8 to 11 kHz lands in the bass and middle that are shown. The usual real-FFT step after the transform fixes it,
-    but every spectrum then looks different (cymbals no longer move the low bars), so it needs a decision.
+    but every spectrum then looks different (cymbals no longer move the low bars): decided 2026-12-31, fixed.
 - [x] **Frequency limits in Hz.** (p3) [feature] (added 2026-12-31) (done 2026-12-31 16:51) upstream #166, second half
     `SAMPLE_RANGE`, `SAMPLE_SCALE` and `setfftcutoff` have no unit; a lowest and highest frequency through the sample rate.
 - [x] **A color for each channel.** (p3) [feature] (added 2026-12-31) (done 2026-12-31 15:33) upstream #195: no COLOR_MODE tells left from right
@@ -261,7 +264,7 @@ Reviewed: 2026-12-31
 - [x] **bench: compare passes unreliable runs, and a failure loses the rest.** (p3) [bug] (added 2026-12-31) (done 2026-12-31 15:06) `bench/glava_bench.py`
     `compare` ignores skipped frames and `complete: false` (reproduced), and results are written only at the end (read
     only). It needs Python 3.11 (`datetime.UTC`), undocumented.
-- [ ] **No benchmark since 1.44.0.** (p3) [perf] (added 2026-12-31) five of the seven baselines are from 1.8.0
+- [~] **No benchmark since 1.44.0.** (p3) [perf] (added 2026-12-31) five of the seven baselines are from 1.8.0
     Run `just bench` and `just bench-compare`; the ring effects, FLOW, PULSE and wave_l/wave_r came later.
 
 ## Docs

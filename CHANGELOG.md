@@ -6,6 +6,13 @@ Upstream releases up to `v1.6.3` (plus 90 later upstream commits, through `6fc0e
 
 ## [Unreleased]
 
+### Fixed
+
+- The spectrum no longer shows every frequency twice: a tone also stood at half the sample rate less its own frequency,
+  and stronger there, so at the default 22050 Hz sound from 8 to 11 kHz moved the low and middle bars. The lows keep their
+  height; bars in between stand a little higher than before, and high sounds no longer move the low ones.
+- A `setbufsize` that is not a power of two (or one `setbufscale` makes so) no longer writes past the audio buffer.
+
 ## [1.57.0] - 2026-12-31
 
 ### Added

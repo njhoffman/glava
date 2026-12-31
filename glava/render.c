@@ -1253,20 +1253,25 @@ void transform_wrange(struct gl_data* d, void** _, void* data) {
 void transform_fft(struct gl_data* d, void** _, void* in) {
     struct gl_sampler_data* s = (struct gl_sampler_data*) in;
     float* data = s->buf;
-    unsigned long nn = (unsigned long) (s->sz / 2);
+    /* The algorithm needs a power of two (it writes past the buffer otherwise): of another setbufsize, or one
+       setbufscale made so, transform the newest samples that are one, and stretch the result to the whole buffer */
+    size_t sz = 1;
+    while (sz <= s->sz / 2) sz *= 2;
+    if (sz != s->sz) memmove(data, data + (s->sz - sz), sz * sizeof(float));
+    unsigned long nn = (unsigned long) (sz / 2);
     
     unsigned long n, mmax, m, j, istep, i;
     float wtemp, wr, wpr, wpi, wi, theta;
     float tempr, tempi;
     
     /* apply window */
-    if (d->fft_window_sz != s->sz) {
-        d->fft_window = realloc(d->fft_window, s->sz * sizeof(double));
-        for (i = 0; i < s->sz; ++i)
-            d->fft_window[i] = window(i, s->sz - 1);
-        d->fft_window_sz = s->sz;
+    if (d->fft_window_sz != sz) {
+        d->fft_window = realloc(d->fft_window, sz * sizeof(double));
+        for (i = 0; i < sz; ++i)
+            d->fft_window[i] = window(i, sz - 1);
+        d->fft_window_sz = sz;
     }
-    for (i = 0; i < s->sz; ++i) {
+    for (i = 0; i < sz; ++i) {
         data[i] *= d->fft_window[i];
     }
     
@@ -1314,6 +1319,32 @@ void transform_fft(struct gl_data* d, void** _, void* in) {
         mmax = istep;
     }
     
+    /* The samples went in as nn complex numbers (even ones real, odd ones imaginary), which folds the spectrum: a
+       frequency f also stands at half the sample rate - f. Separate the even and odd samples' spectra and put them
+       together as the nn frequencies of the 2 * nn real samples. 1/sqrt(2) keeps the low end at the height it had. */
+    const double half = 0.5 * M_SQRT1_2, step_r = cos(M_PI / (double) nn), step_i = -sin(M_PI / (double) nn);
+    double tw_r = step_r, tw_i = step_i; /* e^(-i pi k / nn) */
+    if (nn > 0) {
+        data[0] = (float) ((data[0] + data[1]) * M_SQRT1_2);
+        data[1] = 0.0F;
+    }
+    for (unsigned long k = 1; k <= nn / 2; ++k) {
+        float* a = &data[2 * k], * b = &data[2 * (nn - k)];
+        double even_r = half * (a[0] + b[0]), even_i = half * (a[1] - b[1]),
+            odd_r = half * (a[1] + b[1]), odd_i = half * (b[0] - a[0]),
+            r = tw_r * odd_r - tw_i * odd_i, im = tw_r * odd_i + tw_i * odd_r;
+        a[0] = (float) (even_r + r);
+        a[1] = (float) (even_i + im);
+        b[0] = (float) (even_r - r);
+        b[1] = (float) (im - even_i);
+        double next = tw_r * step_r - tw_i * step_i;
+        tw_i = tw_r * step_i + tw_i * step_r;
+        tw_r = next;
+    }
+
+    if (sz != s->sz)
+        for (n = s->sz; n-- > 0;) data[n] = data[n * sz / s->sz]; /* from the top: each is read before it is written */
+
     /* abs and log scale */
     for (n = 0; n < s->sz; ++n) {
         if (data[n] < 0.0F) data[n] = -data[n];

@@ -4055,3 +4055,22 @@ PY
     grep -q '"u8" is none of' "$SANDBOX/glava.log" && grep -q 'setfifochannels: 12 is out of range' "$SANDBOX/glava.log" \
         && grep -q '"event":"reload"' "$SANDBOX/status.jsonl" || { cat "$SANDBOX/glava.log" "$SANDBOX/status.jsonl"; return 1; }
 }
+
+@test "a tone shows at its own frequency only, not also at half the sample rate less it" {
+    [ "$DISPLAY_MODE" = xvfb ] || skip "measures pixels on its own Xvfb display"
+    need_shots
+    local freq
+    # at 44100 Hz: 20050 Hz used to fill the bar for 2000 Hz, and the other way round
+    for freq in 2000 8000 20050; do
+        SHOT_MODULE=bars SHOT_GEOMETRY="600 200" SHOT_SCREEN=640x480x24 SHOT_FREQ=$freq SHOT_PIXEL="0 0" SHOT_WAIT=1 \
+            run gain_shot 0.5 -r 'setmirror true' -r 'setsmoothfactor 0.005' -D BAR_WIDTH=3 -D BAR_GAP=1 -D BAR_OUTLINE_WIDTH=0 \
+            -D SAMPLE_SCALE=0.01 -D SAMPLE_HIGH_HZ=22050 -D AMPLIFY=60
+        [ "$status" -eq 0 ] || { echo "$output"; return 1; }
+        shot_check $freq <<'PY'
+f = int(sys.argv[2])
+heights = [sum(lit(x, y) > 60 for y in range(200)) for x in range(600)]
+near = lambda hz: max(heights[max(0, int(hz / 22050 * 600) - 12):int(hz / 22050 * 600) + 13])
+assert near(f) > 20 and near(22050 - f) < near(f) / 10, (f, near(f), near(22050 - f), max(heights))
+PY
+    done
+}
