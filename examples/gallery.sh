@@ -60,17 +60,7 @@ shaders_dir() {
 }
 
 # preset_file NAME: the preset's file
-preset_file() {
-    local dir own=${GLAVA_GALLERY_CONFIG:-${XDG_CONFIG_HOME:-$HOME/.config}/glava/gallery}/presets
-    dir=$(presets_dir)
-    [[ $1 != */* && $1 != .* ]] || { echo "gallery: no preset $1" >&2; exit 1; }
-    if [[ -f $own/$1.preset ]]; then echo "$own/$1.preset"
-    elif [[ -f $own/$1/preset ]]; then echo "$own/$1/preset"
-    elif [[ -f $dir/$1.preset ]]; then echo "$dir/$1.preset"
-    elif [[ -f $dir/$1/preset ]]; then echo "$dir/$1/preset"
-    else echo "gallery: no preset $1" >&2; exit 1
-    fi
-}
+preset_file() { data file "$1"; }
 
 # header FILE KEY: the text of `# KEY:` lines
 header() { sed -n "s/^# $2: *//p" "$1"; }
@@ -147,7 +137,8 @@ preview() {
         a=${args[i]}
         case $a in
             -m)
-                old=$( [[ -n $shaders ]] && sed -n 's/^#request mod //p' "$shaders/rc.glsl" | head -n 1 )
+                old=''
+                [[ -n $shaders ]] && old=$(sed -n 's/^#request mod //p' "$shaders/rc.glsl" | head -n 1)
                 if [[ $old == "${args[i + 1]}" ]]; then
                     printf '  #request mod %s (the default)\n' "$old"
                 else
@@ -234,10 +225,13 @@ demo_pid() {
 
 stop_demo() {
     local pid _
-    pid=$(demo_pid) || return 0
-    kill "$pid" 2>/dev/null || true
-    for _ in {1..40}; do demo_pid > /dev/null || return 0; sleep 0.05; done
-    kill -9 "$pid" 2>/dev/null || true
+    if pid=$(demo_pid); then
+        kill "$pid" 2>/dev/null || true
+        for _ in {1..40}; do demo_pid > /dev/null || break; sleep 0.05; done
+        ! demo_pid > /dev/null || kill -9 "$pid" 2>/dev/null || true
+    fi
+    # what one that was killed left; its glava and signal generator ended with it
+    rm -rf "$GALLERY_STATE"/demo.*/ "$GALLERY_STATE/demo.pid" "$GALLERY_STATE/demo.json"
 }
 
 # demo NAME: start the demo at the preset in place of the gallery's windows, or stop it

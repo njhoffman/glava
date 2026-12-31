@@ -508,10 +508,11 @@ class Editor:
             sure, _ = menu("overwrite?", [Row("Keep it"), Row("Overwrite " + name, True)], "There is a preset %s" % name)
             if sure is None or not sure.value:
                 return False
+        own = data.bakes(self.name, self.style)
         data.save(self.g, self.name, name, self.style)
         old, self.name = self.name, name
         self.g = data.Gallery()
-        if name != old:
+        if own or name != old:
             self.style = data.OWN
         print(name, flush=True)
         self.shown()
@@ -551,4 +552,4 @@ def main(argv):
 
 
 if __name__ == "__main__":
-    sys.exit(main(sys.argv[1:]))
+    sys.exit(data.run(main))

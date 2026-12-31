@@ -9,6 +9,7 @@ see-through window that lets clicks through, kept above glava's; it needs python
 glava itself (--status-fd's `key` events), so they work while its window has the focus.
 """
 import ctypes
+import functools
 import json
 import os
 import shlex
@@ -38,13 +39,32 @@ try:
     import cairo
     from gi.repository import GdkX11, GLib, Gtk, Pango, PangoCairo  # noqa: F401 (GdkX11 gives a window its get_xid)
 except (ImportError, ValueError) as e:
-    data.fail("demo mode needs GTK 3 for Python (python3-gi, python3-gi-cairo, gir1.2-gtk-3.0): %s" % e)
+    sys.exit("gallery: demo mode needs GTK 3 for Python (python3-gi, python3-gi-cairo, gir1.2-gtk-3.0): %s" % e)
 
 GALLERY = str(Path(__file__).resolve().parent / "gallery.sh")
 EDITOR = str(Path(__file__).resolve().parent / "gallery_editor.py")
 SECONDS = float(os.environ.get("GALLERY_DEMO_SECONDS") or 20)
 START_LIMIT = 20  # seconds for a glava to open its window
 STARS = ("removed next time", "★☆☆", "★★☆", "★★★")
+
+
+def ends_with_us(libc=ctypes.CDLL(None)):
+    """In a child before it runs its program: TERM it when this process ends, however it ends"""
+    libc.prctl(1, signal.SIGTERM)  # PR_SET_PDEATHSIG
+
+
+def guarded(callback):
+    """A GLib callback that an exception does not end: GLib drops a timer whose callback raised. It is said once"""
+    @functools.wraps(callback)
+    def call(self, *args):
+        try:
+            return callback(self, *args)
+        except Exception as e:  # noqa: BLE001 (whatever it was, the demo and its windows go on)
+            if not isinstance(e, data.Failure):
+                e = "%s: %s" % (type(e).__name__, e)
+            data.warn("demo: %s: %s" % (callback.__name__, e))
+            return callback.__name__ in ("tick", "second", "lines")  # the others run once
+    return call
 
 
 class Xlib:
@@ -228,41 +248,52 @@ class Glava:
         self.fps = self.ups = None
         self.error, self.undone = "", False
         self.started = time.monotonic()
+        self.process = self.signal = self.log = self.read = None
+        self.buffers, self.sources = {}, []
         self.dir = Path(tempfile.mkdtemp(prefix="demo.", dir=demo.state))
+        try:
+            self.run(focus, synthetic)
+        except BaseException:
+            self.close()
+            raise
+
+    def run(self, focus, synthetic):
+        demo, name = self.demo, self.name
         config = self.dir / "config"
         preset = demo.gallery.preset(name)
         if preset.path.name == "preset":  # with a module of its own
             shutil.copytree(preset.path.parent, config, ignore=shutil.ignore_patterns("preset"))
         else:
             config.mkdir()
-        self.args = demo.gallery.args(name, style)
+        self.args = demo.gallery.args(name, self.style)
         args = [os.environ.get("GLAVA") or "glava", "--config-dir", str(config), "-r", "setgeometry 60 60 640 360",
                 "-r", 'settitle "GLava demo"', "-r", "setfocused " + ("true" if focus else "false"),
                 "-r", "setprintframes true"]
-        self.signal = None
         if synthetic:
             fifo = self.dir / "audio.fifo"
             os.mkfifo(fifo)
             args += ["-a", "fifo", "-s", str(fifo)]
             self.signal = subprocess.Popen([GALLERY, "--signal", str(fifo), "22050"], stdin=subprocess.DEVNULL,
-                                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                                           preexec_fn=ends_with_us)
         args += self.args
         if not any(a == "--pipe" or a.startswith(("--pipe=", "-p")) for a in self.args):
             args.append("--pipe=fg")  # for #define and #reload; a module without @fg only warns
-        read, write = os.pipe()
+        self.read, write = os.pipe()
         self.log = open(self.dir / "log", "w+", encoding="utf-8", errors="replace")
-        self.process = subprocess.Popen(args + ["--status-fd=%d" % write], stdin=subprocess.PIPE,
-                                        stdout=subprocess.PIPE, stderr=self.log, pass_fds=(write,))
-        os.close(write)
-        self.read = read
-        self.buffers = {}
-        self.sources = []
-        for fd, take in ((read, self.status), (self.process.stdout.fileno(), self.frames)):
+        try:
+            self.process = subprocess.Popen(args + ["--status-fd=%d" % write], stdin=subprocess.PIPE,
+                                            stdout=subprocess.PIPE, stderr=self.log, pass_fds=(write,),
+                                            preexec_fn=ends_with_us)
+        finally:
+            os.close(write)
+        for fd, take in ((self.read, self.status), (self.process.stdout.fileno(), self.frames)):
             os.set_blocking(fd, False)
             self.sources.append(GLib.io_add_watch(fd, GLib.PRIORITY_DEFAULT,
                                                   GLib.IOCondition.IN | GLib.IOCondition.HUP, self.lines, take))
         self.send(preset.pipe)
 
+    @guarded
     def lines(self, fd, _, take):
         try:
             chunk = os.read(fd, 65536)
@@ -349,12 +380,13 @@ class Glava:
                 except subprocess.TimeoutExpired:
                     p.kill()
                     p.wait()
-        for f in (self.process.stdin, self.process.stdout, self.log):
+        for f in (self.process and self.process.stdin, self.process and self.process.stdout, self.log):
             try:
-                f.close()
+                f and f.close()
             except OSError:
                 pass
-        os.close(self.read)
+        if self.read is not None:
+            os.close(self.read)
         shutil.rmtree(self.dir, ignore_errors=True)
 
 
@@ -369,7 +401,7 @@ class Demo:
         self.gallery = data.Gallery()
         self.xlib = Xlib()
         self.overlay = Overlay(self.xlib)
-        self.loop = GLib.MainLoop()
+        self.loop, self.over = GLib.MainLoop(), False
         self.names = self.visible()
         if not self.names:
             data.fail("no presets")
@@ -387,7 +419,7 @@ class Demo:
         self.seen = self.files()
         (state / "demo.pid").write_text("%d\n" % os.getpid())
         for s in (signal.SIGTERM, signal.SIGINT, signal.SIGHUP):
-            GLib.unix_signal_add(GLib.PRIORITY_DEFAULT, s, self.loop.quit)
+            GLib.unix_signal_add(GLib.PRIORITY_DEFAULT, s, self.quit)
         GLib.timeout_add(100, self.tick)
         GLib.timeout_add(1000, self.second)
         self.start()
@@ -404,7 +436,8 @@ class Demo:
 
     def run(self):
         try:
-            self.loop.run()
+            if not self.over:
+                self.loop.run()
         finally:
             if self.editor and self.editor.poll() is None:
                 self.editor.terminate()
@@ -413,6 +446,10 @@ class Demo:
                     g.close()
             for f in ("demo.pid", "demo.json"):
                 (self.state / f).unlink(missing_ok=True)
+
+    def quit(self):
+        self.over = True  # before the loop runs, too
+        self.loop.quit()
 
     def visible(self):
         return [n for n in sorted(self.gallery.presets) if not self.gallery.hidden(n)]
@@ -433,6 +470,12 @@ class Demo:
     def go(self, name, style=None, same_window=False, record=True):
         self.gallery = data.Gallery()  # what the gallery or an editor changed since
         self.names = self.visible()
+        if name not in self.gallery.presets:  # deleted meanwhile: the one after its place
+            if not self.names:
+                print("gallery: no presets left", file=sys.stderr)
+                self.quit()
+                return
+            name, style = next((n for n in self.names if n > name), self.names[0]), None
         self.name, self.style = name, style or self.gallery.current_style(name)
         self.next_at = time.monotonic() + SECONDS
         if record and style and style in self.gallery.styles_of(name):
@@ -447,6 +490,7 @@ class Demo:
         self.tell_list()
         self.refresh()
 
+    @guarded
     def start(self):
         self.start_timer = None
         if self.coming:
@@ -455,10 +499,21 @@ class Demo:
         focus = self.focus if not self.shown else self.xlib.focused(self.shown.window)
         try:
             self.coming = Glava(self, self.name, self.style, focus, (self.state / "synthetic").exists())
-        except OSError as e:
-            data.fail("cannot run glava: %s" % e)
+        except (OSError, data.Failure) as e:  # shutil.Error is an OSError
+            self.failed(self.name, "cannot run it: %s" % e)
         self.refresh()
         return False
+
+    def failed(self, name, why):
+        """On to the next preset, unless none works"""
+        self.say("%s failed: %s" % (name, why))
+        (self.state / ("failed." + name)).write_text(why + "\n")
+        self.failures += 1
+        if self.failures >= 3 and not self.shown:
+            print("gallery: three presets in a row failed, the last: " + why, file=sys.stderr)
+            self.quit()
+        elif self.name == name and not data.edited(name):
+            self.step(1)
 
     def is_ready(self, g):
         if g is self.coming:
@@ -549,7 +604,7 @@ class Demo:
         elif key == "Escape" and self.help:
             self.help = False
         elif key in ("q", "Escape"):
-            self.loop.quit()
+            self.quit()
         self.refresh()
 
     def edit(self, args):
@@ -560,7 +615,7 @@ class Demo:
             self.say("editing needs rofi")
             return
         self.editor = subprocess.Popen([EDITOR] + args, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
-                                       stderr=subprocess.PIPE, text=True)
+                                       stderr=subprocess.PIPE, text=True, preexec_fn=ends_with_us)
 
     def edited(self):
         out, err = self.editor.communicate()
@@ -568,12 +623,13 @@ class Demo:
         self.next_at = time.monotonic() + SECONDS
         names = out.split()
         self.gallery = data.Gallery()
-        if names and names[-1] != self.name and names[-1] in self.gallery.presets:
-            self.go(names[-1])
+        if self.name not in self.gallery.presets or (names and names[-1] != self.name and names[-1] in self.gallery.presets):
+            self.go(names[-1] if names else self.name)
         elif err.strip():
             self.say(err.strip().splitlines()[-1])
         self.tell_list(reload=True)
 
+    @guarded
     def tick(self):
         now = time.monotonic()
         if self.editor and self.editor.poll() is not None:
@@ -581,25 +637,21 @@ class Demo:
         g = self.coming
         if g and (g.process.poll() is not None or now - g.started > START_LIMIT):
             why = g.why() if g.process.poll() is not None else "no window after %d seconds" % START_LIMIT
-            self.say("%s failed: %s" % (g.name, why))
-            (self.state / ("failed." + g.name)).write_text(why + "\n")
             g.close()
             self.coming = None
-            self.failures += 1
-            if self.failures >= 3 and not self.shown:
-                print("gallery: three presets in a row failed, the last: " + why, file=sys.stderr)
-                self.loop.quit()
-            elif self.name == g.name and not data.edited(g.name):
-                self.step(1)
+            self.failed(g.name, why)
         g = self.shown
         if g and not self.coming and not self.start_timer and g.process.poll() is not None:
             if g.process.returncode:
                 print("gallery: %s: %s" % (g.name, g.why()), file=sys.stderr)
-            self.loop.quit()  # its window was closed
+            self.quit()  # its window was closed
         seen, self.seen = self.seen, self.files()
         if seen[0] == self.name and seen != self.seen:
             self.gallery = data.Gallery()
             self.names = self.visible()
+            if self.name not in self.gallery.presets:
+                self.go(self.name)
+                return True
             style = self.gallery.current_style(self.name)
             if style != self.style or seen[3] != self.seen[3]:
                 # not written back: it is what the file says, and may say another by now
@@ -613,6 +665,7 @@ class Demo:
         self.overlay.follow(self.shown.window if self.shown and not self.shown.ended else None)
         return True
 
+    @guarded
     def second(self):
         g = self.shown
         if self.resources == 2 and g:
@@ -713,6 +766,7 @@ class Demo:
 
     # the gallery's list
 
+    @guarded
     def tell_list(self, reload=False):  # returns None: a GLib timeout runs it once
         """The list's cursor on the preset shown, and its rows anew; nothing without a list"""
         path = self.state / "fzf.sock"
@@ -776,4 +830,4 @@ def main(argv):
 
 
 if __name__ == "__main__":
-    sys.exit(main(sys.argv[1:]))
+    sys.exit(data.run(main))

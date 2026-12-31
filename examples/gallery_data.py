@@ -11,6 +11,7 @@
   gallery_data.py reset NAME              drop its edits
   gallery_data.py report                  what the ratings say: the modules, styles and settings liked best, and the
                                           unrated pairs they predict
+  gallery_data.py check                   the preset and style files that cannot be read (status 1 when there are any)
   gallery_data.py prune [--yes]           the presets in the presets directory rated 0 (with --yes, delete them)
 
 A style (styles/NAME.style) is `# title:` and `# kind:` (static or dynamic) lines and `-D NAME=VALUE` lines that take
@@ -35,9 +36,31 @@ OWN = "own"
 HERE = Path(__file__).resolve().parent
 
 
+class Failure(Exception):
+    """What ends a command with a message; demo mode goes on past one"""
+
+
 def fail(msg):
-    print("gallery: " + msg, file=sys.stderr)
-    sys.exit(1)
+    raise Failure(msg)
+
+
+def run(main):
+    """main(arguments) as the program: a Failure is its message and status 1"""
+    try:
+        return main(sys.argv[1:])
+    except Failure as e:
+        print("gallery: %s" % e, file=sys.stderr)
+        return 1
+
+
+warned = set()
+
+
+def warn(msg):
+    """Once each: demo mode reads the files again and again"""
+    if msg not in warned:
+        warned.add(msg)
+        print("gallery: " + msg, file=sys.stderr)
 
 
 def config_dir():
@@ -127,17 +150,26 @@ class File:
 
 class Gallery:
     def __init__(self):
-        self.presets, self.styles = {}, {}
+        self.presets, self.styles, self.broken = {}, {}, []
         for d in (presets_dir(), config_dir() / "presets"):
             for f in sorted(d.glob("*.preset")):
-                self.presets[f.name[:-len(".preset")]] = File(f, f.name[:-len(".preset")])
+                self.load(self.presets, f, f.name[:-len(".preset")])
             for f in sorted(d.glob("*/preset")):
-                self.presets[f.parent.name] = File(f, f.parent.name)
+                self.load(self.presets, f, f.parent.name)
         for d in (styles_dir(), config_dir() / "styles"):
             for f in sorted(d.glob("*.style")) if d else ():
-                self.styles[f.name[:-len(".style")]] = File(f, f.name[:-len(".style")])
+                self.load(self.styles, f, f.name[:-len(".style")])
         self.styles.pop(OWN, None)
-        self.ratings = read_ratings()
+        self.ratings = read_ratings()[0]
+
+    def load(self, into, path, name):
+        """One file nobody can read (a dangling link, not UTF-8) does not take the others with it"""
+        try:
+            into[name] = File(path, name)
+        except (OSError, UnicodeDecodeError) as e:
+            why = "not UTF-8 text" if isinstance(e, UnicodeDecodeError) else e.strerror
+            self.broken.append((path, why))
+            warn("skipping %s: %s" % (path, why))
 
     def preset(self, name):
         return self.presets.get(name) or fail("no preset " + name)
@@ -150,7 +182,8 @@ class Gallery:
         return self.rating(name, OWN) == 0
 
     def styles_of(self, name):
-        """The styles the preset takes, its own first, then the static ones and the dynamic; not those rated 0"""
+        """The styles the preset takes, its own first, then the static ones and the dynamic; those rated 0 only while the
+        gallery shows the hidden presets too"""
         preset = self.preset(name)
         allowed = preset.headers.get("styles", "none" if preset.path.name == "preset" else "all")
         names = sorted(self.styles, key=lambda s: (self.styles[s].kind == "dynamic", s))
@@ -158,7 +191,7 @@ class Gallery:
             names = []
         elif allowed != "all":
             names = [s for s in names if s in allowed.split()]
-        return [OWN] + [s for s in names if self.rating(name, s) != 0]
+        return [OWN] + [s for s in names if self.rating(name, s) != 0 or hidden_shown()]
 
     def best_style(self, name):
         """The style rated highest, the first of equals"""
@@ -183,6 +216,11 @@ class Gallery:
 
     def style_title(self, style):
         return "its own colors" if style == OWN else self.styles[style].title
+
+
+def hidden_shown():
+    d = os.environ.get("GALLERY_STATE")
+    return bool(d) and (Path(d) / "hidden").exists()
 
 
 def edits_file(name):
@@ -255,12 +293,17 @@ def arg_lines(args):
     return out
 
 
+def bakes(name, style):
+    """Whether saving the preset in the style writes the style's colors into it: they are its own from then on"""
+    return style != OWN and any(k in COLORS for k in read_edits(name)["-D"])
+
+
 def save(g, name, as_name, style):
     """The preset as edited, in the user's presets; the colors of the style it is in too, when those were edited.
     Returns its file"""
     check_name(as_name)
     preset, edits = g.preset(name), read_edits(name)
-    bake = style != OWN and any(k in COLORS for k in edits["-D"])
+    bake = bakes(name, style)
     args = with_edits(g.styled(name, style if bake else OWN), edits)
     head = [x for x in preset.path.read_text(encoding="utf-8").splitlines() if x.startswith("#")]
     if as_name != name:
@@ -274,7 +317,13 @@ def save(g, name, as_name, style):
     else:
         to = mine / (as_name + ".preset")
     write_file(to, "\n".join(head + arg_lines(args)) + "\n")
+    # one of the other kind with this name would hide it, or be hidden by it
+    other = mine / (as_name + ".preset") if to.name == "preset" else mine / as_name / "preset"
+    if os.path.lexists(other):
+        os.replace(other, other.with_name(other.name + ".bak"))
     edits_file(name) and edits_file(name).unlink(missing_ok=True)
+    if bake and style_state(as_name):
+        write_file(style_state(as_name), OWN + "\n")  # the style would cover the colors just saved
     return to
 
 
@@ -288,7 +337,7 @@ def write_file(path, text):
     path = path.resolve()  # a link (a dotfiles tree) stays a link
     path.parent.mkdir(parents=True, exist_ok=True)
     fd, tmp = tempfile.mkstemp(dir=path.parent, prefix="." + path.name)
-    with os.fdopen(fd, "w", encoding="utf-8") as f:
+    with os.fdopen(fd, "w", encoding="utf-8", errors="surrogateescape") as f:
         f.write(text)
     os.chmod(tmp, 0o644)
     os.replace(tmp, path)
@@ -299,16 +348,21 @@ def ratings_file():
 
 
 def read_ratings():
-    out = {}
+    """{(preset, style): (rating, date)}, and the lines that are not ratings (comments), which a new rating keeps"""
+    out, other = {}, []
     try:
-        lines = ratings_file().read_text(encoding="utf-8").splitlines()
+        lines = ratings_file().read_text(encoding="utf-8", errors="surrogateescape").splitlines()
     except FileNotFoundError:
-        return out
+        return out, other
+    except OSError as e:
+        fail("cannot read %s: %s" % (ratings_file(), e.strerror))
     for line in lines:
         f = line.split("\t")
-        if len(f) >= 3 and f[2] in ("0", "1", "2", "3"):
+        if len(f) >= 3 and f[2] in ("0", "1", "2", "3") and not line.startswith("#"):
             out[f[0], f[1]] = (int(f[2]), f[3] if len(f) > 3 else "")
-    return out
+        elif line:
+            other.append(line)
+    return out, other
 
 
 def rate(g, name, style, value):
@@ -321,7 +375,8 @@ def rate(g, name, style, value):
         g.ratings.pop((name, style), None)
     else:
         g.ratings[name, style] = (int(value), datetime.date.today().isoformat())
-    write_file(ratings_file(), "".join("%s\t%s\t%d\t%s\n" % (p, s, r, d) for (p, s), (r, d) in sorted(g.ratings.items())))
+    write_file(ratings_file(), "".join([x + "\n" for x in read_ratings()[1]] + [
+        "%s\t%s\t%d\t%s\n" % (p, s, r, d) for (p, s), (r, d) in sorted(g.ratings.items())]))
 
 
 def stars(rating):
@@ -459,6 +514,8 @@ def main(argv):
         write_edits(rest[0], {"-D": {}, "-r": {}})
     elif cmd == "report":
         report(g)
+    elif cmd == "check":
+        return 1 if g.broken else 0  # loading them said which, and why
     elif cmd == "prune":
         prune(g, "--yes" in rest)
     else:
@@ -469,7 +526,7 @@ def main(argv):
 
 if __name__ == "__main__":
     try:
-        sys.exit(main(sys.argv[1:]))
+        sys.exit(run(main))
     except BrokenPipeError:
         # fzf closed the list early
         os.dup2(os.open(os.devnull, os.O_WRONLY), 1)

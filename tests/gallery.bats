@@ -62,7 +62,8 @@ SH
         for _ in {1..50}; do kill -0 $pid 2>/dev/null || break; sleep 0.1; done
         ! kill -0 $pid 2>/dev/null || { echo "q did not end it"; exit 1; }' bars
     grep -q $'^bars-autogain\town\t3\t' "$GLAVA_GALLERY_CONFIG/ratings.tsv" || { cat "$GLAVA_GALLERY_CONFIG/ratings.tsv"; return 1; }
-    [ ! -e "$GALLERY_STATE/demo.pid" ] && [ ! -e "$GALLERY_STATE/demo.json" ]
+    [ ! -e "$GALLERY_STATE/demo.pid" ]
+    [ ! -e "$GALLERY_STATE/demo.json" ]
     ! compgen -G "$GALLERY_STATE/demo.*/" || return 1
 }
 
@@ -162,7 +163,8 @@ SH
     # another preset is not overwritten without asking
     replies BLOOM =30 ESC Save =bars "Keep it" ESC
     run "$EX/gallery_editor.py" mymist
-    [ ! -e "$GLAVA_GALLERY_CONFIG/presets/bars.preset" ] && [ -e "$GALLERY_STATE/edit.mymist" ]
+    [ ! -e "$GLAVA_GALLERY_CONFIG/presets/bars.preset" ]
+    [ -e "$GALLERY_STATE/edit.mymist" ]
 }
 
 @test "editor: a new preset, and one with a module of its own keeps it" {
@@ -175,5 +177,99 @@ SH
     [ -f "$GLAVA_GALLERY_CONFIG/presets/myglow/glow/2.frag" ]
     [ "$("$EX/gallery_data.py" args myglow | tr '\0' '|')" = "-m|glow|" ]
     run "$EX/gallery_data.py" save bars ../bad own
-    [ "$status" -ne 0 ] && [[ $output == *"a name is"* ]]
+    [ "$status" -ne 0 ]
+    [[ $output == *"a name is"* ]]
+}
+
+@test "gallery: a file that cannot be read is skipped with a warning, and check names it" {
+    mkdir -p "$GLAVA_GALLERY_CONFIG/presets" "$GLAVA_GALLERY_CONFIG/styles"
+    printf '# title: caf\xe9\n-m bars\n' > "$GLAVA_GALLERY_CONFIG/presets/latin.preset"
+    ln -s /nonexistent "$GLAVA_GALLERY_CONFIG/presets/dangling.preset"
+    printf '# title: \xff\n' > "$GLAVA_GALLERY_CONFIG/styles/bad.style"
+    run "$EX/gallery_data.py" rows
+    [ "$status" -eq 0 ]
+    [[ $output == *"skipping "*"latin.preset: not UTF-8 text"* ]] || { echo "$output"; return 1; }
+    [[ $output == *"skipping "*"dangling.preset: No such file"* ]] || { echo "$output"; return 1; }
+    [[ $output == *$'\nbars\t'* ]] || { echo "$output"; return 1; }
+    run "$EX/gallery_data.py" check
+    [ "$status" -eq 1 ]
+    [ "${#lines[@]}" -eq 3 ] || { echo "$output"; return 1; }
+    rm -r "$GLAVA_GALLERY_CONFIG"
+    run "$EX/gallery_data.py" check
+    [ "$status" -eq 0 ]
+    [ -z "$output" ] || { echo "$output"; return 1; }
+}
+
+@test "gallery: rating keeps the lines of ratings.tsv it does not understand, bad bytes too" {
+    mkdir -p "$GLAVA_GALLERY_CONFIG"
+    printf '# my notes caf\xe9\nbars\tfire\t2\t2026-01-01\nbars\tfire\tseven\n' > "$GLAVA_GALLERY_CONFIG/ratings.tsv"
+    "$EX/gallery_data.py" rate bars own 3
+    printf '# my notes caf\xe9\nbars\tfire\tseven\nbars\tfire\t2\t2026-01-01\nbars\town\t3\t%s\n' "$(date +%F)" \
+        | cmp - "$GLAVA_GALLERY_CONFIG/ratings.tsv"
+}
+
+@test "gallery: a style rated 0 can be chosen, and its rating undone, while the hidden ones are shown" {
+    "$EX/gallery_data.py" rate bars fire 0
+    run "$EX/gallery_data.py" style bars fire
+    [ "$status" -eq 1 ]
+    : > "$GALLERY_STATE/hidden"
+    run "$EX/gallery_data.py" style bars fire
+    [ "$output" = fire ] || { echo "$output"; return 1; }
+    "$EX/gallery.sh" --rate bars -
+    rm "$GALLERY_STATE/hidden"
+    run "$EX/gallery_data.py" styles bars
+    [[ $output == *$'\nfire\t'* ]] || { echo "$output"; return 1; }
+}
+
+@test "gallery: saving colors edited over a style selects the preset's own, and one form of a preset stays" {
+    "$EX/gallery_data.py" style bars fire
+    echo '{"-D": {"COLOR_MODE": "LEVEL"}, "-r": {}}' > "$GALLERY_STATE/edit.bars"
+    "$EX/gallery_data.py" save bars bars fire
+    [ "$("$EX/gallery_data.py" style bars)" = own ]
+    [[ $("$EX/gallery_data.py" args bars | tr '\0' '|') == *"-D|COLOR_MODE=LEVEL|"* ]]
+    # a style stays selected when only other settings changed
+    "$EX/gallery_data.py" style bars fire
+    echo '{"-D": {"AMPLIFY": "50"}, "-r": {}}' > "$GALLERY_STATE/edit.bars"
+    "$EX/gallery_data.py" save bars bars fire
+    [ "$("$EX/gallery_data.py" style bars)" = fire ]
+    # x/preset, then x.preset over it, then the other way round: the last one saved is the one both read
+    "$EX/gallery_data.py" save two-pass-glow x own
+    "$EX/gallery_data.py" save bars x own
+    [ "$("$EX/gallery_data.py" file x)" = "$GLAVA_GALLERY_CONFIG/presets/x.preset" ]
+    [ "$("$EX/gallery.sh" --args x | tr '\0' '|')" = "$("$EX/gallery_data.py" args x | tr '\0' '|')" ]
+    [ -f "$GLAVA_GALLERY_CONFIG/presets/x/preset.bak" ]
+    "$EX/gallery_data.py" save two-pass-glow x own
+    [ "$("$EX/gallery_data.py" file x)" = "$GLAVA_GALLERY_CONFIG/presets/x/preset" ]
+    [ -f "$GLAVA_GALLERY_CONFIG/presets/x.preset.bak" ]
+}
+
+@test "gallery: the preview is whole without installed shaders" {
+    # not next to the sandbox's own shaders, which it would find
+    mkdir -p "$SANDBOX/alone/ex"
+    cp "$EX"/gallery*.{sh,py} "$SANDBOX/alone/ex/"
+    HOME=$SANDBOX XDG_CONFIG_DIRS=$SANDBOX/none GLAVA_SHADERS='' GLAVA_GALLERY_DIR=$SRCDIR/presets \
+        GLAVA_GALLERY_STYLES=$SRCDIR/styles run "$SANDBOX/alone/ex/gallery.sh" --preview radial-mist
+    [ "$status" -eq 0 ] || { echo "$status: $output"; return 1; }
+    [[ $output == *"#define CENTER MIST"*$'\n'*"glava -m radial"* ]] || { echo "$output"; return 1; }
+}
+
+@test "demo: goes on past a preset it cannot copy and one deleted meanwhile; a SIGKILL leaves no glava behind" {
+    mkdir -p "$SANDBOX/presets/b"
+    printf '# title: A\n# shows: x\n-m bars\n' | tee "$SANDBOX/presets/a.preset" "$SANDBOX/presets/c.preset" \
+        "$SANDBOX/presets/d.preset" "$SANDBOX/presets/b/preset" > /dev/null
+    ln -s /nonexistent "$SANDBOX/presets/b/broken.glsl"
+    GLAVA_GALLERY_DIR=$SANDBOX/presets GALLERY_DEMO_SECONDS=200 demo '
+        is "\"preset\": \"a\""; is "\"starting\": false"
+        rm '"$SANDBOX"'/presets/c.preset
+        key l; is "\"preset\": \"d\""; is "\"starting\": false"
+        grep -q "cannot run it" '"$GALLERY_STATE"'/failed.b || { echo "b did not fail"; exit 1; }
+        kids=$(pgrep -P $pid); [ -n "$kids" ] || { echo "no children"; exit 1; }
+        kill -9 $pid
+        for _ in {1..50}; do alive=; for k in $kids; do
+            [[ $(ps -o stat= -p $k) == [!Z]* ]] && alive+=" $k"; done; [ -z "$alive" ] && break; sleep 0.1; done
+        [ -z "$alive" ] || { echo "still there: $(ps -o pid,args -p ${alive# })"; kill $alive; exit 1; }
+        '"$EX"'/gallery.sh --close-all
+        exit 0'
+    run compgen -G "$GALLERY_STATE/demo.*"
+    [ "$output" = "$GALLERY_STATE/demo.log" ] || [ -z "$output" ] || { echo "$output"; return 1; }
 }
