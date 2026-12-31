@@ -27,7 +27,7 @@ GALLERY = str(Path(__file__).resolve().parent / "gallery.sh")
 SWITCH = ("0", "1")
 # the settings with a few values to choose from, checked against the shipped modules by tests/examples.bats
 CHOICES = {
-    "COLOR_MODE": ("HEIGHT", "SPECTRUM", "LEVEL", "CYCLE", "HUE", "DRIFT", "FLOW", "PULSE"),
+    "COLOR_MODE": ("HEIGHT", "SPECTRUM", "LEVEL", "CYCLE", "HUE", "DRIFT", "FLOW", "PULSE", "CHANNELS"),
     "CENTER": ("NONE", "ORB", "RIPPLES", "WAVE", "SCOPE", "MIST", "SPARKS", "MINIBARS"),
     "PARTICLE_SHAPE": ("DOT", "STREAK"), "RISE": ("OUTWARD", "INWARD"), "STYLE": ("NEEDLE", "LEDS"),
     "LAYOUT": ("AUTO", "SIDE", "STACK"), "CHANNEL": ("LEFT", "RIGHT", "MIX"),
@@ -260,6 +260,10 @@ class Editor:
 
     def change(self, flag, key, value):
         """Set it (None: as installed), and show it"""
+        self.change_all(flag, {key: value})
+
+    def change_all(self, flag, values):
+        """Set several, and show them together: the preview starts again once"""
         edits = data.read_edits(self.name)
         saved = {}
         args = self.g.styled(self.name, self.style)
@@ -267,10 +271,11 @@ class Editor:
             if f == flag:
                 k, _, v = v.partition(data.SEPARATOR[flag])
                 saved[k] = v
-        if value == saved.get(key):
-            edits[flag].pop(key, None)  # as the preset has it already
-        else:
-            edits[flag][key] = value
+        for key, value in values.items():
+            if value == saved.get(key):
+                edits[flag].pop(key, None)  # as the preset has it already
+            else:
+                edits[flag][key] = value
         data.write_edits(self.name, edits)
         self.shown()
 
@@ -381,8 +386,7 @@ class Editor:
             elif what == "reset":
                 self.change("-D", "PALETTE", None)
             else:
-                for k, v in self.g.styles[which].defines.items():
-                    self.change("-D", k, v)
+                self.change_all("-D", self.g.styles[which].defines)
             at = min(at, first + len(self.g.styles) - 1)
 
     def color(self, have, i):

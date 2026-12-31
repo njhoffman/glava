@@ -167,6 +167,17 @@ SH
     [ -e "$GALLERY_STATE/edit.mymist" ]
 }
 
+@test "editor: a style's colors are applied in one step, so the preview starts again once" {
+    staying_glava
+    "$EX/gallery.sh" --run add bars 3>&-
+    [ "$(wc -l < "$SANDBOX/glava.log")" = 1 ]
+    replies Colors Fire ESC ESC
+    run "$EX/gallery_editor.py" bars 3>&-
+    [ "$(wc -l < "$SANDBOX/glava.log")" = 2 ] || { cat "$SANDBOX/glava.log" "$SANDBOX/menus"; return 1; }
+    [[ $(tail -n 1 "$SANDBOX/glava.log") == *"PALETTE=#ff3010, #ff9020, #ffe070"* ]] || { cat "$SANDBOX/glava.log"; return 1; }
+    "$EX/gallery.sh" --close-all
+}
+
 @test "editor: a new preset, and one with a module of its own keeps it" {
     replies wave =myown AMPLIFY =200 ESC Save myown ESC
     run "$EX/gallery_editor.py"
