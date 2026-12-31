@@ -69,7 +69,7 @@ Reviewed: 2026-12-31
     Under Xvfb the window gets 8 samples nothing uses. PixelMelt/glava d2a5ebdbf reports Xorg GPU memory falling from
     about 2.1 GiB to 0.2 GiB on a 4K RTX 3090 (their figure). Prefer the fewest samples; then check whether the README's
     `FSAAAppControlled` workaround (upstream #165) is still needed, and run `just bench-compare`.
-- [ ] **glava started before the compositor stays on the wallpaper copy.** (p2) [bug] (added 2026-12-31) `render.c` calls xwin_compositing once, in rd_new
+- [x] **glava started before the compositor stays on the wallpaper copy.** (p2) [bug] (added 2026-12-31) (done 2026-12-31 12:24) `render.c` calls xwin_compositing once, in rd_new
     From a session's autostart glava can win the race with picom: it falls back to `xroot`, or to a black window without
     a root pixmap, until a reload. Read from the code, not reproduced. Watch the `_NET_WM_CM_S<n>` owner (XFixes selection
     events) and reload when one appears, or wait for it briefly as for the WM.
@@ -132,16 +132,16 @@ Reviewed: 2026-12-31
     `-log(0)` is infinite and the sampling loops never end; `smooth_parameters.glsl` itself names 1.0 as a value.
     Reproduced on llvmpipe: no frame, SIGTERM ignored; a GPU may hang or reset. Clamp the log's argument and
     smin/smax to the texture, and test at 1.0.
-- [ ] **The averaging window favours older frames.** (p2) [bug] (added 2026-12-31) `util/common.glsl` window macros
+- [x] **The averaging window favours older frames.** (p2) [bug] (added 2026-12-31) (done 2026-12-31 12:24) `util/common.glsl` window macros
     `cos(TWOPI * t / sz)` without parentheses: `window(I, _AVG_FRAMES - 1)` becomes `I / 5 - 1`. The weights are .29 .09
     .51 .97 .83, newest first, instead of .08 .54 1 .54 .08: lag, not smoothing. The pass also divides by the frame count
     rather than the weights, so `setavgframes` and `setavgwindow` change the height (150 px at 1 or 2 frames, 81 at 3, 5
     or 16), the CPU path uses a third shape and `WIN_FUNC` is dead. Fix all together, keeping today's default height.
-- [ ] **radial: colors and thin lines.** (p2) [bug] (added 2026-12-31) `radial/1.frag`, each reproduced
+- [x] **radial: colors and thin lines.** (p2) [bug] (added 2026-12-31) (done 2026-12-31 12:24) `radial/1.frag`, each reproduced
     - Bars over SMOKE or PARTICLES get wrong colors (255,0,0 for #cc3333): `ALIAS_FACTOR` is not clamped, so alpha passes 1.
     - A translucent OUTLINE (a piped `bg` too) has its alpha applied twice: the `APPLY_FRAG` at :128.
     - `BAR_WIDTH=1` and `C_LINE=1` draw nothing: integer division; wrap them in float() as the other modules do.
-- [ ] **halo: CENTER_OFFSET_X/Y shrink the ring to a speck.** (p2) [bug] (added 2026-12-31) `halo/1.frag:51`
+- [x] **halo: CENTER_OFFSET_X/Y shrink the ring to a speck.** (p2) [bug] (added 2026-12-31) (done 2026-12-31 12:24) `halo/1.frag:51`
     With `FIT 1` (the default) the larger offset is taken off the smaller side: at 900x300 with `CENTER_OFFSET_X=250` the
     ring falls to the 5% floor. Use `min(w/2 - |ox|, h/2 - |oy|)`, and decide what a center past the edge does.
 - [ ] **radial: bars split or go missing unless NBARS and ROTATE line up.** (p3) [bug] (added 2026-12-31) `radial/1.frag:76-83`
@@ -177,7 +177,7 @@ Reviewed: 2026-12-31
 - [x] **`--copy-config` empties the installed shaders through a symlink.** (p1) [bug] (added 2026-12-31) (done 2026-12-31 10:54) `glava.c:385` opens the source, then truncates the same file
     With `~/.config/glava` (or `--config-dir`) a symlink to a writable install, as `~/.local/etc/xdg` is, every file ends
     at 0 bytes and the exit status is 0 (reproduced). Compare device and inode, and write a temporary file then rename.
-- [ ] **`--copy-config` overwrites edited files without a word.** (p2) [feature] (added 2026-12-31) only the man page says so
+- [x] **`--copy-config` overwrites edited files without a word.** (p2) [feature] (added 2026-12-31) (done 2026-12-31 12:24) only the man page says so
     Keep existing files or back them up, with `--force` for today's behavior.
 - [x] **Failures that exit 0.** (p2) [bug] (added 2026-12-31) (done 2026-12-31 11:31) reproduced
     `-C` into an existing unwritable directory prints an error for each file and exits 0. `--completion`, `--list`,

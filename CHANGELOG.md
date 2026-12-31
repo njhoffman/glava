@@ -6,6 +6,24 @@ Upstream releases up to `v1.6.3` (plus 90 later upstream commits, through `6fc0e
 
 ## [Unreleased]
 
+## [1.52.0] - 2026-12-31
+
+### Added
+- Started before the compositor (from a session's autostart), GLava copies the wallpaper as before, and now reloads for
+  `setopacity "native"` once a compositor runs.
+
+### Changed
+- `--copy-config` keeps a file you changed as `FILE.bak` (`.bak.1`, ...) before it writes the new default, and leaves
+  files that are the same alone.
+- The number of averaged frames and the window no longer change the height of the visuals. The default looks as tall as
+  before; with `setavgframes` 1 or 2, or `setavgwindow false`, it was almost twice as tall: raise `AMPLIFY` to get it back.
+
+### Fixed
+- The averaging window weighed older frames more than new ones, which made the visuals lag.
+- radial: bars over particles or smoke had wrong colors, a translucent `OUTLINE` was too dark, and `BAR_WIDTH=1` and
+  `C_LINE=1` drew nothing.
+- halo: `CENTER_OFFSET_X` and `CENTER_OFFSET_Y` shrank the ring to a speck in windows with room for it.
+
 ## [1.51.1] - 2026-12-31
 
 ### Fixed

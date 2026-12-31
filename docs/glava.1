@@ -1,4 +1,4 @@
-.TH GLAVA 1 2026-12-31 "glava 1.51.1" "User Commands"
+.TH GLAVA 1 2026-12-31 "glava 1.52.0" "User Commands"
 .SH NAME
 glava \- OpenGL audio spectrum visualizer for X11
 .SH SYNOPSIS
@@ -279,7 +279,9 @@ the installed modules still apply), and
 .BI env_ WM .glsl
 files are skipped, since window manager presets are always read from the installed
 configuration; env_default.glsl is copied. Missing parent directories are created.
-Existing files are overwritten.
+A file that is there already and differs is first renamed to
+.IR FILE .bak
+(or .bak.1, .bak.2, ...), so edits are never lost.
 .TP
 .BI \-\-color= when
 Color the help output:
@@ -582,7 +584,9 @@ With no compositor running,
 would draw a black window: glava uses
 .B xroot
 instead when the root window has a wallpaper pixmap (set by feh, nitrogen and most wallpaper setters), and warns
-either way.
+either way. It reloads for
+.B native
+once a compositor starts.
 .TP
 .BI "setbg " rrggbbaa
 Background color, hex. Not used with
