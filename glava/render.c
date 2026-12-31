@@ -293,7 +293,7 @@ struct gl_data {
     int  check_failures; /* --check or a soft reload: shaders that failed to compile (-1: abort instead) */
     struct gl_sfbo off_sfbo;
     struct gl_image* images; /* image load/store textures (#request image, layout(binding) declarations) */
-    /* window() and window_frame() for the sizes in use, computed once rather than a cos() per sample per frame;
+    /* window() for the FFT and the average's weights for the sizes in use, computed once rather than a cos() per sample per frame;
        doubles, so the products are what the macros gave */
     double* fft_window;  size_t fft_window_sz;
     double* avg_weights; size_t avg_weights_sz;
@@ -1087,7 +1087,7 @@ static struct gl_bind_src bind_sources[] = {
 };
 
 #define window(t, sz) (0.53836 - (0.46164 * cos(TWOPI * (double) t  / (double) sz)))
-#define window_frame(t, sz) (0.6 - (0.4 * cos(TWOPI * (double) t / (double) sz)))
+#define window_shallow(t, sz) (0.7 - (0.3 * cos(TWOPI * (double) t / (double) sz)))
 #define ALLOC_ONCE(u, udata, sz)                \
     if (*udata == NULL) {                       \
         u = calloc(sz, sizeof(typeof(*u)));     \
@@ -1170,39 +1170,33 @@ void transform_average(struct gl_data* d, void** udata, void* data) {
     float* b = s->buf;
     size_t sz = s->sz, t, f;
     size_t tsz = sz * d->avg_frames;
-    float v;
-    bool use_window = d->avg_window;
     
     float* bufs;
     ALLOC_ONCE(bufs, udata, tsz);
 
-    /* TODO: optimize into circle buffer */
     memmove(bufs, &bufs[sz], (tsz - sz) * sizeof(float));
     memcpy(&bufs[tsz - sz], b, sz * sizeof(float));
     
-    #define DO_AVG(w)                                   \
-        do {                                            \
-            for (t = 0; t < sz; ++t) {                  \
-                v = 0.0F;                               \
-                for (f = 0; f < d->avg_frames; ++f) {   \
-                    v += w * bufs[(f * sz) + t];        \
-                }                                       \
-                b[t] = v / d->avg_frames;               \
-            }                                           \
-        } while (0)
-    
-    if (use_window) {
-        if (d->avg_weights_sz != d->avg_frames) {
-            d->avg_weights = realloc(d->avg_weights, d->avg_frames * sizeof(double));
-            for (f = 0; f < d->avg_frames; ++f)
-                d->avg_weights[f] = window_frame(f, d->avg_frames - 1);
-            d->avg_weights_sz = d->avg_frames;
+    /* The same weights and height as util/average_pass.frag, which does this on the GPU */
+    if (d->avg_weights_sz != d->avg_frames) {
+        double sum = 0.0;
+        size_t last = d->avg_frames - 1;
+        d->avg_weights = realloc(d->avg_weights, d->avg_frames * sizeof(double));
+        for (f = 0; f < d->avg_frames; ++f) {
+            d->avg_weights[f] = !d->avg_window || d->avg_frames < 3 ? 1.0
+                : (d->avg_frames == 3 ? window_shallow(f, last) : window(f, last));
+            sum += d->avg_weights[f];
         }
-        DO_AVG(d->avg_weights[f]);
-    } else
-        DO_AVG(1);
-
-    #undef DO_AVG
+        for (f = 0; f < d->avg_frames; ++f)
+            d->avg_weights[f] *= 0.53836 / sum;
+        d->avg_weights_sz = d->avg_frames;
+    }
+    for (t = 0; t < sz; ++t) {
+        float v = 0.0F;
+        for (f = 0; f < d->avg_frames; ++f)
+            v += d->avg_weights[f] * bufs[(f * sz) + t];
+        b[t] = v;
+    }
 }
 
 void transform_wrange(struct gl_data* d, void** _, void* data) {
@@ -4097,47 +4091,45 @@ bool rd_update(struct glava_renderer* r, float* lb, float* rb, size_t bsz, bool 
                         drawoverlay(&gl->overlay);
                         glViewport(0, 0, ww, wh);
                         
-                        if (gl->avg_frames > 1) {
-                            
-                            /* Write gravity buffer to output frames as if they are a
-                               circular buffer. This prevents needless texture shifts */
-                            struct sm_fb* out_frame = &gr->out[gr->out_idx];
-                            bind_1d_fbo(out_frame, sz);
-                            glUseProgram(gl->p_prog);
-                            glActiveTexture(GL_TEXTURE0 + offset);
-                            glBindTexture(GL_TEXTURE_1D, tex);
-                            glUniform1i(gl->p_utex, offset);
-                            glViewport(0, 0, sz, 1);
-                            drawoverlay(&gl->overlay);
-                            glViewport(0, 0, ww, wh);
-                            
-                            /* Read circular buffer into averaging shader */
-                            bind_1d_fbo(av, sz);
-                            glUseProgram(gl->av_prog);
-                            for (int t = 0; t < (int) gr->out_sz; ++t) {
-                                GLuint c_off = AVG_UNIT + t;
-                                glActiveTexture(GL_TEXTURE0 + c_off);
-                                /* Textures are bound in descending order, such that
-                                   t0 is the most recent, and t[max - 1] is the last. */
-                                int fr = gr->out_idx - t;
-                                if (fr < 0)
-                                    fr = gr->out_sz + fr;
-                                glBindTexture(GL_TEXTURE_1D, gr->out[fr].tex);
-                                glUniform1i(gl->av_utex[t], c_off);
-                            }
-                            glViewport(0, 0, sz, 1);
-                            drawoverlay(&gl->overlay);
-                            glViewport(0, 0, ww, wh);
-                            ++gr->out_idx;
-                            if (gr->out_idx >= gr->out_sz)
-                                gr->out_idx = 0;
-                            tex = av->tex;
+                        /* Average, for one frame too: this sets the height (AVG_GAIN) */
+                        /* Write gravity buffer to output frames as if they are a
+                           circular buffer. This prevents needless texture shifts */
+                        struct sm_fb* out_frame = &gr->out[gr->out_idx];
+                        bind_1d_fbo(out_frame, sz);
+                        glUseProgram(gl->p_prog);
+                        glActiveTexture(GL_TEXTURE0 + offset);
+                        glBindTexture(GL_TEXTURE_1D, tex);
+                        glUniform1i(gl->p_utex, offset);
+                        glViewport(0, 0, sz, 1);
+                        drawoverlay(&gl->overlay);
+                        glViewport(0, 0, ww, wh);
+                        
+                        /* Read circular buffer into averaging shader */
+                        bind_1d_fbo(av, sz);
+                        glUseProgram(gl->av_prog);
+                        for (int t = 0; t < (int) gr->out_sz; ++t) {
+                            GLuint c_off = AVG_UNIT + t;
+                            glActiveTexture(GL_TEXTURE0 + c_off);
+                            /* Textures are bound in descending order, such that
+                               t0 is the most recent, and t[max - 1] is the last. */
+                            int fr = gr->out_idx - t;
+                            if (fr < 0)
+                                fr = gr->out_sz + fr;
+                            glBindTexture(GL_TEXTURE_1D, gr->out[fr].tex);
+                            glUniform1i(gl->av_utex[t], c_off);
                         }
+                        glViewport(0, 0, sz, 1);
+                        drawoverlay(&gl->overlay);
+                        glViewport(0, 0, ww, wh);
+                        ++gr->out_idx;
+                        if (gr->out_idx >= gr->out_sz)
+                            gr->out_idx = 0;
+                        tex = av->tex;
                         if (!gl->premultiply_alpha) glEnable(GL_BLEND);
                         
                     } else {
-                        /* No audio buffer update: use the last average, or the last gravity result */
-                        tex = gl->avg_frames > 1 ? av->tex : gr_store->tex;
+                        /* No audio buffer update: use the last average */
+                        tex = av->tex;
                     }
                 }
                 
