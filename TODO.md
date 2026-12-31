@@ -41,11 +41,11 @@ Reviewed: 2026-12-31
     sends it in one block. Reproduced against a private server with noise playing: UPS 0 to 2; with the flag added, one
     update a frame. Fix: the flag (with `PA_STREAM_DONT_MOVE` for a named source), and a `pulse.bats` test that plays
     noise and checks the update rate: today's tests only check which source the stream is on.
-- [~] **A suspended sink freezes the picture.** (p3) [bug] (added 2026-12-31) `pulse_input.c` pushes silence only without a stream
+- [x] **A suspended sink freezes the picture.** (p3) [bug] (added 2026-12-31) (done 2026-12-31 15:19) `pulse_input.c` pushes silence only without a stream
     A stream that is up but delivers nothing (`pactl suspend-sink`) pushes no updates: UPS 0 (reproduced), so the bars
     stay where they were and glava then idles on that frame. Push silence after a grace period, as `fifo.c` does. With
     that in place, consider `PA_STREAM_DONT_INHIBIT_AUTO_SUSPEND`, so glava does not keep an idle sound card awake
-    (not tested).
+    (not tested). Left out: a card that sleeps between songs can click on waking, and a microphone would sleep too.
 - [x] **The first frames read uninitialised audio and interpolation buffers.** (p3) [bug] (added 2026-12-31) (done 2026-12-31 13:53) `glava.c:1042`, `render.c` rd_new
     `lb`/`rb` and `interpolate_buf` come from malloc. Seen with `MALLOC_PERTURB_=90`: frame 1 reads the fill pattern
     (wave_upload, setbufscale and textures without an FFT use it), and so does the first interpolated frame. At worst a
@@ -122,10 +122,10 @@ Reviewed: 2026-12-31
 - [ ] **Reload when a configuration file changes.** (p3) [feature] (added 2026-12-31) upstream #156
     An opt-in switch: inotify on the directories of the files loaded (editors replace files), debounced, then the same
     soft reload as `#reload`.
-- [~] **More requests applied live from the pipe.** (p3) [feature] (added 2026-12-31) `render.c` live_requests
+- [x] **More requests applied live from the pipe.** (p3) [feature] (added 2026-12-31) (done 2026-12-31 15:19) `render.c` live_requests
     `setgravitystep`, `setfftscale`, `setfftcutoff`, `timecycle` and `settitle` are read each frame or
     are one X call, yet wait for a reload.
-- [~] **`-e` with a path.** (p3) [feature] (added 2026-12-31) upstream #224: an existing entry file given by its full path is not found
+- [x] **`-e` with a path.** (p3) [feature] (added 2026-12-31) (done 2026-12-31 15:19) upstream #224: an existing entry file given by its full path is not found
 
 ## Shader modules
 

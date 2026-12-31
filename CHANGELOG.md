@@ -6,6 +6,23 @@ Upstream releases up to `v1.6.3` (plus 90 later upstream commits, through `6fc0e
 
 ## [Unreleased]
 
+## [1.55.0] - 2026-12-31
+
+### Added
+
+- `settitle`, `setgravitystep`, `setfftscale`, `setfftcutoff` and `timecycle` sent with `--pipe` (`#request ...`) apply at
+  once; they waited for a reload.
+- `-e` takes a full path (upstream #224). Plain includes in that file are looked up beside it.
+
+### Changed
+
+- A reload with another `settitle` renames the window instead of making a new one.
+
+### Fixed
+
+- PulseAudio: a suspended sink froze the picture where it was. It now counts as silence, and the audio comes back with it.
+- Window titles with characters outside ASCII are set as UTF-8 (`_NET_WM_NAME`).
+
 ## [1.54.1] - 2026-12-31
 
 ### Changed
