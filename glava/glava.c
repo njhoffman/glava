@@ -284,14 +284,8 @@ static bool same_audio(const glava_renderer* a, const glava_renderer* b) {
         && a->mirror_input == b->mirror_input && !strcmp(sa, sb);
 }
 
-/* The running audio thread and its state (glava_entry's locals), for glava_stop_audio */
-static struct audio_data* live_audio = NULL;
-static pthread_t          live_audio_thread;
-static float*             live_audio_bufs[4]; /* b0, b1, lb, rb */
-
 static void stop_audio(struct audio_data* audio, pthread_t thread, float* b0, float* b1, float* lb, float* rb) {
     int status;
-    if (live_audio == audio) live_audio = NULL;
     audio->terminate = 1;
     if ((status = pthread_join(thread, NULL)))
         fprintf(stderr, "Failed to join with audio thread: %s\n", strerror(status));
@@ -569,75 +563,6 @@ static struct option p_opts[] = {
         buf[*sz_store - 1] = __VA_ARGS__;                   \
     })
 
-/* Wait for glava_renderer target texture to be initialized and valid */
-__attribute__((visibility("default")))
-void glava_stop_audio(void) {
-    struct audio_data* audio = live_audio;
-    if (!audio) return;
-    live_audio = NULL;
-    audio->terminate = 1;
-    int status = pthread_join(live_audio_thread, NULL);
-    if (status) fprintf(stderr, "Failed to join with audio thread: %s\n", strerror(status));
-    /* glava_entry is left by a jump (the OBS plugin), so its stop_audio never runs: free what it would */
-    free(audio->source);
-    audio->source = NULL;
-    for (size_t t = 0; t < sizeof(live_audio_bufs) / sizeof(*live_audio_bufs); ++t) {
-        free(live_audio_bufs[t]);
-        live_audio_bufs[t] = NULL;
-    }
-}
-
-__attribute__((visibility("default")))
-bool glava_wait_until(glava_handle* ref, const volatile bool* give_up) {
-    struct timespec step = { .tv_sec = 0, .tv_nsec = 10 * 1000000 };
-    while (__atomic_load_n(ref, __ATOMIC_SEQ_CST) == NULL) {
-        if (*give_up) return false;
-        nanosleep(&step, NULL);
-    }
-    struct glava_renderer* r = *ref;
-    pthread_mutex_lock(&r->lock);
-    while (r->flag == false) {
-        if (*give_up) {
-            pthread_mutex_unlock(&r->lock);
-            return false;
-        }
-        struct timespec until;
-        clock_gettime(CLOCK_REALTIME, &until);
-        until.tv_nsec += 50 * 1000000;
-        if (until.tv_nsec >= 1000000000) { until.tv_sec += 1; until.tv_nsec -= 1000000000; }
-        pthread_cond_timedwait(&r->cond, &r->lock, &until);
-    }
-    pthread_mutex_unlock(&r->lock);
-    return true;
-}
-
-__attribute__((visibility("default")))
-void glava_wait(glava_handle* ref) {
-    while(__atomic_load_n(ref, __ATOMIC_SEQ_CST) == NULL) {
-        /* Edge case: handle has not been assigned */
-        struct timespec tv = {
-            .tv_sec = 0, .tv_nsec = 10 * 1000000
-        };
-        nanosleep(&tv, NULL);
-    }
-    pthread_mutex_lock(&(*ref)->lock);
-    while ((*ref)->flag == false)
-        pthread_cond_wait(&(*ref)->cond, &(*ref)->lock);
-    pthread_mutex_unlock(&(*ref)->lock);
-}
-
-__attribute__((visibility("default")))
-unsigned int glava_tex(glava_handle r) {
-    return r->off_tex;
-}
-
-/* Atomic size request */
-__attribute__((visibility("default")))
-void glava_sizereq(glava_handle r, int x, int y, int w, int h) {
-    r->sizereq = (typeof(r->sizereq)) { .x = x, .y = y, .w = w, .h = h };
-    __atomic_store_n(&r->sizereq_flag, GLAVA_REQ_RESIZE, __ATOMIC_SEQ_CST);
-}
-
 /* Atomic terminate request */
 __attribute__((visibility("default")))
 void glava_terminate(glava_handle* ref) {
@@ -665,7 +590,7 @@ void glava_reload(glava_handle* ref) {
 
 
 /* Main entry */
-/* This thread reads and writes numbers with a decimal point: a program GLava runs inside (OBS, anything with Qt) may
+/* This thread reads and writes numbers with a decimal point: code loaded into the process (LD_PRELOAD, a driver) may
    have set a locale with a comma, which shaders and configuration files do not use. The rest of the locale stays */
 static void numbers_with_a_point(void) {
     static pthread_mutex_t once = PTHREAD_MUTEX_INITIALIZER;
@@ -1186,12 +1111,6 @@ renderer_ready: {}
             glava_abort();
         }
         audio_running      = true;
-        live_audio         = &audio;
-        live_audio_thread  = thread;
-        live_audio_bufs[0] = b0;
-        live_audio_bufs[1] = b1;
-        live_audio_bufs[2] = lb;
-        live_audio_bufs[3] = rb;
     }
     struct bench bench;
     bench_init(&bench, bench_t_entry);
@@ -1219,7 +1138,7 @@ renderer_ready: {}
        stacking is done by then) */
     if (!reload_kept) ready_due = true;
     reload_kept = false;
-    bool window_printed = !ready_due || !(print_window || status_enabled()) || rd_get_wcb(rd)->offscreen();
+    bool window_printed = !ready_due || !(print_window || status_enabled());
     while (__atomic_load_n(&rd->alive, __ATOMIC_SEQ_CST)) {
 
         if (!window_printed) {
@@ -1440,7 +1359,6 @@ renderer_ready: {}
     free_search_path(system_shader_paths);
     if (window_out != stdout)
         fclose(window_out);
-    /* a request that came after the last renderer was gone is for this run, which is over: a library caller
-       (the OBS plugin) that starts GLava again must not have it end at its first frame */
+    /* a request that came after the last renderer was gone is for this run, which is over */
     __atomic_store_n(&pending, PENDING_NONE, __ATOMIC_SEQ_CST);
 }

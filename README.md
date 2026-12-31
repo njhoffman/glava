@@ -19,13 +19,13 @@ To uninstall, run `sudo ninja -C build uninstall` from the same build directory:
 
 You can pass `-Dbuildtype=debug` to Meson for debug builds of glava, and `-Dstandalone=true` to run glava directly from the `build` directory.
 
-GLava builds with Meson. The `Makefile` is a thin wrapper for older packaging scripts (`make [BUILD=debug] [INSTALL=standalone] && make DESTDIR=... install`): it builds in its own `build-make/` directory with the OBS plugin disabled. Package maintainers are encouraged to use Meson directly.
+GLava builds with Meson. The `Makefile` is a thin wrapper for older packaging scripts (`make [BUILD=debug] [INSTALL=standalone] && make DESTDIR=... install`): it builds in its own `build-make/` directory. Package maintainers are encouraged to use Meson directly.
 
 **Requirements:**
 
 - Linux or BSD, X11 (libX11, Xext, Xrandr, Xrender), OpenGL 3.3, PulseAudio or PipeWire's pulse server
 - Meson, Ninja, pkg-config and a C compiler; Clang also needs libBlocksRuntime
-- Optional: GLFW 3.1+ (`-Dglfw=true`), OBS (`libobs`: the plugin is built when it is found, `-Dobs=disabled` skips it)
+- Optional: GLFW 3.1+ (`-Dglfw=true`)
 
 Packages for the default build (the lists CI installs, `tools/ci.sh deps`):
 
@@ -37,7 +37,7 @@ sudo apt-get install build-essential meson ninja-build pkg-config \
 sudo pacman -S --needed base-devel meson ninja pkgconf libpulse libx11 libxext libxrandr libxrender mesa
 ```
 
-Optional packages (Debian names): `clang libblocksruntime-dev` for Clang, `libglfw3-dev` and `libobs-dev`. Tests (`just test`) also
+Optional packages (Debian names): `clang libblocksruntime-dev` for Clang, `libglfw3-dev` for GLFW. Tests (`just test`) also
 use `bats bash-completion zsh fish groff man-db xvfb xauth libgl1-mesa-dri mesa-utils x11-apps x11-utils imagemagick
 python3-pil pulseaudio pulseaudio-utils desktop-file-utils feh` (fish is optional: its completion tests skip without it).
 
@@ -168,11 +168,8 @@ Note the `22050` sample rate -- this is the reccommended setting for GLava. Rest
 
 ## Using GLava with OBS
 
-GLava installs a plugin for rendering directly to an OBS scene, if support was enabled at compile-time. Meson builds it whenever `libobs` is found (`-Dobs=disabled` skips it); the compatibility `Makefile` always disables it.
-
-To use the plugin, simply select `GLava Direct Source` from the source list in OBS and position the output accordingly. The source's "GLava options" property takes GLava's options, quoted as in a shell (`-m radial -r 'setbg #00000000'`): `-v`, `-a`, `-s`, `-D`, `-r`, `-e`, `-m`, `--config-dir` and `--strict`. The others (`--help`, `--list`, `--pipe`, `--desktop`, ...) are refused with a line in OBS's log. An error in the options or the configuration stops the source (OBS logs why) instead of closing OBS; fix the options to start it again.
-
-Note that this only works for the default GLX builds of both OBS and GLava. This feature will not work if OBS was compiled with EGL for context creation, or if GLava is using GLFW.
+Add a "Window Capture (Xcomposite)" source in OBS and pick the GLava window. The plugin GLava used to ship was removed in
+1.53.0: it needed the GLX renderer that OBS dropped in version 28.
 
 ## Performance
 

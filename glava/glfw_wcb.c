@@ -73,8 +73,6 @@ DECL_WINDOW_HINT_STUB(set_maximized);
 
 extern struct gl_wcb wcb_glfw;
 
-static bool offscreen(void) { return false; }
-
 /* GLFW reports damage through the refresh callback */
 static bool glfw_damaged = false;
 static void on_refresh(GLFWwindow* w) { glfw_damaged = true; }

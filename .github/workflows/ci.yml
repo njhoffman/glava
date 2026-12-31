@@ -47,7 +47,7 @@ jobs:
           fetch-depth: 0
       - name: Dependencies
         run: tools/ci.sh deps
-      - name: Lint, build with GLFW and the OBS plugin
+      - name: Lint, build with GLFW
         if: ${{ matrix.extras }}
         run: tools/ci.sh extras-deps && tools/ci.sh lint && tools/ci.sh extras
       - name: Build

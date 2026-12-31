@@ -32,12 +32,12 @@ Sync with upstream: `git fetch upstream && git merge upstream/master`.
 Meson + Ninja. The version comes from `tools/version.sh`: `git describe --tags` in a git checkout with tags,
 otherwise `v` + `VERSION` (tarballs, shallow clones). A release bumps `VERSION`, the CHANGELOG and `docs/glava.1`'s `.TH`
 together (`tests/man.bats` checks all three agree).
-Options (`meson_options.txt`, renamed in 1.12.0 after upstream PR #202): `glx` (default true), `glfw`, `obs` (feature,
-default auto), `standalone`. Dependencies come from pkg-config. Build directories configured with the old
+Options (`meson_options.txt`, renamed in 1.12.0 after upstream PR #202): `glx` (default true), `glfw`,
+`standalone` (`obs` is ignored: the OBS plugin was removed in 1.53.0). Dependencies come from pkg-config. Build directories configured with the old
 names (`disable_obs`, ...) cannot regenerate; the Justfile's recipes delete them first (`migrate-builddirs`).
 
 ```sh
-meson setup build -Dobs=disabled             # add -Dstandalone=true to run from the build dir without installing
+meson setup build                            # add -Dstandalone=true to run from the build dir without installing
 ninja -C build
 ./build/glava -h                              # standalone builds only find shaders in-tree
 ```

@@ -38,7 +38,7 @@ endif
 
 # GCC nested functions (render.c's request handlers) whose address is taken need trampolines. On
 # the stack they mark libglava.so as needing an executable stack, which hardened kernels refuse
-# and glibc 2.41+ will not dlopen (the OBS plugin). GCC 14+ can put them on the heap instead.
+# and glibc 2.41+ will not dlopen. GCC 14+ can put them on the heap instead.
 if cc.get_id() == 'gcc' and cc.has_argument('-ftrampoline-impl=heap')
   add_project_arguments('-ftrampoline-impl=heap', language: 'c')
 endif
@@ -113,8 +113,8 @@ completions_h = custom_target(
   input:   ['tools/embed_completions.py'] + completion_files,
   command: [find_program('python3'), '@INPUT0@', '@OUTPUT@', '@INPUT1@', '@INPUT2@', '@INPUT3@'])
 
-# libglava.so is private to glava (and its OBS plugin): it has no stable ABI, so it installs into
-# libdir/glava, outside the loader's search path, with no header, and they find it through RUNPATH.
+# libglava.so is private to glava: it has no stable ABI, so it installs into
+# libdir/glava, outside the loader's search path, with no header, and glava finds it through RUNPATH.
 glava_libdir = get_option('libdir') / 'glava'
 glava_rpath = get_option('prefix') / glava_libdir
 
@@ -139,31 +139,10 @@ glava_exe = executable(
   install_rpath: glava_rpath,
   gnu_symbol_visibility: 'hidden')
 
-# The OBS plugin: -Dobs=auto (the default) builds it when libobs is installed, enabled requires it,
-# disabled skips it
-obs_dep = dependency('libobs', required: get_option('obs'))
-if obs_dep.found()
-  obs_plugin_dir = get_option('obs_plugin_install_dir')
-  if obs_plugin_dir == ''
-    obs_plugin_dir = get_option('prefix') / get_option('libdir') / 'obs-plugins'
-  endif
-  shared_library(
-    'glava-obs',
-    install:     true,
-    install_dir: obs_plugin_dir,
-    install_rpath: glava_rpath,
-    sources:     ['glava-obs/entry.c', 'glava-obs/options.c'],
-    link_with:   libglava,
-    dependencies: [
-      dependency('threads'),
-      dependency('gl'),
-      dependency('x11'),
-      obs_dep,
-      dl_dep
-    ],
-    gnu_symbol_visibility: 'hidden')
-elif get_option('obs').auto()
-  message('libobs not found, not building the OBS plugin (glava-obs)')
+# The OBS plugin is gone (it needed the GLX renderer OBS dropped in 2022). The option stays, so that scripts passing
+# -Dobs=disabled still configure
+if get_option('obs').enabled()
+  error('The OBS plugin was removed in 1.53.0: capture the GLava window in OBS instead')
 endif
 
 # the pixel-test module is for --run-tests, which only debug builds have: release installs leave it out
@@ -264,13 +243,6 @@ ximage_test = executable('ximage_test',
   dependencies: dependency('x11'),
   install:      false)
 test('ximage', ximage_test, protocol: 'tap')
-
-# The OBS source's option check (C, no libobs: the plugin itself only builds with it)
-obs_options_test = executable('obs_options_test',
-  sources:      ['tests/obs_options_test.c', 'glava-obs/options.c'],
-  include_directories: include_directories('glava-obs'),
-  install:      false)
-test('obs_options', obs_options_test, protocol: 'tap')
 
 # setautogain's peak follower (C, no GL)
 autogain_test = executable('autogain_test',

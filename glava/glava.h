@@ -5,9 +5,6 @@
 #include <stdint.h>
 #include <pthread.h>
 
-#define GLAVA_REQ_NONE   0
-#define GLAVA_REQ_RESIZE 1
-
 struct gl_data;
 struct glava_renderer;
 
@@ -29,17 +26,8 @@ extern void glava_config_recover(jmp_buf* to);
 extern jmp_buf* glava_config_recover_get(void);
 extern __attribute__((noreturn)) void glava_config_rethrow(jmp_buf* outer);
 extern __attribute__((noreturn, visibility("default"))) void (*glava_return)           (void);
-__attribute__((visibility("default")))           void glava_assign_external_ctx (void* ctx);
 __attribute__((visibility("default")))           void glava_entry               (int argc, char** argv, glava_handle* ret);
 __attribute__((visibility("default")))           void glava_terminate           (glava_handle* ref);
 __attribute__((visibility("default")))           void glava_reload              (glava_handle* ref);
-__attribute__((visibility("default")))           void glava_sizereq             (glava_handle r, int x, int y, int w, int h);
-__attribute__((visibility("default")))           void glava_wait                (glava_handle* ref);
-/* End and join the audio thread of a glava_entry an embedder left with a longjmp (from glava_abort): the thread
-   writes into glava_entry's frame, which is gone */
-__attribute__((visibility("default")))           void glava_stop_audio          (void);
-/* glava_wait, giving up (false) once *give_up is set: an embedder whose GLava stopped before it was ready */
-__attribute__((visibility("default")))           bool glava_wait_until          (glava_handle* ref, const volatile bool* give_up);
-__attribute__((visibility("default")))   unsigned int glava_tex                 (glava_handle r);
 
 #endif /* _GLAVA_H */

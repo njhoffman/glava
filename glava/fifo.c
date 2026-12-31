@@ -31,7 +31,7 @@ static void init(struct audio_data* audio) {
     struct stat st;
     if (!stat(audio->source, &st) && !S_ISFIFO(st.st_mode)) {
         status_config_error("FIFO audio source \"%s\" is not a FIFO (create one with mkfifo)", audio->source);
-        glava_config_abort(); /* on glava_entry's thread: an embedder (OBS) ends the source, not the process */
+        glava_config_abort(); /* on glava_entry's thread: where a soft reload can recover */
     }
 }
 
@@ -98,7 +98,7 @@ static void* entry(void* data) {
     /* One update is `sample_sz` bytes of interleaved s16 stereo: sample_sz / 4 frames */
     size_t ssz    = audio->sample_sz;
     size_t frames = ssz / 4;
-    /* on the heap: up to 4 MiB, too much for the stack of a thread inside another program (OBS) */
+    /* on the heap: up to 4 MiB, too much for the stack */
     int16_t* buf = malloc(ssz);
     if (!buf) {
         fprintf(stderr, "FIFO backend: out of memory for a %zu-byte update\n", ssz);
@@ -127,7 +127,7 @@ static void* entry(void* data) {
         switch (poll(&pfd, 1, silent ? period : grace)) {
             case -1:
                 if (errno == EINTR) break;
-                /* not fatal: this thread runs inside other programs too (the OBS plugin). Start over
+                /* not fatal: Start over
                    with silence after a period, as when the FIFO is gone. */
                 fprintf(stderr, "FIFO backend: poll() failed (%s)\n", strerror(errno));
                 if (pfd.fd >= 0) close(pfd.fd);

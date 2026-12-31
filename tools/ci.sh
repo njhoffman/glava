@@ -9,9 +9,9 @@
 #                              (meson test) on that build, for memory errors (leaks are asan.bats's)
 #   tools/ci.sh install        a release build installed to a scratch prefix: the suites that test an
 #                              installed glava run against it, then it is uninstalled
-#   tools/ci.sh extras-deps    what lint and the optional backends need (Arch: glfw, obs-studio, shellcheck, ruff)
+#   tools/ci.sh extras-deps    what lint and the optional backends need (Arch: glfw, shellcheck, ruff)
 #   tools/ci.sh lint           shellcheck, zsh -n, groff warnings, ruff (also `just lint`)
-#   tools/ci.sh extras         build with the GLFW backend and the OBS plugin (-Dglfw=true -Dobs=enabled)
+#   tools/ci.sh extras         build with the GLFW backend (-Dglfw=true)
 #   tools/ci.sh dist           build-dist/glava-VERSION.tar.gz (git archive of HEAD) and its .sha256, checked to build
 #                              outside any git checkout with the version VERSION names (on a tag, the tag's)
 #
@@ -105,7 +105,7 @@ deps() {
 }
 
 build() {
-    local opts=(-Dstandalone=true -Dobs=disabled --buildtype=debug)
+    local opts=(-Dstandalone=true --buildtype=debug)
     [[ ${1:-} == asan ]] && opts+=(-Db_sanitize=address -Db_lundef=false)
     # Containers check the source out as another user than the one building
     git config --global --add safe.directory "$PWD"
@@ -158,7 +158,7 @@ install_() {
     git config --global --add safe.directory "$PWD"
     rm -rf "$build" "$prefix"
     # every install directory follows --prefix: nothing may land outside it
-    meson setup "$build" --prefix="$prefix" --buildtype=release -Dobs=disabled
+    meson setup "$build" --prefix="$prefix" --buildtype=release
     ninja -C "$build"
     meson install -C "$build" --quiet
     local outside
@@ -200,9 +200,9 @@ install_() {
 
 extras_deps() {
     if command -v pacman >/dev/null; then
-        pacman_install glfw obs-studio simde shellcheck ruff
+        pacman_install glfw shellcheck ruff
     else
-        echo "ci.sh extras-deps: Arch only (ruff and libobs come from its repositories)" >&2
+        echo "ci.sh extras-deps: Arch only (ruff comes from its repositories)" >&2
         return 1
     fi
 }
@@ -226,7 +226,7 @@ extras() {
     local build=build-extras
     git config --global --add safe.directory "$PWD"
     rm -rf "$build"
-    meson setup "$build" -Dstandalone=true -Dglfw=true -Dobs=enabled --buildtype=debug
+    meson setup "$build" -Dstandalone=true -Dglfw=true --buildtype=debug
     ninja -C "$build"
     grep -q '^glfw' < <("$build"/glava --list=backends) || { echo "no glfw backend:"; "$build"/glava --list=backends; return 1; }
     # it draws on Xvfb for a few seconds without a GLFW error (setswap ran before the context existed until 1.18.1)
@@ -237,7 +237,6 @@ extras() {
     if (( status != 124 )) || grep -q 'GLFW error' "$err"; then
         echo "the GLFW backend (exit $status, 124 expected from timeout):"; cat "$err"; return 1
     fi
-    [[ -f $build/libglava-obs.so ]] || { echo "no OBS plugin built"; return 1; }
 }
 
 # The release tarball: what a tag's GitHub release attaches (ci.yml's release job). It is the same each time for a
@@ -257,7 +256,7 @@ dist() {
     tmp=$(mktemp -d)
     tar -xzf "$out/$name.tar.gz" -C "$tmp"
     (cd "$tmp/$name" && ! git rev-parse --git-dir >/dev/null 2>&1) || { echo "$tmp is inside a git checkout"; return 1; }
-    meson setup "$tmp/build" "$tmp/$name" -Dobs=disabled >/dev/null
+    meson setup "$tmp/build" "$tmp/$name" >/dev/null
     ninja -C "$tmp/build" >/dev/null
     local got
     got=$("$tmp/build/glava" --version)

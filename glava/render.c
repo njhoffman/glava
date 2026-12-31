@@ -216,7 +216,7 @@ struct gl_data {
     GLuint audio_tex_r, audio_tex_l, bg_tex, sm_prog, av_prog, gr_prog, p_prog;
     size_t stages_sz, bufscale, avg_frames;
     float* scaled;      /* setbufscale's averaged left then right buffers, scaled_sz floats each (on the heap: */
-    size_t scaled_sz;   /* up to 2 MiB each, too much for the stack of a thread inside another program, OBS) */
+    size_t scaled_sz;   /* up to 2 MiB each, too much for the stack of a thread inside another program) */
     size_t scaled_n;    /* the samples a channel the scaled buffers hold now (0: not built) */
     void* w;
     struct gl_wcb* wcb;
@@ -1526,16 +1526,9 @@ struct glava_renderer* rd_new(const char**    paths,        const char* entry,
         .rate_request         = 22000,
         .samplesize_request   = 1024,
         .latency_request      = 0,
-        .audio_source_request = NULL,
-        .off_tex              = 0,
-        .lock                 = PTHREAD_MUTEX_INITIALIZER,
-        .cond                 = PTHREAD_COND_INITIALIZER,
-        .sizereq_flag         = 0,
-        .flag                 = false
+        .audio_source_request = NULL
     };
 
-    pthread_mutex_lock(&r->lock);
-    
     MUTABLE struct gl_data* gl = r->gl;
     *gl = (struct gl_data) {
         .w                 = NULL,
@@ -2672,14 +2665,10 @@ struct glava_renderer* rd_new(const char**    paths,        const char* entry,
                     d->name, d->name);
     }
     
-    if (gl->test_mode || gl->wcb->offscreen()) {
+    if (gl->test_mode) {
         int w, h;
         gl->wcb->get_fbsize(gl->w, &w, &h);
         setup_sfbo(&gl->off_sfbo, w, h);
-        r->off_tex = gl->off_sfbo.tex;
-        r->flag = true; 
-        pthread_cond_signal(&r->cond);
-        pthread_mutex_unlock(&r->lock);
     }
     
     {
@@ -3728,8 +3717,8 @@ bool rd_update(struct glava_renderer* r, float* lb, float* rb, size_t bsz, bool 
     bool bg_new = gl->copy_desktop && gl->wcb->bg_changed(gl->w);
 
     /* Idle (input silent for setidle seconds, the visuals have settled): skip the frame
-       unless the window needs a redraw. Offscreen readers (OBS) wait for frames: never idle there. */
-    if (r->idle && !gl->test_mode && !gl->wcb->offscreen()) {
+       unless the window needs a redraw */
+    if (r->idle && !gl->test_mode) {
         int iw, ih, ix, iy;
         gl->wcb->get_fbsize(gl->w, &iw, &ih);
         gl->wcb->get_pos(gl->w, &ix, &iy);
@@ -3846,12 +3835,6 @@ bool rd_update(struct glava_renderer* r, float* lb, float* rb, size_t bsz, bool 
         }
     }
     
-    /* Handle external resize requests */
-    if (gl->wcb->offscreen()) {
-        if (__atomic_exchange_n(&r->sizereq_flag, GLAVA_REQ_NONE, __ATOMIC_SEQ_CST) == GLAVA_REQ_RESIZE)
-            gl->wcb->set_geometry(gl->w, r->sizereq.x, r->sizereq.y, r->sizereq.w, r->sizereq.h);
-    }
-    
     int ww, wh, wx, wy;
     gl->wcb->get_fbsize(gl->w, &ww, &wh);
     gl->wcb->get_pos(gl->w, &wx, &wy);
@@ -3863,7 +3846,7 @@ bool rd_update(struct glava_renderer* r, float* lb, float* rb, size_t bsz, bool 
                 setup_sfbo(&gl->stages[t], ww, wh);
             }
         }
-        if (gl->test_mode || gl->wcb->offscreen())
+        if (gl->test_mode)
             setup_sfbo(&gl->off_sfbo, ww, wh);
         if (gl->images_sz)
             images_resize(gl, ww, wh);
@@ -3909,7 +3892,7 @@ bool rd_update(struct glava_renderer* r, float* lb, float* rb, size_t bsz, bool 
         /* Bind framebuffer if this is not the final pass */
         if (current->indirect)
             glBindFramebuffer(GL_FRAMEBUFFER, current->fbo);
-        else if (gl->test_mode || gl->wcb->offscreen())
+        else if (gl->test_mode)
             glBindFramebuffer(GL_FRAMEBUFFER, gl->off_sfbo.fbo);
         
         glClear(GL_COLOR_BUFFER_BIT);
@@ -4195,7 +4178,7 @@ bool rd_update(struct glava_renderer* r, float* lb, float* rb, size_t bsz, bool 
                     glUseProgram(current->shader);
                     if (current->indirect)
                         glBindFramebuffer(GL_FRAMEBUFFER, current->fbo);
-                    else if (gl->test_mode || gl->wcb->offscreen())
+                    else if (gl->test_mode)
                         glBindFramebuffer(GL_FRAMEBUFFER, gl->off_sfbo.fbo);
                     else glBindFramebuffer(GL_FRAMEBUFFER, 0);
                 }
@@ -4271,7 +4254,7 @@ bool rd_update(struct glava_renderer* r, float* lb, float* rb, size_t bsz, bool 
 
         /* Reset some state */
         if (current->indirect) {
-            if (gl->test_mode || gl->wcb->offscreen())
+            if (gl->test_mode)
                 glBindFramebuffer(GL_FRAMEBUFFER, gl->off_sfbo.fbo);
             else
                 glBindFramebuffer(GL_FRAMEBUFFER, 0);

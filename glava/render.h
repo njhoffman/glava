@@ -22,14 +22,6 @@ typedef struct glava_renderer {
     bool    idle;       /* set by the main loop: input silent for idle_delay, redraw only when needed */
     int     channel_request; /* setchannel: which captured channel both sides show */
     char*   audio_source_request;
-    unsigned int    off_tex; /* final GL texture for offscreen rendering */
-    pthread_mutex_t lock; /* lock for reading from offscreen texture  */
-    pthread_cond_t  cond; /* cond for reading from offscreen texture  */
-    bool            flag; /* vadility flag for reading from offscreen tecture */
-    volatile struct {
-        int x, y, w, h;
-    } sizereq;
-    volatile int sizereq_flag;
     struct gl_data* gl;
 } glava_renderer;
 
@@ -120,7 +112,6 @@ struct gl_wcb*   rd_get_wcb        (struct glava_renderer*);
 /* gl_wcb - OpenGL Window Creation Backend interface */
 struct gl_wcb {
     const char* name;
-    bool     (*offscreen)      (void);
     void     (*init)           (void);
     void*    (*create_and_bind)(const char* name, const char* class,
                                 const char* type, const char** states,
@@ -166,7 +157,6 @@ struct gl_wcb {
 #define WCB_ATTACH(B, N)                        \
     struct gl_wcb N = {                         \
         .name = B,                              \
-        WCB_FUNC(offscreen),                    \
         WCB_FUNC(init),                         \
         WCB_FUNC(create_and_bind),              \
         WCB_FUNC(should_close),                 \

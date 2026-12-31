@@ -27,7 +27,7 @@ migrate-builddirs:
 
 # configure build-dev (standalone, debug: adds --run-tests) if it is not configured yet
 setup: migrate-builddirs
-    @test -f {{ dev }}/build.ninja || meson setup {{ dev }} -Dstandalone=true -Dobs=disabled --buildtype=debug
+    @test -f {{ dev }}/build.ninja || meson setup {{ dev }} -Dstandalone=true --buildtype=debug
 
 # compile build-dev
 build: setup
@@ -44,7 +44,7 @@ test *ARGS: build
 
 # run tests/asan.bats (memory errors in shader and request processing) against an AddressSanitizer build
 test-asan: migrate-builddirs
-    @test -f {{ asan }}/build.ninja || meson setup {{ asan }} -Dstandalone=true -Dobs=disabled --buildtype=debug -Db_sanitize=address -Db_lundef=false
+    @test -f {{ asan }}/build.ninja || meson setup {{ asan }} -Dstandalone=true --buildtype=debug -Db_sanitize=address -Db_lundef=false
     ninja -C {{ asan }}
     GLAVA_ASAN="$(pwd -P)/{{ asan }}/glava" bats tests/asan.bats
 
@@ -66,7 +66,7 @@ bench-history *ARGS:
 
 # configure and compile build-bench (standalone, release)
 bench-build: migrate-builddirs
-    @test -f {{ bench }}/build.ninja || meson setup {{ bench }} -Dstandalone=true -Dobs=disabled --buildtype=release
+    @test -f {{ bench }}/build.ninja || meson setup {{ bench }} -Dstandalone=true --buildtype=release
     ninja -C {{ bench }}
 
 # shellcheck the bash scripts, check the zsh script parses, and lint the man page
@@ -111,7 +111,7 @@ rel-setup: migrate-builddirs
     #!/usr/bin/env bash
     set -euo pipefail
     prefix="$HOME/.local"
-    opts=(--prefix "$prefix" --buildtype=release -Dobs=disabled
+    opts=(--prefix "$prefix" --buildtype=release
           -Dshader_install_dir="$prefix/etc/xdg" -Dresource_install_dir="$prefix/share/glava")
     if [[ -f {{ rel }}/build.ninja ]]; then
         meson setup --reconfigure {{ rel }} "${opts[@]}" >/dev/null

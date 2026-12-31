@@ -185,20 +185,6 @@ struct glxwin {
 static Atom ATOM__MOTIF_WM_HINTS, ATOM_WM_DELETE_WINDOW, ATOM_WM_PROTOCOLS, ATOM__NET_ACTIVE_WINDOW,
     ATOM__NET_WM_USER_TIME, ATOM__XROOTPMAP_ID;
 
-static GLXContext sharelist_ctx;
-static bool       sharelist_assigned = false;
-
-static bool offscreen(void) {
-    return sharelist_assigned;
-}
-
-/* Public function that can be called before GLava instantiation for offscreen rendering hooks */
-/* This hook resides here since it relies on GLX functionality. */
-__attribute__((visibility("default"))) void glava_assign_external_ctx(void* ctx) {
-    sharelist_ctx      = (GLXContext) ctx;
-    sharelist_assigned = true;
-}
-    
 static void* resolve_f(const char* symbol, void* gl) {
     void* s = NULL;
     if (gl) s = dlsym(gl,  symbol);
@@ -448,10 +434,6 @@ static void* create_and_bind(const char* name, const char* class,
                              int version_major, int version_minor,
                              bool clickthrough, bool off) {
 
-    /* Assume offscreen rendering if hook has been used */
-    if (offscreen())
-        off = true;
-    
     struct glxwin* w = malloc(sizeof(struct glxwin));
     *w = (struct glxwin) {
         .override_state = '\0',
@@ -615,7 +597,7 @@ static void* create_and_bind(const char* name, const char* class,
     XSync(display, False);
     context_errors = 0;
     int (*old_handler)(Display*, XErrorEvent*) = XSetErrorHandler(context_error_handler);
-    w->context = glXCreateContextAttribsARB(display, config, sharelist_assigned ? sharelist_ctx : 0, True,
+    w->context = glXCreateContextAttribsARB(display, config, 0, True,
                                             context_attrs);
     XSync(display, False);
     XSetErrorHandler(old_handler);
@@ -627,7 +609,7 @@ static void* create_and_bind(const char* name, const char* class,
     
     XSync(display, False);
     
-    /* Offscreen (test mode, the OBS hook) renders into a framebuffer object and never maps the window: the
+    /* Offscreen (test mode, --check) renders into a framebuffer object and never maps the window: the
        window only gives the context a drawable. A GLX pixmap did that before, created at the screen's default
        depth, which a 32-bit (transparent) visual rejects with BadMatch. */
     glXMakeCurrent(display, w->w, w->context);

@@ -6,11 +6,9 @@ option('standalone', type: 'boolean', value: false,
        description: 'Configure build to run without installation')
 option('glad', type: 'boolean', value: false,
        description: 'Download and build GLAD headers (non-reproducible)')
-option('obs', type: 'feature', value: 'auto',
-       description: 'Build the OBS Studio source plugin (auto: when libobs is installed)')
+option('obs', type: 'feature', value: 'disabled',
+       description: 'Ignored: the OBS plugin was removed (kept for scripts that pass -Dobs=disabled)')
 option('shader_install_dir', type: 'string', value: '',
        description: 'GLSL config/module system install directory (default: sysconfdir/xdg, /etc/xdg for prefix /usr)')
 option('resource_install_dir', type: 'string', value: '',
        description: 'Location to install generic GLava resources (default: datadir/glava)')
-option('obs_plugin_install_dir', type: 'string', value: '',
-       description: 'Location to install OBS plugin if enabled (default: libdir/obs-plugins)')

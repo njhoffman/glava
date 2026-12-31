@@ -1160,7 +1160,7 @@ C
 
 @test "a 1 MiB setsamplesize runs on a 512 KiB stack (the FIFO input's update buffer is on the heap)" {
     # the FIFO thread held one update (setsamplesize bytes) on its stack: past the stack's size (a thread inside
-    # another program, OBS, or a low ulimit) that was a crash. 384 kHz makes an update 0.7 s; setbufscale 16 keeps
+    # another program, or a low ulimit) that was a crash. 384 kHz makes an update 0.7 s; setbufscale 16 keeps
     # the texture at 16384
     GLAVA_BENCH_FRAMES=10 GLAVA_BENCH_WARMUP=2 run on_display bash -c 'ulimit -s 512 && exec "$@"' _ \
         timeout -k 10 60 "$GLAVA" "${AUDIO[@]}" -r 'setgeometry 0 0 200 150' -r 'setswap 0' -r 'setidle 0' \
@@ -3044,7 +3044,7 @@ PY
     grep -q "stage 2's \"a\" asks for other transforms" "$SANDBOX/glava.log" || { cat "$SANDBOX/glava.log"; return 1; }
 }
 
-@test "a host program's locale with a decimal comma (OBS, Qt) does not reach the configuration or the shaders" {
+@test "a host program's locale with a decimal comma (a preloaded library) does not reach the configuration or the shaders" {
     command -v "${CC:-cc}" >/dev/null || skip "needs a C compiler for the locale shim"
     command -v localedef >/dev/null || skip "needs localedef"
     mkdir -p "$SANDBOX/locales"

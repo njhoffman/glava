@@ -16,7 +16,7 @@ source=("https://github.com/njhoffman/glava/releases/download/v${pkgver}/glava-$
 sha256sums=('f260d31bffd9cb1695919d3896487a5ed98ef486328ca566204184639be04015')
 
 build() {
-  # -Dobs=disabled: arch-meson's --auto-features=enabled would make the OBS plugin (libobs) required.
+  # -Dobs=disabled: arch-meson's --auto-features=enabled would make the OBS plugin of releases before 1.53.0 required.
   # -Dstrip=false: makepkg strips, and splits the symbols into glava-njhoffman-debug; meson's strip would leave it empty.
   arch-meson "glava-${pkgver}" build -Dobs=disabled -Dstrip=false
   meson compile -C build
