@@ -203,21 +203,21 @@ Reviewed: 2026-12-31
 
 ## Gallery and example scripts
 
-- [ ] **mpd-album-colors.sh gives an artist's albums one color.** (p2) [bug] (added 2026-12-31) `examples/mpd-album-colors.sh:29`
+- [x] **mpd-album-colors.sh gives an artist's albums one color.** (p2) [bug] (added 2026-12-31) (done 2026-12-31 12:39) `examples/mpd-album-colors.sh:29`
     `|` means "or" in an mpc format, so only the album artist is printed (reproduced). Escape it: `#|`. The test's fake mpc
     ignores the format; make it check.
-- [ ] **Demo mode: one bad preset stops it, a missing one leaves glava running.** (p2) [bug] (added 2026-12-31) `examples/gallery_demo.py` tick, go, start
+- [x] **Demo mode: one bad preset stops it, a missing one leaves glava running.** (p2) [bug] (added 2026-12-31) (done 2026-12-31 12:39) `examples/gallery_demo.py` tick, go, start
     An exception in the GLib timer removes the timer. `fail()` exits inside a callback, past the cleanup: glava, the
     signal generator and `demo.*` stay (both reproduced). Guard the callbacks, raise instead of exiting, and record child
     pids so closing the gallery ends them, after a SIGKILL too.
-- [ ] **One unreadable file breaks the whole gallery.** (p2) [bug] (added 2026-12-31) `examples/gallery_data.py:82`, `:304`
+- [x] **One unreadable file breaks the whole gallery.** (p2) [bug] (added 2026-12-31) (done 2026-12-31 12:39) `examples/gallery_data.py:82`, `:304`
     A byte that is not UTF-8 or a dangling symlink among the user's presets, or a bad byte in ratings.tsv, is a traceback
     and an empty list. Skip it with a warning; a `check` command could list such files.
-- [ ] **Saving a preset can seem to do nothing.** (p2) [bug] (added 2026-12-31) `examples/gallery_data.py:258-278`, reproduced
+- [x] **Saving a preset can seem to do nothing.** (p2) [bug] (added 2026-12-31) (done 2026-12-31 12:39) `examples/gallery_data.py:258-278`, reproduced
     - Saved with a style on: the file is right, but the style stays selected and overrides the edit. Select "own".
     - Over a preset of the other kind (`x/preset` and `x.preset`): the old one still wins, and `gallery.sh` and Python
       disagree on which. Remove the other form, and have gallery.sh ask `gallery_data.py file NAME`.
-- [ ] **Smaller gallery bugs.** (p3) [bug] (added 2026-12-31) reproduced
+- [x] **Smaller gallery bugs.** (p3) [bug] (added 2026-12-31) (done 2026-12-31 12:39) reproduced
     - Rating anything deletes the ratings.tsv lines it does not understand, comments included.
     - A style rated 0 cannot be selected again to undo it, even with hidden ones shown.
     - The preview stops halfway without installed shaders (`gallery.sh:150`, set -e).
@@ -236,7 +236,7 @@ Reviewed: 2026-12-31
     Arch's Xvfb 26.1 reports a 1280x1024 monitor on a 320x240 screen (checked with xrandr in a container), so `--monitor
     0` in percent comes out wrong. Give Xvfb `-crtcs 1@320x240` where it has the switch, or clip monitors to the root
     window in xwin_monitors. The `release` job needs every test job.
-- [ ] **Assertions that cannot fail.** (p2) [test] (added 2026-12-31) `[ a ] && [ b ]` and `! cmd` in the middle of a bats test
+- [x] **Assertions that cannot fail.** (p2) [test] (added 2026-12-31) (done 2026-12-31 12:39) `[ a ] && [ b ]` and `! cmd` in the middle of a bats test
     `cli.bats:330`, `examples.bats:137, 144, 162, 164, 232, 243, 314`, `gallery.bats:65`, `help.bats:111, 115`. One
     assertion a line and `run !`; run shellcheck on the suites in the lint (SC2314, SC2315).
 - [ ] **CI upkeep.** (p3) [chore] (added 2026-12-31) `.github/workflows/ci.yml`, `tools/ci.sh:185`

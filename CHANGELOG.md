@@ -6,6 +6,21 @@ Upstream releases up to `v1.6.3` (plus 90 later upstream commits, through `6fc0e
 
 ## [Unreleased]
 
+## [1.52.1] - 2026-12-31
+
+### Added
+- `gallery_data.py check` names the preset and style files that cannot be read.
+
+### Fixed
+- `mpd-album-colors.sh` gave all albums of an artist the same color.
+- Gallery: one unreadable file (a dangling link, not UTF-8) among your presets, styles or ratings left the list empty. It
+  is skipped with a warning.
+- Gallery: colors saved while a style was selected stayed hidden behind the style, and a preset saved over one of the
+  other kind (`NAME.preset`, `NAME/preset`) could keep showing the old one, which is now kept as `.bak`.
+- Gallery: rating a preset deleted the comments in `ratings.tsv`; a style rated 0 can be chosen again to undo it while the
+  hidden ones are shown; the preview was cut short without installed shaders.
+- Demo mode goes on past a preset that cannot be started or was deleted, and leaves no glava running when it is killed.
+
 ## [1.52.0] - 2026-12-31
 
 ### Added
