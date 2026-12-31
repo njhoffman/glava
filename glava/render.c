@@ -2408,7 +2408,6 @@ struct glava_renderer* rd_new(const char**    paths,        const char* entry,
     #endif
 
     /* what the window is made with, besides what the handlers above recorded (and its geometry) */
-    wincfg_addf(gl, "title %s", wintitle ? wintitle : "");
     wincfg_addf(gl, "xwintype %s", xwintype ? xwintype : "");
     gl->desktop_type = xwintype && !strcasecmp(xwintype, "desktop");
     for (size_t t = 0; t < xwinstates_sz; ++t)
@@ -2439,6 +2438,7 @@ struct glava_renderer* rd_new(const char**    paths,        const char* entry,
         rg->w = NULL;
         rg->given_away = true;
         took_window = true;
+        gl->wcb->set_title(gl->w, wintitle);
         if (memcmp(gl->geometry, rg->geometry, sizeof(gl->geometry)))
             gl->wcb->set_geometry(gl->w, gl->geometry[0], gl->geometry[1], gl->geometry[2], gl->geometry[3]);
     } else {
@@ -3138,6 +3138,23 @@ static bool live_setchannel(struct glava_renderer* r, const union pipe_parsed* a
     fprintf(stderr, "--pipe: #request setchannel: \"%s\" is not left, right, mono or both\n", s[0]);
     return false;
 }
+/* the window's own title; the next reload gives it the same one (rd_new) */
+static bool live_settitle(struct glava_renderer* r, const union pipe_parsed* a, char** s) {
+    (void) a;
+    r->gl->wcb->set_title(r->gl->w, s[0]);
+    return true;
+}
+#define LIVE_FLOAT(fn, field)                                                                      \
+    static bool fn(struct glava_renderer* r, const union pipe_parsed* a, char** s) {               \
+        (void) s;                                                                                   \
+        r->gl->field = a[0].f[0];                                                                   \
+        return true;                                                                                \
+    }
+LIVE_FLOAT(live_setgravitystep, gravity_step)
+LIVE_FLOAT(live_setfftscale,    fft_scale)
+LIVE_FLOAT(live_setfftcutoff,   fft_cutoff)
+LIVE_FLOAT(live_timecycle,      timecycle)
+#undef LIVE_FLOAT
 #define LIVE_BOOL(fn, field)                                                                       \
     static bool fn(struct glava_renderer* r, const union pipe_parsed* a, char** s) {               \
         (void) s;                                                                                   \
@@ -3165,6 +3182,11 @@ static const struct live_request live_requests[] = {
     { "setfullscreencheck", "b",    live_setfullscreencheck },
     { "setforcegeometry",   "b",    live_setforcegeometry   },
     { "setforceraised",     "b",    live_setforceraised     },
+    { "setgravitystep",     "f",    live_setgravitystep     },
+    { "setfftscale",        "f",    live_setfftscale        },
+    { "setfftcutoff",       "f",    live_setfftcutoff       },
+    { "timecycle",          "f",    live_timecycle          },
+    { "settitle",           "s",    live_settitle           },
     { NULL }
 };
 

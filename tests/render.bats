@@ -953,6 +953,53 @@ signal_run() {
     [[ $output != *"No module was selected"* ]] || { echo "$output"; return 1; }
 }
 
+@test "-e with a full path loads that file, with modules and includes from the shader directories (upstream #224)" {
+    mkdir -p "$SANDBOX/else where"
+    printf '#include "beside.glsl"\n#request mod wave\n' > "$SANDBOX/else where/my.glsl"
+    printf '#request setgeometry 0 0 123 45\n' > "$SANDBOX/else where/beside.glsl"
+    run on_display timeout 30 "$GLAVA" "${AUDIO[@]}" --check -v -e "$SANDBOX/else where/my.glsl"
+    [ "$status" -eq 0 ] || { echo "$status: $output"; return 1; }
+    [[ $output == *"Loading module: 'wave'"* ]] || { echo "$output"; return 1; }
+    run on_display timeout 30 "$GLAVA" "${AUDIO[@]}" --check -e "$SANDBOX/nope.glsl"
+    [ "$status" -eq 2 ] || { echo "$status: $output"; return 1; }
+    [[ $output == *"No entry file '$SANDBOX/nope.glsl'"* ]] || { echo "$output"; return 1; }
+}
+
+@test "--pipe #request: the title, gravity, the FFT's scale and cutoff and timecycle change at once, and a reload keeps them" {
+    [ "$DISPLAY_MODE" = xvfb ] || skip "needs its own Xvfb display, without a window manager"
+    local ids="xwininfo -root -tree | grep -F" now=$SANDBOX/now
+    command_run '#request settitle "Now: Björk"' "SH:$ids 'Now: ' > '$now'" "SH:xprop -id \$(sed -n 's/.*\"window\":\"\([^\"]*\)\".*/\1/p' '$SANDBOX/status.jsonl' | tail -n 1) _NET_WM_NAME >> '$now'" \
+        '#request setgravitystep 2' '#request setfftscale 12' '#request setfftcutoff 0.4' '#request timecycle 30' \
+        '#request timecycle inf' '#request setfftscale nan' '#request timecycle -1' '#reload'
+    [ -f "$SANDBOX/alive" ] || { cat "$SANDBOX/glava.log"; return 1; }
+    [ "$(grep -c 'Now: ' "$now")" = 2 ] && grep -q '_NET_WM_NAME(UTF8_STRING) = "Now: Bj' "$now" || { cat "$now"; return 1; }
+    [ "$(grep -c -- '--pipe: #request' "$SANDBOX/glava.log")" = 3 ] || { cat "$SANDBOX/glava.log"; return 1; }
+    # the reload keeps the window, and its title
+    grep -q "Keeping the window" "$SANDBOX/glava.log" || { cat "$SANDBOX/glava.log"; return 1; }
+    grep -q "Now: " "$SANDBOX/xwininfo" || { cat "$SANDBOX/xwininfo"; return 1; }
+}
+
+@test "--pipe #request setfftscale changes the running picture" {
+    [ "$DISPLAY_MODE" = xvfb ] || skip "needs its own Xvfb display, without a window manager"
+    need_shots
+    local shot="xwd -silent -id \$(sed -n 's/.*\"window\":\"\([^\"]*\)\".*/\1/p' '$SANDBOX/status.jsonl' | tail -n 1) | convert xwd:- -format '%[fx:mean]\n' info: >> '$SANDBOX/means'"
+    # a quiet 3 kHz tone in real time: the scale works on the upper frequencies
+    timeout 60 python3 -I - "$SANDBOX/audio.fifo" 2> /dev/null 3>&- <<'PY' &
+import math, struct, sys, time
+f, n, start = open(sys.argv[1], "wb", 0), 0, time.monotonic()
+while True:
+    f.write(b"".join(struct.pack("<hh", v, v) for v in (int(300 * math.sin(6.2832 * 3000 * (n + i) / 22050)) for i in range(256))))
+    n += 256
+    time.sleep(max(0, start + n / 22050 - time.monotonic()))
+PY
+    local tone=$!
+    command_run '#request setgravitystep 20' "SH:sleep 1; $shot" '#request setfftscale 100' "SH:$shot" '#request setfftscale 0' "SH:$shot"
+    kill "$tone" 2> /dev/null || true # it ended with glava, its reader
+    wait "$tone" 2> /dev/null || true
+    [ "$(wc -l < "$SANDBOX/means")" = 3 ] || { cat "$SANDBOX/glava.log"; return 1; }
+    python3 -I -c 'import sys; a, b, c = map(float, open(sys.argv[1])); assert b > a * 1.5 and c < a * 0.8, (a, b, c)' "$SANDBOX/means"
+}
+
 # with_wm "NAME [WINDOW]" CMD...: CMD on its own Xvfb display, where a window manager named NAME
 # seems to run (tests/fake_wm.py; WINDOW makes its check property name that window instead)
 with_wm() {
@@ -2300,7 +2347,7 @@ level_module() {
 @test "--pipe #reload ID: the reload and reload_failed events give the ID, the last of several; plain ones have none" {
     [ "$DISPLAY_MODE" = xvfb ] || skip "needs its own Xvfb display, without a window manager"
     command_run '#reload' '#reload 7' $'#reload 8\n#reload look-9.a_b:c\n#reload' '#define BAR_WIDTH abc' '#reload 10' \
-        USR1 '#request settitle "Other"' '#reload  12 ' "#reload $(printf 'x%.0s' {1..65})" '#reload a"b' '#reload a b'
+        USR1 '#request setdecorated false' '#reload  12 ' "#reload $(printf 'x%.0s' {1..65})" '#reload a"b' '#reload a b'
     [ -f "$SANDBOX/alive" ] || { cat "$SANDBOX/glava.log"; return 1; }
     run grep '"event":"reload' "$SANDBOX/status.jsonl"
     [ "$output" = '{"event":"reload"}
@@ -2316,11 +2363,11 @@ level_module() {
     [ "$DISPLAY_MODE" = xvfb ] || skip "needs its own Xvfb display, without a window manager"
     "$GLAVA" --copy-config >/dev/null
     local rc=$USERDIR/rc.glsl
-    command_run USR1 "SH:echo '#request settitle \"Other\"' >> '$rc'" '#reload' \
+    command_run USR1 "SH:echo '#request setdecorated false' >> '$rc'" "SH:echo '#request settitle \"Other\"' >> '$rc'" '#reload' \
         "SH:echo '#request setsamplerate 44100' >> '$rc'" '#reload' '#reload extra words' '#define 1X 2' '#define' \
         '#define X'
     [ -f "$SANDBOX/alive" ] || { cat "$SANDBOX/glava.log"; return 1; }
-    # USR1: same settings; the title: a new window; the sample rate: the same window, audio restarted
+    # USR1: same settings; the decorations: a new window; the sample rate: the same window, audio restarted
     [ "$(grep -c "Keeping the window" "$SANDBOX/glava.log")" = 2 ] || { cat "$SANDBOX/glava.log"; return 1; }
     [ "$(grep -c "The window settings changed" "$SANDBOX/glava.log")" = 1 ] || { cat "$SANDBOX/glava.log"; return 1; }
     [ "$(grep -c "restarting the audio input" "$SANDBOX/glava.log")" = 1 ] || { cat "$SANDBOX/glava.log"; return 1; }

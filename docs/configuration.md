@@ -263,7 +263,8 @@ $ while true; do echo fg = \#$(mpc | head -n 1 | md5sum | cut -c 1-6); sleep 0.3
 ```
 
 The same pipe takes commands: `#request NAME ARGS` applies a request to the running GLava, as in `rc.glsl`.
-`setgeometry` and `setmonitor` move and resize the window; `setbg`, `setidle`, `setidlehide`, `setchannel`, `setframerate`, `setautogain`,
+`setgeometry` and `setmonitor` move and resize the window; `setbg`, `setidle`, `setidlehide`, `setchannel`, `setframerate`, `settitle`, `timecycle`,
+`setgravitystep`, `setfftscale`, `setfftcutoff`, `setautogain`,
 `setautogainattack`, `setautogainrelease`, `setprintframes`,
 `setfullscreencheck`, `setforcegeometry` and `setforceraised` change at once too. A reload keeps them, as if given with
 `-r`. The other requests set up the window, audio or shaders: one sent this way is checked against the limits `rc.glsl`
@@ -278,7 +279,7 @@ $ { echo '#request setgeometry 0 0 1920 300'; sleep 5; echo '#request setbg 2020
 `#define NAME VALUE` sets a `#define` from the next reload on, like `-D NAME=VALUE` (it replaces a `-D` of the same
 name); `#undef NAME` drops it again, back to the `-D` value or the module's own. `#reload` reloads like `SIGUSR1`. A reload re-reads `rc.glsl` and the module in the same window and OpenGL
 context, so it takes a few frames, unless a setting that makes the window changed (`setopacity`, `setxwintype`,
-`addxwinstate`, `settitle`, `setversion`, `setswap`, `setclickthrough`, the window hints): then GLava makes a new
+`addxwinstate`, `setversion`, `setswap`, `setclickthrough`, the window hints): then GLava makes a new
 window. The audio input keeps running unless its own settings changed, and so do piped values, the
 `--pipe=background` color included. If a shader then fails to compile (a `#define` value that is not GLSL, say), or
 the configuration has an error (a bad color, an `@name` with no default, a request its handler refuses), the reload

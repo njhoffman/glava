@@ -135,6 +135,7 @@ static void set_geometry(GLFWwindow* w, int x, int y, int d, int h) {
     glfwSetWindowSize(w, d, h);
 }
 
+static void set_title(GLFWwindow* w, const char* title) { glfwSetWindowTitle(w, title); }
 static void set_visible(GLFWwindow* w, bool visible) {
     if (visible) glfwShowWindow(w);
     else         glfwHideWindow(w);

@@ -426,6 +426,14 @@ static void apply_placed(Window w, int x, int y, int d, int h) {
 static int context_errors;
 static int context_error_handler(Display* d, XErrorEvent* e) { (void) d; (void) e; ++context_errors; return 0; }
 
+/* WM_NAME for old programs, _NET_WM_NAME for the rest: only that one is UTF-8 */
+static void set_title(struct glxwin* w, const char* title) {
+    XStoreName(display, w->w, title);
+    XChangeProperty(display, w->w, XInternAtom(display, "_NET_WM_NAME", false), XInternAtom(display, "UTF8_STRING", false),
+                    8, PropModeReplace, (const unsigned char*) title, (int) strlen(title));
+    XFlush(display);
+}
+
 static void* create_and_bind(const char* name, const char* class,
                              const char* type, const char** states,
                              size_t states_sz,
@@ -575,7 +583,7 @@ static void* create_and_bind(const char* name, const char* class,
                         (unsigned char*) &user_time, 1);
     }
 
-    XStoreName(display, w->w, name);
+    set_title(w, name);
     
     XSetWMProtocols(display, w->w, &ATOM_WM_DELETE_WINDOW, 1);
     

@@ -992,7 +992,8 @@ a line
 applies a request to the running glava, as in
 .IR rc.glsl :
 .BR setgeometry " and " setmonitor " (move and resize the window), " setbg ", " setidle ", " setidlehide ", " setchannel ,
-.BR setframerate ,
+.BR setframerate ", " settitle ", " timecycle ,
+.BR setgravitystep ", " setfftscale ", " setfftcutoff ,
 .BR setautogain ", " setautogainattack ", " setautogainrelease ,
 .BR setprintframes ", " setfullscreencheck ", " setforcegeometry " and " setforceraised .
 A reload keeps it, as if it had been given with
@@ -1037,7 +1038,7 @@ gives the
 A reload re-reads
 .I rc.glsl
 and the module, and keeps the window and its OpenGL context unless the settings that make the window changed
-(\fBsetopacity\fP, \fBsetxwintype\fP, \fBaddxwinstate\fP, \fBsettitle\fP, \fBsetversion\fP, \fBsetswap\fP,
+(\fBsetopacity\fP, \fBsetxwintype\fP, \fBaddxwinstate\fP, \fBsetversion\fP, \fBsetswap\fP,
 \fBsetclickthrough\fP and the window hints); it keeps the audio input unless the audio settings changed, and the
 piped values, the
 .B \-\-pipe=background
