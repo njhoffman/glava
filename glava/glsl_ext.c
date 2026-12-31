@@ -6,7 +6,6 @@
 #include <stdarg.h>
 #include <errno.h>
 #include <limits.h>
-#include <math.h>
 #include <string.h>
 #include <ctype.h>
 #include <dirent.h>
@@ -402,7 +401,7 @@ static struct schar directive(struct glsl_ext* ext, char** args,
                                 case 'f': {
                                     char* end;
                                     float fv = strtof(raw, &end);
-                                    if (end == raw || *end != '\0' || !isfinite(fv))
+                                    if (end == raw || *end != '\0')
                                         parse_error(line, f, "request '%s' expects a number, got '%s'\n",
                                                     request, raw);
                                     processed_args[i] = malloc(sizeof(float));

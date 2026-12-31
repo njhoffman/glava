@@ -1332,6 +1332,16 @@ static struct gl_bind_src* lookup_bind_src(const char* str) {
 }
 
 /* Append a line to the window-defining settings, until the window exists */
+/* A number argument of a request without limits of its own: nan and inf are none (a shader draws nothing with one) */
+static float finite_arg(const char* request, const void* arg) {
+    float v = *(const float*) arg;
+    if (!isfinite(v)) {
+        status_config_error("request '%s' expects a number, got '%g'", request, (double) v);
+        glava_config_abort();
+    }
+    return v;
+}
+
 /* setgeometry's arguments: each a whole number of pixels, or a percentage (`50%`, `12.5%`); the width and height
    above 0. false with the reason in err */
 static bool geometry_parse(const char* const v[4], struct geom_value out[4], char* err, size_t err_sz) {
@@ -1711,9 +1721,15 @@ struct glava_renderer* rd_new(const char**    paths,        const char* entry,
     jmp_buf recover;
     static volatile bool took_window; /* static: setjmp's caller reads it after longjmp */
     took_window = false;
+    /* rc.glsl (or a preset) while it is read: a configuration error in it jumps past its ext_unmap_file */
+    static const char* volatile entry_map;
+    static volatile size_t entry_map_len;
+    entry_map = NULL;
     if (reuse && !check) {
         if (setjmp(recover)) {
             status_set_request(NULL, 0);
+            if (entry_map) ext_unmap_file(entry_map, entry_map_len);
+            entry_map = NULL;
             fprintf(stderr, "Reload failed: the configuration has an error; the running shaders stay\n");
             if (took_window) {
                 give_window_back(r, reuse->gl);
@@ -1810,10 +1826,10 @@ struct glava_renderer* rd_new(const char**    paths,        const char* entry,
         #endif
         { .name = "setbgf", .fmt = "ffff",
           .handler = RHANDLER(name, args, {
-                  gl->clear_color.r = *(float*) args[0];
-                  gl->clear_color.g = *(float*) args[1];
-                  gl->clear_color.b = *(float*) args[2];
-                  gl->clear_color.a = *(float*) args[3];
+                  gl->clear_color.r = finite_arg(name, args[0]);
+                  gl->clear_color.g = finite_arg(name, args[1]);
+                  gl->clear_color.b = finite_arg(name, args[2]);
+                  gl->clear_color.a = finite_arg(name, args[3]);
               })
         },
         { .name = "mod", .fmt = "s",
@@ -2013,16 +2029,19 @@ struct glava_renderer* rd_new(const char**    paths,        const char* entry,
                   if (!loading_smooth_pass) gl->avg_window = *(bool*) args[0]; })          },
         { .name = "setgravitystep", .fmt = "f",
           .handler = RHANDLER(name, args, {
-                  if (!loading_smooth_pass) gl->gravity_step = *(float*) args[0]; })       },
+                  float v = finite_arg(name, args[0]);
+                  if (!loading_smooth_pass) gl->gravity_step = v; }) },
         { .name = "setsmoothpass", .fmt = "b",
           .handler = RHANDLER(name, args, {
                   if (!loading_smooth_pass) gl->smooth_pass = *(bool*) args[0]; })         },
         { .name = "setsmoothfactor", .fmt = "f",
           .handler = RHANDLER(name, args, {
-                  if (!loading_smooth_pass) gl->smooth_factor = *(float*) args[0]; })      },
+                  float v = finite_arg(name, args[0]);
+                  if (!loading_smooth_pass) gl->smooth_factor = v; }) },
         { .name = "setsmooth", .fmt = "f",
           .handler = RHANDLER(name, args, {
-                  if (!loading_smooth_pass) gl->smooth_distance = *(float*) args[0]; })    },
+                  float v = finite_arg(name, args[0]);
+                  if (!loading_smooth_pass) gl->smooth_distance = v; }) },
         { .name = "setsmoothratio", .fmt = "f",
           .handler = RHANDLER(name, args, {
                   float v = *(float*) args[0];
@@ -2037,14 +2056,16 @@ struct glava_renderer* rd_new(const char**    paths,        const char* entry,
                   if (!loading_smooth_pass) gl->interpolate = *(bool*) args[0]; })         },
         { .name = "setfftscale", .fmt = "f",
           .handler = RHANDLER(name, args, {
-                  if (!loading_smooth_pass) gl->fft_scale = *(float*) args[0];})           },
+                  float v = finite_arg(name, args[0]);
+                  if (!loading_smooth_pass) gl->fft_scale = v; }) },
         { .name = "setfftcutoff", .fmt = "f",
           .handler = RHANDLER(name, args, {
-                  if (!loading_smooth_pass) gl->fft_cutoff = *(float*) args[0];})          },
+                  float v = finite_arg(name, args[0]);
+                  if (!loading_smooth_pass) gl->fft_cutoff = v; }) },
         { .name = "timecycle", .fmt = "f",
           .handler = RHANDLER(name, args, {
                   float v = *(float*) args[0];
-                  if (!(v >= 0.0F)) {
+                  if (!(v >= 0.0F) || isinf(v)) {
                       status_config_error("Invalid time cycle: %g (seconds; 0 never wraps)", (double) v);
                       glava_config_abort();
                   }
@@ -2220,6 +2241,8 @@ struct glava_renderer* rd_new(const char**    paths,        const char* entry,
             status_config_error("Failed to load entry '%s': %s", se_buf, strerror(errno));
             glava_config_abort();
         }
+        entry_map_len = map_len;
+        entry_map     = map;
 
         struct glsl_ext ext = {
             .source     = map,
@@ -2233,6 +2256,7 @@ struct glava_renderer* rd_new(const char**    paths,        const char* entry,
         ext_process(&ext, se_buf);
         ext_free(&ext);
         
+        entry_map = NULL;
         ext_unmap_file(map, map_len);
         close(fd);
 
@@ -2270,6 +2294,8 @@ struct glava_renderer* rd_new(const char**    paths,        const char* entry,
                     status_config_error("Failed to load presets at '%s': %s", se_buf, strerror(errno));
                     glava_config_abort();
                 }
+                entry_map_len = map_len;
+                entry_map     = map;
 
                 ext.source     = map;
                 ext.source_len = map_len;
@@ -2279,6 +2305,7 @@ struct glava_renderer* rd_new(const char**    paths,        const char* entry,
                 ext_free(&ext);
                 loading_presets = false;
 
+                entry_map = NULL;
                 ext_unmap_file(map, map_len);
                 close(fd);
             } else {
