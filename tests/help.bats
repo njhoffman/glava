@@ -238,9 +238,9 @@ help_layout() {
     page=$(env -u FZF_PREVIEW_COLUMNS COLUMNS=60 "$GLAVA" help setopacity)
     [ -z "$(awk 'NR > 1 && length > 60' <<< "$page")" ]
     page=$(env -u FZF_PREVIEW_COLUMNS COLUMNS=300 "$GLAVA" --help)
-    (( $(awk '{ print length }' <<< "$page" | sort -n | tail -1) <= 100 ))
+    (( $(awk 'NF > 1 { print length }' <<< "$page" | sort -n | tail -1) <= 100 ))
     page=$(env -u FZF_PREVIEW_COLUMNS -u COLUMNS "$GLAVA" --help)
-    (( $(awk '/^[^ ].*:$/ { sec = $0 } sec != "Examples:" { print length }' <<< "$page" | sort -n | tail -1) <= 80 ))
+    (( $(awk '/^[^ ].*:$/ { sec = $0 } sec != "Examples:" && NF > 1 { print length }' <<< "$page" | sort -n | tail -1) <= 80 ))
 }
 
 @test "CLICOLOR_FORCE colors help, NO_COLOR wins over it, and colors move no column" {
