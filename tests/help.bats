@@ -230,8 +230,9 @@ help_layout() {
     local page long
     for w in 50 72; do
         page=$(FZF_PREVIEW_COLUMNS=$w COLUMNS=120 "$GLAVA" --help)
-        # line 1, example commands, long file paths and the last line cannot wrap; everything else does
-        long=$(awk -v w="$w" '/^[^ ].*:$/ { sec = $0 } NR > 1 && !/^Run / && length > w && sec != "Examples:" && sec != "Files:"' <<< "$page")
+        # line 1, example commands, long file paths, a single long word (an install's shader path) and the last line
+        # cannot wrap; everything else does
+        long=$(awk -v w="$w" '/^[^ ].*:$/ { sec = $0 } NR > 1 && NF > 1 && !/^Run / && length > w && sec != "Examples:" && sec != "Files:"' <<< "$page")
         [ -z "$long" ] || { echo "width $w: $long"; return 1; }
     done
     page=$(env -u FZF_PREVIEW_COLUMNS COLUMNS=60 "$GLAVA" help setopacity)

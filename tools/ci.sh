@@ -89,7 +89,7 @@ deps() {
             bats bash-completion zsh fish groff man-db bsdutils python3 \
             xvfb xauth libgl1-mesa-dri mesa-utils x11-apps x11-utils imagemagick python3-pil \
             pulseaudio pulseaudio-utils systemd desktop-file-utils curl feh \
-            xdotool python3-gi python3-gi-cairo gir1.2-gtk-3.0
+            xdotool fzf python3-gi python3-gi-cairo gir1.2-gtk-3.0
     elif command -v pacman >/dev/null; then
         pacman_install \
             base-devel clang meson ninja pkgconf git \
@@ -97,7 +97,7 @@ deps() {
             bats bash-completion zsh fish groff man-db util-linux python \
             xorg-server-xvfb xorg-xauth mesa-utils xorg-xwd xorg-xprop xorg-xwininfo imagemagick python-pillow \
             pulseaudio systemd desktop-file-utils curl feh \
-            xdotool python-gobject python-cairo gtk3
+            xdotool fzf python-gobject python-cairo gtk3
     else
         echo "ci.sh: no apt-get or pacman" >&2
         return 1
@@ -182,7 +182,7 @@ install_() {
     local bin=$prefix/bin/glava
     env -u LD_LIBRARY_PATH "$bin" --version
     local suite failed=0
-    for suite in cli completion man; do
+    for suite in cli help completion man; do
         GLAVA=$bin SRCDIR=$PWD bats "tests/$suite.bats" || failed=1
     done
     # the gallery finds this install's presets, shaders and glava, and is documented and completed
