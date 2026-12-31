@@ -6,6 +6,23 @@ Upstream releases up to `v1.6.3` (plus 90 later upstream commits, through `6fc0e
 
 ## [Unreleased]
 
+## [1.54.1] - 2026-12-31
+
+### Changed
+
+- `just bench` goes on past a module that fails and records the others (exit status 1), Ctrl-C keeps the modules measured
+  so far, and a baseline is only written from a run that measured every module reliably. The script now runs on
+  Python 3.8 instead of 3.11.
+- CI: actions are pinned to commits and moved off the old Node, every job has a time limit, the installed glava is tested
+  with the help tests too, and an arm64 job runs the suite.
+
+### Fixed
+
+- circle and radial: with `setreference` in a small window, a ring (or radial's bars) thinner than a pixel broke up into
+  dots. It keeps a width that shows; 0 still turns it off.
+- `just bench-compare` passed runs with skipped frames, runs cut short and runs with failed modules; it now names them and
+  exits 1.
+
 ## [1.54.0] - 2026-12-31
 
 ### Added

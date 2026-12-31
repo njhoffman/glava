@@ -41,7 +41,7 @@ Reviewed: 2026-12-31
     sends it in one block. Reproduced against a private server with noise playing: UPS 0 to 2; with the flag added, one
     update a frame. Fix: the flag (with `PA_STREAM_DONT_MOVE` for a named source), and a `pulse.bats` test that plays
     noise and checks the update rate: today's tests only check which source the stream is on.
-- [ ] **A suspended sink freezes the picture.** (p3) [bug] (added 2026-12-31) `pulse_input.c` pushes silence only without a stream
+- [~] **A suspended sink freezes the picture.** (p3) [bug] (added 2026-12-31) `pulse_input.c` pushes silence only without a stream
     A stream that is up but delivers nothing (`pactl suspend-sink`) pushes no updates: UPS 0 (reproduced), so the bars
     stay where they were and glava then idles on that frame. Push silence after a grace period, as `fifo.c` does. With
     that in place, consider `PA_STREAM_DONT_INHIBIT_AUTO_SUSPEND`, so glava does not keep an idle sound card awake
@@ -78,7 +78,8 @@ Reviewed: 2026-12-31
     Check both against the values in `cli_info.c`.
 - [ ] **setfullscreencheck pauses for a fullscreen window on another monitor.** (p3) [feature] (added 2026-12-31) `xwin.c` xwin_should_render
     It looks only at the active window's state, not at where it is. Pause only when it overlaps glava's window, or make
-    that a mode.
+    that a mode. 2026-12-31: rc.glsl documents the other-monitor case as its purpose (sparing the GPU for a game), so
+    `true` should keep it; a third value (`covered`: only over glava's window) is the way, to be decided.
 
 ## Shader preprocessor and configuration
 
@@ -121,10 +122,10 @@ Reviewed: 2026-12-31
 - [ ] **Reload when a configuration file changes.** (p3) [feature] (added 2026-12-31) upstream #156
     An opt-in switch: inotify on the directories of the files loaded (editors replace files), debounced, then the same
     soft reload as `#reload`.
-- [ ] **More requests applied live from the pipe.** (p3) [feature] (added 2026-12-31) `render.c` live_requests
+- [~] **More requests applied live from the pipe.** (p3) [feature] (added 2026-12-31) `render.c` live_requests
     `setgravitystep`, `setfftscale`, `setfftcutoff`, `timecycle` and `settitle` are read each frame or
     are one X call, yet wait for a reload.
-- [ ] **`-e` with a path.** (p3) [feature] (added 2026-12-31) upstream #224: an existing entry file given by its full path is not found
+- [~] **`-e` with a path.** (p3) [feature] (added 2026-12-31) upstream #224: an existing entry file given by its full path is not found
 
 ## Shader modules
 
@@ -243,16 +244,16 @@ Reviewed: 2026-12-31
     GCC's -Wformat-truncation, only with `--buildtype=release` (debug builds, which CI checks, are clean): the help and
     topic code prints module names and summaries into fixed buffers. Build the strings at their size, then have CI's
     install job fail on warnings.
-- [ ] **CI upkeep.** (p3) [chore] (added 2026-12-31) `.github/workflows/ci.yml`, `tools/ci.sh:185`
+- [x] **CI upkeep.** (p3) [chore] (added 2026-12-31) (done 2026-12-31 15:06) `.github/workflows/ci.yml`, `tools/ci.sh:185`
     checkout and upload-artifact v4 are on the old Node; pin actions to commits (the release job can write). No job has
     `timeout-minutes`. The installed glava is not tested with `help.bats`. No arm64 job, though the PKGBUILD claims aarch64.
 - [ ] **The Arch package is at 1.27.0.** (p3) [chore] (added 2026-12-31) README says it builds the newest release
     `just pkgbuild 1.50.0`, and make it a release step. From 1.53.0 on, add optdepends for glava-gallery (fzf,
     python-gobject, gtk3, rofi).
-- [ ] **Gallery and shader paths without a test.** (p3) [test] (added 2026-12-31)
+- [x] **Gallery and shader paths without a test.** (p3) [test] (added 2026-12-31) (done 2026-12-31 15:06)
     `--toggle-demo`, `--refresh`, `--reset`, `gallery.sh --save` and the fzf bindings; pixel tests for whole-number sizes,
     translucent colors, halo's offsets and setreference below 1.
-- [ ] **bench: compare passes unreliable runs, and a failure loses the rest.** (p3) [bug] (added 2026-12-31) `bench/glava_bench.py`
+- [x] **bench: compare passes unreliable runs, and a failure loses the rest.** (p3) [bug] (added 2026-12-31) (done 2026-12-31 15:06) `bench/glava_bench.py`
     `compare` ignores skipped frames and `complete: false` (reproduced), and results are written only at the end (read
     only). It needs Python 3.11 (`datetime.UTC`), undocumented.
 - [ ] **No benchmark since 1.44.0.** (p3) [perf] (added 2026-12-31) five of the seven baselines are from 1.8.0
