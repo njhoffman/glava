@@ -46,7 +46,7 @@ Reviewed: 2026-12-31
     stay where they were and glava then idles on that frame. Push silence after a grace period, as `fifo.c` does. With
     that in place, consider `PA_STREAM_DONT_INHIBIT_AUTO_SUSPEND`, so glava does not keep an idle sound card awake
     (not tested).
-- [ ] **The first frames read uninitialised audio and interpolation buffers.** (p3) [bug] (added 2026-12-31) `glava.c:1042`, `render.c` rd_new
+- [x] **The first frames read uninitialised audio and interpolation buffers.** (p3) [bug] (added 2026-12-31) (done 2026-12-31 13:53) `glava.c:1042`, `render.c` rd_new
     `lb`/`rb` and `interpolate_buf` come from malloc. Seen with `MALLOC_PERTURB_=90`: frame 1 reads the fill pattern
     (wave_upload, setbufscale and textures without an FFT use it), and so does the first interpolated frame. At worst a
     short glitch at start or after a full reload. Fix: calloc.
@@ -111,7 +111,7 @@ Reviewed: 2026-12-31
 - [x] **Say when a module setting gets an unknown word.** (p2) [feature] (added 2026-12-31) (done 2026-12-31 13:31) `-D COLOR_MODE=RAINBOW`, `CENTER=orb`, `CHANNEL=MONO`
     They pass `--check --strict` and act as the value 0, since GLSL reads an undefined name in `#if` as 0. The settings
     files' comments already list the words.
-- [ ] **Smaller configuration gaps.** (p3) [bug] (added 2026-12-31)
+- [x] **Smaller configuration gaps.** (p3) [bug] (added 2026-12-31) (done 2026-12-31 14:07)
     - `-m "my mod"` looks for "my": the request it builds is not quoted (`-s` quotes its own).
     - `-r 'setsmoothfactor inf'` and `setbgf nan ...` are accepted; the pipe refuses them.
     - The default binding (`--pipe`, `--stdin`) refuses a trailing space: `#ff0000 ` and `5 ` (`name = value` trims it).
@@ -144,21 +144,21 @@ Reviewed: 2026-12-31
 - [x] **halo: CENTER_OFFSET_X/Y shrink the ring to a speck.** (p2) [bug] (added 2026-12-31) (done 2026-12-31 12:24) `halo/1.frag:51`
     With `FIT 1` (the default) the larger offset is taken off the smaller side: at 900x300 with `CENTER_OFFSET_X=250` the
     ring falls to the 5% floor. Use `min(w/2 - |ox|, h/2 - |oy|)`, and decide what a center past the edge does.
-- [ ] **radial: bars split or go missing unless NBARS and ROTATE line up.** (p3) [bug] (added 2026-12-31) `radial/1.frag:76-83`
+- [x] **radial: bars split or go missing unless NBARS and ROTATE line up.** (p3) [bug] (added 2026-12-31) (done 2026-12-31 13:53) `radial/1.frag:76-83`
     Bars are cut by the screen angle but valued by the rotated one: `ROTATE=1.0 NBARS=40` draws bars of two heights,
     `NBARS=41` loses one, and a piped `rotate` meets it all the time. Take both from ring_index(theta, ROTATE).
-- [ ] **bars: gaps vanish with setreference, and a window with room for few bars is blank.** (p3) [bug] (added 2026-12-31) `bars/1.frag:54-109`
+- [x] **bars: gaps vanish with setreference, and a window with room for few bars is blank.** (p3) [bug] (added 2026-12-31) (done 2026-12-31 13:53) `bars/1.frag:54-109`
     The half-widths are rounded, the section is not: at 402x200 `setreference 400` loses every gap. 201 px wide with
     `BAR_WIDTH=100` draws nothing (0 bars). Round bar and gap to whole pixels first, and draw at least one bar.
-- [ ] **circle: C_SMOOTH's soft edge is too dark.** (p3) [bug] (added 2026-12-31) `circle/2.frag:27`: straight colors averaged with transparent black
+- [x] **circle: C_SMOOTH's soft edge is too dark.** (p3) [bug] (added 2026-12-31) (done 2026-12-31 13:53) `circle/2.frag:27`: straight colors averaged with transparent black
     Edge pixels of a white ring are 36/255 instead of 96. Average premultiplied, then divide by the alpha.
-- [ ] **graph: JOIN_CHANNELS with DIRECTION -1 dips in the middle.** (p3) [bug] (added 2026-12-31) an index of 1.0 reads past the texture
+- [x] **graph: JOIN_CHANNELS with DIRECTION -1 dips in the middle.** (p3) [bug] (added 2026-12-31) (done 2026-12-31 13:53) an index of 1.0 reads past the texture
     `util/smooth.glsl` smooth_audio fetches texel `tex_sz`; clamp to `tex_sz - 1`. The earlier JOIN_CHANNELS fix missed it.
-- [ ] **vu: NEEDLE dials slide out of tall or narrow windows.** (p3) [bug] (added 2026-12-31) `vu/1.frag:56`
+- [x] **vu: NEEDLE dials slide out of tall or narrow windows.** (p3) [bug] (added 2026-12-31) (done 2026-12-31 13:53) `vu/1.frag:56`
     The pivot follows the height, the radius the width: at 120x400 with setmirror only the arc's top is left.
 - [x] **A small setsmoothfactor blanks the lows.** (p3) [bug] (added 2026-12-31) (done 2026-12-31 10:54) `util/smooth.glsl`: 0/0 with one texel in range
     `setsmoothfactor 0.001` removes the middle bars. Take the nearest texel when the weights are 0, and check the range.
-- [ ] **Smaller module bugs.** (p3) [bug] (added 2026-12-31)
+- [x] **Smaller module bugs.** (p3) [bug] (added 2026-12-31) (done 2026-12-31 13:53)
     - `CENTER MINIBARS` ignores INVERT, and its sides are the reverse of halo's ring (`util/ringfx.glsl:318`).
     - radial: `PARTICLE_LIFT 1` leaves the particles inside the bars with BASS_SWELL.
     - wave adds 0.02 a pixel from the middle, so 50 px out everything is white, whatever the palette; make it a setting.
@@ -188,7 +188,7 @@ Reviewed: 2026-12-31
 - [x] **The ready event and the window id are lost when an early reload fails.** (p2) [bug] (added 2026-12-31) (done 2026-12-31 11:31) `glava.c:1112`, `reload_kept`
     A reload that fails before the first `ready` counts it as sent, and a caller waits forever (reproduced). Track what
     was really sent.
-- [ ] **--status-fd: a stalled reader and --print-window.** (p3) [bug] (added 2026-12-31) `status.c`, `glava.c:953`, reproduced
+- [x] **--status-fd: a stalled reader and --print-window.** (p3) [bug] (added 2026-12-31) (done 2026-12-31 13:53) `status.c`, `glava.c:953`, reproduced
     A reader that stops reading freezes rendering, and the first SIGTERM, in write(): poll with a limit and drop events.
     `--status-fd=1 --print-window` sends the events to stderr. A read-only descriptor is accepted.
 
@@ -221,7 +221,7 @@ Reviewed: 2026-12-31
     - Rating anything deletes the ratings.tsv lines it does not understand, comments included.
     - A style rated 0 cannot be selected again to undo it, even with hidden ones shown.
     - The preview stops halfway without installed shaders (`gallery.sh:150`, set -e).
-- [ ] **Smaller driver script bugs.** (p3) [bug] (added 2026-12-31)
+- [x] **Smaller driver script bugs.** (p3) [bug] (added 2026-12-31) (done 2026-12-31 13:53)
     - pywal-colors.sh and volume-amplify.sh outlive glava until their next write.
     - pywal-colors.sh misses a second change within one second; use `%.Y`.
     - volume-amplify.sh matches pactl's translated text; set `LC_ALL=C` (read only). Its comment on 0 defaults is old.
@@ -239,7 +239,7 @@ Reviewed: 2026-12-31
 - [x] **Assertions that cannot fail.** (p2) [test] (added 2026-12-31) (done 2026-12-31 12:39) `[ a ] && [ b ]` and `! cmd` in the middle of a bats test
     `cli.bats:330`, `examples.bats:137, 144, 162, 164, 232, 243, 314`, `gallery.bats:65`, `help.bats:111, 115`. One
     assertion a line and `run !`; run shellcheck on the suites in the lint (SC2314, SC2315).
-- [ ] **Release builds warn 14 times.** (p3) [chore] (added 2026-12-31) `glava/cli_info.c:917`, `:1429`, `:1467`
+- [x] **Release builds warn 14 times.** (p3) [chore] (added 2026-12-31) (done 2026-12-31 14:07) `glava/cli_info.c:917`, `:1429`, `:1467`
     GCC's -Wformat-truncation, only with `--buildtype=release` (debug builds, which CI checks, are clean): the help and
     topic code prints module names and summaries into fixed buffers. Build the strings at their size, then have CI's
     install job fail on warnings.
@@ -260,13 +260,13 @@ Reviewed: 2026-12-31
 
 ## Docs
 
-- [ ] **Docs that contradict the code.** (p3) [docs] (added 2026-12-31)
+- [x] **Docs that contradict the code.** (p3) [docs] (added 2026-12-31) (done 2026-12-31 14:07)
     - README says interpolation is on by default; rc.glsl turns it off. rc.glsl says setaccelfft accelerates the Fourier
       transform; it moves only gravity and averaging to the GPU.
     - `glava help setavgframes` gives 6 as the default; `smooth_parameters.glsl` sets 5.
     - README's test packages lack those `tools/ci.sh deps` has (xdotool, python3-gi, GTK, curl).
     - `--help`'s Environment lacks XDG_CONFIG_DIRS.
-- [ ] **Document the smoothing settings.** (p3) [docs] (added 2026-12-31) SAMPLE_RANGE, SAMPLE_SCALE, SAMPLE_MODE, ROUND_FORMULA
+- [x] **Document the smoothing settings.** (p3) [docs] (added 2026-12-31) (done 2026-12-31 14:07) SAMPLE_RANGE, SAMPLE_SCALE, SAMPLE_MODE, ROUND_FORMULA
     `glava help SAMPLE_RANGE` has no such topic and `docs/configuration.md` never explains them.
 
 ## 5. Other forks (reference)

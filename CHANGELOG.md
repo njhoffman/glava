@@ -6,6 +6,37 @@ Upstream releases up to `v1.6.3` (plus 90 later upstream commits, through `6fc0e
 
 ## [Unreleased]
 
+## [1.54.0] - 2026-12-31
+
+### Added
+- wave: `BRIGHTEN` (`--pipe=brighten`), how much each pixel from the center line brightens the color. It was fixed at
+  0.02, which turns everything 50 pixels out white; 0 keeps the palette's color.
+- `rc.glsl` can `#include` files as `@file` and `:file`, as modules do.
+- `glava help SAMPLE_RANGE` and the other smoothing settings, explained in `docs/configuration.md` too.
+
+### Changed
+- `CENTER_OFFSET_X` and `CENTER_OFFSET_Y` (radial, circle, halo) scale with `setreference`, as the ring they move does.
+- `CENTER MINIBARS` has each channel on the side the ring around it has it (in halo and circle they were swapped), and
+  follows `INVERT`.
+
+### Fixed
+- radial: bars were cut in two, or one went missing, unless `ROTATE` and `NBARS` lined up. An odd `NBARS` draws one less.
+- bars: `setreference` could lose every gap; bars and gaps are now whole pixels. A window too narrow for two bars was blank.
+- circle: `C_SMOOTH`'s soft edge was far darker than its coverage.
+- graph: `JOIN_CHANNELS` with `DIRECTION -1` dipped in the middle.
+- vu: a `NEEDLE` dial too narrow for its height slid out at the bottom; it now sits in the middle.
+- radial: with `BASS_SWELL`, `PARTICLE_LIFT 1` left the particles inside the bars.
+- `PALETTE_PERIOD 0` drew black; the colors now stand still. halo's line faded out when `FIT` shrank it in a small window.
+- `--status-fd`: a reader that stopped reading froze the picture and the exit. It now loses whole events, and a `dropped`
+  event says how many once it reads again. `--status-fd=1 --print-window` sent the events to stderr, and a descriptor
+  open only for reading was accepted.
+- The first frames could draw leftover memory as sound.
+- Example scripts: pywal-colors.sh and volume-amplify.sh end when glava does, not at their next change; pywal-colors.sh
+  sees two changes within a second; volume-amplify.sh works in every language; presets.sh refuses a real `current` directory.
+- `-m` takes a module name with a space; `-r 'setsmoothfactor inf'` and the like are refused; a `--pipe` value for the
+  default binding may end in spaces; a missing module, window backend or audio backend is a `--status-fd` error event.
+- A configuration file cut short by an editor while a reload reads it cannot end glava.
+
 ## [1.53.0] - 2026-12-31
 
 ### Added
