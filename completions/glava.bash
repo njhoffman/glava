@@ -3,8 +3,33 @@
 # Modules, requests, backends, GLSL types and entry files come from
 # `glava --list=KIND`, so they follow the installed and user shaders.
 
+# The glava on the command line, run with the arguments given
+_glava_run() {
+    local cmd=${COMP_WORDS[0]:-glava}
+    # shellcheck disable=SC2088 # the word as typed: bash has not expanded its ~ yet
+    [[ $cmd == '~/'* ]] && cmd=$HOME/${cmd:2}
+    "$cmd" "$@" 2>/dev/null
+}
+
 _glava_list() {
-    "${COMP_WORDS[0]:-glava}" --list="$1" 2>/dev/null | cut -f1
+    _glava_run --list="$1" | cut -f1
+}
+
+# _glava_words CUR [PREFIX [SUFFIX [QUOTED]]]: COMPREPLY becomes the lines of stdin that start with CUR. Names of
+# modules, files and audio sources are data: compgen -W would expand them, and so run a $(command) in one. They are
+# quoted for the command line; inside quotes already (QUOTED), a name with special characters is left out.
+_glava_words() {
+    local cur=$1 prefix=${2:-} suffix=${3:-} quoted=${4:-} word
+    COMPREPLY=()
+    while IFS= read -r word; do
+        [[ -n $word && $word == "$cur"* ]] || continue
+        if [[ -n $quoted ]]; then
+            [[ $word == *[\$\`\"\'\\]* ]] && continue
+        elif [[ $word == *[!A-Za-z0-9_.:,/@%+=-]* ]]; then
+            printf -v word '%q' "$word"
+        fi
+        COMPREPLY+=("$prefix$word$suffix")
+    done
 }
 
 _glava_request_values() {
@@ -25,7 +50,7 @@ _glava_request_values() {
             [[ -n $choices ]] && printf '%s\n' $choices
             return
         fi
-    done < <("${COMP_WORDS[0]:-glava}" --list=requests 2>/dev/null)
+    done < <(_glava_run --list=requests)
 }
 
 # The module the command line names (-m NAME, -mNAME, --force-mod[=]NAME), for --list=defines; empty: bars
@@ -34,7 +59,10 @@ _glava_module() {
     for ((i = 1; i < ${#COMP_WORDS[@]}; i++)); do
         w=${COMP_WORDS[i]}
         case $w in
-            -m|--force-mod) printf '%s' "${COMP_WORDS[i+1]}"; return ;;
+            -m|--force-mod)
+                # readline splits --force-mod=NAME at the =
+                [[ ${COMP_WORDS[i+1]:-} == = ]] && i=$((i + 1))
+                printf '%s' "${COMP_WORDS[i+1]:-}"; return ;;
             --force-mod=*) printf '%s' "${w#--force-mod=}"; return ;;
             -m?*) printf '%s' "${w#-m}"; return ;;
         esac
@@ -66,20 +94,22 @@ _glava() {
         split=false
         if [[ $cur == --*=* ]]; then
             prev=${cur%%=*}; cur=${cur#*=}; split=true
+        elif [[ $cur == = && $prev == --* ]]; then
+            cur=''; split=true # readline splits --color=VALUE at the =
+        elif [[ $prev == = && $COMP_CWORD -ge 2 && ${COMP_WORDS[COMP_CWORD-2]} == --* ]]; then
+            prev=${COMP_WORDS[COMP_CWORD-2]}; split=true
         fi
     }
 
     case $prev in
         -m|--force-mod)
-            mapfile -t COMPREPLY < <(compgen -W "$(_glava_list modules)" -- "$cur"); return ;;
+            _glava_words "$cur" < <(_glava_list modules); return ;;
         -b|--backend)
-            mapfile -t COMPREPLY < <(compgen -W "$(_glava_list backends)" -- "$cur"); return ;;
+            _glava_words "$cur" < <(_glava_list backends); return ;;
         -a|--audio)
-            mapfile -t COMPREPLY < <(compgen -W "$(_glava_list audio)" -- "$cur"); return ;;
+            _glava_words "$cur" < <(_glava_list audio); return ;;
         -s|--source)
-            local sources="auto"
-            command -v pactl >/dev/null && sources+=" $(pactl list short sources 2>/dev/null | cut -f2)"
-            mapfile -t COMPREPLY < <(compgen -W "$sources" -- "$cur")
+            _glava_words "$cur" < <(_glava_request_values setsource)
             mapfile -t -O "${#COMPREPLY[@]}" COMPREPLY < <(compgen -f -- "$cur")
             return ;;
         -D|--define)
@@ -87,25 +117,25 @@ _glava() {
             [[ $cur == *=* ]] && { COMPREPLY=(); return; }
             local module
             module=$(_glava_module)
-            mapfile -t COMPREPLY < <(compgen -S = -W "$("${COMP_WORDS[0]:-glava}" --list=defines ${module:+-m "$module"} 2>/dev/null | cut -f1)" -- "$cur")
+            _glava_words "$cur" '' = < <(_glava_run --list=defines ${module:+-m "$module"} | cut -f1)
             compopt -o nospace 2>/dev/null
             return ;;
         --config-dir)
             mapfile -t COMPREPLY < <(compgen -d -- "$cur"); return ;;
         -e|--entry)
-            mapfile -t COMPREPLY < <(compgen -W "$(_glava_list entries)" -- "$cur")
+            _glava_words "$cur" < <(_glava_list entries)
             mapfile -t -O "${#COMPREPLY[@]}" COMPREPLY < <(compgen -f -X '!*.glsl' -- "$cur")
             return ;;
         --color)
             mapfile -t COMPREPLY < <(compgen -W "auto always never" -- "$cur"); return ;;
         --monitor)
-            mapfile -t COMPREPLY < <(compgen -W "primary none $(_glava_list monitors)" -- "$cur"); return ;;
+            _glava_words "$cur" < <(_glava_request_values setmonitor); return ;;
         --list)
             mapfile -t COMPREPLY < <(compgen -W "modules requests backends audio types entries options defines monitors topics values" -- "$cur"); return ;;
         help)
             # glava help TOPIC: the topics glava lists (module settings and entry files are not among them)
             _glava_is_command help || return
-            mapfile -t COMPREPLY < <(compgen -W "$(_glava_list topics)" -- "$cur"); return ;;
+            _glava_words "$cur" < <(_glava_list topics); return ;;
         completion)
             _glava_is_command completion || return
             mapfile -t COMPREPLY < <(compgen -W "zsh bash fish" -- "$cur"); return ;;
@@ -114,10 +144,10 @@ _glava() {
         --pipe|--stdin)
             if [[ $cur == *:* ]]; then
                 local bind=${cur%%:*}
-                mapfile -t COMPREPLY < <(compgen -P "$bind:" -W "$(_glava_list types)" -- "${cur#*:}")
+                _glava_words "${cur#*:}" "$bind:" < <(_glava_list types)
             elif [[ $prev == --stdin && $split == true ]]; then
                 # --stdin=TYPE: its argument is optional, so getopt takes it attached only, never as the next word
-                mapfile -t COMPREPLY < <(compgen -W "$(_glava_list types)" -- "$cur")
+                _glava_words "$cur" < <(_glava_list types)
             fi
             return ;;
         -r|--request)
@@ -126,9 +156,9 @@ _glava() {
             if [[ $req == *' '* ]]; then
                 local name=${req%% *} q=${cur:0:1}
                 [[ $q == [\"\'] ]] || q=''
-                mapfile -t COMPREPLY < <(compgen -P "$q$name " -W "$(_glava_request_values "$name")" -- "${req#* }")
+                _glava_words "${req#* }" "$q$name " '' "$q" < <(_glava_request_values "$name")
             else
-                mapfile -t COMPREPLY < <(compgen -W "$(_glava_list requests)" -- "$req")
+                _glava_words "$req" < <(_glava_list requests)
                 compopt -o nospace 2>/dev/null
                 COMPREPLY=("${COMPREPLY[@]/%/ }")
             fi
@@ -143,7 +173,7 @@ _glava() {
 
     if [[ $cur == -* ]]; then
         local opts
-        opts=$("${COMP_WORDS[0]:-glava}" --list=options 2>/dev/null | cut -f1,2 | tr '\t' '\n')
+        opts=$(_glava_run --list=options | cut -f1,2 | tr '\t' '\n')
         [[ -n $opts ]] || opts="--help --version --verbose --desktop --request --force-mod --entry --backend --audio --source --pipe --stdin --copy-config --color --list --completion --check --strict --print-window --define --config-dir --status-fd --monitor"
         mapfile -t COMPREPLY < <(compgen -W "$opts" -- "$cur")
         # options with a required argument take it after '='

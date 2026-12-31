@@ -115,6 +115,28 @@ bash_complete() {
     assert_line_in_output mymod
 }
 
+@test "bash: a module's name is data: no command in it runs, and it is quoted" {
+    make_user_module "a\$(touch pwned)b"
+    run bash_complete glava -m ''
+    [ ! -e pwned ]
+    assert_line_in_output 'a\$\(touch\ pwned\)b'
+    run bash_complete glava -r "'mod a"
+    [ ! -e pwned ]
+    refute_line_in_output "'mod a\$(touch pwned)b"
+}
+
+@test "bash: --force-mod=NAME split at the = by readline, and glava as ~/PATH, still complete" {
+    make_user_module mymod
+    make_user_settings mymod
+    run bash_complete glava --force-mod = mymod -D ''
+    assert_line_in_output WIDTH=
+    mkdir -p "$SANDBOX/home"
+    ln -s "$GLAVA" "$SANDBOX/home/glava"
+    # shellcheck disable=SC2088 # the word as typed
+    HOME=$SANDBOX/home run bash_complete '~/glava' -m ''
+    assert_line_in_output mymod
+}
+
 @test "bash: -D completes NAME= from -m's module" {
     make_user_module mymod
     make_user_settings mymod
