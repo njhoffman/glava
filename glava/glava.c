@@ -990,6 +990,7 @@ void glava_entry(int argc, char** argv, glava_handle* ret) {
     struct timespec gain_last = { 0 };
     autogain_reset(&gain);
     bool reload_kept = false; /* a soft reload failed and the running renderer goes on: no second ready event */
+    bool ready_due   = true;  /* the running renderer's window was not reported yet (--print-window, ready event) */
     /* the idle state, kept over reloads: the new renderer goes on where the last one was, so `idle` events pair up */
     bool   idle_kept = false;
     double silent_kept = 0.0; /* seconds without sound when the last renderer's loop ended */
@@ -1127,8 +1128,9 @@ renderer_ready: {}
     #endif
     /* --print-window and --status-fd's ready event: the window id once the window is mapped (GLava's own
        stacking is done by then) */
-    bool window_printed = !(print_window || status_enabled()) || rd_get_wcb(rd)->offscreen() || reload_kept;
+    if (!reload_kept) ready_due = true;
     reload_kept = false;
+    bool window_printed = !ready_due || !(print_window || status_enabled()) || rd_get_wcb(rd)->offscreen();
     while (__atomic_load_n(&rd->alive, __ATOMIC_SEQ_CST)) {
 
         if (!window_printed) {
@@ -1143,6 +1145,7 @@ renderer_ready: {}
                 snprintf(hex, sizeof(hex), "0x%lx", id);
                 status_event("ready", "siiii", "window", hex, "x", wx, "y", wy, "width", ww, "height", wh);
                 window_printed = true;
+                ready_due = false;
             }
         }
 
