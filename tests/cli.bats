@@ -515,7 +515,7 @@ PY
     local arg
     for arg in 99 -1 x 7x ''; do
         run "$GLAVA" --status-fd="$arg" --check
-        [ "$status" -eq 2 ] && [[ $output == *"--status-fd=$arg: not an open file descriptor"* ]] \
+        [ "$status" -eq 2 ] && [[ $output == *"--status-fd=$arg: not a file descriptor open for writing"* ]] \
             || { echo "--status-fd=$arg: $status: $output"; return 1; }
     done
     # an open one is taken: --help still prints and exits 0, and the exit event comes on the descriptor

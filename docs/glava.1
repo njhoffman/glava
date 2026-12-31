@@ -484,6 +484,11 @@ binding, so its values are ignored (a warning goes to standard error too). Not f
 .B \-\-pipe
 without a name, which may be there for the commands alone.
 .TP
+.B dropped
+the reader stopped reading and its pipe filled up, so
+.B count
+events were left out (whole ones; glava does not wait for it). Sent once it reads again, before the next event.
+.TP
 .B reload
 a reload
 .RB ( SIGUSR1 " or " #reload )

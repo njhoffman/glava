@@ -1,9 +1,11 @@
 /* Tests for the --status-fd event lines (glava/status.c): each is one valid JSON object on one line, written whole.
    Prints TAP. */
 
+#include <fcntl.h>
 #include <stdbool.h>
 #include <stdio.h>
 #include <string.h>
+#include <time.h>
 #include <unistd.h>
 
 #include "status.h"
@@ -41,11 +43,12 @@ static void check_true(const char* name, bool pass, const char* got) {
 }
 
 int main(void) {
-    printf("1..20\n");
+    printf("1..25\n");
     int p[2];
     if (pipe(p)) return 1;
     rd = p[0];
     check_true("a closed descriptor is refused", !status_open(1000) && !status_enabled(), "");
+    check_true("one open only for reading is refused", !status_open(p[0]) && !status_enabled(), "");
     check_true("an open descriptor is taken", status_open(p[1]) && status_enabled(), "");
 
     status_event("audio", "ssi", "state", "opened", "source", NULL, "n", -3);
@@ -107,5 +110,42 @@ int main(void) {
             check_true(name, ok, l);
         }
     }
+
+    /* a reader that stops: 400 events of 1 KB into a pipe of 64 KB. They end quickly, and what it reads later is whole
+       lines in order, then how many are missing */
+    char kb[1000];
+    memset(kb, 'k', sizeof(kb) - 1);
+    kb[sizeof(kb) - 1] = '\0';
+    struct timespec from, to;
+    clock_gettime(CLOCK_MONOTONIC, &from);
+    for (int i = 0; i < 400; ++i)
+        status_event("n", "is", "i", i, "v", kb);
+    clock_gettime(CLOCK_MONOTONIC, &to);
+    double took = (double) (to.tv_sec - from.tv_sec) + (double) (to.tv_nsec - from.tv_nsec) / 1e9;
+    char note[64];
+    snprintf(note, sizeof(note), "%.3f s", took);
+    check_true("a stalled reader holds the events up once, briefly", took < 2.0, note);
+    int got = 0;
+    fcntl(rd, F_SETFL, O_NONBLOCK);
+    for (;; ++got) {
+        char want[32];
+        snprintf(want, sizeof(want), "{\"event\":\"n\",\"i\":%d,", got);
+        l = next_line();
+        if (strncmp(l, want, strlen(want)) || strcmp(l + strlen(l) - 2, "\"}")) break;
+    }
+    /* the last line may be cut where the pipe was full: its end comes first now */
+    char rest[2048];
+    snprintf(rest, sizeof(rest), "%s", l);
+    status_event("after", "");
+    l = next_line();
+    if (*rest) {
+        snprintf(rest + strlen(rest), sizeof(rest) - strlen(rest), "%s", l);
+        check_true("the line the pipe had no room for is finished", !strcmp(rest + strlen(rest) - 2, "\"}"), rest);
+        ++got;
+        l = next_line();
+    } else check_true("the pipe held whole lines", true, "");
+    snprintf(note, sizeof(note), "{\"event\":\"dropped\",\"count\":%d}", 400 - got);
+    check("it is told how many events it missed", l, note);
+    check("and the events go on", next_line(), "{\"event\":\"after\"}");
     return failures ? 1 : 0;
 }

@@ -718,7 +718,7 @@ void glava_entry(int argc, char** argv, glava_handle* ret) {
                 errno = 0;
                 long fd = strtol(optarg, &end, 10);
                 if (errno || end == optarg || *end || fd < 0 || fd > INT_MAX || !status_open((int) fd)) {
-                    fprintf(stderr, "--status-fd=%s: not an open file descriptor\n", optarg);
+                    fprintf(stderr, "--status-fd=%s: not a file descriptor open for writing\n", optarg);
                     glava_exit(GLAVA_EXIT_CONFIG);
                 }
                 break;
@@ -980,6 +980,7 @@ void glava_entry(int argc, char** argv, glava_handle* ret) {
         FILE* f = fd >= 0 ? fdopen(fd, "w") : NULL;
         if (f) {
             fflush(stdout);
+            status_leave_fd(STDOUT_FILENO);
             dup2(STDERR_FILENO, STDOUT_FILENO);
             window_out = f;
         } else if (fd >= 0) close(fd);

@@ -4,7 +4,7 @@
 #include <stdbool.h>
 
 /* --status-fd=N: events as JSON lines on a file descriptor the caller opened, for programs that run GLava
-   (stdout and stderr stay as they are). Each event is one object on one line, written with a single write(2):
+   (stdout and stderr stay as they are). Each event is one object on one line, written whole:
 
      {"event":"ready","window":"0x1a00002","x":0,"y":0,"width":200,"height":150}
      {"event":"error","kind":"shader","file":"/path/bars/1.frag","line":12,"message":"..."}
@@ -13,10 +13,15 @@
      {"event":"reload","id":"42"}
      {"event":"exit","status":0}
 
-   With no status descriptor every call returns at once. A reader that goes away stops the events, not GLava. */
+     {"event":"dropped","count":3}
 
-/* Start writing events to `fd`; false (and nothing changes) when it is not an open descriptor */
+   With no status descriptor every call returns at once. A reader that goes away stops the events, not GLava; one that
+   stops reading loses the events it has no room for, whole ones, and a "dropped" event says how many once it reads. */
+
+/* Start writing events to `fd`; false (and nothing changes) when it is not a descriptor open for writing */
 bool status_open(int fd);
+/* `fd` is about to be used for something else (--print-window takes standard output): the events go on where they went */
+void status_leave_fd(int fd);
 bool status_enabled(void);
 
 /* An event with pairs of a key and a value: `s` a string (NULL for JSON null), `i` an int, in the order of `fmt`.

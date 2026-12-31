@@ -529,6 +529,17 @@ SH
     [ "$output" = 1 ] || { cat "$SANDBOX/out"; return 1; }
 }
 
+@test "--status-fd=1 with --print-window: the events stay on stdout, beside the window id" {
+    cat > "$SANDBOX/run.sh" <<SH
+GLAVA_WM_WAIT=0 timeout 4 "$GLAVA" -a fifo -s "$SANDBOX/audio.fifo" -r 'setgeometry 0 0 200 150' --print-window --status-fd=1 \
+    > "$SANDBOX/out" 2> "$SANDBOX/err" || true
+SH
+    xvfb "" bash "$SANDBOX/run.sh"
+    grep -q '^{"event":"ready"' "$SANDBOX/out" || { cat "$SANDBOX/out" "$SANDBOX/err"; return 1; }
+    grep -qE '^0x[0-9a-f]+$' "$SANDBOX/out" || { cat "$SANDBOX/out"; return 1; }
+    if grep '"event"' "$SANDBOX/err"; then return 1; fi
+}
+
 @test "--print-window keeps stdout to window ids: -v and setprintframes go to stderr, a reload prints the new id" {
     [ "$DISPLAY_MODE" = xvfb ] || skip "needs its own Xvfb display"
     cat > "$SANDBOX/win.sh" <<SH
