@@ -151,6 +151,7 @@ struct gl_bind {
     struct sm_fb sm, av, gr_store;
     struct gr_fb gr;
     bool optimize_fft;
+    size_t t_base; /* its transforms' first slot in gl_data's t_data */
 };
 
 /* GL screen framebuffer object */
@@ -239,6 +240,7 @@ struct gl_data {
         clickthrough, mirror_input, accel_fft;
     void** t_data;
     size_t t_count;
+    struct gl_bind* audio_owner[2]; /* the binding whose transforms audio_l and audio_r get, in every stage (audio_owners) */
     float gravity_step, target_spu, fr, ur, smooth_distance, smooth_ratio,
         smooth_factor, fft_scale, fft_cutoff;
     struct {
@@ -1421,6 +1423,38 @@ static void unknown_window_word(const char* request, const char* word, bool chec
         glava_config_abort();
     }
     fprintf(stderr, "Warning: %s: unknown value '%s' (glava help %s lists them)\n", request, word, request);
+}
+
+/* The transforms change a channel's buffer in place, so they run once a frame however many stages bind it: with the
+   most of them any binding asks for (the first such, in stage order). Each binding's transform state is its own. */
+static void audio_owners(struct gl_data* gl) {
+    size_t base = 0;
+    for (size_t s = 0; s < gl->stages_sz; ++s) {
+        for (size_t b = 0; b < gl->stages[s].binds_sz; ++b) {
+            struct gl_bind* bind = &gl->stages[s].binds[b];
+            bind->t_base = base;
+            for (size_t t = 0; t < bind->t_sz; ++t)
+                base += bind->transformations[t] == transform_fft ? 3 : 1; /* fft implies gravity and average */
+            if (bind->src_type != SRC_AUDIO_L && bind->src_type != SRC_AUDIO_R)
+                continue;
+            struct gl_bind** owner = &gl->audio_owner[bind->src_type == SRC_AUDIO_R];
+            if (!*owner || bind->t_sz > (*owner)->t_sz)
+                *owner = bind;
+        }
+    }
+    for (size_t s = 0; s < gl->stages_sz; ++s) {
+        for (size_t b = 0; b < gl->stages[s].binds_sz; ++b) {
+            struct gl_bind* bind = &gl->stages[s].binds[b];
+            if (bind->src_type != SRC_AUDIO_L && bind->src_type != SRC_AUDIO_R)
+                continue;
+            struct gl_bind* owner = gl->audio_owner[bind->src_type == SRC_AUDIO_R];
+            if (bind->t_sz && (bind->t_sz != owner->t_sz
+                               || memcmp(bind->transformations, owner->transformations,
+                                         bind->t_sz * sizeof(*bind->transformations))))
+                fprintf(stderr, "WARNING: stage %zu's \"%s\" asks for other transforms than another stage's binding of "
+                        "the same channel: all of them get the longer list\n", s + 1, bind->name);
+        }
+    }
 }
 
 /* A soft reload failed after `r` took the window from `reuse`'s renderer: the window goes back, where it was, `r` is
@@ -2749,6 +2783,7 @@ struct glava_renderer* rd_new(const char**    paths,        const char* entry,
     
     gl->t_data  = malloc(sizeof(void*) * t_count);
     gl->t_count = t_count;
+    audio_owners(gl);
     for (size_t t = 0; t < t_count; ++t) {
         gl->t_data[t] = NULL;
     }
@@ -3798,13 +3833,15 @@ bool rd_update(struct glava_renderer* r, float* lb, float* rb, size_t bsz, bool 
 
     struct gl_sfbo* prev = NULL;
 
+    /* The texture each audio channel's transforms ended in this frame, by texture position; 0 before the first
+       stage that binds it */
+    MUTABLE GLuint  audio_ready_s[3] = { 0 };
+    MUTABLE GLuint* audio_ready      = audio_ready_s;
+
     /* Iterate through each rendering stage (shader) */
     
     for (t = 0; t < gl->stages_sz; ++t) {
 
-        MUTABLE bool  load_flags_s[64] = { [ 0 ... 63 ] = false };
-        MUTABLE bool* load_flags       = load_flags_s; /* Load flags for each texture position */
-        
         /* Current shader program */
         struct gl_sfbo* current = &gl->stages[t];
 
@@ -3883,16 +3920,21 @@ bool rd_update(struct glava_renderer* r, float* lb, float* rb, size_t bsz, bool 
         /* Iterate through each uniform binding, transforming and passing the 
            data into the shader. */
         
-        MUTABLE size_t b, c = 0;
+        MUTABLE size_t b;
         for (b = 0; b < current->binds_sz; ++b) {
             struct gl_bind* bind = &current->binds[b];
             
             /* Handle transformations and bindings for 1D samplers */
             INLINE(void, handle_audio)(GLuint tex, float* buf, float* ubuf,
                                         size_t sz, int offset, bool audio) {
-                if (load_flags[offset])
-                    goto bind_uniform;
-                load_flags[offset] = true;
+                glUniform1i(bind->uniform, offset);
+                if (audio_ready[offset]) { /* a stage before this one, or this one, prepared it */
+                    glActiveTexture(GL_TEXTURE0 + offset);
+                    glBindTexture(GL_TEXTURE_1D, audio_ready[offset]);
+                    return;
+                }
+                struct gl_bind* bind = gl->audio_owner[offset - 1];
+                size_t c = bind->t_base;
                     
                 bool set_opt = false; /* if bind->optimize_fft was set this frame */
                 
@@ -4104,8 +4146,7 @@ bool rd_update(struct glava_renderer* r, float* lb, float* rb, size_t bsz, bool 
                 
                 glActiveTexture(GL_TEXTURE0 + offset);
                 glBindTexture(GL_TEXTURE_1D, tex);
-            bind_uniform:
-                glUniform1i(bind->uniform, offset);
+                audio_ready[offset] = tex;
             }; /* <-- this pesky semicolon is only required in clang because of how blocks work */
 
             /* Handle each binding source; only bother to handle transformations

@@ -954,6 +954,21 @@ SH
     [[ $output == *'No presets for current desktop environment ("nosuchwm")'* ]] || { echo "$output"; return 1; }
 }
 
+@test "desktop mode presets: the window gets the states env_KWin.glsl adds" {
+    command -v xprop >/dev/null || skip "needs xprop"
+    cat > "$SANDBOX/states.sh" <<SH
+"$GLAVA" -a fifo -s "$SANDBOX/audio.fifo" -d --print-window > "$SANDBOX/window" 2> "$SANDBOX/glava.log" &
+pid=\$!
+for _ in \$(seq 150); do grep -q '^0x' "$SANDBOX/window" && break; sleep 0.1; done
+xprop -id "\$(head -n 1 "$SANDBOX/window")" _NET_WM_STATE _NET_WM_DESKTOP
+kill \$pid; wait \$pid
+SH
+    run with_wm KWin timeout 40 bash "$SANDBOX/states.sh"
+    # "pinned" is every desktop, 0xffffffff
+    [[ $output == *_NET_WM_STATE_BELOW*_NET_WM_STATE_SKIP_TASKBAR*_NET_WM_STATE_SKIP_PAGER*4294967295* ]] \
+        || { echo "$output"; cat "$SANDBOX/glava.log"; return 1; }
+}
+
 @test "GLAVA_BENCH stopped during the warmup reports no wall time or CPU (not the uptime)" {
     GLAVA_BENCH_FRAMES=10 GLAVA_BENCH_WARMUP=100000 run on_display timeout 3 "$GLAVA" "${AUDIO[@]}" \
         -r 'setgeometry 0 0 200 150'
@@ -2870,6 +2885,56 @@ SH
         # along the height, out from the left edge
         (( y0 < 80 && y1 > 120 && x0 <= 5 && x1 < 170 )) || { echo "$m MIRROR_YX: $output"; return 1; }
     done
+}
+
+@test "a channel bound in two stages is transformed once, and different transforms are warned about" {
+    [ "$DISPLAY_MODE" = xvfb ] || skip "measures pixels on its own Xvfb display"
+    need_shots
+    "$GLAVA" --copy-config >/dev/null
+    mkdir -p "$USERDIR/twice" "$USERDIR/differ"
+    # "wrange" maps -1..1 to 0..1: silence reads 0.5 (128), and read 0.75 where a second stage applied it again
+    local m
+    for m in twice differ; do
+        printf '%s\n' '#request uniform "audio_l" a' '#request transform a "wrange"' 'uniform sampler1D a;' \
+            'out vec4 fragment;' 'void main() { fragment = vec4(texelFetch(a, 9, 0).r, 0.0, 0.0, 1.0); }' > "$USERDIR/$m/1.frag"
+        printf '%s\n' '#request uniform "prev" tex' 'uniform sampler2D tex;' '#request uniform "audio_l" a' \
+            '#request transform a "wrange"' 'uniform sampler1D a;' 'out vec4 fragment;' \
+            'void main() { fragment = vec4(texelFetch(tex, ivec2(gl_FragCoord.xy), 0).r, texelFetch(a, 9, 0).r, 0.0, 1.0); }' \
+            > "$USERDIR/$m/2.frag"
+    done
+    # the second stage of "differ" asks for nothing more than the first, whose list is longer
+    sed -i 's/^#request transform a "wrange"$/&\n#request transform a "wrange"/' "$USERDIR/differ/1.frag"
+    SHOT_MODULE=twice SHOT_PIXEL="50 50" run gain_shot 0
+    near 128,128,0 "${lines[0]}" || { echo "$output"; cat "$SANDBOX/glava.log"; return 1; }
+    run grep -c 'other transforms' "$SANDBOX/glava.log"
+    [ "$output" = 0 ]
+    SHOT_MODULE=differ SHOT_PIXEL="50 50" run gain_shot 0
+    near 191,191,0 "${lines[0]}" || { echo "differ: $output"; cat "$SANDBOX/glava.log"; return 1; }
+    grep -q "stage 2's \"a\" asks for other transforms" "$SANDBOX/glava.log" || { cat "$SANDBOX/glava.log"; return 1; }
+}
+
+@test "a host program's locale with a decimal comma (OBS, Qt) does not reach the configuration or the shaders" {
+    command -v "${CC:-cc}" >/dev/null || skip "needs a C compiler for the locale shim"
+    command -v localedef >/dev/null || skip "needs localedef"
+    mkdir -p "$SANDBOX/locales"
+    localedef -i de_DE -f UTF-8 "$SANDBOX/locales/de_DE.UTF-8" > /dev/null 2>&1 || true
+    # glibc says whether it takes it; the printed number shows that the comma is on
+    cat > "$SANDBOX/locale.c" <<'C'
+#include <locale.h>
+#include <stdio.h>
+__attribute__((constructor)) static void host(void) {
+    setlocale(LC_ALL, "de_DE.UTF-8");
+    fprintf(stderr, "host number %.1f\n", 0.5);
+}
+C
+    "${CC:-cc}" -shared -fPIC -o "$SANDBOX/locale.so" "$SANDBOX/locale.c" || skip "the locale shim does not build (optional)"
+    local pre=$SANDBOX/locale.so asan
+    # a sanitizer build wants its runtime first
+    asan=$(ldd "$GLAVA" | awk '/libasan/ { print $3 }')
+    run on_display env LOCPATH="$SANDBOX/locales" LD_PRELOAD="${asan:+$asan }$pre" timeout 60 "$GLAVA" "${AUDIO[@]}" --check -m bars \
+        -r 'setsmoothfactor 0.03'
+    [[ $output == *"host number 0,5"* ]] || skip "no de_DE locale here (optional)"
+    [ "$status" -eq 0 ] || { echo "status $status: $output"; return 1; }
 }
 
 @test "vu_l, vu_r, peak_l, peak_r: a channel's VU level and held peak in dBFS, as captured (before setautogain)" {
