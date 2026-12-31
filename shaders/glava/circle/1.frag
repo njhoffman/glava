@@ -64,6 +64,10 @@ float apply_smooth(float theta) {
     return v;
 }
 
+/* The line's thickness: at least a pixel (setreference in a small window makes it less), or it breaks into dots;
+   0 stays off */
+#define LINE (float(C_LINE) > 0.0F ? max(float(C_LINE), 1.0F) : 0.0F)
+
 void main() {
     fragment = vec4(0, 0, 0, 0);
     float
@@ -71,14 +75,14 @@ void main() {
         dy = gl_FragCoord.y - (screen.y / 2) + CENTER_OFFSET_Y;
     float theta = atan(dy, dx);
     float d = sqrt((dx * dx) + (dy * dy));
-    float adv = (1.0F / d) * (C_LINE * 0.5);
+    float adv = (1.0F / d) * (LINE * 0.5);
     float
         adj0 = theta + adv,
         adj1 = theta - adv;
     float radius = C_RADIUS + bass * float(BASS_PULSE); /* the center, grown with the bass */
     float from_center = d;
     d -= radius;
-    if (d < -(float(C_LINE) / 2.0F)) {
+    if (d < -(LINE / 2.0F)) {
         fragment = INNER;
         #if CENTER != NONE
         fragment = over(fx_center(vec2(dx, dy), from_center, radius), fragment);
@@ -97,9 +101,9 @@ void main() {
         
         d -= v;
         #if C_FILL > 0
-        #define BOUNDS (d < (float(C_LINE) / 2.0F))
+        #define BOUNDS (d < (LINE / 2.0F))
         #else
-        #define BOUNDS (d > -(float(C_LINE) / 2.0F) && d < (float(C_LINE) / 2.0F)) || (d <= dmax && d >= dmin)
+        #define BOUNDS (d > -(LINE / 2.0F) && d < (LINE / 2.0F)) || (d <= dmax && d >= dmin)
         #endif
         if (BOUNDS)  {
             fragment = OUTLINE;

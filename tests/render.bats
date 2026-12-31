@@ -3761,3 +3761,80 @@ SH
 assert img.getpixel((50, 50)) == (0, 255, 0), img.getpixel((50, 50))
 PY
 }
+
+@test "small windows: circle's and radial's ring stays whole when setreference makes its line thinner than a pixel" {
+    [ "$DISPLAY_MODE" = xvfb ] || skip "measures pixels on its own Xvfb display"
+    local m
+    for m in circle radial; do
+        # C_LINE is 1.5 or 2 pixels of 1080, in a window 200 high; the ring's radius is 64 pixels
+        module_shot "$m" "400 200" -r 'setreference 1080' -D OUTLINE=#ffffff -D AMPLIFY=0 -D BLOOM=0 -D 'C_RADIUS=PX(345.6)'
+        shot_check "$m" <<'PY'
+at = lambda r, a: lit(int(200 + r * math.cos(a)), int(100 + r * math.sin(a)))
+dark = sum(max(at(r, a * math.pi / 90) for r in range(54, 75)) < 60 for a in range(180))
+assert dark < 20, f"{sys.argv[2]}: no line in {dark} of 180 directions"
+PY
+        module_shot "$m" "400 200" -D C_LINE=0 -D OUTLINE=#ffffff -D AMPLIFY=0 -D BLOOM=0 -D C_RADIUS=64
+        shot_check "$m" <<'PY'
+n = sum(lit(x, y) > 60 for x in range(400) for y in range(200))
+assert n < 20, f"{sys.argv[2]}: C_LINE 0 drew {n} pixels"
+PY
+    done
+}
+
+# sizes_draw MODULE: it draws with every number setting a whole number (4, where the file has 4.5), with sizes scaled
+# down to a fifth, and with a translucent palette at half the brightness
+sizes_draw() {
+    [ "$DISPLAY_MODE" = xvfb ] || skip "measures pixels on its own Xvfb display"
+    local m=$1 n whole=() max
+    while read -r n; do whole+=(-D "$n"); done < <(python3 -I - "$SRCDIR/shaders/glava/$m.glsl" <<'PY'
+import re, sys
+for n, v in re.findall(r"(?m)^#define ([A-Z_]+) (?:PX\()?@[a-z_0-9]+:([0-9.]+)\)?", open(sys.argv[1]).read()):
+    print(f"{n}={max(1, round(float(v))) if float(v) else 0}")
+PY
+)
+    (( ${#whole[@]} >= 10 )) || { echo "$m: found only ${whole[*]}"; return 1; }
+    drawn() {
+        shot_check "$m $1" "$2" <<'PY'
+n = sum(lit(x, y) > 40 for x in range(400) for y in range(200))
+assert n > int(sys.argv[3]), f"{sys.argv[2]}: {n} pixels drawn"
+PY
+    }
+    module_shot "$m" "400 200" "${whole[@]}"
+    drawn "whole numbers" 500
+    module_shot "$m" "400 200" -r 'setreference 1080'
+    drawn "setreference 1080" 100
+    [[ $m == @(bars|circle|graph|radial|wave) ]] || return 0 # halo's particles add up, vu has colors of its own
+    for n in '#ffffff 255' '#ffffff80 128'; do
+        module_shot "$m" "400 200" -D "PALETTE=${n% *}" -D BLOOM=0
+        shot_check "$m" "${n#* }" <<'PY'
+top = max(lit(x, y) for x in range(400) for y in range(200))
+assert abs(top - int(sys.argv[3])) <= 2, f"{sys.argv[2]}: brightest {top}, not {sys.argv[3]}"
+PY
+    done
+}
+
+@test "bars: whole-number sizes, sizes scaled far down, translucent colors" { sizes_draw bars; }
+@test "circle: whole-number sizes, sizes scaled far down, translucent colors" { sizes_draw circle; }
+@test "graph: whole-number sizes, sizes scaled far down, translucent colors" { sizes_draw graph; }
+@test "radial: whole-number sizes, sizes scaled far down, translucent colors" { sizes_draw radial; }
+@test "wave: whole-number sizes, sizes scaled far down, translucent colors" { sizes_draw wave; }
+@test "halo: whole-number sizes, sizes scaled far down" { sizes_draw halo; }
+@test "vu: whole-number sizes, sizes scaled far down" { sizes_draw vu; }
+
+@test "halo: CENTER_OFFSET moves the ring down and left, by pixels of setreference's height" {
+    [ "$DISPLAY_MODE" = xvfb ] || skip "measures pixels on its own Xvfb display"
+    local o=(-D SMOKE=0 -D BLOOM=0 -D CENTER=NONE -D PARTICLES=0 -D RING=#ffffff -D BASS_PULSE=0) r
+    for r in 0 400; do # 400: twice the window's height, so half the distance
+        module_shot halo "400 200" -r "setreference $r" "${o[@]}" -D 'C_RADIUS=PX(40)'
+        command cp "$SANDBOX/shot.png" "$SANDBOX/centered.png"
+        module_shot halo "400 200" -r "setreference $r" "${o[@]}" -D 'C_RADIUS=PX(40)' -D 'CENTER_OFFSET_X=PX(60)' -D 'CENTER_OFFSET_Y=PX(20)'
+        shot_check "$SANDBOX/centered.png" "$r" <<'PY'
+def middle(p):
+    b = Image.open(p).convert("L").crop((0, 0, 400, 200)).point(lambda v: 255 * (v > 60)).getbbox()
+    return (b[0] + b[2]) / 2, (b[1] + b[3]) / 2
+(x0, y0), (x1, y1) = middle(sys.argv[2]), middle(sys.argv[1])
+k = 0.5 if sys.argv[3] == "400" else 1
+assert abs(x0 - x1 - 60 * k) <= 2 and abs(y1 - y0 - 20 * k) <= 2, f"reference {sys.argv[3]}: {x0, y0} -> {x1, y1}"
+PY
+    done
+}

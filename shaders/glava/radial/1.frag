@@ -45,6 +45,12 @@ out vec4 fragment;
 #define TWOPI 6.28318530718
 #define PI 3.14159265359
 
+/* Below a pixel and a half (setreference in a small window) the soft edges leave gaps in the ring and the bars;
+   0 stays off */
+#define WHOLE(v) (float(v) > 0.0F ? max(float(v), 1.5F) : 0.0F)
+#define LINE WHOLE(C_LINE)
+#define WIDTH WHOLE(BAR_WIDTH)
+
 void radial() {
     
     #if _USE_ALPHA > 0
@@ -64,10 +70,10 @@ void radial() {
     float theta = atan(dy, dx); /* fragment angle with the center of the screen as the origin */
     float d = sqrt((dx * dx) + (dy * dy)); /* distance */
     float radius = C_RADIUS + bass * float(BASS_PULSE); /* the center, grown with the bass */
-    if (d > radius - (float(C_LINE) / 2.0F) && d < radius + (float(C_LINE) / 2.0F)) {
+    if (d > radius - (LINE / 2.0F) && d < radius + (LINE / 2.0F)) {
         APPLY_FRAG(fragment, OUTLINE);
         #if _USE_ALPHA > 0
-        fragment.a *= clamp(((float(C_LINE) / 2.0) - abs(radius - d)) * C_ALIAS_FACTOR, 0, 1);
+        fragment.a *= clamp(((LINE / 2.0) - abs(radius - d)) * C_ALIAS_FACTOR, 0, 1);
         #else
         return; /* return immediately if there is no alpha blending available */
         #endif
@@ -80,7 +86,7 @@ void radial() {
         float m = mod(idx, section);                   /* position in section (radians); of idx, so ROTATE turns the
                                                           bars with their values and never cuts one in two */
         float ym = d * sin(center - m);                /* distance from center line (cartesian coords) */
-        if (abs(ym) < float(BAR_WIDTH) / 2.0) {        /* if within width, draw audio */
+        if (abs(ym) < WIDTH / 2.0) {        /* if within width, draw audio */
             #if INVERT == 0
             idx = -idx;                                /* Invert if needed */
             #endif
@@ -93,16 +99,16 @@ void radial() {
             #undef smooth_f
             /* offset to fragment distance from inner circle */
             #if _USE_ALPHA > 0
-            #define ALIAS_FACTOR clamp(((float(BAR_WIDTH) / 2.0) - abs(ym)) * BAR_ALIAS_FACTOR, 0.0, 1.0)
+            #define ALIAS_FACTOR clamp(((WIDTH / 2.0) - abs(ym)) * BAR_ALIAS_FACTOR, 0.0, 1.0)
             d -= radius; /* start bar overlapping the inner circle for blending */
             #else
             #define ALIAS_FACTOR 1
-            d -= radius + (float(C_LINE) / 2.0F); /* start bar after circle */
+            d -= radius + (LINE / 2.0F); /* start bar after circle */
             #endif
             if (d <= v - BAR_OUTLINE_WIDTH) {
                 vec4 r;
                 #if BAR_OUTLINE_WIDTH > 0
-                if (abs(ym) < (float(BAR_WIDTH) / 2.0) - BAR_OUTLINE_WIDTH)
+                if (abs(ym) < (WIDTH / 2.0) - BAR_OUTLINE_WIDTH)
                     r = COLOR;
                 else
                     r = BAR_OUTLINE;
@@ -147,7 +153,7 @@ void main() {
     under = over(fx_beat_ring(d, radius), under);
     #endif
     #if CENTER != NONE
-    under = over(fx_center(at, d, radius - float(C_LINE) * 0.5), under);
+    under = over(fx_center(at, d, radius - LINE * 0.5), under);
     #endif
     #if PARTICLES > 0
     under = over(fx_particles(at, d, radius, OUTWARD, float(SPREAD), PARTICLES), under);
