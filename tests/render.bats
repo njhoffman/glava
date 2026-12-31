@@ -3933,3 +3933,45 @@ PY
 assert any(min(img.getpixel((x, y))[0], img.getpixel((x, y))[2]) > 60 for x in range(400) for y in range(300))
 PY
 }
+
+@test "setfullscreencheck covered pauses only under a fullscreen window over all of glava's; true wherever it is" {
+    [ "$DISPLAY_MODE" = xvfb ] || skip "sets root properties on its own Xvfb display"
+    command -v xprop >/dev/null || skip "needs xprop"
+    # a "fullscreen" window on the left half. Its shape leaves glava visible: a hidden glava pauses by itself
+    cat > "$SANDBOX/full.py" <<'PY'
+import ctypes, sys, time
+x, e = ctypes.CDLL("libX11.so.6"), ctypes.CDLL("libXext.so.6")
+V, U, I = ctypes.c_void_p, ctypes.c_ulong, ctypes.c_int
+class Rect(ctypes.Structure):
+    _fields_ = [("x", ctypes.c_short), ("y", ctypes.c_short), ("w", ctypes.c_ushort), ("h", ctypes.c_ushort)]
+x.XOpenDisplay.restype = V
+x.XDefaultRootWindow.restype = x.XCreateSimpleWindow.restype = U
+x.XDefaultRootWindow.argtypes = [V]
+x.XSync.argtypes = [V, I]
+x.XCreateSimpleWindow.argtypes = [V, U, I, I, I, I, I, U, U]
+x.XMapRaised.argtypes = [V, U]
+e.XShapeCombineRectangles.argtypes = [V, U, I, I, I, ctypes.POINTER(Rect), I, I, I]
+d = x.XOpenDisplay(None)
+w = x.XCreateSimpleWindow(d, x.XDefaultRootWindow(d), 0, 0, 320, 480, 0, 0, 0)
+e.XShapeCombineRectangles(d, w, 0, 0, 0, ctypes.byref(Rect(0, 470, 5, 5)), 1, 0, 0)
+x.XMapRaised(d, w)
+x.XSync(d, 0)
+open(sys.argv[1], "w").write(hex(w))
+time.sleep(60)
+PY
+    local id=$SANDBOX/full.id
+    # whether frames were drawn in the two seconds after a step (FPS is printed once a second)
+    local n="sleep 0.5; a=\$(grep -c 'FPS: ' '$SANDBOX/glava.log'); sleep 2.5; b=\$(grep -c 'FPS: ' '$SANDBOX/glava.log'); [ \$b -gt \$a ] && echo draws >> '$SANDBOX/seen' || echo paused >> '$SANDBOX/seen'"
+    COMMAND_IDLE="-r 'setidle 0' -r 'setprintframes true' -r 'setfullscreencheck covered'" command_run \
+        "SH:python3 '$SANDBOX/full.py' '$id' & full=\$!" \
+        "SH:xprop -id \$(cat '$id') -f _NET_WM_STATE 32a -set _NET_WM_STATE _NET_WM_STATE_FULLSCREEN; xprop -root -f _NET_ACTIVE_WINDOW 32x -set _NET_ACTIVE_WINDOW \$(cat '$id')" \
+        "SH:$n" '#request setgeometry 250 20 200 150' "SH:$n" '#request setgeometry 400 20 200 150' "SH:$n" \
+        '#request setfullscreencheck true' "SH:$n" '#request setfullscreencheck sometimes' '#request setfullscreencheck false' \
+        '#request setgeometry 10 20 200 150' "SH:$n" "SH:kill \$full"
+    [ -f "$SANDBOX/alive" ] || { cat "$SANDBOX/glava.log"; return 1; }
+    # covered: under it, partly under it, beside it; true: beside it; false: under it
+    [ "$(tr '\n' ' ' < "$SANDBOX/seen")" = "paused draws draws paused draws " ] || { cat "$SANDBOX/seen" "$SANDBOX/glava.log"; return 1; }
+    grep -q '"sometimes" is not true, false or covered' "$SANDBOX/glava.log"
+    run on_display timeout 30 "$GLAVA" "${AUDIO[@]}" --check -r 'setfullscreencheck sometimes'
+    [ "$status" -ne 0 ] && [[ $output == *"Invalid setfullscreencheck value: 'sometimes'"* ]] || { echo "$status: $output"; return 1; }
+}

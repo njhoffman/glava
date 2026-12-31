@@ -188,7 +188,9 @@
 /* Suspends rendering if a fullscreen window is focused while
    GLava is still visible (ie. on another monitor). This prevents
    rendering from interfering with other graphically intensive
-   tasks.
+   tasks. `covered` only suspends it while that window covers
+   all of GLava's, so a visualizer on another monitor keeps
+   moving.
 
    If GLava is minimized or completely obscured, it will not
    render regardless of this option. */

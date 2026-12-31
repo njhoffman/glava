@@ -76,10 +76,10 @@ Reviewed: 2026-12-31
 - [x] **A misspelled setxwintype or addxwinstate is accepted silently.** (p3) [bug] (added 2026-12-31) (done 2026-12-31 11:31) `xwin.c` xwin_settype, xwin_addstate
     `--check --strict -r 'setxwintype "nosuch"'` exits 0 (reproduced); addxwinstate builds its atom the same way (read).
     Check both against the values in `cli_info.c`.
-- [ ] **setfullscreencheck pauses for a fullscreen window on another monitor.** (p3) [feature] (added 2026-12-31) `xwin.c` xwin_should_render
+- [x] **setfullscreencheck pauses for a fullscreen window on another monitor.** (p3) [feature] (added 2026-12-31) (done 2026-12-31 15:46) `xwin.c` xwin_should_render
     It looks only at the active window's state, not at where it is. Pause only when it overlaps glava's window, or make
     that a mode. 2026-12-31: rc.glsl documents the other-monitor case as its purpose (sparing the GPU for a game), so
-    `true` should keep it; a third value (`covered`: only over glava's window) is the way, to be decided.
+    `true` should keep it; a third value (`covered`: only over all of glava's window) is the way: added.
 
 ## Shader preprocessor and configuration
 
@@ -119,7 +119,7 @@ Reviewed: 2026-12-31
     - `@file` and `:file` includes do not work in rc.glsl; the docs speak of modules only.
     - "No module was selected" and "No backend available" give no `--status-fd` error event.
     - Shader files are mapped `MAP_SHARED`: one truncated by an editor during a reload could be a SIGBUS (read only).
-- [ ] **Reload when a configuration file changes.** (p3) [feature] (added 2026-12-31) upstream #156
+- [x] **Reload when a configuration file changes.** (p3) [feature] (added 2026-12-31) (done 2026-12-31 15:33) upstream #156
     An opt-in switch: inotify on the directories of the files loaded (editors replace files), debounced, then the same
     soft reload as `#reload`.
 - [x] **More requests applied live from the pipe.** (p3) [feature] (added 2026-12-31) (done 2026-12-31 15:19) `render.c` live_requests
@@ -170,7 +170,7 @@ Reviewed: 2026-12-31
     spectrogram. Check GlavaSharp's license before borrowing.
 - [ ] **Frequency limits in Hz.** (p3) [feature] (added 2026-12-31) upstream #166, second half
     `SAMPLE_RANGE`, `SAMPLE_SCALE` and `setfftcutoff` have no unit; a lowest and highest frequency through the sample rate.
-- [ ] **A color for each channel.** (p3) [feature] (added 2026-12-31) upstream #195: no COLOR_MODE tells left from right
+- [x] **A color for each channel.** (p3) [feature] (added 2026-12-31) (done 2026-12-31 15:33) upstream #195: no COLOR_MODE tells left from right
 - [ ] **A cursor uniform.** (p3) [feature] (added 2026-12-31) upstream #209; polled, since a click-through window gets no motion events
 
 ## Command line, status and completions
@@ -229,7 +229,7 @@ Reviewed: 2026-12-31
     - presets.sh with a real `current` directory links inside it and reports success.
 - [x] **Install the gallery.** (p2) [feature] (added 2026-12-31) (done 2026-12-31 13:31) meson installs the presets and styles, not the scripts that read them
     Ship it as `glava-gallery`, saying what it needs (fzf 0.40 or later, Python, GTK, rofi).
-- [ ] **Apply a style in one step.** (p3) [perf] (added 2026-12-31) `gallery_editor.py:384` restarts the preview for each of the style's settings
+- [x] **Apply a style in one step.** (p3) [perf] (added 2026-12-31) (done 2026-12-31 15:33) `gallery_editor.py:384` restarts the preview for each of the style's settings
 
 ## Tests, CI and packaging
 

@@ -6,6 +6,18 @@ Upstream releases up to `v1.6.3` (plus 90 later upstream commits, through `6fc0e
 
 ## [Unreleased]
 
+### Added
+
+- `--watch`: reload when a configuration or shader file glava loaded changes (upstream #156). A file saved with an error
+  leaves the running shaders.
+- `COLOR_MODE CHANNELS`: the left channel takes the first half of `PALETTE`, the right the second (upstream #195).
+- `setfullscreencheck covered`: pause only while the focused fullscreen window covers all of GLava's window, so one on
+  another monitor keeps moving. `true` still pauses for a fullscreen window anywhere.
+
+### Changed
+
+- Gallery: choosing a style in the editor starts the preview again once, not once for each of its settings.
+
 ## [1.55.0] - 2026-12-31
 
 ### Added

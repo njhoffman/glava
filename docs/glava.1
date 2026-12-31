@@ -638,8 +638,11 @@ Repeatable.
 Let clicks pass through the window (XShape). On by default for desktop
 windows.
 .TP
-.BI "setfullscreencheck " BOOL
-Pause rendering while a fullscreen window is focused.
+.BI "setfullscreencheck " WHEN
+.B true
+pauses rendering while a fullscreen window is focused, on any monitor;
+.B covered
+only while that window covers all of GLava's.
 .TP
 .BR setforcegeometry ", " setforceraised " \fIBOOL\fP"
 Deprecated: keep re-applying the geometry or raising the window.

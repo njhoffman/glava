@@ -449,7 +449,44 @@ unsigned long xwin_viewable_geometry(struct gl_wcb* wcb, void* impl, int* x, int
     return (unsigned long) win;
 }
 
-bool xwin_should_render(struct gl_wcb* wcb, void* impl) {
+/* The child of the root window that holds w: w itself, or the frame its window manager put it in; 0 when w is gone */
+static Window root_child(Display* d, Window w) {
+    for (;;) {
+        Window root, parent, *children = NULL;
+        unsigned int n;
+        if (!XQueryTree(d, w, &root, &parent, &children, &n)) return 0;
+        if (children) XFree(children);
+        if (!parent || parent == root) return w;
+        w = parent;
+    }
+}
+
+/* Whether `over` is above `win` and reaches over the whole of it. The caller traps X errors */
+static bool window_covers(Display* d, Window over, Window win) {
+    XWindowAttributes a, b;
+    int ax, ay, bx, by;
+    Window child, root, parent, *children = NULL;
+    unsigned int n;
+    if (!win || !XGetWindowAttributes(d, over, &a) || !XGetWindowAttributes(d, win, &b)
+        || a.map_state != IsViewable || a.root != b.root
+        || !XTranslateCoordinates(d, over, a.root, 0, 0, &ax, &ay, &child)
+        || !XTranslateCoordinates(d, win,  b.root, 0, 0, &bx, &by, &child))
+        return false;
+    if (ax > bx || ay > by || ax + a.width < bx + b.width || ay + a.height < by + b.height)
+        return false;
+    /* GLava can be the upper one: an overlay the window manager keeps above, or leaves alone */
+    Window over_top = root_child(d, over), win_top = root_child(d, win);
+    if (!over_top || !win_top || !XQueryTree(d, a.root, &root, &parent, &children, &n)) return false;
+    bool below = false, covers = false;
+    for (unsigned int t = 0; t < n; ++t) { /* bottom to top */
+        if (children[t] == win_top) below = true;
+        else if (children[t] == over_top) covers = below;
+    }
+    if (children) XFree(children);
+    return covers;
+}
+
+bool xwin_should_render(struct gl_wcb* wcb, void* impl, bool covered) {
     bool ret = true, should_close = false;
     Display* d = wcb->get_x11_display();
     if (!d) {
@@ -497,6 +534,8 @@ bool xwin_should_render(struct gl_wcb* wcb, void* impl) {
             ret = false;
         }
     }
+    if (!ret && covered)
+        ret = !window_covers(d, active, wcb->get_x11_window(impl));
 close:
     if (data)
         XFree(data);

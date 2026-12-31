@@ -238,8 +238,9 @@ struct gl_data {
     struct bands bands;
     int fcounter, ucounter, kcounter;
     bool print_fps, avg_window, interpolate, interpolate_glsl, force_geometry,
-        force_raised, copy_desktop, smooth_pass, premultiply_alpha, check_fullscreen,
+        force_raised, copy_desktop, smooth_pass, premultiply_alpha,
         clickthrough, mirror_input, accel_fft;
+    int check_fullscreen; /* FULLSCREEN_* (xwin.h) */
     void** t_data;
     size_t t_count;
     struct gl_bind* audio_owner[2]; /* the binding whose transforms audio_l and audio_r get, in every stage (audio_owners) */
@@ -1512,6 +1513,14 @@ static void give_window_back(struct glava_renderer* r, struct gl_data* rg) {
     rg->reload_failed = true;
 }
 
+/* setfullscreencheck's argument as FULLSCREEN_*, -1 for anything else */
+static int fullscreen_mode(const char* s) {
+    bool on;
+    if (!strcmp(s, "covered")) return FULLSCREEN_COVERED;
+    if (!ext_parse_bool(s, &on)) return -1;
+    return on ? FULLSCREEN_ANY : FULLSCREEN_IGNORE;
+}
+
 struct glava_renderer* rd_new(const char**    paths,        const char* entry,
                               const char**    requests,     const char* force_backend,
                               struct rd_bind* bindings,     int         stdin_type,
@@ -1576,7 +1585,7 @@ struct glava_renderer* rd_new(const char**    paths,        const char* entry,
         .premultiply_alpha = true,
         .mirror_input      = false,
         .accel_fft         = true,
-        .check_fullscreen  = false,
+        .check_fullscreen  = FULLSCREEN_IGNORE,
         .smooth_pass       = true,
         .fft_scale         = 10.2F,
         .fft_cutoff        = 0.3F,
@@ -1791,8 +1800,16 @@ struct glava_renderer* rd_new(const char**    paths,        const char* entry,
                   gl->mirror_input = *(bool*) args[0];
               })
         },
-        { .name = "setfullscreencheck", .fmt = "b",
-          .handler = RHANDLER(name, args, { gl->check_fullscreen = *(bool*) args[0]; })
+        { .name = "setfullscreencheck", .fmt = "s",
+          .handler = RHANDLER(name, args, {
+                  int mode = fullscreen_mode((char*) args[0]);
+                  if (mode < 0) {
+                      status_config_error("Invalid setfullscreencheck value: '%s' (true, false or covered)",
+                                          (char*) args[0]);
+                      glava_config_abort();
+                  }
+                  gl->check_fullscreen = mode;
+              })
         },
         { .name = "setbg", .fmt = "s",
           .handler = RHANDLER(name, args, {
@@ -3142,6 +3159,16 @@ static bool live_setchannel(struct glava_renderer* r, const union pipe_parsed* a
     fprintf(stderr, "--pipe: #request setchannel: \"%s\" is not left, right, mono or both\n", s[0]);
     return false;
 }
+static bool live_setfullscreencheck(struct glava_renderer* r, const union pipe_parsed* a, char** s) {
+    (void) a;
+    int mode = fullscreen_mode(s[0]);
+    if (mode < 0) {
+        fprintf(stderr, "--pipe: #request setfullscreencheck: \"%s\" is not true, false or covered\n", s[0]);
+        return false;
+    }
+    r->gl->check_fullscreen = mode;
+    return true;
+}
 /* the window's own title; the next reload gives it the same one (rd_new) */
 static bool live_settitle(struct glava_renderer* r, const union pipe_parsed* a, char** s) {
     (void) a;
@@ -3166,7 +3193,6 @@ LIVE_FLOAT(live_timecycle,      timecycle)
         return true;                                                                                \
     }
 LIVE_BOOL(live_setprintframes,     print_fps)
-LIVE_BOOL(live_setfullscreencheck, check_fullscreen)
 LIVE_BOOL(live_setforcegeometry,   force_geometry)
 LIVE_BOOL(live_setforceraised,     force_raised)
 #undef LIVE_BOOL
@@ -3183,7 +3209,7 @@ static const struct live_request live_requests[] = {
     { "setautogainrelease", "f",    live_setautogainrelease },
     { "setchannel",         "s",    live_setchannel         },
     { "setprintframes",     "b",    live_setprintframes     },
-    { "setfullscreencheck", "b",    live_setfullscreencheck },
+    { "setfullscreencheck", "s",    live_setfullscreencheck },
     { "setforcegeometry",   "b",    live_setforcegeometry   },
     { "setforceraised",     "b",    live_setforceraised     },
     { "setgravitystep",     "f",    live_setgravitystep     },
@@ -3781,7 +3807,8 @@ bool rd_update(struct glava_renderer* r, float* lb, float* rb, size_t bsz, bool 
     }
     
     /* Stop rendering when fullscreen windows are focused */
-    if (gl->check_fullscreen && !xwin_should_render(gl->wcb, gl->w)) {
+    if (gl->check_fullscreen != FULLSCREEN_IGNORE
+        && !xwin_should_render(gl->wcb, gl->w, gl->check_fullscreen == FULLSCREEN_COVERED)) {
         pipe_poll(r);
         return false;
     }

@@ -10,7 +10,10 @@
 typedef unsigned long int Window;
 
 void xwin_assign_icon_bmp(struct gl_wcb* wcb, void* impl, const char* path);
-bool xwin_should_render(struct gl_wcb* wcb, void* impl);
+/* setfullscreencheck's values */
+enum { FULLSCREEN_IGNORE, FULLSCREEN_ANY, FULLSCREEN_COVERED };
+/* false while a fullscreen window is focused; with `covered`, only while it lies over the whole of GLava's window */
+bool xwin_should_render(struct gl_wcb* wcb, void* impl, bool covered);
 /* The window's id once it is viewable (0 before), with its position on the root window and its size */
 unsigned long xwin_viewable_geometry(struct gl_wcb* wcb, void* impl, int* x, int* y, int* w, int* h);
 void xwin_wait_for_wm(void);
