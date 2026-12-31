@@ -18,6 +18,7 @@
 #include "render.h"
 #include "glsl_ext.h"
 #include "status.h"
+#include "watch.h"
 
 #define LINE_START 0
 #define GLSL 1
@@ -273,12 +274,14 @@ static struct schar directive(struct glsl_ext* ext, char** args,
             char path[(cd_len > dd_len ? cd_len : dd_len) + tsz + 2];
             snprintf(path, sizeof(path) / sizeof(char), "%s/%s", cd, target);
         
+            watch_note(path);
             int fd = open(path, O_RDONLY);
             /* A configuration directory without the file (an rc.glsl in XDG_CONFIG_DIRS, a user
                directory not made by --copy-config) falls back to the defaults directory */
             if (fd == -1 && errno == ENOENT && config_spec && ext->dd && strcmp(cd, ext->dd)) {
                 cd = ext->dd;
                 snprintf(path, sizeof(path) / sizeof(char), "%s/%s", cd, target);
+                watch_note(path);
                 fd = open(path, O_RDONLY);
             }
             if (fd == -1)

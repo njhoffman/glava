@@ -123,7 +123,7 @@ libglava = shared_library(
   sources: files(
     'glava/autogain.c', 'glava/bands.c', 'glava/bench.c', 'glava/cli_info.c', 'glava/fifo.c', 'glava/glad.c', 'glava/glava.c',
     'glava/glfw_wcb.c', 'glava/glsl_ext.c', 'glava/glsl_version.c', 'glava/glsl_words.c', 'glava/glx_wcb.c',
-    'glava/pulse_input.c', 'glava/render.c', 'glava/status.c', 'glava/xwin.c', 'glava/ximage.c')
+    'glava/pulse_input.c', 'glava/render.c', 'glava/status.c', 'glava/watch.c', 'glava/xwin.c', 'glava/ximage.c')
     + [completions_h, version_h],
   dependencies: glava_dependencies,
   install:      true,
@@ -262,7 +262,7 @@ test('status', status_test, protocol: 'tap')
 
 # The shader preprocessor: colors, #request, #define, line numbers (C, no GL); --fuzz in tests/asan.bats
 glsl_ext_test = executable('glsl_ext_test',
-  sources:      ['tests/glsl_ext_test.c', 'glava/glsl_ext.c', 'glava/status.c'],
+  sources:      ['tests/glsl_ext_test.c', 'glava/glsl_ext.c', 'glava/status.c', 'glava/watch.c'],
   include_directories: include_directories('glava'),
   dependencies: glava_dependencies,
   install:      false)

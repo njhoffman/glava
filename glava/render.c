@@ -24,6 +24,7 @@
 #include "xwin.h"
 #include "glsl_ext.h"
 #include "status.h"
+#include "watch.h"
 #include "glsl_version.h"
 #include "glsl_words.h"
 #include "cli_info.h"
@@ -583,6 +584,7 @@ static GLuint shaderload(const char*             rpath,
     int fd = -1;
     if (!raw) {
         snprintf(path, sizeof(path) / sizeof(char), "%s/%s", shader, rpath);
+        watch_note(path);
         fd = open(path, O_RDONLY);
         if (fd == -1) {
             fprintf(stderr, "failed to load shader '%s': %s\n", path, strerror(errno));
@@ -2226,6 +2228,7 @@ struct glava_renderer* rd_new(const char**    paths,        const char* entry,
         /* a full path is that file; its modules and `:file` includes still come from the shader directories */
         bool full_path = entry[0] == '/';
         snprintf(se_buf, bsz, "%s/%s", full_path ? "" : data, full_path ? entry + 1 : entry);
+        watch_note(se_buf);
         
         int fd = open(se_buf, O_RDONLY);
         if (fd == -1) {
@@ -2303,6 +2306,7 @@ struct glava_renderer* rd_new(const char**    paths,        const char* entry,
                         }
                     }
                 }
+                watch_note(se_buf);
                 map = ext_map_file(fd, &map_len);
                 if (!map) {
                     status_config_error("Failed to load presets at '%s': %s", se_buf, strerror(errno));

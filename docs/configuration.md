@@ -288,6 +288,10 @@ since the last reload are dropped, so the next reload does not meet them; the re
 `--status-fd` it sends a `reload_failed` event after the errors. A hard reload (a new window) cannot be
 undone, and one that fails ends GLava as a start would. A line can be up to 4095 characters long.
 
+`glava --watch` reloads by itself when a configuration or shader file it loaded changes: the entry file, the module, its
+settings and what they include, and a copy of one made later in `~/.config/glava`. Save a file with an error in it and
+the running shaders stay, until the next save.
+
 A program that drives GLava can tell its reloads apart: `#reload ID` gives the ID (up to 64 letters, digits and
 `._:-`) back in the event, `{"event":"reload","id":"42"}` or `{"event":"reload_failed","id":"42"}`. Several reloads
 asked for at once become one, whose event has the last ID.

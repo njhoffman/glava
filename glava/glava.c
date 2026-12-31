@@ -26,6 +26,7 @@
 #include "bench.h"
 #include "glsl_ext.h"
 #include "status.h"
+#include "watch.h"
 #include "autogain.h"
 
 #ifdef GLAVA_DEBUG
@@ -524,7 +525,7 @@ static bool copy_cfg(const char* path, const char* dest, bool verbose) {
 
 /* long-only options */
 enum { OPT_COLOR = 256, OPT_LIST, OPT_COMPLETION, OPT_CHECK, OPT_PRINT_WINDOW, OPT_CONFIG_DIR, OPT_STRICT, OPT_STATUS_FD,
-       OPT_MONITOR };
+       OPT_MONITOR, OPT_WATCH };
 
 static const char* opt_str = "dhvVe:Cm:b:r:a:s:D:i::p::";
 static struct option p_opts[] = {
@@ -549,6 +550,7 @@ static struct option p_opts[] = {
     {"print-window", no_argument,      0, OPT_PRINT_WINDOW},
     {"config-dir",  required_argument, 0, OPT_CONFIG_DIR},
     {"strict",      no_argument,       0, OPT_STRICT},
+    {"watch",       no_argument,       0, OPT_WATCH},
     {"status-fd",   required_argument, 0, OPT_STATUS_FD},
     {"monitor",     required_argument, 0, OPT_MONITOR},
     #ifdef GLAVA_DEBUG
@@ -630,7 +632,7 @@ void glava_entry(int argc, char** argv, glava_handle* ret) {
     size_t          binds_sz    = 0;
     
     bool verbose = false, copy_mode = false, desktop = false, test = false, show_help = false, check = false,
-        print_window = false, strict = false;
+        print_window = false, strict = false, watch = false;
     enum cli_color color_mode = CLI_COLOR_AUTO;
     const char* list_kind = NULL, * completion_shell = NULL;
     
@@ -712,6 +714,7 @@ void glava_entry(int argc, char** argv, glava_handle* ret) {
             case OPT_COMPLETION: completion_shell = optarg; break;
             case OPT_CHECK:      check = true;              break;
             case OPT_STRICT:     strict = true;             break;
+            case OPT_WATCH:      watch = true;              break;
             case OPT_STATUS_FD: {
                 /* events as JSON lines on a descriptor the caller opened (status.h) */
                 char* end;
@@ -987,6 +990,10 @@ void glava_entry(int argc, char** argv, glava_handle* ret) {
         } else if (fd >= 0) close(fd);
     }
 
+    /* before the first file is looked for */
+    if (watch && !check && !watch_enable())
+        fprintf(stderr, "WARNING: --watch: cannot watch files (%s): send SIGUSR1 to reload\n", strerror(errno));
+
     struct rd_pipe_state* pipe_state = NULL; /* --pipe values carried over a reload */
     /* --pipe commands (`#request`, `#define`): given to each renderer after the -r requests and -D values, so a
        reload keeps them. Each renderer gets its own merged arrays, freed once it is destroyed. */
@@ -1158,6 +1165,14 @@ renderer_ready: {}
                 window_printed = true;
                 ready_due = false;
             }
+        }
+
+        /* --watch: a file it loaded changed. As a `#reload` on the pipe: the window stays when its settings do */
+        if (watch_poll()) {
+            if (verbose) { printf("Changed: %s\n", watch_changed()); fflush(stdout); }
+            __atomic_store_n(&rd->reload_request, true,  __ATOMIC_SEQ_CST);
+            __atomic_store_n(&rd->alive,          false, __ATOMIC_SEQ_CST);
+            break;
         }
 
         rd_time(rd); /* update timer for this frame */
@@ -1362,6 +1377,7 @@ renderer_ready: {}
     free_search_path(system_shader_paths);
     if (window_out != stdout)
         fclose(window_out);
+    watch_close();
     /* a request that came after the last renderer was gone is for this run, which is over */
     __atomic_store_n(&pending, PENDING_NONE, __ATOMIC_SEQ_CST);
 }

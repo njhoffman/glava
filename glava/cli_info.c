@@ -136,6 +136,7 @@ static const struct cli_option cli_options[] = {
       "zsh, bash, fish" },
     { '\0', "check",        NULL,          false, "Compile the shaders offscreen and exit; exit 2 on errors", NULL },
     { '\0', "strict",       NULL,          false, "With --check, fail on an unused --define or unknown word", NULL },
+    { '\0', "watch",        NULL,          false, "Reload when a configuration or shader file it loaded changes", NULL },
     { '\0', "print-window", NULL,          false, "Print the X window id once the window is mapped", NULL },
     { '\0', "config-dir",   "DIR",         false, "User configuration directory", "" },
     { '\0', "status-fd",    "FD",          false, "Write events as JSON lines to descriptor FD", NULL },

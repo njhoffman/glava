@@ -174,7 +174,7 @@ _glava() {
     if [[ $cur == -* ]]; then
         local opts
         opts=$(_glava_run --list=options | cut -f1,2 | tr '\t' '\n')
-        [[ -n $opts ]] || opts="--help --version --verbose --desktop --request --force-mod --entry --backend --audio --source --pipe --stdin --copy-config --color --list --completion --check --strict --print-window --define --config-dir --status-fd --monitor"
+        [[ -n $opts ]] || opts="--help --version --verbose --desktop --request --force-mod --entry --backend --audio --source --pipe --stdin --copy-config --color --list --completion --check --strict --watch --print-window --define --config-dir --status-fd --monitor"
         mapfile -t COMPREPLY < <(compgen -W "$opts" -- "$cur")
         # options with a required argument take it after '='
         if [[ ${#COMPREPLY[@]} -eq 1 && ${COMPREPLY[0]} == --@(request|force-mod|entry|backend|audio|source|color|list|completion|status-fd|monitor|define|config-dir) ]]; then

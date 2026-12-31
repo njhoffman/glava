@@ -398,6 +398,12 @@ of the module or its settings, or a setting has a word its module does not know
 .B \-\-check
 it is an error.
 .TP
+.B \-\-watch
+Reload when a configuration or shader file it loaded changes: the entry file, the module, its settings and what they
+include, also a user's copy of one made later. The reload is that of
+.BR SIGUSR1 :
+the window stays unless its settings changed, and shaders that do not compile leave the running ones.
+.TP
 .BI \-\-config\-dir= dir
 Use
 .I dir
