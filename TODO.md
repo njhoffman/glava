@@ -50,7 +50,7 @@ Reviewed: 2026-12-31
     `lb`/`rb` and `interpolate_buf` come from malloc. Seen with `MALLOC_PERTURB_=90`: frame 1 reads the fill pattern
     (wave_upload, setbufscale and textures without an FFT use it), and so does the first interpolated frame. At worst a
     short glitch at start or after a full reload. Fix: calloc.
-- [ ] **FIFO sample formats.** (p3) [feature] (added 2026-12-31) `fifo.c` reads s16 stereo only
+- [x] **FIFO sample formats.** (p3) [feature] (added 2026-12-31) (done 2026-12-31 16:51) `fifo.c` reads s16 stereo only
     A request for the format (s16, s24, s32, float) and channel count, for writers that cannot be set to `22050:16:2`.
 
 ## Windows and X11
@@ -168,10 +168,15 @@ Reviewed: 2026-12-31
 - [ ] **A last-frame uniform, and a waterfall module.** (p3) [feature] (added 2026-12-31) upstream #233; Neo-vortex/GlavaSharp has a `history` uniform
     `prev` is the previous pass, never the previous frame. A pair of framebuffers for stages that ask gives trails and a
     spectrogram. Check GlavaSharp's license before borrowing.
-- [ ] **Frequency limits in Hz.** (p3) [feature] (added 2026-12-31) upstream #166, second half
+- [ ] **High frequencies also show as low ones.** (p2) [bug] (added 2026-12-31) `render.c` transform_fft
+    It gives the FFT n real samples as n/2 complex numbers and never separates the result, so a tone at f also stands at
+    half the sample rate minus f, and stronger there. Measured: 20 kHz at 44100 Hz fills the bar for 2 kHz; at the default
+    22050 Hz, 8 to 11 kHz lands in the bass and middle that are shown. The usual real-FFT step after the transform fixes it,
+    but every spectrum then looks different (cymbals no longer move the low bars), so it needs a decision.
+- [x] **Frequency limits in Hz.** (p3) [feature] (added 2026-12-31) (done 2026-12-31 16:51) upstream #166, second half
     `SAMPLE_RANGE`, `SAMPLE_SCALE` and `setfftcutoff` have no unit; a lowest and highest frequency through the sample rate.
 - [x] **A color for each channel.** (p3) [feature] (added 2026-12-31) (done 2026-12-31 15:33) upstream #195: no COLOR_MODE tells left from right
-- [ ] **A cursor uniform.** (p3) [feature] (added 2026-12-31) upstream #209; polled, since a click-through window gets no motion events
+- [x] **A cursor uniform.** (p3) [feature] (added 2026-12-31) (done 2026-12-31 16:51) upstream #209; polled, since a click-through window gets no motion events
 
 ## Command line, status and completions
 

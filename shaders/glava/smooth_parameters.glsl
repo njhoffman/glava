@@ -41,6 +41,13 @@
    scale. */
 #define SAMPLE_RANGE 0.9
 
+/* The lowest and highest frequency to show, in Hz, at the two ends of
+   the spectrum; SAMPLE_SCALE still spreads what is between them. 0 is
+   no limit: from the lowest frequency, and up to where SAMPLE_RANGE
+   ends. The highest there is is half of `setsamplerate`. */
+#define SAMPLE_LOW_HZ 0
+#define SAMPLE_HIGH_HZ 0
+
 /* Factor for how to scale higher frequencies. Used in a linear equation
    which is multiplied by the result of the fft transformation. */
 #request setfftscale 10.2

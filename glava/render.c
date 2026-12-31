@@ -164,6 +164,7 @@ struct gl_sfbo {
     bool indirect, nativeonly;
     const char* name;
     struct gl_bind* binds;
+    GLint rate_uniform; /* _audio_rate (util/smooth.glsl), -1 when the stage does not use it */
     GLuint* pipe_uniforms;
     GLuint* pipe_set_uniforms; /* _SET_name: true once the binding has a value (until then its default applies) */
     size_t binds_sz;
@@ -290,6 +291,7 @@ struct gl_data {
     size_t pipe_values_sz;
     GLuint bg_prog, bg_utex, bg_screen;
     bool bg_setup;
+    GLint sm_urate;
     GLuint sm_utex, sm_usz, sm_uw,
         gr_utex, gr_udiff,
         p_utex;
@@ -2688,6 +2690,7 @@ struct glava_renderer* rd_new(const char**    paths,        const char* entry,
                                     memmove(bd, bd + 1, (s->binds_sz - b - 1) * sizeof(*bd));
                                     --s->binds_sz;
                                 }
+                                s->rate_uniform = glGetUniformLocation(id, "_audio_rate");
                                 if (gl->stdin_type != STDIN_TYPE_NONE) {
                                     s->stdin_uniform = glGetUniformLocation(id, "STDIN");
                                 }
@@ -2794,6 +2797,7 @@ struct glava_renderer* rd_new(const char**    paths,        const char* entry,
             gl->sm_utex = glGetUniformLocation(gl->sm_prog, "tex");
             gl->sm_usz  = glGetUniformLocation(gl->sm_prog, "sz");
             gl->sm_uw   = glGetUniformLocation(gl->sm_prog, "w");
+            gl->sm_urate = glGetUniformLocation(gl->sm_prog, "_audio_rate");
             glBindFragDataLocation(gl->sm_prog, 1, "fragment");
         }
         loading_smooth_pass = false;
@@ -4068,6 +4072,8 @@ bool rd_update(struct glava_renderer* r, float* lb, float* rb, size_t bsz, bool 
         
         /* Select the program associated with this pass */
         glUseProgram(current->shader);
+        if (current->rate_uniform != -1)
+            glUniform1f(current->rate_uniform, audio_rate);
 
         /* Pass the --pipe values parsed this frame; uniforms belong to each stage's program */
         for (size_t p = 0; p < gl->pipe_values_sz; ++p) {
@@ -4294,6 +4300,7 @@ bool rd_update(struct glava_renderer* r, float* lb, float* rb, size_t bsz, bool 
                     glUniform1i(gl->sm_uw, sz);  /* target texture width */
                     glUniform1i(gl->sm_usz, sz); /* source texture width */
                     glUniform1i(gl->sm_utex, offset);
+                    glUniform1f(gl->sm_urate, audio_rate);
                     if (!gl->premultiply_alpha) glDisable(GL_BLEND);
                     glViewport(0, 0, sz, 1);
                     drawoverlay(&gl->overlay);

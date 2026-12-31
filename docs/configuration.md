@@ -122,6 +122,9 @@ work with `-D` like a module's (`glava help SAMPLE_RANGE` explains one):
 - `SAMPLE_RANGE` (0.9): how much of the spectrum is shown. 1.0 is all of it, up to half of `setsamplerate`; lower values
   leave out the highest frequencies.
 - `SAMPLE_SCALE` (8): how the frequencies are spread. Lower values give the bass more room.
+- `SAMPLE_LOW_HZ` and `SAMPLE_HIGH_HZ` (0, no limit): the lowest and highest frequency to show, in Hz.
+  `-D SAMPLE_LOW_HZ=40 -D SAMPLE_HIGH_HZ=5000` shows 40 Hz to 5 kHz, spread by `SAMPLE_SCALE`. With a highest frequency
+  `SAMPLE_RANGE` is not used; without one the spectrum still ends where it says (about 3.2 kHz as installed).
 - `SAMPLE_MODE`: what a bar shows of the range it covers. `average` (the default) is smooth, `maximum` keeps the peaks and
   is jagged, `hybrid` mixes both, with `SAMPLE_HYBRID_WEIGHT` (0.65) as the share of the average.
 - `ROUND_FORMULA`: how the values around a bar are weighted: `sinusoidal` (the default), `circular` (rounder) or `linear`.

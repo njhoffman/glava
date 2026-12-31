@@ -6,6 +6,14 @@ Upstream releases up to `v1.6.3` (plus 90 later upstream commits, through `6fc0e
 
 ## [Unreleased]
 
+### Added
+
+- `SAMPLE_LOW_HZ` and `SAMPLE_HIGH_HZ` in `smooth_parameters.glsl`: the lowest and highest frequency the spectrum shows, in
+  Hz (upstream #166).
+- `setfifoformat` (s16, s24, s24_32, s32, float) and `setfifochannels` (1 to 8), for FIFO writers that do not send 16-bit
+  stereo.
+- A `cursor` uniform for modules: where the pointer is in the window (upstream #209).
+
 ## [1.56.0] - 2026-12-31
 
 ### Added

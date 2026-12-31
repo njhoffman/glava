@@ -771,7 +771,7 @@ PulseAudio (not PipeWire) moves an idle device to a rate a stream asks for, and 
 one, glava captures at the closest rate that divides it instead (24000), and says so.
 .TP
 .BI "setsamplesize " samples
-Bytes per audio read, PulseAudio or FIFO, of 16-bit stereo: 1024 is 256 frames; sets the update rate (1024 at
+Bytes per audio read, PulseAudio or FIFO, counted as 16-bit stereo whatever the input is: 1024 is 256 frames; sets the update rate (1024 at
 22050 Hz gives about 86 UPS).
 A positive multiple of 4, and at most four times
 .BR setbufsize .

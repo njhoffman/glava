@@ -3975,3 +3975,83 @@ PY
     run on_display timeout 30 "$GLAVA" "${AUDIO[@]}" --check -r 'setfullscreencheck sometimes'
     [ "$status" -ne 0 ] && [[ $output == *"Invalid setfullscreencheck value: 'sometimes'"* ]] || { echo "$status: $output"; return 1; }
 }
+
+@test "SAMPLE_LOW_HZ and SAMPLE_HIGH_HZ: a tone stands where the limits put it, with and without the smoothing pass" {
+    [ "$DISPLAY_MODE" = xvfb ] || skip "measures pixels on its own Xvfb display"
+    need_shots
+    local pass freq
+    for pass in true false; do
+        for freq in 1000 3000; do
+            # setmirror: one spectrum, lows left; a small SAMPLE_SCALE spreads the frequencies nearly evenly
+            SHOT_MODULE=bars SHOT_GEOMETRY="600 200" SHOT_SCREEN=640x480x24 SHOT_FREQ=$freq SHOT_PIXEL="0 0" SHOT_WAIT=1 \
+                run gain_shot 0.5 -r 'setmirror true' -r "setsmoothpass $pass" -r 'setsmoothfactor 0.005' -D BAR_WIDTH=3 -D BAR_GAP=1 \
+                -D BAR_OUTLINE_WIDTH=0 -D SAMPLE_SCALE=0.01 -D SAMPLE_LOW_HZ=500 -D SAMPLE_HIGH_HZ=4500 -D AMPLIFY=60
+            [ "$status" -eq 0 ] || { echo "$output"; return 1; }
+            shot_check $freq <<'PY'
+heights = [sum(lit(x, y) > 60 for y in range(200)) for x in range(600)]
+top = max(heights)
+peak = [x for x in range(600) if heights[x] == top]
+at, want = sum(peak) / len(peak) / 600, (int(sys.argv[2]) - 500) / 4000
+assert top > 20 and abs(at - want) < 0.03, (sys.argv[2], top, at, want)
+PY
+        done
+    done
+}
+
+@test "the cursor uniform: the pointer in gl_FragCoord's pixels, -1 -1 outside the window" {
+    [ "$DISPLAY_MODE" = xvfb ] || skip "moves the pointer of its own Xvfb display"
+    command -v xdotool > /dev/null || skip "needs xdotool"
+    need_shots
+    local conf=$SANDBOX/cur where
+    mkdir -p "$conf/cur"
+    printf '#request mod cur\n' > "$conf/rc.glsl"
+    cat > "$conf/cur/1.frag" <<'GLSL'
+in vec4 gl_FragCoord;
+#request uniform "cursor" cursor
+uniform vec2 cursor;
+out vec4 fragment;
+void main() {
+    fragment = cursor == vec2(-1.0) ? vec4(0, 0, 1, 1)
+        : distance(cursor, gl_FragCoord.xy) < 5.0 ? vec4(1, 1, 1, 1) : vec4(0, 0, 0, 1);
+}
+GLSL
+    for where in "90 50" "400 300"; do
+        cat > "$SANDBOX/cur.sh" <<SH
+GLAVA_WM_WAIT=0 timeout 20 "$GLAVA" -a fifo -s "$SANDBOX/audio.fifo" --config-dir "$conf" -r 'setgeometry 10 20 200 150' \
+    -r 'setidle 0' -r 'setprintframes true' > "$SANDBOX/glava.log" 2>&1 &
+glava=\$!
+. "$SRCDIR/tests/shoot.bash"
+# glava runs by now: a server whose last client leaves resets, and the pointer with it
+wait_frames "$SANDBOX/glava.log" 1 \$glava && xdotool mousemove $where && sleep 0.5 && shoot "$SANDBOX/shot.png"
+kill \$glava
+wait
+SH
+        command rm -f "$SANDBOX/shot.png"
+        xvfb_run 640x480x24 bash "$SANDBOX/cur.sh"
+        shot_check "$where" <<'PY'
+# the shot is the whole screen or the window alone: find the window by its size
+dx, dy = (0, 0) if img.size == (200, 150) else (10, 20)
+if sys.argv[2] == "90 50":
+    white = [(x, y) for x in range(200) for y in range(150) if img.getpixel((x + dx, y + dy)) == (255, 255, 255)]
+    assert white, "no spot"
+    x, y = (sum(p[i] for p in white) / len(white) for i in (0, 1))
+    assert abs(x - 80) < 1 and abs(y - 30) < 1, (x, y)
+else:
+    assert img.getpixel((dx + 100, dy + 75)) == (0, 0, 255), img.getpixel((dx + 100, dy + 75))
+PY
+    done
+}
+
+@test "setfifoformat and setfifochannels: a bad one is an error, at the start and on the pipe; good ones apply on a reload" {
+    local r
+    for r in 'setfifoformat s8|Invalid FIFO sample format: .s8.' 'setfifochannels 0|Invalid FIFO channel count: 0' \
+             'setfifochannels 9|Invalid FIFO channel count: 9'; do
+        run on_display timeout 30 "$GLAVA" "${AUDIO[@]}" --check -r "${r%%|*}"
+        [ "$status" -ne 0 ] && [[ $output =~ ${r#*|} ]] || { echo "$status: $output"; return 1; }
+    done
+    [ "$DISPLAY_MODE" = xvfb ] || skip "the rest needs its own Xvfb display"
+    command_run '#request setfifoformat u8' '#request setfifochannels 12' '#request setfifoformat float' '#request setfifochannels 1' '#reload'
+    [ -f "$SANDBOX/alive" ] || { cat "$SANDBOX/glava.log"; return 1; }
+    grep -q '"u8" is none of' "$SANDBOX/glava.log" && grep -q 'setfifochannels: 12 is out of range' "$SANDBOX/glava.log" \
+        && grep -q '"event":"reload"' "$SANDBOX/status.jsonl" || { cat "$SANDBOX/glava.log" "$SANDBOX/status.jsonl"; return 1; }
+}

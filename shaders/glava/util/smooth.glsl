@@ -10,9 +10,20 @@
 #define maximum 1
 #define hybrid 2
 
+/* The sample rate of the audio textures, in Hz: GLava sets it in every program that uses it */
+uniform float _audio_rate;
+
 /* At most 1, the end of the texture: with SAMPLE_RANGE 1.0 the logarithm of 0 is infinite, and the loops below
    would never end */
 float scale_audio(float idx) {
+    if (float(SAMPLE_LOW_HZ) > 0.0 || float(SAMPLE_HIGH_HZ) > 0.0) {
+        /* the same curve between the two limits: exp(-SAMPLE_SCALE * f) falls evenly along it */
+        float top = 0.5 * max(_audio_rate, 1.0); /* the frequency at the end of the texture */
+        float lo = exp(-(SAMPLE_SCALE) * min(float(SAMPLE_LOW_HZ) / top, 1.0));
+        float hi = float(SAMPLE_HIGH_HZ) > 0.0 ? exp(-(SAMPLE_SCALE) * min(float(SAMPLE_HIGH_HZ) / top, 1.0))
+                                               : 1.0 - (SAMPLE_RANGE);
+        return clamp(-log(max(mix(lo, hi, idx), 1e-30)) / (SAMPLE_SCALE), 0.0, 1.0);
+    }
     return min(-log(max((-(SAMPLE_RANGE) * idx) + 1, 1e-30)) / (SAMPLE_SCALE), 1.0);
 }
 

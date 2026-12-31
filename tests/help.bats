@@ -364,7 +364,7 @@ zsh_groups() {
 @test "the smoothing settings have a page each, which names no module of their file" {
     cd "$SRCDIR/glava"
     local s
-    for s in SAMPLE_RANGE SAMPLE_SCALE SAMPLE_MODE SAMPLE_HYBRID_WEIGHT ROUND_FORMULA; do
+    for s in SAMPLE_RANGE SAMPLE_SCALE SAMPLE_LOW_HZ SAMPLE_HIGH_HZ SAMPLE_MODE SAMPLE_HYBRID_WEIGHT ROUND_FORMULA; do
         run "$GLAVA" help $s
         [ "$status" -eq 0 ] || { echo "$s: $output"; return 1; }
         [[ $output == *"smooth_parameters.glsl"*"glava -m bars -D $s="* ]] || { echo "$output"; return 1; }
