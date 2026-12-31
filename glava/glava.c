@@ -10,6 +10,7 @@
 #include <limits.h>
 #include <getopt.h>
 #include <errno.h>
+#include <locale.h>
 #include <ctype.h>
 #include <math.h>
 #include <time.h>
@@ -623,8 +624,24 @@ void glava_reload(glava_handle* ref) {
 
 
 /* Main entry */
+/* This thread reads and writes numbers with a decimal point: a program GLava runs inside (OBS, anything with Qt) may
+   have set a locale with a comma, which shaders and configuration files do not use. The rest of the locale stays */
+static void numbers_with_a_point(void) {
+    static pthread_mutex_t once = PTHREAD_MUTEX_INITIALIZER;
+    static locale_t c_numbers = (locale_t) 0; /* kept for good: a thread may still use it when glava_entry is left */
+    pthread_mutex_lock(&once);
+    if (!c_numbers) {
+        locale_t now = duplocale(uselocale((locale_t) 0));
+        c_numbers = newlocale(LC_NUMERIC_MASK, "C", now);
+        if (!c_numbers && now) freelocale(now);
+    }
+    pthread_mutex_unlock(&once);
+    if (c_numbers) uselocale(c_numbers);
+}
+
 __attribute__((visibility("default")))
 void glava_entry(int argc, char** argv, glava_handle* ret) {
+    numbers_with_a_point();
     const double bench_t_entry = bench_now(); /* for GLAVA_BENCH first_frame_ms */
 
     /* Evaluate these macros only once, since they allocate */
