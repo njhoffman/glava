@@ -747,7 +747,8 @@ static GLuint shaderload(const char*             rpath,
                     case '\n': {
                         int ret = -1, sz = (i - ln_start) + 1;
                         char fmt[]  = { '%', '0' + (sz > 9 ? 9 : sz), 'd', '\0' };
-                        if (ext.ss_lookup && sscanf(ebuf + ln_start, fmt, &ret) > 0) {
+                        if (ext.ss_lookup && ext.ss_len && sscanf(ebuf + ln_start, fmt, &ret) > 0
+                            && ret >= 0 && (size_t) ret < *ext.ss_len) { /* a shader's own #line can name any */
                             fprintf(stderr, "\"%s\":", ext.ss_lookup[ret]);
                         }
                         if (status_enabled() && i > ln_start) { /* the line as an error event */
