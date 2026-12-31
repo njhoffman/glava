@@ -85,26 +85,26 @@ Reviewed: 2026-12-31
 - [x] **A `#line` in a shader that does not compile crashes glava.** (p2) [bug] (added 2026-12-31) (done 2026-12-31 11:31) `render.c:751`
     `ss_lookup[ret]` takes the source number from the driver's log unchecked: `#line 1 999999` before an error
     segfaults, also in `--check` (reproduced, ASan too). The `--status-fd` path beside it has the check.
-- [ ] **An odd `"` in a comment drops the `#request` lines after it.** (p2) [bug] (added 2026-12-31) `glsl_ext.c:944-978`
+- [x] **An odd `"` in a comment drops the `#request` lines after it.** (p2) [bug] (added 2026-12-31) (done 2026-12-31 11:50) `glsl_ext.c:944-978`
     `quoted` stays set past the end of the line, later requests get no arguments, and one without arguments does nothing.
     `#request setfloating true // a 24 "inch panel` hides every request below, and `--check` exits 0 (reproduced). Report
     the unterminated quote on its line, reset it per directive, and stop arguments at `//` and `/*`.
-- [ ] **Valid input the preprocessor refuses.** (p2) [bug] (added 2026-12-31) `glsl_ext.c`, each reproduced
+- [x] **Valid input the preprocessor refuses.** (p2) [bug] (added 2026-12-31) (done 2026-12-31 11:50) `glsl_ext.c`, each reproduced
     - Two blanks after `#define` (aligned defines): "No arguments provided to #define directive!".
     - CRLF files (`mod bars\r`) and a UTF-8 BOM.
     - A comment touching a hex color: `#ff0000// see issue #12` reads `#12` as a color.
     - `#if(1)`, `#endif//x`, and a color at the start of a line: "Unexpected character".
     - `-D SZ=4` over `#define SZ 3 /* a comment on two lines */` leaves the comment's end behind: a syntax error.
-- [ ] **Shader error line numbers drift.** (p2) [bug] (added 2026-12-31) `glsl_ext.c:952-984`
+- [x] **Shader error line numbers drift.** (p2) [bug] (added 2026-12-31) (done 2026-12-31 11:50) `glsl_ext.c:952-984`
     Each `#request` lowers the later numbers by one (its newline is dropped), each `#define FLAG` without a value raises
     them by one. The status events' `line` is wrong too. Reproduced; the finished drift item covered only `@name:default`.
-- [ ] **A unit test for glsl_ext.c.** (p2) [test] (added 2026-12-31) the three items above are text in, text out
+- [x] **A unit test for glsl_ext.c.** (p2) [test] (added 2026-12-31) (done 2026-12-31 11:50) the three items above are text in, text out
     A table-driven `tests/glsl_ext_test.c` (output, `#line` numbers, errors), and a small fuzz run in the ASan job.
-- [ ] **A module that reads the audio in two stages transforms it twice.** (p2) [bug] (added 2026-12-31) `render.c` rd_update, `load_flags` is per stage
+- [x] **A module that reads the audio in two stages transforms it twice.** (p2) [bug] (added 2026-12-31) (done 2026-12-31 11:50) `render.c` rd_update, `load_flags` is per stage
     The transforms work in place and the flags start over for each stage, so a second stage with its own `transform` works
     on the first one's result. Reproduced with `wrange` on silence: 0.75 instead of 0.5. No bundled module does this;
     user modules can. Transform once per channel and frame, and warn when two stages ask for different transforms.
-- [ ] **A comma-decimal locale in the host program breaks every configuration.** (p2) [bug] (added 2026-12-31) strtof and `%f` in `glsl_ext.c`, `render.c`
+- [x] **A comma-decimal locale in the host program breaks every configuration.** (p2) [bug] (added 2026-12-31) (done 2026-12-31 11:50) strtof and `%f` in `glsl_ext.c`, `render.c`
     The CLI never calls setlocale, but Qt programs such as OBS do. Reproduced by preloading `setlocale(LC_ALL, "")` with
     de_DE: "request 'setautogainattack' expects a number, got '0.1'". Not tried inside OBS. Fix: `uselocale` with a C
     `LC_NUMERIC` on GLava's threads.
@@ -112,7 +112,7 @@ Reviewed: 2026-12-31
     They pass `--check --strict` and act as the value 0, since GLSL reads an undefined name in `#if` as 0. The settings
     files' comments already list the words.
 - [ ] **Smaller configuration gaps.** (p3) [bug] (added 2026-12-31)
-    - `-m "my mod"` looks for "my": the request it builds is not quoted (`-s` quotes its own). `settitle ""` is refused.
+    - `-m "my mod"` looks for "my": the request it builds is not quoted (`-s` quotes its own).
     - `-r 'setsmoothfactor inf'` and `setbgf nan ...` are accepted; the pipe refuses them.
     - The default binding (`--pipe`, `--stdin`) refuses a trailing space: `#ff0000 ` and `5 ` (`name = value` trims it).
     - `@file` and `:file` includes do not work in rc.glsl; the docs speak of modules only.

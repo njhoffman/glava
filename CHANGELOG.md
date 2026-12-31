@@ -6,6 +6,21 @@ Upstream releases up to `v1.6.3` (plus 90 later upstream commits, through `6fc0e
 
 ## [Unreleased]
 
+## [1.51.1] - 2026-12-31
+
+### Fixed
+- A quote in the comment after a `#request` hid the requests below it. Comments after a request are now read as
+  comments, and an argument whose closing quote is missing is an error that names its line.
+- Shader and settings files GLava refused: more than one blank after `#define`, Windows line endings, a byte order mark,
+  `#if(1)` and `#endif//comment`, a color at the start of a line, and a `#` in a comment that touches a color.
+- `#request settitle ""` and other empty quoted arguments; a bare `#request` took the next line as its arguments.
+- `--define` over a setting whose comment goes on over several lines left the end of the comment behind.
+- Line numbers in shader errors: each `#request` above lowered them by one, each `#define` without a value raised them.
+- A module that binds the same audio channel in two stages got its transforms applied twice. They run once a frame, and
+  GLava warns when the stages ask for different ones.
+- Built with clang, GLava ignored the window states of the `--desktop` presets (`below`, `pinned`, ...).
+- Numbers in the configuration were refused inside a program with a decimal-comma locale (OBS, Qt).
+
 ## [1.51.0] - 2026-12-31
 
 ### Added
