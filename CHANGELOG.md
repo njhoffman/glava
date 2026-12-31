@@ -6,6 +6,8 @@ Upstream releases up to `v1.6.3` (plus 90 later upstream commits, through `6fc0e
 
 ## [Unreleased]
 
+## [1.56.0] - 2026-12-31
+
 ### Added
 
 - `--watch`: reload when a configuration or shader file glava loaded changes (upstream #156). A file saved with an error
