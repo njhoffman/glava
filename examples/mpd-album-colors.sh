@@ -25,8 +25,8 @@ album_color() {
 
 last=
 while :; do
-    song=$(mpc current -f '%albumartist%|%album%' 2>/dev/null || true)
-    [[ $song == '|' ]] && song=$(mpc current -f '%artist%|%album%' 2>/dev/null || true)
+    song=$(mpc current -f '%albumartist%#|%album%' 2>/dev/null || true) # a bare | is "or" to mpc
+    [[ $song == '|'* ]] && song=$(mpc current -f '%artist%#|%album%' 2>/dev/null || true)
     if [[ -n $song && $song != "$last" ]]; then
         printf 'fg = %s\n' "$(album_color "$song")"
         last=$song
