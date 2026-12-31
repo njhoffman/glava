@@ -1,4 +1,4 @@
-.TH GLAVA 1 2026-12-31 "glava 1.50.1" "User Commands"
+.TH GLAVA 1 2026-12-31 "glava 1.51.0" "User Commands"
 .SH NAME
 glava \- OpenGL audio spectrum visualizer for X11
 .SH SYNOPSIS
@@ -550,6 +550,12 @@ and
 count from that monitor's corner; without it, from the screen's, and percentages are of the whole screen.
 When a monitor or a percentage is in use, GLava checks the monitors each second and places the window again
 when they change (a monitor plugged in, removed or resized).
+The window manager is asked to keep the position, except for the values the installed
+.I rc.glsl
+has (0 0 800 600), which leave the place to it unless given with
+.B \-r
+or
+.BR setmonitor .
 .TP
 .BI "setmonitor " monitor
 The monitor
@@ -588,7 +594,9 @@ Background color as floats from 0 to 1.
 .BR setfloating ", " setdecorated ", " setfocused ", " setmaximized " \fIBOOL\fP"
 Window manager hints.
 .B setfocused false
-(the default) opens the window without taking the keyboard focus.
+(the default) opens the window without taking the keyboard focus. A desktop or click-through window, or one with the
+.B below
+state, never takes it.
 .TP
 .BI "setxwintype " type
 EWMH window type:

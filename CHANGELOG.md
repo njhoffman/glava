@@ -6,6 +6,27 @@ Upstream releases up to `v1.6.3` (plus 90 later upstream commits, through `6fc0e
 
 ## [Unreleased]
 
+## [1.51.0] - 2026-12-31
+
+### Added
+- `--check` refuses a `setxwintype` or `addxwinstate` value that window managers do not know; a normal run warns.
+
+### Changed
+- GLava asks the window manager to keep the position given with `setgeometry` or `setmonitor`, which xfwm4 and KWin
+  ignored before (upstream #221). The geometry `rc.glsl` ships still leaves the place to the window manager.
+- A desktop window, one kept `below` or one that clicks pass through never takes the keyboard: closing the last other
+  window focused GLava, and Alt+F4 then closed it (upstream #225, #236).
+- The GLX window no longer asks for multisampling, which nothing used: less video memory at large sizes.
+- `--copy-config` together with `--check` is an error; it used to copy and skip the check.
+
+### Fixed
+- `--copy-config` exits 1 when a file could not be copied, and `--help`, `--list`, `--version` and `--completion` when
+  their output could not be written.
+- A `#line` with an unknown source number in a shader that does not compile crashed GLava.
+- `--status-fd` and `--print-window` reported no window when a reload failed before the window was up.
+- bash completion ran a command in the name of a module (`$(...)`). It also completes after `--force-mod=NAME` and
+  `--color=`, and for a glava typed as `~/PATH`.
+
 ## [1.50.1] - 2026-12-31
 
 ### Fixed

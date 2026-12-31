@@ -55,17 +55,17 @@ Reviewed: 2026-12-31
 
 ## Windows and X11
 
-- [ ] **Window managers ignore setgeometry's position.** (p1) [bug] (added 2026-12-31) upstream #221; likely also #175, #168, #101, #243
+- [x] **Window managers ignore setgeometry's position.** (p1) [bug] (added 2026-12-31) (done 2026-12-31 11:31) upstream #221; likely also #175, #168, #101, #243
     `glx_wcb.c` create_and_bind never sets WM_NORMAL_HINTS, so the WM places the window itself. Reproduced: `setgeometry
     900 500 400 300` lands at 600,312 on xfwm4 and 600,318 on kwin_x11; with `USPosition|USSize` hints at 905,529 and
     900,536 (the spot plus the frame). Set the hints before mapping and in set_geometry. Decide: only for a geometry the
     user set, not rc.glsl's default. StaticGravity may remove the frame offset (untested).
-- [ ] **A desktop-embedded glava takes the keyboard focus, and Alt+F4 can end it.** (p2) [bug] (added 2026-12-31) upstream #225, #236
+- [x] **A desktop-embedded glava takes the keyboard focus, and Alt+F4 can end it.** (p2) [bug] (added 2026-12-31) (done 2026-12-31 11:31) upstream #225, #236
     No `InputHint` is ever set (`xwin.c` XSetWMHints has only the icon). Reproduced with `setfocused false`: closing the
     last other window focuses glava on xfwm4 and kwin_x11, and on xfwm4 Alt+F4 then closes it. With `input = False` it
     never got the focus. Set it for desktop-type and clickthrough windows, not where keys are used (the gallery), and
     merge it with the icon's hints, which overwrite WM_HINTS.
-- [ ] **GLX picks the config with the most samples, and multisampling is off.** (p2) [perf] (added 2026-12-31) `glx_wcb.c` pick_config, `render.c` glDisable(GL_MULTISAMPLE)
+- [x] **GLX picks the config with the most samples, and multisampling is off.** (p2) [perf] (added 2026-12-31) (done 2026-12-31 11:31) `glx_wcb.c` pick_config, `render.c` glDisable(GL_MULTISAMPLE)
     Under Xvfb the window gets 8 samples nothing uses. PixelMelt/glava d2a5ebdbf reports Xorg GPU memory falling from
     about 2.1 GiB to 0.2 GiB on a 4K RTX 3090 (their figure). Prefer the fewest samples; then check whether the README's
     `FSAAAppControlled` workaround (upstream #165) is still needed, and run `just bench-compare`.
@@ -73,7 +73,7 @@ Reviewed: 2026-12-31
     From a session's autostart glava can win the race with picom: it falls back to `xroot`, or to a black window without
     a root pixmap, until a reload. Read from the code, not reproduced. Watch the `_NET_WM_CM_S<n>` owner (XFixes selection
     events) and reload when one appears, or wait for it briefly as for the WM.
-- [ ] **A misspelled setxwintype or addxwinstate is accepted silently.** (p3) [bug] (added 2026-12-31) `xwin.c` xwin_settype, xwin_addstate
+- [x] **A misspelled setxwintype or addxwinstate is accepted silently.** (p3) [bug] (added 2026-12-31) (done 2026-12-31 11:31) `xwin.c` xwin_settype, xwin_addstate
     `--check --strict -r 'setxwintype "nosuch"'` exits 0 (reproduced); addxwinstate builds its atom the same way (read).
     Check both against the values in `cli_info.c`.
 - [ ] **setfullscreencheck pauses for a fullscreen window on another monitor.** (p3) [feature] (added 2026-12-31) `xwin.c` xwin_should_render
@@ -82,7 +82,7 @@ Reviewed: 2026-12-31
 
 ## Shader preprocessor and configuration
 
-- [ ] **A `#line` in a shader that does not compile crashes glava.** (p2) [bug] (added 2026-12-31) `render.c:751`
+- [x] **A `#line` in a shader that does not compile crashes glava.** (p2) [bug] (added 2026-12-31) (done 2026-12-31 11:31) `render.c:751`
     `ss_lookup[ret]` takes the source number from the driver's log unchecked: `#line 1 999999` before an error
     segfaults, also in `--check` (reproduced, ASan too). The `--status-fd` path beside it has the check.
 - [ ] **An odd `"` in a comment drops the `#request` lines after it.** (p2) [bug] (added 2026-12-31) `glsl_ext.c:944-978`
@@ -179,13 +179,13 @@ Reviewed: 2026-12-31
     at 0 bytes and the exit status is 0 (reproduced). Compare device and inode, and write a temporary file then rename.
 - [ ] **`--copy-config` overwrites edited files without a word.** (p2) [feature] (added 2026-12-31) only the man page says so
     Keep existing files or back them up, with `--force` for today's behavior.
-- [ ] **Failures that exit 0.** (p2) [bug] (added 2026-12-31) reproduced
+- [x] **Failures that exit 0.** (p2) [bug] (added 2026-12-31) (done 2026-12-31 11:31) reproduced
     `-C` into an existing unwritable directory prints an error for each file and exits 0. `--completion`, `--list`,
     `--help` and `--version` into a full disk (`/dev/full`) exit 0. `--check -C` copies and never checks.
-- [ ] **Bash completion runs commands in module names.** (p2) [bug] (added 2026-12-31) `completions/glava.bash`, `compgen -W`
+- [x] **Bash completion runs commands in module names.** (p2) [bug] (added 2026-12-31) (done 2026-12-31 11:31) `completions/glava.bash`, `compgen -W`
     It expands its word list: a module directory named `$(command)` runs it on `-m <Tab>` (reproduced). Filter the words
     in a loop instead. Also: `--force-mod=halo -D <Tab>` and `~/bin/glava -m <Tab>` offer nothing.
-- [ ] **The ready event and the window id are lost when an early reload fails.** (p2) [bug] (added 2026-12-31) `glava.c:1112`, `reload_kept`
+- [x] **The ready event and the window id are lost when an early reload fails.** (p2) [bug] (added 2026-12-31) (done 2026-12-31 11:31) `glava.c:1112`, `reload_kept`
     A reload that fails before the first `ready` counts it as sent, and a caller waits forever (reproduced). Track what
     was really sent.
 - [ ] **--status-fd: a stalled reader and --print-window.** (p3) [bug] (added 2026-12-31) `status.c`, `glava.c:953`, reproduced
