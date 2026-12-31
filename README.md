@@ -39,7 +39,7 @@ sudo pacman -S --needed base-devel meson ninja pkgconf libpulse libx11 libxext l
 
 Optional packages (Debian names): `clang libblocksruntime-dev` for Clang, `libglfw3-dev` for GLFW. Tests (`just test`) also
 use `bats bash-completion zsh fish groff man-db xvfb xauth libgl1-mesa-dri mesa-utils x11-apps x11-utils imagemagick
-python3-pil pulseaudio pulseaudio-utils desktop-file-utils feh curl xdotool python3-gi python3-gi-cairo gir1.2-gtk-3.0` (fish is optional: its completion tests skip without it).
+python3-pil pulseaudio pulseaudio-utils desktop-file-utils feh curl xdotool fzf python3-gi python3-gi-cairo gir1.2-gtk-3.0` (fish is optional: its completion tests skip without it).
 
 ## Installation
 This fork has an Arch Linux package: `packaging/arch/glava-njhoffman` builds the newest release's tarball

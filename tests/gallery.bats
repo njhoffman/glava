@@ -243,6 +243,141 @@ SH
     [ -f "$GLAVA_GALLERY_CONFIG/presets/x.preset.bak" ]
 }
 
+# a glava that logs its arguments and stays up; what the editor asks it (--list=...) the real one answers
+staying_glava() {
+    cat > "$SANDBOX/fake/glava-fake" <<SH
+#!/usr/bin/env bash
+[[ \$1 != --list* ]] || exec "$GLAVA" "\$@"
+printf '%s\\n' "\$*" >> "$SANDBOX/glava.log"
+exec sleep 60
+SH
+    chmod +x "$SANDBOX/fake/glava-fake"
+    export GLAVA_GALLERY_RUN=$SANDBOX/fake/glava-fake GLAVA=$SANDBOX/fake/glava-fake GALLERY_START_WAIT=0.2
+}
+
+@test "gallery: refresh and reset run a preset again in its own window, and only one that is running" {
+    staying_glava
+    local g=$EX/gallery.sh
+    "$g" --refresh bars 3>&-
+    [ ! -e "$SANDBOX/glava.log" ]
+    "$g" --run add bars 3>&-
+    "$g" --run add wave 3>&-
+    echo '{"-D": {"AMPLIFY": "123"}, "-r": {}}' > "$GALLERY_STATE/edit.bars"
+    "$g" --refresh bars 3>&-
+    [ "$(cat "$GALLERY_STATE/w0/name") $(cat "$GALLERY_STATE/w1/name")" = "bars wave" ]
+    [ "$(wc -l < "$SANDBOX/glava.log")" = 3 ]
+    [[ $(tail -n 1 "$SANDBOX/glava.log") == *"-m bars"*"AMPLIFY=123"* ]] || { cat "$SANDBOX/glava.log"; return 1; }
+    "$g" --reset bars 3>&-
+    [ ! -e "$GALLERY_STATE/edit.bars" ]
+    [ "$(wc -l < "$SANDBOX/glava.log")" = 4 ]
+    [[ $(tail -n 1 "$SANDBOX/glava.log") == *"-m bars"* && $(tail -n 1 "$SANDBOX/glava.log") != *AMPLIFY=123* ]] \
+        || { cat "$SANDBOX/glava.log"; return 1; }
+    run "$g" --reset nosuch
+    [ "$status" -ne 0 ]
+    "$g" --close-all
+    run compgen -G "$GALLERY_STATE/w*"
+    [ -z "$output" ]
+}
+
+@test "gallery: --save writes the edits, with the colors of the style shown, under the name typed" {
+    "$EX/gallery_data.py" style bars fire
+    echo '{"-D": {"COLOR_MODE": "LEVEL"}, "-r": {}}' > "$GALLERY_STATE/edit.bars"
+    replies ESC
+    run "$EX/gallery.sh" --save bars
+    [ "$status" -eq 1 ]
+    [ ! -e "$GLAVA_GALLERY_CONFIG/presets" ]
+    [ -e "$GALLERY_STATE/edit.bars" ]
+    replies =mybars
+    run "$EX/gallery.sh" --save bars
+    [ "$status" -eq 0 ] || { echo "$output"; return 1; }
+    run cat "$GLAVA_GALLERY_CONFIG/presets/mybars.preset"
+    [[ $output == *"-D COLOR_MODE=LEVEL"* && $output == *"-D PALETTE=#ff3010, #ff9020, #ffe070"* ]] || { echo "$output"; return 1; }
+}
+
+@test "gallery: ctrl-d's command starts the demo in place of the windows, stops it, and keeps why it failed" {
+    command -v xvfb-run > /dev/null || skip "needs xvfb-run"
+    python3 -c 'import gi; gi.require_version("Gtk", "3.0"); gi.require_foreign("cairo")' 2> /dev/null \
+        || skip "needs GTK 3 for Python"
+    : > "$GALLERY_STATE/synthetic"
+    cat > "$SANDBOX/toggle.sh" <<SH
+s=$GALLERY_STATE
+mkdir "\$s/w0"; echo wave > "\$s/w0/name"; sleep 60 & echo \$! > "\$s/w0/pid"
+"$EX/gallery.sh" --toggle-demo bars 3>&-
+[[ ! -e \$s/w0 ]] || { echo "the window stayed"; exit 1; }
+pid=\$(cat "\$s/demo.pid") || { cat "\$s/demo.log"; exit 1; }
+for _ in {1..300}; do grep -q '"preset": "bars"' "\$s/demo.json" 2>/dev/null && break; sleep 0.1; done
+grep -q '"preset": "bars"' "\$s/demo.json" || { cat "\$s/demo.log"; exit 1; }
+"$EX/gallery.sh" --toggle-demo bars 3>&-
+[[ ! -e \$s/demo.pid && ! -e \$s/demo.json ]] || { echo "left: \$(ls "\$s")"; exit 1; }
+[[ \$(ps -o stat= -p \$pid) != [!Z]* ]] || { echo "still running"; exit 1; }
+SH
+    GLAVA_WM_WAIT=0 run timeout 60 xvfb-run -a -s "-screen 0 800x700x24" bash "$SANDBOX/toggle.sh" 3>&-
+    [ "$status" -eq 0 ] || { echo "$output"; return 1; }
+    # without a display it ends at once: the preview says why
+    DISPLAY='' WAYLAND_DISPLAY='' "$EX/gallery.sh" --toggle-demo bars 3>&-
+    [ -s "$GALLERY_STATE/failed.bars" ]
+    run "$EX/gallery.sh" --preview bars
+    [[ $output == *"The last run failed:"* ]] || { echo "$output"; return 1; }
+}
+
+@test "gallery: every key's command in the list does what it says, and fzf takes the bindings" {
+    local real key cmd bind state=$GALLERY_STATE pressed=(ctrl-d) # ctrl-d's has a test of its own
+    real=$(command -v fzf || true)
+    staying_glava
+    # an fzf that notes its arguments and the list, and leaves
+    cat > "$SANDBOX/fake/fzf" <<'SH'
+#!/usr/bin/env bash
+case $1 in --version) echo "0.60.0 (fake)"; exit ;; --help) echo "--listen=SOCKET"; exit ;; esac
+d=$(dirname "$(dirname "$0")")
+printf '%s\0' "$@" > "$d/fzf.args"
+cat > "$d/fzf.rows"
+exit 130
+SH
+    chmod +x "$SANDBOX/fake/fzf"
+    env -u GALLERY_STATE "$EX/gallery.sh"
+    grep -q '^bars' "$SANDBOX/fzf.rows"
+    if [[ -n $real ]]; then
+        local args=() a
+        while IFS= read -r -d '' a; do [[ $a == --listen=* ]] || args+=("$a"); done < "$SANDBOX/fzf.args"
+        run "$real" "${args[@]}" --filter=wave < "$SANDBOX/fzf.rows"
+        [ "$status" -eq 0 ] || { echo "fzf: $output"; return 1; }
+    fi
+    # press KEY: runs the command its binding has, on the preset bars
+    press() {
+        bind=$(tr '\0' '\n' < "$SANDBOX/fzf.args" | sed -n "s/^--bind=$1://p")
+        [ -n "$bind" ] || { echo "no binding for $1"; return 1; }
+        cmd=${bind#*(}; cmd=${cmd%%)*}
+        pressed+=("$1")
+        GALLERY_STATE=$state run bash -c "${cmd//\{1\}/bars}" < /dev/null 3>&-
+        [ "$status" -ne 2 ] || { echo "$1: $cmd: $output"; return 1; }
+    }
+    rating() { "$EX/gallery_data.py" styles bars | sed -n 's/^own\t.*\t//p'; }
+    windows() { cat "$state"/w*/name 2> /dev/null | wc -l; }
+    press enter; [ "$(windows)" = 1 ]
+    press alt-enter; [ "$(windows)" = 2 ]
+    press ctrl-x; [ "$(windows)" = 0 ]
+    press shift-right; [ "$("$EX/gallery_data.py" style bars)" != own ]
+    press shift-left; [ "$("$EX/gallery_data.py" style bars)" = own ]
+    for key in 1 2 3; do press "alt-$key"; [ "$(rating)" = "$key" ] || { echo "alt-$key: $(rating)"; return 1; }; done
+    press alt-r; [[ $output == *bars* ]] || { echo "$output"; return 1; }
+    press alt-bspace; [ -z "$(rating)" ]
+    press alt-0; [ "$(rating)" = 0 ]
+    press alt-h; [ -e "$state/hidden" ] || { ls "$state"; return 1; }
+    press alt-bspace
+    press ctrl-s; [ -e "$state/synthetic" ]
+    press ctrl-s; [ ! -e "$state/synthetic" ]
+    echo '{"-D": {"AMPLIFY": "50"}, "-r": {}}' > "$state/edit.bars"
+    replies =keyed; press alt-s; [ -e "$GLAVA_GALLERY_CONFIG/presets/keyed.preset" ]
+    echo '{"-D": {"AMPLIFY": "50"}, "-r": {}}' > "$state/edit.bars"
+    press alt-u; [ ! -e "$state/edit.bars" ]
+    : > "$SANDBOX/menus"
+    replies ESC; press alt-e; [ -s "$SANDBOX/menus" ]
+    : > "$SANDBOX/menus"
+    replies ESC; press alt-n; [ -s "$SANDBOX/menus" ]
+    # a new binding needs a line above
+    diff <(printf '%s\n' "${pressed[@]}" | sort -u) <(tr '\0' '\n' < "$SANDBOX/fzf.args" | sed -n 's/^--bind=\([^:]*\):.*/\1/p' | sort)
+}
+
 @test "gallery: the preview is whole without installed shaders" {
     # not next to the sandbox's own shaders, which it would find
     mkdir -p "$SANDBOX/alone/ex"
