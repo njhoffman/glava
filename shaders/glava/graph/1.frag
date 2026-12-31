@@ -164,6 +164,7 @@ void main() {
     if (AREA_POS.x < half_w) {
         render_side(audio_l, LEFT_IDX);
     } else {
+        palette_right = true;
         render_side(audio_r, RIGHT_IDX);
     }
     #endif

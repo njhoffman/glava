@@ -19,7 +19,8 @@
 /* How OUTLINE changes (see util/palette.glsl): HEIGHT keeps the first PALETTE color; SPECTRUM colors it by angle
    and LEVEL by how far the line reaches out; CYCLE moves through the palette and HUE turns the color's hue, once
    every PALETTE_PERIOD seconds; DRIFT eases to a new random color every PALETTE_PERIOD seconds; FLOW moves SPECTRUM's
-   colors round it; PULSE goes from the first color to the last with the bass */
+   colors round it; PULSE goes from the first color to the last with the bass; CHANNELS draws
+   the left channel in the first color and the right in the palette's second half */
 #define COLOR_MODE HEIGHT
 /* One to eight colors, comma separated, in order. The first is the --pipe binding fg */
 #define PALETTE @fg:#333333

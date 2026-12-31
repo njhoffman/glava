@@ -24,7 +24,8 @@
    SPECTRUM, each bar by its frequency, low to high; LEVEL, each bar by its height; CYCLE, all bars one
    color moving through the palette; HUE, the HEIGHT gradient with its hue turning; DRIFT, all bars one
    color easing to a new random one each period; FLOW, SPECTRUM's colors moving
-   along it; PULSE, the palette's first color to its last with the bass. A copied config with
+   along it; PULSE, the palette's first color to its last with the bass; CHANNELS, the left channel in the palette's
+   first half and the right in its second. A copied config with
    its own COLOR keeps it. */
 #define COLOR_MODE HEIGHT
 /* One to eight colors, comma separated, in order. The first two are --pipe bindings, fg and fg2: piped fg alone is

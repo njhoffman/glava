@@ -3885,3 +3885,51 @@ assert abs(x0 - x1 - 60 * k) <= 2 and abs(y1 - y0 - 20 * k) <= 2, f"reference {s
 PY
     done
 }
+
+@test "--watch reloads when a loaded file changes, however it is saved; a broken one leaves the shaders" {
+    [ "$DISPLAY_MODE" = xvfb ] || skip "needs its own Xvfb display, without a window manager"
+    [ "$(uname)" = Linux ] || skip "needs inotify"
+    "$GLAVA" --copy-config >/dev/null
+    mkdir "$SANDBOX/dots"
+    mv "$USERDIR/rc.glsl" "$SANDBOX/dots/rc.glsl"
+    ln -s "$SANDBOX/dots/rc.glsl" "$USERDIR/rc.glsl"
+    rm "$USERDIR/smooth_parameters.glsl"
+    local b=$USERDIR/bars.glsl n="grep -c '\"event\":\"reload' '$SANDBOX/status.jsonl' >> '$SANDBOX/counts'"
+    COMMAND_IDLE="-r 'setidle 0' -m bars --watch" command_run \
+        "SH:$n" "SH:echo x > '$USERDIR/unrelated.glsl'" "SH:$n" \
+        "SH:sed 's/bar_width:5/bar_width:9/' '$b' > '$b.new'; mv '$b.new' '$b'" "SH:$n" \
+        "SH:echo '#define BAR_GAP nonsense(' >> '$b'" "SH:$n" "SH:sed -i '\$d' '$b'" "SH:$n" \
+        "SH:echo >> '$SANDBOX/dots/rc.glsl'" "SH:$n" \
+        "SH:cp '$SRCDIR/shaders/glava/smooth_parameters.glsl' '$USERDIR/'" "SH:$n"
+    [ -f "$SANDBOX/alive" ] || { cat "$SANDBOX/glava.log"; return 1; }
+    # none, unrelated file: none, renamed over, broken, mended, through a link, a user's copy of a default
+    [ "$(tr '\n' ' ' < "$SANDBOX/counts")" = "0 0 1 2 3 4 5 " ] || { cat "$SANDBOX/counts" "$SANDBOX/status.jsonl" "$SANDBOX/glava.log"; return 1; }
+    [ "$(grep -c '"event":"reload_failed"' "$SANDBOX/status.jsonl")" = 1 ] || { cat "$SANDBOX/status.jsonl"; return 1; }
+}
+
+@test "COLOR_MODE CHANNELS: the left channel in the palette's first color, the right in the second; one gradient with setmirror" {
+    [ "$DISPLAY_MODE" = xvfb ] || skip "measures pixels on its own Xvfb display"
+    local m
+    for m in bars graph radial circle halo; do
+        module_shot "$m" "400 300" -D COLOR_MODE=CHANNELS -D 'PALETTE=#ff0000, #0000ff' -D BLOOM=0 -D SMOKE=0 -D AMPLIFY=100 \
+            -D C_RADIUS=60 -D BAR_OUTLINE_WIDTH=0
+        shot_check "$m" <<'PY'
+red  = [(x, y) for x in range(400) for y in range(300) if img.getpixel((x, y))[0] > 100 and img.getpixel((x, y))[2] < 40]
+blue = [(x, y) for x in range(400) for y in range(300) if img.getpixel((x, y))[2] > 100 and img.getpixel((x, y))[0] < 40]
+assert len(red) > 60 and len(blue) > 60, (sys.argv[2], len(red), len(blue))
+# each on its own half of the window, whichever that is
+side = lambda p: sum(x < 200 for x, y in p) / len(p)
+assert abs(side(red) - side(blue)) > 0.95, (sys.argv[2], side(red), side(blue))
+PY
+    done
+    module_shot vu "400 300" -D COLOR_MODE=CHANNELS -D 'PALETTE=#ff0000, #0000ff' -D LAYOUT=SIDE -D STYLE=LEDS -D BLOOM=0
+    shot_check <<'PY'
+r, g, b = (sum(img.getpixel((x, y))[i] for x in range(400) for y in range(300) if (x < 190) == left) for left, i in ((True, 2), (True, 0), (False, 2)))
+assert r == 0 and g > 0 and b > 0, (r, g, b)
+PY
+    # one color a height again
+    module_shot bars "400 300" -r 'setmirror true' -D COLOR_MODE=CHANNELS -D 'PALETTE=#ff0000, #0000ff' -D BLOOM=0 -D BAR_OUTLINE_WIDTH=0
+    shot_check <<'PY'
+assert any(min(img.getpixel((x, y))[0], img.getpixel((x, y))[2]) > 60 for x in range(400) for y in range(300))
+PY
+}

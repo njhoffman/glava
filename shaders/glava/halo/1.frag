@@ -38,6 +38,7 @@ vec4 halo_color(float h, float pos, float level) { return COLOR; }
 void main() {
     vec2 at = vec2(gl_FragCoord.x - float(screen.x) / 2.0 + float(CENTER_OFFSET_X),
                    gl_FragCoord.y - float(screen.y) / 2.0 + float(CENTER_OFFSET_Y));
+    fx_side(atan(at.y, at.x));
     float unit = 1.0; /* a pixel, in the ring's own measure */
     #if FIT > 0
     /* a window too small for the ring and the particles' whole rise draws them all smaller, by one factor, so they

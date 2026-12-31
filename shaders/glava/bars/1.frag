@@ -90,6 +90,7 @@ void main() {
             v = smooth_f(audio_l, p);
             #else
             v = smooth_f(audio_r, p);
+            palette_right = true;
             #endif
         } else {
             p = abs(p);
@@ -100,6 +101,7 @@ void main() {
             v = smooth_f(audio_l, p);
             #elif INVERT > 0
             v = smooth_f(audio_r, p);
+            palette_right = true;
             #else
             v = smooth_f(audio_l, p);
             #endif

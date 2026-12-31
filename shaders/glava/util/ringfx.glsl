@@ -105,6 +105,15 @@ float hash(float n) {
     return fract(sin(n * 12.9898) * 43758.5453);
 }
 
+/* The channel at a screen angle, for COLOR_MODE CHANNELS: modules set it for their pixel before they take a color */
+void fx_side(float angle) {
+    float idx = ring_index(angle, ROTATE) * float(FX_LEFT);
+    #if INVERT > 0
+    idx = -idx;
+    #endif
+    palette_right = idx <= 0.0;
+}
+
 /* The spectrum at a screen angle, as the modules draw it: the low end is at the angle -ROTATE (the bottom, by
    default), and from there round one way is the left channel and the other way the right, up to the high end
    opposite. pos is the place on the spectrum, 0 to 1. Any angle works: a particle's runs from 0 past 2 PI, outside
@@ -115,6 +124,7 @@ float fx_raw(float angle, out float pos) {
     idx = -idx;
     #endif
     pos = abs(idx) / (FX_PI + 0.001);
+    palette_right = idx <= 0.0; /* COLOR_MODE CHANNELS: a color taken next is this channel's */
     return idx > 0.0 ? smooth_audio(audio_l, audio_sz, pos) : smooth_audio(audio_r, audio_sz, pos);
 }
 
@@ -220,6 +230,7 @@ vec4 fx_particles(vec2 at, float d, float radius, int way, float spread, int eac
             particles = vec4(c.rgb, c.a * alpha);
         }
     }
+    fx_side(theta); /* back to the pixel's own channel */
     return particles;
 }
 
@@ -320,6 +331,7 @@ vec4 fx_center(vec2 at, float d, float radius) {
     #if INVERT > 0
     left_side = -left_side;
     #endif
+    palette_right = left_side <= 0.0;
     float v = left_side > 0.0 ? smooth_audio(audio_l, audio_sz, pos) : smooth_audio(audio_r, audio_sz, pos);
     float top = max(v * 1.6 * float(CENTER_AMPLIFY) * (1.0 + bass * max(float(BASS_SWELL), 0.0)), 0.015);
     top = min(top, 0.85 * sqrt(max(1.0 - bar * bar, 0.0)));

@@ -68,6 +68,7 @@ void radial() {
         dx = gl_FragCoord.x - (screen.x / 2) + CENTER_OFFSET_X,
         dy = gl_FragCoord.y - (screen.y / 2) + CENTER_OFFSET_Y;
     float theta = atan(dy, dx); /* fragment angle with the center of the screen as the origin */
+    fx_side(theta);
     float d = sqrt((dx * dx) + (dy * dy)); /* distance */
     float radius = C_RADIUS + bass * float(BASS_PULSE); /* the center, grown with the bass */
     if (d > radius - (LINE / 2.0F) && d < radius + (LINE / 2.0F)) {

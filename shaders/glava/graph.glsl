@@ -16,7 +16,8 @@
    SPECTRUM, each column by its frequency, low to high; LEVEL, each column by the graph's height there; CYCLE, the
    whole graph one color moving through the palette; HUE, the HEIGHT gradient with its hue turning; DRIFT, the whole
    graph one color easing to a new random one each period; FLOW, SPECTRUM's colors moving
-   along it; PULSE, the palette's first color to its last with the bass. A copied config with its own COLOR keeps it. */
+   along it; PULSE, the palette's first color to its last with the bass; CHANNELS, the left channel in the palette's
+   first half and the right in its second. A copied config with its own COLOR keeps it. */
 #define COLOR_MODE HEIGHT
 /* One to eight colors, comma separated, in order. The first two are --pipe bindings, fg and fg2: piped fg alone is
    one color (fg2 follows fg until it has a value of its own), fg and fg2 a two-color palette */

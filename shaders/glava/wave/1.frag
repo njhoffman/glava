@@ -71,6 +71,9 @@ void main() {
     if (abs(diff) < clamp(abs(s - (AREA.y * 0.5)) * 6, MIN_THICKNESS, MAX_THICKNESS)
         || (diff <= dmax && diff >= dmin)) {
         /* brighter away from the center line; the color's alpha stays its own */
+        #if CHANNEL == RIGHT
+        palette_right = true;
+        #endif
         vec4 base = BASE_COLOR;
         fragment = vec4(base.rgb + abs((AREA.y * 0.5F) - s) * float(BRIGHTEN), base.a);
     } else {

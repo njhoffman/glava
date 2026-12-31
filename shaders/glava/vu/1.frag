@@ -178,6 +178,7 @@ void main() {
     }
     float vu = (right ? vu_r : vu_l) - float(VU_REFERENCE);
     float peak_db = right ? peak_r : peak_l;
+    palette_right = right;
     #if STYLE == NEEDLE
     fragment = needle_meter(p, size, vu, peak_db);
     #else

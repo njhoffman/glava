@@ -52,7 +52,8 @@
 /* How COLOR takes its colors from PALETTE (see util/palette.glsl): HEIGHT, by how far a particle has risen;
    SPECTRUM, by its angle, low to high; LEVEL, by the spectrum there; CYCLE, all one color moving through the
    palette; HUE, the HEIGHT colors with their hue turning; DRIFT, all one color easing to a new random one each
-   period; FLOW, SPECTRUM's colors moving round it; PULSE, the palette's first color to its last with the bass */
+   period; FLOW, SPECTRUM's colors moving round it; PULSE, the palette's first color to its last with the bass;
+   CHANNELS, the left channel in the palette's first half and the right in its second */
 #define COLOR_MODE HEIGHT
 /* One to eight colors, comma separated, in order. The first two are --pipe bindings, fg and fg2: piped fg alone is
    one color (fg2 follows fg until it has a value of its own), fg and fg2 a two-color palette */

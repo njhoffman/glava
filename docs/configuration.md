@@ -82,7 +82,9 @@ the pipe:
   bar one color that eases to a new random one each period: vivid random hues, or with `DRIFT_STOPS` 1 the `PALETTE`
   colors in a shuffled order (each once a round, never the same twice in a row). Instances with the same period
   drift alike. `FLOW` moves `SPECTRUM`'s colors along the bars, once round a period; `PULSE` gives every bar one color,
-  from the palette's first with no bass to its last at full bass.
+  from the palette's first with no bass to its last at full bass. `CHANNELS` gives each channel its own half of the
+  palette: the left channel the first half and the right the second, so two colors are one each and four are a gradient
+  each; where `setmirror` mixes the channels it is `HEIGHT`.
 - `PALETTE_PERIOD`: the seconds `CYCLE`, `HUE` and `FLOW` take to come round, and `DRIFT`'s seconds per color (30). Any length runs smoothly, and a reload
   goes on from the same color.
 - `BEAT_FLASH`: how far every mode's color flashes toward white on a beat, 0 to 1 (0, off). The flash fades in about a
@@ -100,6 +102,7 @@ of the ring.
 $ glava -m bars -D COLOR_MODE=SPECTRUM -D 'PALETTE=#ff0000, #ffff00, #00ff00, #00ffff, #0000ff'
 $ glava -m radial -D COLOR_MODE=HUE -D PALETTE_PERIOD=60
 $ glava -m bars -D COLOR_MODE=DRIFT -D PALETTE_PERIOD=8
+$ glava -m bars -D COLOR_MODE=CHANNELS -D 'PALETTE=#2060ff, #ff4040'
 $ glava -m radial -D BEAT_FLASH=0.6 -D 'BASS_PULSE=PX(24)'
 ```
 

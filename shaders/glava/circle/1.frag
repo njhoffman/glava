@@ -74,6 +74,7 @@ void main() {
         dx = gl_FragCoord.x - (screen.x / 2) + CENTER_OFFSET_X,
         dy = gl_FragCoord.y - (screen.y / 2) + CENTER_OFFSET_Y;
     float theta = atan(dy, dx);
+    fx_side(theta);
     float d = sqrt((dx * dx) + (dy * dy));
     float adv = (1.0F / d) * (LINE * 0.5);
     float

@@ -10,7 +10,7 @@
 /* How BASE_COLOR changes (see util/palette.glsl): HEIGHT keeps the first PALETTE color; CYCLE moves
    through the palette and HUE turns the color's hue, once every PALETTE_PERIOD seconds; DRIFT eases to a
    new random color every PALETTE_PERIOD seconds; FLOW is CYCLE; PULSE goes from the
-   first color to the last with the bass */
+   first color to the last with the bass; CHANNELS gives CHANNEL RIGHT the first color of the palette's second half */
 #define COLOR_MODE HEIGHT
 /* One to eight colors, comma separated, in order. The first is the --pipe binding fg */
 #define PALETTE @fg:vec4(0.7, 0.2, 0.45, 1)

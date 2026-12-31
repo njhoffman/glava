@@ -14,6 +14,9 @@
      FLOW      across the spectrum as SPECTRUM, the palette moving along it (and back to the first) once a
                PALETTE_PERIOD; what has one color (the wave, halo's ring) moves through the palette as CYCLE
      PULSE     every bar the same color, from the first when there is no bass to the last at full bass
+     CHANNELS  the HEIGHT gradient, the left channel through the first half of the palette and the right through the
+               second: one color each of two, two each of four (of three, the middle one is in both). The module sets
+               palette_right; HEIGHT where setmirror has mixed the channels
 
    BEAT_FLASH (0 to 1, 0 when the module's settings lack it) mixes every mode's color toward white by that much on a
    beat (the `beat` uniform), fading out after it. */
@@ -29,6 +32,7 @@
 #define HUE      4
 #define FLOW     6
 #define PULSE    7
+#define CHANNELS 8
 
 #request uniform "time" time
 uniform float time;      /* seconds (CYCLE, HUE), wrapping every timecycle */
@@ -68,6 +72,19 @@ vec4 palette_at(float t) {
     float f = clamp(t, 0.0, 1.0) * float(_PALETTE_LAST);
     int i = clamp(int(f), 0, max(_PALETTE_LAST - 1, 0));
     return mix(_palette[i], _palette[min(i + 1, _PALETTE_LAST)], clamp(f - float(i), 0.0, 1.0));
+}
+
+/* CHANNELS: whether what is colored now is the right channel's; modules set it before they take a color */
+bool palette_right = false;
+
+/* along that channel's half of the palette, t in [0, 1] */
+vec4 palette_half(float t) {
+    _PALETTE_ARRAY;
+    int n = (_palette.length() + 1) / 2, first = palette_right ? _palette.length() - n : 0;
+    float f = clamp(t, 0.0, 1.0) * float(n - 1);
+    int i = clamp(int(f), 0, max(n - 2, 0));
+    return mix(_palette[clamp(first + i, 0, _PALETTE_LAST)], _palette[clamp(first + min(i + 1, n - 1), 0, _PALETTE_LAST)],
+               clamp(f - float(i), 0.0, 1.0));
 }
 
 /* around the palette, t in [0, 1): the last color leads back to the first */
@@ -183,6 +200,8 @@ vec4 palette_mode(float height, float spectrum, float level) {
     return palette_at(palette_bass);
     #elif COLOR_MODE == DRIFT
     return palette_drift();
+    #elif COLOR_MODE == CHANNELS && _CHANNELS != 1
+    return palette_half(height);
     #elif COLOR_MODE == HUE
     return palette_hue(palette_at(height), 6.28318530718 * palette_phase());
     #else
