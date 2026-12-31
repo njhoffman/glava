@@ -10,8 +10,10 @@
 #define maximum 1
 #define hybrid 2
 
+/* At most 1, the end of the texture: with SAMPLE_RANGE 1.0 the logarithm of 0 is infinite, and the loops below
+   would never end */
 float scale_audio(float idx) {
-    return -log((-(SAMPLE_RANGE) * idx) + 1) / (SAMPLE_SCALE);
+    return min(-log(max((-(SAMPLE_RANGE) * idx) + 1, 1e-30)) / (SAMPLE_SCALE), 1.0);
 }
 
 float iscale_audio(float idx) {
@@ -19,6 +21,10 @@ float iscale_audio(float idx) {
 }
 
 /* Note: the _SMOOTH_FACTOR macro is defined by GLava itself, from `#request setsmoothfactor`*/
+
+/* The texel at s, inside the texture; and the weight at s of a range with the middle rm and the half width m */
+#define AUDIO_TEXEL(s) texelFetch(tex, min(int(round(s)), tex_sz - 1), 0).r
+#define AUDIO_WEIGHT(s) ROUND_FORMULA(clamp((m - abs(rm - (s))) / max(m, 1e-6), 0, 1))
 
 float smooth_audio(in sampler1D tex, int tex_sz, highp float idx) {
     
@@ -32,31 +38,34 @@ float smooth_audio(in sampler1D tex, int tex_sz, highp float idx) {
     #if SAMPLE_MODE == average
     float avg = 0, weight = 0;
     for (s = smin; s <= smax; s += 1.0F) {
-        w = ROUND_FORMULA(clamp((m - abs(rm - s)) / m, 0, 1));
+        w = AUDIO_WEIGHT(s);
         weight += w;
-        avg += texelFetch(tex, int(round(s)), 0).r * w;
+        avg += AUDIO_TEXEL(s) * w;
     }
-    avg /= weight;
-    return avg;
+    /* a range of about one texel gives it no weight */
+    return weight > 0 ? avg / weight : AUDIO_TEXEL(rm);
     #elif SAMPLE_MODE == hybrid
     float vmax = 0, avg = 0, weight = 0, v;
     for (s = smin; s < smax; s += 1.0F) {
-        w = ROUND_FORMULA(clamp((m - abs(rm - s)) / m, 0, 1));
+        w = AUDIO_WEIGHT(s);
         weight += w;
-        v = texelFetch(tex, int(round(s)), 0).r * w;
+        v = AUDIO_TEXEL(s) * w;
         avg += v;
         if (vmax < v)
             vmax = v;
     }
+    if (weight <= 0) return AUDIO_TEXEL(rm);
     return (vmax * (1 - SAMPLE_HYBRID_WEIGHT)) + ((avg / weight) * SAMPLE_HYBRID_WEIGHT);
     #elif SAMPLE_MODE == maximum
-    float vmax = 0, v;
+    float vmax = 0, weight = 0, v;
     for (s = smin; s < smax; s += 1.0F) {
-        w = texelFetch(tex, int(round(s)), 0).r * ROUND_FORMULA(clamp((m - abs(rm - s)) / m, 0, 1));
-        if (vmax < w)
-            vmax = w;
+        w = AUDIO_WEIGHT(s);
+        weight += w;
+        v = AUDIO_TEXEL(s) * w;
+        if (vmax < v)
+            vmax = v;
     }
-    return vmax;
+    return weight > 0 ? vmax : AUDIO_TEXEL(rm);
     #endif
     #else
     return texelFetch(tex, int(round(idx * tex_sz)), 0).r;

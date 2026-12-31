@@ -78,6 +78,17 @@ assert_rendered() {
     assert_rendered
 }
 
+@test "SAMPLE_RANGE 1.0, the whole FFT, renders in every sampling mode (upstream #166)" {
+    # the shader's loops never ended: no frame, and only SIGKILL stopped glava
+    local mode
+    for mode in average maximum hybrid; do
+        render -m bars -D SAMPLE_RANGE=1.0 -D SAMPLE_MODE=$mode
+        assert_rendered || { echo "SAMPLE_MODE $mode"; return 1; }
+    done
+    render -m bars -D SAMPLE_RANGE=1.0 -r 'setsmoothpass false'
+    assert_rendered
+}
+
 @test "a user module that declares its own #version compiles (upstream #261)" {
     "$GLAVA" --copy-config >/dev/null
     mkdir -p "$USERDIR/redmod"
