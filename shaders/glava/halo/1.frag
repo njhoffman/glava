@@ -48,7 +48,10 @@ void main() {
         float extent = float(C_RADIUS) + float(BASS_PULSE) + float(SPREAD) * (1.0 + max(float(BASS_SWELL), 0.0));
         #endif
         extent += 0.4 * float(RING_AMPLIFY) + float(PARTICLE_SIZE) * (1.0 + float(BEAT_SWELL));
-        float room = 0.5 * float(min(screen.x, screen.y)) - max(abs(float(CENTER_OFFSET_X)), abs(float(CENTER_OFFSET_Y)));
+        /* from the center to the nearest edge; a center so far out that less than half of what a centered ring has is
+           left is meant to be cut off, and keeps half the centered size */
+        vec2 side = 0.5 * vec2(screen) - abs(vec2(float(CENTER_OFFSET_X), float(CENTER_OFFSET_Y)));
+        float room = max(min(side.x, side.y), 0.25 * float(min(screen.x, screen.y)));
         at /= clamp(room / max(extent, 1.0), 0.05, 1.0);
     }
     #endif
