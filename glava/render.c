@@ -1119,7 +1119,10 @@ static struct gl_bind_src bind_sources[] = {
     #define SRC_WAVE_L 16
     { .name = "wave_l", .type = BIND_SAMPLER1D, .src_type = SRC_WAVE_L },
     #define SRC_WAVE_R 17
-    { .name = "wave_r", .type = BIND_SAMPLER1D, .src_type = SRC_WAVE_R }
+    { .name = "wave_r", .type = BIND_SAMPLER1D, .src_type = SRC_WAVE_R },
+    /* the pointer, in the window's pixels as gl_FragCoord has them; (-1, -1) while it is outside the window */
+    #define SRC_CURSOR 18
+    { .name = "cursor", .type = BIND_VEC2, .src_type = SRC_CURSOR }
 };
 
 #define window(t, sz) (0.53836 - (0.46164 * cos(TWOPI * (double) t  / (double) sz)))
@@ -3837,6 +3840,12 @@ bool rd_update(struct glava_renderer* r, float* lb, float* rb, size_t bsz, bool 
         return false;
     }
 
+    /* the rate of the audio textures (setbufscale averages samples together), for SAMPLE_LOW_HZ and SAMPLE_HIGH_HZ */
+    const float audio_rate = (float) (r->rate_used ? r->rate_used : (unsigned int) r->rate_request)
+        / (float) (gl->bufscale ? gl->bufscale : 1);
+    float cursor_x = -1.0F, cursor_y = -1.0F;
+    bool cursor_read = false;
+
     bool bg_new = gl->copy_desktop && gl->wcb->bg_changed(gl->w);
 
     /* Idle (input silent for setidle seconds, the visuals have settled): skip the frame
@@ -4329,6 +4338,18 @@ bool rd_update(struct glava_renderer* r, float* lb, float* rb, size_t bsz, bool 
                 case SRC_AUDIO_R:  handle_audio(gl->audio_tex_r, rb, irb, bsz, 2, true); break;
                 case SRC_AUDIO_SZ: glUniform1i(bind->uniform, bsz);                       break;
                 case SRC_SCREEN:   glUniform2i(bind->uniform, (GLint) ww, (GLint) wh);    break;
+                case SRC_CURSOR: {
+                    if (!cursor_read) { /* once a frame: it asks the X server */
+                        int px, py;
+                        if (gl->wcb->get_cursor(gl->w, &px, &py) && px >= 0 && py >= 0 && px < ww && py < wh) {
+                            cursor_x = (float) px + 0.5F;
+                            cursor_y = (float) (wh - 1 - py) + 0.5F;
+                        }
+                        cursor_read = true;
+                    }
+                    glUniform2f(bind->uniform, cursor_x, cursor_y);
+                    break;
+                }
                 case SRC_TIME:     glUniform1f(bind->uniform, (GLfloat) gl->time);        break;
                 case SRC_BASS:     glUniform1f(bind->uniform, gl->bands.bass);            break;
                 case SRC_MID:      glUniform1f(bind->uniform, gl->bands.mid);             break;

@@ -130,6 +130,7 @@ struct gl_wcb {
     void     (*destroy)        (void* ptr);
     void     (*terminate)      (void);
     void     (*get_pos)        (void* ptr, int* x, int* y);
+    bool     (*get_cursor)     (void* ptr, int* x, int* y); /* from the window's top left; false: on another screen */
     void     (*get_fbsize)     (void* ptr, int* w, int* h);
     void     (*set_geometry)   (void* ptr, int x, int y, int w, int h);
     void     (*set_placed)     (bool placed);  /* the user chose the position: the window manager should keep it */
@@ -171,6 +172,7 @@ struct gl_wcb {
         WCB_FUNC(terminate),                    \
         WCB_FUNC(set_swap),                     \
         WCB_FUNC(get_pos),                      \
+        WCB_FUNC(get_cursor),                   \
         WCB_FUNC(get_fbsize),                   \
         WCB_FUNC(set_geometry),                 \
         WCB_FUNC(set_placed),                   \

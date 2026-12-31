@@ -726,6 +726,13 @@ static void get_pos(struct glxwin* w, int* x, int* y) {
     XTranslateCoordinates(display, w->w, DefaultRootWindow(display), 0, 0, x, y, &_ignored);
 }
 
+static bool get_cursor(struct glxwin* w, int* x, int* y) {
+    Window root, child;
+    int root_x, root_y;
+    unsigned int mask;
+    return XQueryPointer(display, w->w, &root, &child, &root_x, &root_y, x, y, &mask);
+}
+
 /* Frame timing: the monotonic clock, which a wall clock step (NTP, resume, date -s) does not move */
 static double get_timert(void) {
     struct timespec tv;

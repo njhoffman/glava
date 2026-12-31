@@ -359,6 +359,8 @@ uniform float vu_l;
 uniform float peak_l;
 #request uniform "wave_l" wave_l /* the left channel's newest 1024 samples, 0 to 1 around 0.5, starting on a rise */
 uniform sampler1D wave_l;        /* through zero so a steady tone stands still; wave_r: right */
+#request uniform "cursor" cursor /* the pointer, in gl_FragCoord's pixels; (-1, -1) while it is outside the window */
+uniform vec2 cursor;
 ```
 
 `audio_l` and `audio_r` hold one transform a frame, shared by every stage; `wave_l` and `wave_r` are always the

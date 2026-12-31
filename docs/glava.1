@@ -836,6 +836,10 @@ Bind a built-in value to a uniform:
 .BR prev ", " audio_l ", " audio_r ", " audio_sz ", " screen ", " time ,
 .BR wave_l ", " wave_r
 (a channel's newest 1024 samples, 0 to 1 around 0.5),
+.B cursor
+(a vec2, the pointer in the pixels of gl_FragCoord, \-1, \-1 while it is outside the window; it stands still while
+.B setidle
+pauses rendering),
 and the music's level as floats from 0 to 1:
 .BR bass ", " mid ", " high
 (each band against its own recent peak) and

@@ -10,6 +10,7 @@
 #include <stdbool.h>
 #include <string.h>
 #include <errno.h>
+#include <math.h>
 
 #include <X11/Xlib.h>
 
@@ -155,6 +156,13 @@ static bool     bg_changed     (GLFWwindow* w)                 { return false; }
 static bool     damaged        (GLFWwindow* w)                 { glfwPollEvents(); bool d = glfw_damaged;
                                                                   glfw_damaged = false; return d; }
 static void     get_fbsize     (GLFWwindow* w, int* d, int* h) { glfwGetFramebufferSize(w, d, h); }
+static bool     get_cursor     (GLFWwindow* w, int* x, int* y) {
+    double cx, cy;
+    glfwGetCursorPos(w, &cx, &cy);
+    *x = (int) floor(cx);
+    *y = (int) floor(cy);
+    return true;
+}
 static void     get_pos        (GLFWwindow* w, int* x, int* y) { glfwGetWindowPos(w, x, y);       }
 static double   get_time       (GLFWwindow* w)                 { return glfwGetTime();            }
 static void     set_time       (GLFWwindow* w, double time)    { glfwSetTime(time);               }
