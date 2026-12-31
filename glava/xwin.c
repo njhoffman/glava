@@ -96,8 +96,10 @@ void xwin_assign_icon_bmp(struct gl_wcb* wcb, void* impl, const char* path) {
     const char* data = (const char*) (((const uint8_t*) header) + header->offset);
     
     /* Assign icon using the older WMHints. Most window managers don't actually use this. */
-    XWMHints hints = {};
-    hints.flags = IconPixmapHint;
+    XWMHints* set = XGetWMHints(d, w); /* keep the window's own (whether it takes the keyboard) */
+    XWMHints hints = set ? *set : (XWMHints) { 0 };
+    if (set) XFree(set);
+    hints.flags |= IconPixmapHint;
     hints.icon_pixmap = XCreateBitmapFromData(d, w, data, header->width, header->height);
     XSetWMHints(d, w, &hints);
     
@@ -526,6 +528,31 @@ static void xwin_changeatom(struct gl_wcb* wcb, void* impl, const char* type,
     snprintf(buf, sizeof(buf), fmt, type);
     Atom desk = XInternAtom(d, buf, false);
     XChangeProperty(d, w, wtype, XA_ATOM, 32, mode, (unsigned char*) &desk, 1);
+}
+
+static bool name_in(const char* const* names, const char* name) {
+    for (; *names; ++names)
+        if (!strcasecmp(*names, name)) return true;
+    return false;
+}
+
+/* Whether setxwintype has a use for `type`: a window type of the EWMH standard (more than the ones GLava documents),
+   or `!` (unmanaged, `!+` and `!-` with a stacking) */
+bool xwin_known_type(const char* type) {
+    static const char* const names[] = {
+        "desktop", "dock", "toolbar", "menu", "utility", "splash", "dialog", "normal", "dropdown_menu", "popup_menu",
+        "tooltip", "notification", "combo", "dnd", NULL
+    };
+    return type[0] == '!' || name_in(names, type);
+}
+
+/* The same for addxwinstate: the EWMH standard's states and GLava's `pinned` */
+bool xwin_known_state(const char* state) {
+    static const char* const names[] = {
+        "modal", "sticky", "maximized_vert", "maximized_horz", "shaded", "skip_taskbar", "skip_pager", "hidden",
+        "fullscreen", "above", "below", "demands_attention", "focused", "pinned", NULL
+    };
+    return name_in(names, state);
 }
 
 /* Set window types defined by the EWMH standard, possible values:

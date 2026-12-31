@@ -1481,6 +1481,32 @@ SH
         || { cat "$SANDBOX/status.jsonl"; return 1; }
 }
 
+@test "a shader's own #line with an unknown source number is a compile error, not a crash" {
+    mkdir -p "$USERDIR/farline"
+    printf 'out vec4 fragColor;\n#line 1 999999\nvoid main() { fragColor = nosuch; }\n' > "$USERDIR/farline/1.frag"
+    render --check -m farline
+    [ "$status" -eq 2 ] || { echo "status $status: $output"; return 1; }
+    [[ $output == *"nosuch"* ]] || { echo "$output"; return 1; }
+}
+
+@test "setxwintype and addxwinstate: --check refuses a word no window manager knows, a run warns" {
+    render --check -m bars -r 'setxwintype "nosuch"'
+    [ "$status" -eq 2 ] || { echo "status $status: $output"; return 1; }
+    [[ $output == *"setxwintype: unknown value 'nosuch'"* ]] || { echo "$output"; return 1; }
+    render --check -m bars -r 'addxwinstate nosuch'
+    [ "$status" -eq 2 ] || { echo "status $status: $output"; return 1; }
+    render -m bars -r 'addxwinstate nosuch'
+    assert_rendered
+    [[ $output == *"Warning: addxwinstate: unknown value 'nosuch'"* ]] || { echo "$output"; return 1; }
+    # every documented word passes
+    local w args=()
+    for w in $("$GLAVA" --list=requests | awk -F'\t' '$1 == "addxwinstate" { print $3 }'); do args+=(-r "addxwinstate $w"); done
+    [ "${#args[@]}" -ge 28 ]
+    for w in $("$GLAVA" --list=requests | awk -F'\t' '$1 == "setxwintype" { print $3 }') '!-'; do args+=(-r "setxwintype $w"); done
+    render --check -m bars "${args[@]}"
+    [ "$status" -eq 0 ] || { echo "status $status: $output"; return 1; }
+}
+
 @test "--status-fd: errors with their file and line (a stage, an included file's #request), then exit 2" {
     "$GLAVA" --copy-config >/dev/null
     mkdir -p "$USERDIR/broken" "$USERDIR/inc"
@@ -1825,6 +1851,50 @@ SH
     # the last reload: the bad defines were dropped, BAR_WIDTH 4 kept, the renderer replaced
     [ "$(grep -c '"event":"reload"' "$SANDBOX/status.jsonl")" -ge 1 ] || { cat "$SANDBOX/status.jsonl"; return 1; }
     [ "$(grep -c '"event":"ready"' "$SANDBOX/status.jsonl")" -ge 2 ] || { cat "$SANDBOX/status.jsonl"; return 1; }
+}
+
+@test "--status-fd: a reload that fails before the window is up does not lose the ready event" {
+    [ "$DISPLAY_MODE" = xvfb ] || skip "needs its own Xvfb display, without a window manager"
+    # a window manager's stand-in that maps the window 3 s after it asks; the bad reload is in the pipe from the start
+    cat > "$SANDBOX/slow_wm.py" <<'PY'
+import ctypes, time
+x = ctypes.CDLL("libX11.so.6")
+x.XOpenDisplay.restype = ctypes.c_void_p
+x.XDefaultRootWindow.restype = ctypes.c_ulong
+x.XDefaultRootWindow.argtypes = [ctypes.c_void_p]
+x.XSelectInput.argtypes = [ctypes.c_void_p, ctypes.c_ulong, ctypes.c_long]
+x.XSync.argtypes = [ctypes.c_void_p, ctypes.c_int]
+x.XNextEvent.argtypes = [ctypes.c_void_p, ctypes.c_void_p]
+x.XMapWindow.argtypes = [ctypes.c_void_p, ctypes.c_ulong]
+d = x.XOpenDisplay(None)
+x.XSelectInput(d, x.XDefaultRootWindow(d), 1 << 20)  # SubstructureRedirectMask
+x.XSync(d, 0)
+print("ready", flush=True)
+event = (ctypes.c_ulong * 24)()
+while True:
+    x.XNextEvent(d, event)
+    if event[0] & 0xffffffff == 20:  # MapRequest: type, serial, send_event, display, parent, window
+        time.sleep(3)
+        x.XMapWindow(d, event[5])
+        x.XSync(d, 0)
+PY
+    cat > "$SANDBOX/early.sh" <<SH
+python3 -I "$SANDBOX/slow_wm.py" > "$SANDBOX/wm" 2>&1 &
+wm=\$!
+for _ in \$(seq 100); do grep -q ready "$SANDBOX/wm" && break; sleep 0.1; done
+mkfifo "$SANDBOX/in"
+GLAVA_WM_WAIT=0 "$GLAVA" -a fifo -s "$SANDBOX/audio.fifo" -r 'setgeometry 10 20 200 150' --pipe=fg --status-fd=7 \\
+    < "$SANDBOX/in" 7> "$SANDBOX/status.jsonl" 2> "$SANDBOX/glava.log" &
+pid=\$!
+printf '#define COLOR #zz\n#reload\n' > "$SANDBOX/in"
+for _ in \$(seq 150); do grep -q '"event":"ready"' "$SANDBOX/status.jsonl" && break; sleep 0.1; done
+kill \$pid; wait \$pid
+kill \$wm; wait
+SH
+    xvfb_run 320x240x24 bash "$SANDBOX/early.sh" > /dev/null 2>&1 || true
+    run grep -o '"event":"[a-z_]*"' "$SANDBOX/status.jsonl"
+    [[ $output == *reload_failed*ready*exit* ]] || { echo "$output"; cat "$SANDBOX/glava.log" "$SANDBOX/wm"; return 1; }
+    [ "$(grep -c '"event":"ready"' "$SANDBOX/status.jsonl")" -eq 1 ]
 }
 
 @test "--pipe: a failed reload puts back the window it moved" {
@@ -2689,6 +2759,100 @@ print(mid, edge)' "$SANDBOX/shot.png"
     done
     grep -q '= 0$' "$SANDBOX/time.false" || { cat "$SANDBOX/time.false" "$SANDBOX/glava.log"; return 1; }
     grep -q 'not found' "$SANDBOX/time.true" || { cat "$SANDBOX/time.true"; return 1; }
+}
+
+# window_prop FILE PROPERTY GLAVA_ARGS: PROPERTY of glava's window, as xprop prints it, to FILE. GLAVA_ARGS as shell words
+window_prop() {
+    COMMAND_GEOMETRY=$3 command_run \
+        "SH:xprop -id \$(sed -n 's/.*\"window\":\"\([^\"]*\)\".*/\\1/p' '$SANDBOX/status.jsonl' | tail -n 1) $2 > '$1' 2>&1"
+    command rm -f "$SANDBOX/stdin.fifo"
+}
+
+@test "setgeometry: the window manager is asked to keep a position the user chose, not the one rc.glsl ships" {
+    [ "$DISPLAY_MODE" = xvfb ] || skip "needs its own Xvfb display"
+    command -v xprop >/dev/null || skip "needs xprop"
+    # the shipped values are known to render.c (geometry_shipped)
+    grep -qx '#request setgeometry 0 0 800 600' "$SRCDIR/shaders/glava/rc.glsl"
+    window_prop "$SANDBOX/shipped" WM_NORMAL_HINTS ""
+    window_prop "$SANDBOX/given" WM_NORMAL_HINTS "-r 'setgeometry 30 40 200 150'"
+    # given with -r, the shipped values are the user's choice too; so is a monitor
+    window_prop "$SANDBOX/same" WM_NORMAL_HINTS "-r 'setgeometry 0 0 800 600'"
+    window_prop "$SANDBOX/monitor" WM_NORMAL_HINTS "--monitor=0"
+    cat "$SANDBOX"/{shipped,given,same,monitor}
+    run grep -c 'user specified location' "$SANDBOX/shipped"
+    [ "$output" = 0 ]
+    grep -q 'user specified location: 30, 40' "$SANDBOX/given"
+    grep -q 'user specified size: 200 by 150' "$SANDBOX/given"
+    grep -q 'user specified location: 0, 0' "$SANDBOX/same"
+    grep -q 'user specified location: 0, 0' "$SANDBOX/monitor"
+}
+
+@test "the window's visual has no multisampling, which GLava does not draw with" {
+    [ "$DISPLAY_MODE" = xvfb ] || skip "needs its own Xvfb display"
+    command -v glxinfo >/dev/null || skip "needs glxinfo"
+    COMMAND_GEOMETRY="-r 'setopacity none' -r 'setgeometry 10 20 200 150'" command_run "SH:glxinfo -t > '$SANDBOX/visuals'"
+    local id
+    id=$(awk '/Visual:/ { print $2 }' "$SANDBOX/xwininfo")
+    [ -n "$id" ]
+    # the columns before the caveat: samples, sample buffers. The display must offer more, or this shows nothing
+    awk '/^0x/ && $(NF-3) > 0 { n++ } END { exit !n }' "$SANDBOX/visuals" || skip "no multisampled visuals here"
+    run awk -v id="$id" '$1 == id { print $(NF-3), $(NF-2) }' "$SANDBOX/visuals"
+    [ "$output" = "0 0" ] || { echo "$id: $output"; return 1; }
+}
+
+@test "a window on the desktop, or one clicks pass through, does not take the keyboard; others do" {
+    [ "$DISPLAY_MODE" = xvfb ] || skip "needs its own Xvfb display"
+    command -v xprop >/dev/null || skip "needs xprop"
+    window_prop "$SANDBOX/normal" WM_HINTS "-r 'setxwintype normal'"
+    window_prop "$SANDBOX/desktop" WM_HINTS "-r 'setxwintype desktop'"
+    window_prop "$SANDBOX/below" WM_HINTS "-r 'addxwinstate below'"
+    window_prop "$SANDBOX/through" WM_HINTS "-r 'setclickthrough true'"
+    head "$SANDBOX"/{normal,desktop,below,through}
+    grep -q 'accepts input or input focus: True' "$SANDBOX/normal"
+    grep -q 'accepts input or input focus: False' "$SANDBOX/desktop"
+    grep -q 'accepts input or input focus: False' "$SANDBOX/below"
+    grep -q 'accepts input or input focus: False' "$SANDBOX/through"
+}
+
+@test "xfwm4 puts the window where setgeometry says, and leaves the keyboard off a desktop window" {
+    [ "$DISPLAY_MODE" = xvfb ] || skip "needs its own Xvfb display"
+    command -v xfwm4 >/dev/null && command -v dbus-run-session >/dev/null && command -v xdotool >/dev/null \
+        && command -v xwininfo >/dev/null || skip "needs xfwm4, dbus-run-session, xdotool and xwininfo (optional)"
+    cat > "$SANDBOX/xfwm.sh" <<SH
+export HOME="$SANDBOX/xfhome" XDG_RUNTIME_DIR="$SANDBOX/xfrun"
+mkdir -p "\$HOME" "\$XDG_RUNTIME_DIR"; chmod 700 "\$XDG_RUNTIME_DIR"
+xfwm4 --compositor=off > "$SANDBOX/xfwm.log" 2>&1 &
+for _ in \$(seq 100); do xprop -root _NET_SUPPORTING_WM_CHECK 2>/dev/null | grep -q window && break; sleep 0.1; done
+run_glava() { # LOG ARGS...
+    local log=\$1; shift
+    GLAVA_WM_WAIT=0 "$GLAVA" -a fifo -s "$SANDBOX/audio.fifo" -r 'setopacity none' -r 'setgeometry 300 200 200 150' "\$@" \\
+        --print-window > "\$log" 2>"\$log.err" &
+    for _ in \$(seq 150); do grep -q '^0x' "\$log" && break; sleep 0.1; done
+    sleep 1
+}
+run_glava "$SANDBOX/placed" -r 'setdecorated false' -r 'setfocused true'
+one=\$!
+xwininfo -id "\$(head -n 1 "$SANDBOX/placed")" > "$SANDBOX/info"
+# xfwm4 takes a second or two to focus it
+for _ in \$(seq 100); do
+    xdotool getwindowfocus > "$SANDBOX/focus" 2>/dev/null
+    [ "\$(cat "$SANDBOX/focus")" = "\$((\$(head -n 1 "$SANDBOX/placed")))" ] && break
+    sleep 0.1
+done
+# with the desktop window the only one left, the focus must not go to it
+run_glava "$SANDBOX/desktop" -r 'setxwintype desktop'
+kill \$one; wait \$one
+sleep 3
+xdotool getwindowfocus > "$SANDBOX/focus.desktop"
+kill \$(jobs -p); wait
+SH
+    xvfb_run 640x480x24 dbus-run-session -- bash "$SANDBOX/xfwm.sh" > /dev/null 2>&1
+    cat "$SANDBOX"/{info,placed,focus,desktop,focus.desktop,xfwm.log}
+    grep -q 'Absolute upper-left X: *300$' "$SANDBOX/info"
+    grep -q 'Absolute upper-left Y: *200$' "$SANDBOX/info"
+    # the first window takes the focus, which shows that xfwm4 gives it here
+    [ "$(cat "$SANDBOX/focus")" -eq $(($(head -n 1 "$SANDBOX/placed"))) ]
+    [ "$(cat "$SANDBOX/focus.desktop")" -ne $(($(head -n 1 "$SANDBOX/desktop"))) ]
 }
 
 @test "MIRROR_YX: bars and graph grow from the left edge along the height, not up from the bottom" {

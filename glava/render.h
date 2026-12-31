@@ -138,6 +138,7 @@ struct gl_wcb {
     void     (*get_pos)        (void* ptr, int* x, int* y);
     void     (*get_fbsize)     (void* ptr, int* w, int* h);
     void     (*set_geometry)   (void* ptr, int x, int y, int w, int h);
+    void     (*set_placed)     (bool placed);  /* the user chose the position: the window manager should keep it */
     void     (*set_swap)       (int interval);
     void     (*set_floating)   (bool floating);
     void     (*set_decorated)  (bool decorated);
@@ -178,6 +179,7 @@ struct gl_wcb {
         WCB_FUNC(get_pos),                      \
         WCB_FUNC(get_fbsize),                   \
         WCB_FUNC(set_geometry),                 \
+        WCB_FUNC(set_placed),                   \
         WCB_FUNC(set_floating),                 \
         WCB_FUNC(set_decorated),                \
         WCB_FUNC(set_focused),                  \

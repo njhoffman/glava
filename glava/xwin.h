@@ -21,6 +21,8 @@ void xwin_end_wm_wait(void);
    reload, which closes the old one first */
 void xwin_hold_display(void);
 bool xwin_settype(struct gl_wcb* wcb, void* impl, const char* type);
+bool xwin_known_type(const char* type);
+bool xwin_known_state(const char* state);
 void xwin_setdesktop(struct gl_wcb* wcb, void* impl, unsigned long desktop);
 void xwin_addstate(struct gl_wcb* wcb, void* impl, const char* state);
 unsigned int xwin_copyglbg(struct glava_renderer* rd, unsigned int texture);

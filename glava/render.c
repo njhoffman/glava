@@ -249,6 +249,7 @@ struct gl_data {
     /* setgeometry as given: pixels or percentages (of the monitor's or the screen's width for X and WIDTH,
        height for Y and HEIGHT), from the monitor's corner when setmonitor names one */
     struct geom_value { float v; bool pct; } geometry_spec[4];
+    bool placed;            /* the user chose the geometry: it is not the one rc.glsl ships */
     char* monitor;          /* setmonitor: an output name, "primary" or an index; NULL for the whole screen */
     bool verbose;           /* -v: report where the window goes */
     bool desktop_type;      /* setxwintype "desktop": kept above a desktop shell's own desktop window */
@@ -1334,6 +1335,14 @@ static bool geometry_parse(const char* const v[4], struct geom_value out[4], cha
     return true;
 }
 
+/* Whether setgeometry has the values rc.glsl ships, which say nothing about where the user wants the window */
+static bool geometry_shipped(const struct geom_value g[4]) {
+    static const float shipped[4] = { 0.0F, 0.0F, 800.0F, 600.0F };
+    for (int t = 0; t < 4; ++t)
+        if (g[t].pct || g[t].v != shipped[t]) return false;
+    return true;
+}
+
 /* setmonitor's argument: NULL ("none", or empty) for the whole screen */
 static char* monitor_spec(const char* v) {
     return !v[0] || !strcmp(v, "none") ? NULL : strdup(v);
@@ -1402,6 +1411,16 @@ static void wincfg_addf(struct gl_data* gl, const char* fmt, ...) {
     gl->wincfg_len += (size_t) n;
     gl->wincfg[gl->wincfg_len++] = '\n';
     gl->wincfg[gl->wincfg_len]   = '\0';
+}
+
+/* setxwintype or addxwinstate with a word that is no EWMH type or state, which window managers ignore: an error for
+   --check, else a warning, since the window works without it */
+static void unknown_window_word(const char* request, const char* word, bool check) {
+    if (check) {
+        status_config_error("%s: unknown value '%s' (glava help %s lists them)", request, word, request);
+        glava_config_abort();
+    }
+    fprintf(stderr, "Warning: %s: unknown value '%s' (glava help %s lists them)\n", request, word, request);
 }
 
 /* A soft reload failed after `r` took the window from `reuse`'s renderer: the window goes back, where it was, `r` is
@@ -1600,7 +1619,8 @@ struct glava_renderer* rd_new(const char**    paths,        const char* entry,
     MUTABLE char* xwintype = NULL, * wintitle = (char*) wintitle_default;
     MUTABLE char** xwinstates = malloc(1);
     MUTABLE size_t xwinstates_sz = 0;
-    bool loading_module = true, loading_smooth_pass = false, loading_presets = false;
+    bool loading_module = true, loading_smooth_pass = false, loading_presets = false,
+        loading_args = false; /* the -r requests and --pipe's, after the files */
     MUTABLE struct gl_sfbo* current = NULL;
     MUTABLE size_t t_count = 0;
 
@@ -1779,6 +1799,7 @@ struct glava_renderer* rd_new(const char**    paths,        const char* entry,
                       status_config_error("setgeometry: %s", err);
                       glava_config_abort();
                   }
+                  gl->placed = loading_args || !geometry_shipped(gl->geometry_spec);
               })
         },
         { .name = "setmonitor", .fmt = "s",
@@ -1789,6 +1810,8 @@ struct glava_renderer* rd_new(const char**    paths,        const char* entry,
         },
         { .name = "addxwinstate", .fmt = "s",
           .handler = RHANDLER(name, args, {
+                  if (!xwin_known_state((char*) args[0]))
+                      unknown_window_word("addxwinstate", (char*) args[0], check);
                   if (!auto_desktop || loading_presets) {
                       ++xwinstates_sz;
                       xwinstates = realloc(xwinstates, sizeof(*xwinstates) * xwinstates_sz);
@@ -1808,6 +1831,8 @@ struct glava_renderer* rd_new(const char**    paths,        const char* entry,
           .handler = RHANDLER(name, args, { gl->force_raised = *(bool*) args[0]; })        },
         { .name = "setxwintype", .fmt = "s",
           .handler = RHANDLER(name, args, {
+                  if (!xwin_known_type((char*) args[0]))
+                      unknown_window_word("setxwintype", (char*) args[0], check);
                   if (xwintype) free(xwintype);
                   xwintype = strdup((char*) args[0]); })                                   },
         { .name = "setshaderversion", .fmt = "i",
@@ -2235,6 +2260,7 @@ struct glava_renderer* rd_new(const char**    paths,        const char* entry,
                 gl->pinned[n_pinned]   = NULL;
             }
         }
+        loading_args = true;
         for (const char** i = requests; (req = *i) != NULL; ++i) {
             size_t rlen = strlen(req) + 16;
             char* rbuf = malloc(rlen);
@@ -2247,6 +2273,7 @@ struct glava_renderer* rd_new(const char**    paths,        const char* entry,
             free(rbuf); /* request arguments are copied out of the source */
             ++idx;
         }
+        loading_args = false;
     }
     
     if (!module) {
@@ -2293,6 +2320,7 @@ struct glava_renderer* rd_new(const char**    paths,        const char* entry,
         if (geometry_resolve(gl, true, g) || geometry_resolve(gl, false, g))
             memcpy(gl->geometry, g, sizeof(g));
     }
+    gl->wcb->set_placed(gl->placed || gl->monitor);
 
     if (reuse) {
         struct gl_data* rg = reuse->gl;
@@ -2905,6 +2933,7 @@ static bool place_window(struct gl_data* gl) {
         return false;
     if (memcmp(g, gl->geometry, sizeof(g))) {
         memcpy(gl->geometry, g, sizeof(g));
+        gl->wcb->set_placed(true); /* a --pipe command, or the monitor setmonitor names changed */
         gl->wcb->set_geometry(gl->w, g[0], g[1], g[2], g[3]);
         if (gl->verbose)
             printf("Window placed at %dx%d+%d+%d%s%s\n", g[2], g[3], g[0], g[1],

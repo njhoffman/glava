@@ -129,6 +129,9 @@ static void set_transparent(bool transparent) {
     #endif
 }
 
+/* Nothing to do: glfwSetWindowPos gives the window manager a position hint itself */
+static void set_placed(bool placed) { (void) placed; }
+
 static void set_geometry(GLFWwindow* w, int x, int y, int d, int h) {
     glfwSetWindowPos(w, x, y);
     glfwSetWindowSize(w, d, h);

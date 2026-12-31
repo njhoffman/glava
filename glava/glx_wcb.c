@@ -172,7 +172,7 @@ static Display* display;
 
 static int swap;
 
-static bool floating, decorated, focused, maximized, transparent;
+static bool floating, decorated, focused, maximized, transparent, placed;
 
 struct glxwin {
     Window w;
@@ -408,10 +408,9 @@ static void set_swap_interval(GLXDrawable drawable) {
     fprintf(stderr, "WARNING: no GLX swap control extension, ignoring setswap %d\n", swap);
 }
 
-/* The config with the most samples whose visual has an alpha channel exactly when `want_alpha`;
-   -1 if none. Without RENDER the alpha channel is unknown, which is fine for an opaque window. */
+/* The config with the fewest samples (GLava draws without multisampling, so more only cost video memory) whose visual has an alpha channel exactly when `want_alpha`; -1 if none. Without RENDER the alpha channel is unknown, which is fine for an opaque window. */
 static int pick_config(GLXFBConfig* fbc, int fb_sz, bool want_alpha) {
-    int pick = -1, samp = -1;
+    int pick = -1, samp = 0;
     for (int t = 0; t < fb_sz; ++t) {
         XVisualInfo* xvi = glXGetVisualFromFBConfig(display, fbc[t]);
         if (!xvi) continue;
@@ -422,12 +421,20 @@ static int pick_config(GLXFBConfig* fbc, int fb_sz, bool want_alpha) {
         int samp_buf = 0, samples = 0; /* left 0 when the server does not answer: no multisampling */
         if (glXGetFBConfigAttrib(display, fbc[t], GLX_SAMPLE_BUFFERS, &samp_buf) != Success) samp_buf = 0;
         if (glXGetFBConfigAttrib(display, fbc[t], GLX_SAMPLES,        &samples ) != Success) samples  = 0;
-        if (pick < 0 || (samp_buf && samples > samp)) {
+        if (!samp_buf) samples = 0;
+        if (pick < 0 || samples < samp) {
             pick = t;
             samp = samples;
         }
     }
     return pick;
+}
+
+/* WM_NORMAL_HINTS with a position and size the user chose: without them the window manager places the window itself */
+static void apply_placed(Window w, int x, int y, int d, int h) {
+    if (!placed) return;
+    XSizeHints hints = { .flags = USPosition | USSize, .x = x, .y = y, .width = d, .height = h };
+    XSetWMNormalHints(display, w, &hints);
 }
 
 static int context_errors;
@@ -553,10 +560,18 @@ static void* create_and_bind(const char* name, const char* class,
         glava_abort();
     }
 
-    bool desktop = false;
+    apply_placed(w->w, x, y, d, h);
+
+    bool desktop = false, below = false;
     
     if (type)
         desktop = xwin_settype(&wcb_glx, w, type);
+    for (size_t t = 0; t < states_sz; ++t)
+        below = below || !strcasecmp(states[t], "below");
+
+    /* A window on the desktop, or one clicks pass through, never wants the keyboard: without this hint the window
+       manager focuses it once the last other window closes, and Alt+F4 then closes GLava */
+    XSetWMHints(display, w->w, &((XWMHints) { .flags = InputHint, .input = !(desktop || below || clickthrough) }));
 
     for (size_t t = 0; t < states_sz; ++t)
         xwin_addstate(&wcb_glx, w, states[t]);
@@ -662,6 +677,7 @@ static void raise(struct glxwin* w) {
 }
 
 static void set_swap       (int  _swap)        { swap        = _swap;        }
+static void set_placed     (bool _placed)      { placed      = _placed;      }
 static void set_floating   (bool _floating)    { floating    = _floating;    }
 static void set_decorated  (bool _decorated)   { decorated   = _decorated;   }
 static void set_focused    (bool _focused)     { focused     = _focused;     }
@@ -669,6 +685,7 @@ static void set_maximized  (bool _maximized)   { maximized   = _maximized;   }
 static void set_transparent(bool _transparent) { transparent = _transparent; }
 
 static void set_geometry(struct glxwin* w, int x, int y, int d, int h) {
+    apply_placed(w->w, x, y, d, h);
     XMoveResizeWindow(display, w->w, x, y, (unsigned int) d, (unsigned int) h);
 }
 

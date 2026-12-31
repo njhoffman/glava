@@ -60,7 +60,8 @@
 /* Window geometry (x, y, width, height), each in pixels or as a
    percentage of the monitor (`0 75% 100% 25%`: along the bottom
    quarter). Relative to the monitor `setmonitor` names, otherwise to
-   the whole screen. */
+   the whole screen. The window manager picks the place while this is
+   `0 0 800 600`; change it and the window goes where it says. */
 #request setgeometry 0 0 800 600
 
 /* The monitor `setgeometry` is relative to: an output name (`glava
