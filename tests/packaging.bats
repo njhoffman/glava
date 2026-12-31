@@ -61,5 +61,6 @@ srcinfo() { sed -n "s/^\t$1 = //p" "$2" | head -n 1; }
     printf 'deadbeef  glava-9.8.7.tar.gz\n' > "$SANDBOX/rel/v9.8.7/glava-9.8.7.tar.gz.sha256"
     run "$ROOT/tools/pkgbuild.sh" 9.8.7
     [ "$status" -eq 1 ]
-    cmp -s "$PKG/PKGBUILD" "$SANDBOX/pkg/PKGBUILD" && cmp -s "$PKG/.SRCINFO" "$SANDBOX/pkg/.SRCINFO"
+    cmp -s "$PKG/PKGBUILD" "$SANDBOX/pkg/PKGBUILD"
+    cmp -s "$PKG/.SRCINFO" "$SANDBOX/pkg/.SRCINFO"
 }

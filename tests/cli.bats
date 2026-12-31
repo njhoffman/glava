@@ -228,7 +228,8 @@ ESC=$'\033'
         [[ -d $link/ ]] || { echo "broken: $link -> $(readlink "$link")"; return 1; }
     done
     [ "$n" -ge 5 ]
-    [ -d "$USERDIR/util/" ] && [ -f "$USERDIR/rc.glsl" ]
+    [ -d "$USERDIR/util/" ]
+    [ -f "$USERDIR/rc.glsl" ]
 }
 
 @test "--source rejects a double quote" {
@@ -247,7 +248,7 @@ ESC=$'\033'
     [ "$status" -eq 0 ]
     [ -f "$USERDIR/rc.glsl" ]
     [ -f "$USERDIR/env_default.glsl" ]
-    ! ls "$USERDIR"/env_*.glsl | grep -v '/env_default\.glsl$'
+    ! ls "$USERDIR"/env_*.glsl | grep -v '/env_default\.glsl$' || return 1
 }
 
 @test "--config-dir replaces the user configuration directory for --list and --copy-config" {
@@ -327,7 +328,8 @@ make_xdg_module() {
 @test "--copy-config creates missing parent directories (a new account without ~/.config)" {
     run "$GLAVA" --config-dir "$SANDBOX/a/b/c" --copy-config
     [ "$status" -eq 0 ] || { echo "$output"; return 1; }
-    [ -f "$SANDBOX/a/b/c/rc.glsl" ] && [ -f "$SANDBOX/a/b/c/env_default.glsl" ]
+    [ -f "$SANDBOX/a/b/c/rc.glsl" ]
+    [ -f "$SANDBOX/a/b/c/env_default.glsl" ]
     # relative, with a trailing slash
     run "$GLAVA" --config-dir "x/y/" --copy-config
     [ "$status" -eq 0 ] || { echo "$output"; return 1; }

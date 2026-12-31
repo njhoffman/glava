@@ -108,11 +108,13 @@ help_layout() {
     run "$GLAVA" --help
     [ "$output" = "$page" ]
     run bash -c "'$GLAVA' help nosuchtopic 2>/dev/null"
-    [ "$status" -eq 2 ] && [ -z "$output" ]
+    [ "$status" -eq 2 ]
+    [ -z "$output" ]
     run bash -c "'$GLAVA' help nosuchtopic 2>&1 >/dev/null"
     [[ $output == *'no help topic "nosuchtopic"'* ]] || { echo "$output"; return 1; }
     run bash -c "'$GLAVA' nosuchcommand 2>/dev/null"
-    [ "$status" -eq 2 ] && [ -z "$output" ]
+    [ "$status" -eq 2 ]
+    [ -z "$output" ]
     run "$GLAVA" completion
     [ "$status" -eq 2 ]
     [[ $output == *"needs a shell"* ]]

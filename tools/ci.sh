@@ -203,6 +203,12 @@ extras_deps() {
 
 lint() {
     shellcheck -x -s bash completions/glava.bash tests/bash_complete.bash tests/helpers.bash tests/shoot.bash tests/bin/xvfb-run tools/ci.sh tools/pkgbuild.sh examples/*.sh
+    # assertions bats does not see fail: `! cmd` alone, and the first half of `[ a ] && [ b ]` alone
+    shellcheck -s bats -i SC2314,SC2315 tests/*.bats
+    if grep -nE '^ +\[.*\]\]? && \[' tests/*.bats | grep -vE '\|\||\\$'; then
+        echo "one assertion a line: a false first half of && does not fail a test" >&2
+        return 1
+    fi
     zsh -n completions/_glava
     zsh -n tests/zsh_complete.zsh
     groff -man -ww -z docs/glava.1

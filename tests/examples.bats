@@ -28,7 +28,8 @@ fake() { printf '#!/usr/bin/env bash\n%s\n' "$2" > "$SANDBOX/fake/$1" && chmod +
 }
 
 @test "mpd-album-colors writes one color per album, the same each time it plays" {
-    fake mpc 'case $1 in current) echo "${ALBUM:-Artist|Album}" ;; idle) exit 1 ;; esac'
+    # as mpc: a bare | in the format is "or", so only what stands before it is printed
+    fake mpc 'a=${ALBUM:-Artist|Album}; case $1 in current) if [[ $3 == *"%#|%"* ]]; then echo "$a"; else echo "${a%%|*}"; fi ;; idle) exit 1 ;; esac'
     run "$EX/mpd-album-colors.sh"
     [ "$status" -eq 0 ] && [[ $output =~ ^fg\ =\ \#[0-9a-f]{6}$ ]] || { echo "$status: $output"; return 1; }
     local first=$output
@@ -36,6 +37,9 @@ fake() { printf '#!/usr/bin/env bash\n%s\n' "$2" > "$SANDBOX/fake/$1" && chmod +
     [ "$output" = "$first" ]
     ALBUM='Another|Record' run "$EX/mpd-album-colors.sh"
     [[ $output =~ ^fg\ =\ \#[0-9a-f]{6}$ && $output != "$first" ]] || { echo "$output"; return 1; }
+    # another album of the same artist has its own color
+    ALBUM='Artist|Second' run "$EX/mpd-album-colors.sh"
+    [[ $output =~ ^fg\ =\ \#[0-9a-f]{6}$ && $output != "$first" ]] || { echo "same artist: $output"; return 1; }
 }
 
 @test "volume-amplify writes amplify at once and on each sink change, inversely to the volume" {
@@ -109,7 +113,8 @@ exec sleep 30'
     run bash -c '"$1" --args bars-piped | tr "\0" "|"' _ "$EX/gallery.sh"
     [ "$output" = "-m|bars|--pipe=fg|--pipe=bg|" ] || { echo "$output"; return 1; }
     run "$EX/gallery.sh" --args ../bars
-    [ "$status" -ne 0 ] && [[ $output == *"no preset ../bars"* ]]
+    [ "$status" -ne 0 ]
+    [[ $output == *"no preset ../bars"* ]]
 }
 
 @test "gallery previews the settings against the installed defaults, its own files and its pipe input" {
@@ -130,23 +135,27 @@ exec sleep 30'
     gallery_setup
     GLAVA=$GLAVA_GALLERY_RUN "$EX/gallery.sh" --run replace bars-piped 3>&-
     GLAVA=$GLAVA_GALLERY_RUN "$EX/gallery.sh" --run add two-pass-glow 3>&-
+    # its own module goes along, the preset file does not
+    [ -f "$GALLERY_STATE/w1/config/glow/2.frag" ]
+    [ ! -e "$GALLERY_STATE/w1/config/preset" ]
     GLAVA=$GLAVA_GALLERY_RUN "$EX/gallery.sh" --run replace wave 3>&-
     [ "$(ls -d "$GALLERY_STATE"/w* | wc -l)" -eq 2 ] || { ls "$GALLERY_STATE"; return 1; }
     local first second
     first=$(cat "$GALLERY_STATE/w0/pid") second=$(cat "$GALLERY_STATE/w1/pid")
-    running "$first" && running "$second"
+    running "$first"
+    running "$second"
     run cat "$SANDBOX/glava.log"
     [[ ${lines[0]} == "--config-dir $GALLERY_STATE/w0/config -r setgeometry 40 60 640 360 -r settitle \"GLava gallery: bars-piped\" -r setfocused false -m bars --pipe=fg --pipe=bg" ]] \
         || { echo "$output"; return 1; }
     [[ ${lines[1]} == *"/w1/config "*"two-pass-glow"*"-m glow" && ${lines[2]} == *"/w1/config "*"wave"*"-m wave"* ]] \
         || { echo "$output"; return 1; }
     [ "$(cat "$SANDBOX"/stdin.* | sort | tr '\n' '|')" = "bg = #ffd0e0|fg = #ff4f8b|" ] || { cat "$SANDBOX"/stdin.*; return 1; }
-    [ -f "$GALLERY_STATE/w1/config/glow/2.frag" ] && [ ! -e "$GALLERY_STATE/w1/config/preset" ]
     "$EX/gallery.sh" --close-all
     [ -z "$(ls -d "$GALLERY_STATE"/w* 2>/dev/null)" ]
     local _
     for _ in $(seq 20); do running "$first" || running "$second" || break; sleep 0.1; done
-    ! running "$first" && ! running "$second"
+    ! running "$first" || return 1
+    ! running "$second" || return 1
 }
 
 @test "gallery's enter: runs a preset, turns it off when it is running, runs it again when it was closed by hand" {
@@ -159,9 +168,10 @@ exec sleep 30'
     run "$EX/gallery.sh" --preview bars
     [[ $output == *"Running: enter turns it off"* ]] || { echo "$output"; return 1; }
     "$EX/gallery.sh" --toggle bars 3>&-
-    [ -z "$(ls -d "$GALLERY_STATE"/w* 2>/dev/null)" ] && [ ! -e "$GALLERY_STATE/last" ]
+    [ -z "$(ls -d "$GALLERY_STATE"/w* 2>/dev/null)" ]
+    [ ! -e "$GALLERY_STATE/last" ]
     for _ in $(seq 20); do running "$pid" || break; sleep 0.1; done
-    ! running "$pid"
+    ! running "$pid" || return 1
     run "$EX/gallery.sh" --preview bars
     [[ $output != *"Running:"* ]] || { echo "$output"; return 1; }
     # another preset replaces it; a second window of its own is turned off with the first, the others stay
@@ -229,7 +239,8 @@ exec sleep 30'
     run bash -c '"$1" args bars-spectrum fire | tr "\0" "|"' _ "$data"
     [ "$output" = "-m|bars|-D|COLOR_MODE=HEIGHT|-D|PALETTE=#ff3010, #ff9020, #ffe070|" ] || { echo "$output"; return 1; }
     run "$data" args bars-glsl fire
-    [ "$status" -ne 0 ] && [[ $output == *"bars-glsl has no style fire"* ]]
+    [ "$status" -ne 0 ]
+    [[ $output == *"bars-glsl has no style fire"* ]]
     local n first
     n=$("$data" styles bars | wc -l)
     [ "$n" -eq $(( $(ls "$SRCDIR"/styles/*.style | wc -l) + 1 )) ]
@@ -240,7 +251,8 @@ exec sleep 30'
     local GLAVA=$GLAVA_GALLERY_RUN
     export GLAVA
     "$EX/gallery.sh" --style bars +1 # not running: nothing starts
-    [ ! -e "$SANDBOX/glava.log" ] && [ "$("$data" style bars)" = "$first" ]
+    [ ! -e "$SANDBOX/glava.log" ]
+    [ "$("$data" style bars)" = "$first" ]
     "$EX/gallery.sh" --toggle bars 3>&-
     grep -q "GLava gallery: bars ($first)" "$SANDBOX/glava.log"
     "$EX/gallery.sh" --run add wave 3>&-
@@ -294,7 +306,8 @@ exec sleep 30'
     [ -z "$output" ]
     "$data" rate bars own 0
     "$data" prune --yes
-    [ ! -e "$SANDBOX/presets/bars.preset" ] && [ -e "$SANDBOX/presets/wave.preset" ]
+    [ ! -e "$SANDBOX/presets/bars.preset" ]
+    [ -e "$SANDBOX/presets/wave.preset" ]
 }
 
 @test "gallery's generated signal feeds a window's FIFO; a preset that fails is reported and leaves nothing running" {

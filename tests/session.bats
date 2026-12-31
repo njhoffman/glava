@@ -17,7 +17,7 @@ teardown() { glava_teardown; }
 @test "the unit and the autostart entry run this build's installed glava on the desktop" {
     grep -qx "ExecStart=$BINDIR/glava -d" "$BUILD/glava.service"
     grep -qx "Exec=$BINDIR/glava -d" "$BUILD/glava-autostart.desktop"
-    ! grep -q '@[A-Z]*@' "$BUILD/glava.service" "$BUILD/glava-autostart.desktop"
+    ! grep -q '@[A-Z]*@' "$BUILD/glava.service" "$BUILD/glava-autostart.desktop" || return 1
 }
 
 @test "the unit restarts on a failure but not on a configuration error (glava's exit status 2)" {
