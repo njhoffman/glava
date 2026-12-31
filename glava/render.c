@@ -265,6 +265,8 @@ struct gl_data {
     char* wincfg;      /* the window-defining settings it was made with (rd_new's reuse compares them) */
     size_t wincfg_len;
     bool wincfg_done;  /* the window exists: requests no longer shape it */
+    bool wait_compositor; /* "xroot" stands in for "native" until a compositor starts (compositor_started) */
+    struct timespec compositor_checked;
     bool given_away;   /* the window and context went to the next renderer (a soft reload) */
     bool idle_hide;     /* setidlehide: while idle show only the background color */
     int  ref_height;    /* setreference: the window height module sizes are written for; 0 for pixels */
@@ -2331,6 +2333,7 @@ struct glava_renderer* rd_new(const char**    paths,        const char* entry,
             gl->copy_desktop      = true;
             gl->wcb->set_transparent(false);
             wincfg_addf(gl, "opacity fallback xroot");
+            gl->wait_compositor   = true;
         } else if (!warned) {
             fprintf(stderr, "WARNING: no compositor is running, so setopacity \"native\" draws a black window, and "
                     "the root window has no wallpaper pixmap (_XROOTPMAP_ID) for \"xroot\" to copy\n");
@@ -3644,6 +3647,29 @@ static void wave_upload(struct gl_data* gl, const float* lb, const float* rb, si
     }
 }
 
+#ifdef GLAVA_UNIX
+/* glava can start before the session's compositor and copy the wallpaper in its place: once a second, see whether one
+   runs by now, and reload for the window setopacity asks for */
+static bool compositor_started(struct glava_renderer* r) {
+    struct gl_data* gl = r->gl;
+    struct timespec now;
+    if (!gl->wait_compositor)
+        return false;
+    clock_gettime(CLOCK_MONOTONIC, &now);
+    if (now.tv_sec == gl->compositor_checked.tv_sec)
+        return false;
+    gl->compositor_checked = now;
+    if (!xwin_compositing(gl->wcb))
+        return false;
+    printf("A compositor started: reloading for setopacity \"native\"\n");
+    fflush(stdout);
+    gl->wait_compositor = false; /* once, should the reload fail */
+    __atomic_store_n(&r->reload_request, true,  __ATOMIC_SEQ_CST);
+    __atomic_store_n(&r->alive,          false, __ATOMIC_SEQ_CST);
+    return true;
+}
+#endif
+
 bool rd_update(struct glava_renderer* r, float* lb, float* rb, size_t bsz, bool modified) {
     struct gl_data* gl = r->gl;
     size_t t, a, fbsz = bsz * sizeof(float);
@@ -3654,6 +3680,11 @@ bool rd_update(struct glava_renderer* r, float* lb, float* rb, size_t bsz, bool 
     }
 
     window_upkeep(gl);
+
+    #ifdef GLAVA_UNIX
+    if (compositor_started(r))
+        return true;
+    #endif
 
     /* Stop rendering if the backend has some reason not to render (minimized, obscured) */
     if (!gl->wcb->should_render(gl->w)) {
