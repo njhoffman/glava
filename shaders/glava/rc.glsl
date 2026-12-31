@@ -264,12 +264,9 @@
    closest rate that divides the device's instead, and says so. */
 #request setsamplerate 22050
 
-/* Enable GPU acceleration of the audio buffer's fourier transform.
-   This drastically reduces CPU usage, but should be avoided on
-   old integrated graphics hardware.
-   
-   Enabling this also enables acceleration for post-FFT processing
-   effects, such as gravity, averaging, windowing, and interpolation. */
+/* Do the gravity and averaging of the spectrum on the GPU instead of
+   the CPU (the Fourier transform itself runs on the CPU either way).
+   Avoid it on old integrated graphics hardware. */
 #request setaccelfft true
 
 /*                    ** DEPRECATED **

@@ -322,7 +322,7 @@ static const struct {
     { "settitle",         "GLava",         "Title the window GLava" },
     { "setbufsize",       "4096",          "Process the last 4096 samples" },
     { "setbufscale",      "1",             "Leave the buffer at its size" },
-    { "setavgframes",     "6",             "Average over 6 frames (the default)" },
+    { "setavgframes",     "5",             "Average over 5 frames (the default)" },
     { "setgravitystep",   "4.2",           "Let the bars fall 4.2 per second (the default)" },
     { "setsmoothfactor",  "0.025",         "The default smoothing factor" },
     { "setsmooth",        "0.01",          "The default smoothing amount" },
@@ -410,7 +410,7 @@ static size_t window_backends(const char** names, const char** def) {
 #define MAX_MODULES 128
 
 struct module_entry {
-    char name[256];
+    char name[256]; /* printed with %.255s: GCC takes an array of these for one long string (-Wformat-truncation) */
     const char* origin;
 };
 
@@ -915,12 +915,12 @@ static void add_modules(struct value_list* l, const struct cli_paths* paths) {
     char   buf[160], ex[320];
     for (size_t t = 0; t < n; ++t) {
         const char* sum = module_summary(mods[t].name, mods[t].origin, buf, sizeof(buf));
-        snprintf(ex, sizeof(ex), "glava -m %s", mods[t].name);
+        snprintf(ex, sizeof(ex), "glava -m %.255s", mods[t].name);
         add_value(l, "--force-mod", mods[t].name, sum, ex);
     }
     for (size_t t = 0; t < n; ++t) {
         const char* sum = module_summary(mods[t].name, mods[t].origin, buf, sizeof(buf));
-        snprintf(ex, sizeof(ex), "glava -r 'mod %s'", mods[t].name);
+        snprintf(ex, sizeof(ex), "glava -r 'mod %.255s'", mods[t].name);
         add_value(l, "mod", mods[t].name, sum, ex);
     }
 }
@@ -1185,6 +1185,7 @@ void cli_print_help(FILE* f, bool color, const char* audio_default, const struct
         { "NO_COLOR",        "Do not color the help, unless --color=always" },
         { "CLICOLOR_FORCE",  "Color the help when stdout is not a terminal too (or FORCE_COLOR)" },
         { "XDG_CONFIG_HOME", "Base of the user configuration directory" },
+        { "XDG_CONFIG_DIRS", "System configuration directories, colon-separated (default: /etc/xdg)" },
         { "DISPLAY",         "The X display; glx is the default backend only when it is set" },
         { "GLAVA_WM_WAIT",   "Seconds to wait at startup for a window manager (default: 5)" },
     };
@@ -1259,31 +1260,31 @@ static void module_page(struct doc* d, const struct module_entry* m, const struc
     const char* desc = NULL;
     for (size_t t = 0; t < ARRAY_LEN(module_docs); ++t)
         if (!strcmp(module_docs[t].name, m->name)) desc = module_docs[t].desc;
-    snprintf(title, sizeof(title), "glava %s", m->name);
+    snprintf(title, sizeof(title), "glava %.255s", m->name);
     put_title(d, title, module_summary(m->name, m->origin, buf, sizeof(buf)));
     put_section(d, "Usage");
-    snprintf(line, sizeof(line), "glava -m %s [switches]", m->name);
+    snprintf(line, sizeof(line), "glava -m %.255s [switches]", m->name);
     put_usage(d, line);
-    snprintf(line, sizeof(line), "#request mod %s", m->name);
+    snprintf(line, sizeof(line), "#request mod %.255s", m->name);
     put_usage(d, line);
     put_section(d, "Description");
     char text[2048];
     snprintf(text, sizeof(text),
-             "%s%sA module of the %s shader directory: its shaders are in %s/, its settings are the #defines in "
-             "%s.glsl, which glava --list=defines -m %s lists and -D NAME=VALUE overrides (glava help NAME "
+             "%s%sA module of the %s shader directory: its shaders are in %.255s/, its settings are the #defines in "
+             "%.255s.glsl, which glava --list=defines -m %.255s lists and -D NAME=VALUE overrides (glava help NAME "
              "explains one).",
              desc ? desc : "", desc ? "\n\n" : "", m->origin, m->name, m->name, m->name);
     (void) paths;
     put_para(d, text);
     put_section(d, "Examples");
-    snprintf(line, sizeof(line), "glava -m %s", m->name);
-    snprintf(text, sizeof(text), "Draw the %s module in a window", m->name);
+    snprintf(line, sizeof(line), "glava -m %.255s", m->name);
+    snprintf(text, sizeof(text), "Draw the %.255s module in a window", m->name);
     put_example(d, line, text);
-    snprintf(line, sizeof(line), "glava -m %s -d", m->name);
-    snprintf(text, sizeof(text), "The %s module on the desktop", m->name);
+    snprintf(line, sizeof(line), "glava -m %.255s -d", m->name);
+    snprintf(text, sizeof(text), "The %.255s module on the desktop", m->name);
     put_example(d, line, text);
-    snprintf(line, sizeof(line), "glava --list=defines -m %s", m->name);
-    snprintf(text, sizeof(text), "The settings of %s, with their values and comments", m->name);
+    snprintf(line, sizeof(line), "glava --list=defines -m %.255s", m->name);
+    snprintf(text, sizeof(text), "The settings of %.255s, with their values and comments", m->name);
     put_example(d, line, text);
 }
 
@@ -1410,15 +1411,19 @@ struct define_hit {
     char comment[1024];
 };
 
+/* The settings file of the smoothing every spectrum module shares, listed as a module of this name */
+#define SMOOTHING "smooth_parameters"
+
 static size_t find_define(const char* name, const struct cli_paths* paths, struct define_hit* hits, size_t max) {
     static struct module_entry mods[MAX_MODULES];
     size_t mn = find_modules(paths, mods), n = 0;
-    for (size_t t = 0; t < mn && n < max; ++t) {
+    for (size_t t = 0; t <= mn && n < max; ++t) {
+        const char* module = t < mn ? mods[t].name : SMOOTHING;
         char*  out = NULL;
         size_t sz  = 0;
         FILE*  mem = open_memstream(&out, &sz);
         if (!mem) continue;
-        bool ok = list_defines(mem, mods[t].name, paths);
+        bool ok = list_defines(mem, module, paths);
         fclose(mem);
         if (ok && out) {
             for (char* line = out; line && *line; ) {
@@ -1427,7 +1432,7 @@ static size_t find_define(const char* name, const struct cli_paths* paths, struc
                 char* tab1 = strchr(line, '\t');
                 char* tab2 = tab1 ? strchr(tab1 + 1, '\t') : NULL;
                 if (tab1 && tab2 && (size_t) (tab1 - line) == strlen(name) && !strncmp(line, name, strlen(name))) {
-                    snprintf(hits[n].module,  sizeof(hits[n].module),  "%s", mods[t].name);
+                    snprintf(hits[n].module,  sizeof(hits[n].module),  "%.255s", module);
                     snprintf(hits[n].value,   sizeof(hits[n].value),   "%.*s", (int) (tab2 - tab1 - 1), tab1 + 1);
                     snprintf(hits[n].comment, sizeof(hits[n].comment), "%s", tab2 + 1);
                     ++n;
@@ -1455,6 +1460,8 @@ static const char* shell_word(const char* s, char* buf, size_t sz) {
 static void define_page(struct doc* d, const char* name, const struct define_hit* hits, size_t n) {
     char title[300], buf[600], line[1024], text[4096], word[700];
     snprintf(title, sizeof(title), "glava %s", name);
+    bool smoothing = !strcmp(hits[0].module, SMOOTHING);
+    const char* example = smoothing ? "bars" : hits[0].module;
     const char* comment = NULL;
     for (size_t t = 0; t < n && !comment; ++t)
         if (hits[t].comment[0]) comment = hits[t].comment;
@@ -1464,11 +1471,11 @@ static void define_page(struct doc* d, const char* name, const struct define_hit
         snprintf(buf, sizeof(buf), "A setting of the %s module", hits[0].module);
     put_title(d, title, buf);
     put_section(d, "Usage");
-    for (size_t t = 0; t < n && t < 3; ++t) {
-        snprintf(line, sizeof(line), "glava -m %s -D %s=VALUE", hits[t].module, name);
+    for (size_t t = 0; t < n && t < 3 && !smoothing; ++t) {
+        snprintf(line, sizeof(line), "glava -m %.255s -D %.255s=VALUE", hits[t].module, name);
         put_usage(d, line);
     }
-    if (n > 3) {
+    if (n > 3 || smoothing) {
         snprintf(line, sizeof(line), "glava -m MODULE -D %s=VALUE", name);
         put_usage(d, line);
     }
@@ -1479,18 +1486,25 @@ static void define_page(struct doc* d, const char* name, const struct define_hit
     if (comment)
         at += (size_t) snprintf(text, sizeof(text), "%s%s\n\n", comment,
                                 comment[strlen(comment) - 1] == '.' ? "" : ".");
-    at += (size_t) snprintf(text + at, sizeof(text) - at,
-                            "A module setting: a #define in MODULE.glsl, which -D %s=VALUE overrides for one run "
-                            "(copy the file with glava -C to change it for good). In ", name);
-    for (size_t t = 0; t < n && at < sizeof(text); ++t)
-        at += (size_t) snprintf(text + at, sizeof(text) - at, "%s%s (%s)",
-                                t == 0 ? "" : (t + 1 == n ? " and " : ", "), hits[t].module, hits[t].value);
-    if (at < sizeof(text)) snprintf(text + at, sizeof(text) - at, ".");
+    if (smoothing)
+        snprintf(text + at, sizeof(text) - at,
+                 "A setting of the smoothing that bars, graph, radial, circle and halo share: a #define in "
+                 "smooth_parameters.glsl (%s there), which -D %s=VALUE overrides for one run (copy the file with "
+                 "glava -C to change it for good).", hits[0].value, name);
+    else {
+        at += (size_t) snprintf(text + at, sizeof(text) - at,
+                                "A module setting: a #define in MODULE.glsl, which -D %s=VALUE overrides for one run "
+                                "(copy the file with glava -C to change it for good). In ", name);
+        for (size_t t = 0; t < n && at < sizeof(text); ++t)
+            at += (size_t) snprintf(text + at, sizeof(text) - at, "%s%s (%s)",
+                                    t == 0 ? "" : (t + 1 == n ? " and " : ", "), hits[t].module, hits[t].value);
+        if (at < sizeof(text)) snprintf(text + at, sizeof(text) - at, ".");
+    }
     put_para(d, text);
     put_section(d, "Examples");
     snprintf(buf, sizeof(buf), "%s=%s", name, hits[0].value);
-    snprintf(line, sizeof(line), "glava -m %s -D %s", hits[0].module, shell_word(buf, word, sizeof(word)));
-    snprintf(text, sizeof(text), "The %s module with %s at its default, %s", hits[0].module, name, hits[0].value);
+    snprintf(line, sizeof(line), "glava -m %s -D %s", example, shell_word(buf, word, sizeof(word)));
+    snprintf(text, sizeof(text), "The %s module with %s at its default, %s", example, name, hits[0].value);
     put_example(d, line, text);
     snprintf(line, sizeof(line), "glava --list=defines -m %s", hits[0].module);
     snprintf(text, sizeof(text), "Every setting of %s, with its value and comment", hits[0].module);

@@ -359,3 +359,14 @@ zsh_groups() {
     run timeout 30 bash --norc --noprofile "$SRCDIR/tests/bash_complete.bash" "$COMPDIR/glava.bash" glava -m help ''
     [[ $output != *setopacity* ]]
 }
+
+@test "the smoothing settings have a page each, which names no module of their file" {
+    cd "$SRCDIR/glava"
+    local s
+    for s in SAMPLE_RANGE SAMPLE_SCALE SAMPLE_MODE SAMPLE_HYBRID_WEIGHT ROUND_FORMULA; do
+        run "$GLAVA" help $s
+        [ "$status" -eq 0 ] || { echo "$s: $output"; return 1; }
+        [[ $output == *"smooth_parameters.glsl"*"glava -m bars -D $s="* ]] || { echo "$output"; return 1; }
+        [[ $output != *"-m smooth_parameters -D"* ]] || { echo "$output"; return 1; }
+    done
+}

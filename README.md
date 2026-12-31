@@ -39,7 +39,7 @@ sudo pacman -S --needed base-devel meson ninja pkgconf libpulse libx11 libxext l
 
 Optional packages (Debian names): `clang libblocksruntime-dev` for Clang, `libglfw3-dev` for GLFW. Tests (`just test`) also
 use `bats bash-completion zsh fish groff man-db xvfb xauth libgl1-mesa-dri mesa-utils x11-apps x11-utils imagemagick
-python3-pil pulseaudio pulseaudio-utils desktop-file-utils feh` (fish is optional: its completion tests skip without it).
+python3-pil pulseaudio pulseaudio-utils desktop-file-utils feh curl xdotool python3-gi python3-gi-cairo gir1.2-gtk-3.0` (fish is optional: its completion tests skip without it).
 
 ## Installation
 This fork has an Arch Linux package: `packaging/arch/glava-njhoffman` builds the newest release's tarball
@@ -173,7 +173,7 @@ Add a "Window Capture (Xcomposite)" source in OBS and pick the GLava window. The
 
 ## Performance
 
-GLava will have a notable performance impact by default due to reletively high update rates, interpolation, and smoothing. Because FFT computations are (at the moment) performed on the CPU, you may wish to _lower_ `setsamplesize` and `setbufsize` on old hardware.
+GLava will have a notable performance impact by default due to relatively high update rates and smoothing (`setinterpolate`, off by default, adds to it). FFT computations are performed on the CPU, so you may wish to _lower_ `setsamplesize` and `setbufsize` on old hardware.
 
 However, there is functionality to prevent GLava from unessecarily eating resources. GLava will always halt completely when obscured, so a fullscreen application covering the visualizer should enounter no issues (ie. games). If you wish for GLava to halt rendering when _any_ fullscreen application is in focus regardless of visibility, you can set `setfullscreencheck` to `true` in `rc.glsl`.
 

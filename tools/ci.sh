@@ -158,7 +158,7 @@ install_() {
     git config --global --add safe.directory "$PWD"
     rm -rf "$build" "$prefix"
     # every install directory follows --prefix: nothing may land outside it
-    meson setup "$build" --prefix="$prefix" --buildtype=release
+    meson setup "$build" --prefix="$prefix" --buildtype=release -Dwerror=true
     ninja -C "$build"
     meson install -C "$build" --quiet
     local outside

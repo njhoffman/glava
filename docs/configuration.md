@@ -111,6 +111,21 @@ itself and keeps its own colors; copy it again (`glava -C`) or change its `COLOR
 `util/palette.glsl` holds the code, for your own modules: define the three settings, include it, and call
 `palette_color(height, spectrum, level)` with each from 0 to 1.
 
+## Smoothing
+
+`smooth_parameters.glsl` shapes the spectrum that `bars`, `graph`, `radial`, `circle` and `halo` draw. Its `#define`s
+work with `-D` like a module's (`glava help SAMPLE_RANGE` explains one):
+
+- `SAMPLE_RANGE` (0.9): how much of the spectrum is shown. 1.0 is all of it, up to half of `setsamplerate`; lower values
+  leave out the highest frequencies.
+- `SAMPLE_SCALE` (8): how the frequencies are spread. Lower values give the bass more room.
+- `SAMPLE_MODE`: what a bar shows of the range it covers. `average` (the default) is smooth, `maximum` keeps the peaks and
+  is jagged, `hybrid` mixes both, with `SAMPLE_HYBRID_WEIGHT` (0.65) as the share of the average.
+- `ROUND_FORMULA`: how the values around a bar are weighted: `sinusoidal` (the default), `circular` (rounder) or `linear`.
+
+`setsmoothfactor` (0.025 of the width) is how wide that range is, `setgravitystep` how fast bars fall, and `setavgframes`
+how many frames are averaged.
+
 ## Layouts
 
 `bars` and `graph` draw each channel on its own half of the window, the left channel on the left. `bars`'
