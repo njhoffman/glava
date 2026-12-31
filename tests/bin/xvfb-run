@@ -73,6 +73,10 @@ fi
 cookie=$(od -An -N16 -tx1 /dev/urandom | tr -d ' \n')
 for n in $(seq 0 999); do echo "add :$n . $cookie"; done | xauth -q -f "$dir/auth" source - 2>/dev/null
 
+# Xvfb 26.1 (Arch, 2026-12) gives its monitor 1280x1024 whatever the screen's size, unless it is told how many it has,
+# after -screen
+if Xvfb -help 2>&1 | grep -q -e '-crtcs'; then server_args+=" -crtcs 1"; fi
+
 mkfifo "$dir/displayfd"
 # shellcheck disable=SC2086 # the server arguments are words, as xvfb-run's -s takes them
 Xvfb -displayfd 9 -nolisten tcp -auth "$dir/auth" $server_args 9> "$dir/displayfd" 2> "$dir/server.log" 3>&- &
