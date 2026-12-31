@@ -6,6 +6,19 @@ Upstream releases up to `v1.6.3` (plus 90 later upstream commits, through `6fc0e
 
 ## [Unreleased]
 
+## [1.53.0] - 2026-12-31
+
+### Added
+- `glava-gallery`: the gallery of example presets is installed as a command, with a man page and zsh and bash
+  completions. `glava-gallery --help` says what it needs. It refuses an fzf older than 0.40 instead of failing in it.
+- A module setting with a word its module does not know (`COLOR_MODE=RAINBOW`, `CENTER=orb`) is warned about, with the
+  right spelling when only the case is wrong; with `--check --strict` it is an error. It acted as the first value, silently.
+
+### Removed
+- The OBS Studio plugin. It read the GLX context of OBS's renderer, which OBS 28 (2022) replaced, so it could not work with
+  any current OBS: capture the GLava window instead. Builds that pass `-Dobs=disabled` still configure; `-Dobs=enabled` is
+  an error, and `obs_plugin_install_dir` is gone.
+
 ## [1.52.1] - 2026-12-31
 
 ### Added

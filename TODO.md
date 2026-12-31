@@ -108,7 +108,7 @@ Reviewed: 2026-12-31
     The CLI never calls setlocale, but Qt programs such as OBS do. Reproduced by preloading `setlocale(LC_ALL, "")` with
     de_DE: "request 'setautogainattack' expects a number, got '0.1'". Not tried inside OBS. Fix: `uselocale` with a C
     `LC_NUMERIC` on GLava's threads.
-- [ ] **Say when a module setting gets an unknown word.** (p2) [feature] (added 2026-12-31) `-D COLOR_MODE=RAINBOW`, `CENTER=orb`, `CHANNEL=MONO`
+- [x] **Say when a module setting gets an unknown word.** (p2) [feature] (added 2026-12-31) (done 2026-12-31 13:31) `-D COLOR_MODE=RAINBOW`, `CENTER=orb`, `CHANNEL=MONO`
     They pass `--check --strict` and act as the value 0, since GLSL reads an undefined name in `#if` as 0. The settings
     files' comments already list the words.
 - [ ] **Smaller configuration gaps.** (p3) [bug] (added 2026-12-31)
@@ -194,7 +194,7 @@ Reviewed: 2026-12-31
 
 ## OBS plugin
 
-- [ ] **The plugin cannot work with OBS 28 or later.** (p2) [bug] (added 2026-12-31) `glava-obs/entry.c` reads OBS's GLX context
+- [x] **The plugin cannot work with OBS 28 or later.** (p2) [bug] (added 2026-12-31) (done 2026-12-31 13:31) `glava-obs/entry.c` reads OBS's GLX context
     OBS dropped its GLX renderer in May 2022 (ca2d02c2c). Its `gl_platform` now has an EGLDisplay where the plugin reads
     a GLXContext, so `create` shares with garbage; the README mentions EGL builds as an exception. Read from OBS's source;
     no OBS here to run. First refuse with a log line. Then pick: copy frames through memory or a dma-buf (no OBS internals,
@@ -226,7 +226,7 @@ Reviewed: 2026-12-31
     - pywal-colors.sh misses a second change within one second; use `%.Y`.
     - volume-amplify.sh matches pactl's translated text; set `LC_ALL=C` (read only). Its comment on 0 defaults is old.
     - presets.sh with a real `current` directory links inside it and reports success.
-- [ ] **Install the gallery.** (p2) [feature] (added 2026-12-31) meson installs the presets and styles, not the scripts that read them
+- [x] **Install the gallery.** (p2) [feature] (added 2026-12-31) (done 2026-12-31 13:31) meson installs the presets and styles, not the scripts that read them
     Ship it as `glava-gallery`, saying what it needs (fzf 0.40 or later, Python, GTK, rofi).
 - [ ] **Apply a style in one step.** (p3) [perf] (added 2026-12-31) `gallery_editor.py:384` restarts the preview for each of the style's settings
 
@@ -239,11 +239,16 @@ Reviewed: 2026-12-31
 - [x] **Assertions that cannot fail.** (p2) [test] (added 2026-12-31) (done 2026-12-31 12:39) `[ a ] && [ b ]` and `! cmd` in the middle of a bats test
     `cli.bats:330`, `examples.bats:137, 144, 162, 164, 232, 243, 314`, `gallery.bats:65`, `help.bats:111, 115`. One
     assertion a line and `run !`; run shellcheck on the suites in the lint (SC2314, SC2315).
+- [ ] **Release builds warn 14 times.** (p3) [chore] (added 2026-12-31) `glava/cli_info.c:917`, `:1429`, `:1467`
+    GCC's -Wformat-truncation, only with `--buildtype=release` (debug builds, which CI checks, are clean): the help and
+    topic code prints module names and summaries into fixed buffers. Build the strings at their size, then have CI's
+    install job fail on warnings.
 - [ ] **CI upkeep.** (p3) [chore] (added 2026-12-31) `.github/workflows/ci.yml`, `tools/ci.sh:185`
     checkout and upload-artifact v4 are on the old Node; pin actions to commits (the release job can write). No job has
     `timeout-minutes`. The installed glava is not tested with `help.bats`. No arm64 job, though the PKGBUILD claims aarch64.
 - [ ] **The Arch package is at 1.27.0.** (p3) [chore] (added 2026-12-31) README says it builds the newest release
-    `just pkgbuild 1.50.0`, and make it a release step.
+    `just pkgbuild 1.50.0`, and make it a release step. From 1.53.0 on, add optdepends for glava-gallery (fzf,
+    python-gobject, gtk3, rofi).
 - [ ] **Gallery and shader paths without a test.** (p3) [test] (added 2026-12-31)
     `--toggle-demo`, `--refresh`, `--reset`, `gallery.sh --save` and the fzf bindings; pixel tests for whole-number sizes,
     translucent colors, halo's offsets and setreference below 1.
