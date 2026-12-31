@@ -6,6 +6,8 @@ Upstream releases up to `v1.6.3` (plus 90 later upstream commits, through `6fc0e
 
 ## [Unreleased]
 
+## [1.57.0] - 2026-12-31
+
 ### Added
 
 - `SAMPLE_LOW_HZ` and `SAMPLE_HIGH_HZ` in `smooth_parameters.glsl`: the lowest and highest frequency the spectrum shows, in
