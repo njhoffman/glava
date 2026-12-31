@@ -3,7 +3,9 @@
 Open work for the njhoffman/glava fork of jarcode-foss/glava (upstream master `6fc0e32`, last upstream commit 2021-06-17).
 `upstream #N` refers to https://github.com/jarcode-foss/glava/issues/N (issues and PRs share the numbering).
 Upstream scanned 2026-12-08: 216 issues (92 open), 45 PRs (7 open), 72 forks (nothing new upstream since 2026-08).
-Reviewed: 2026-12-09
+Upstream rescanned 2026-12-31: nothing new since; every issue and PR read with its comments, 70 forks (one is gone),
+and copies GitHub does not list as forks (PixelMelt/glava, Neo-vortex/GlavaSharp).
+Reviewed: 2026-12-31
 
 ## 1. Build
 
@@ -31,10 +33,243 @@ Reviewed: 2026-12-09
     selection with the base (also "Pick the monitor"). Roonil/WayVes, a Wayland visualizer, is another reference.
     2026-12-08: deferred to p3, to start later as its own planned project.
 
+## Audio input
+
+- [ ] **On a real PulseAudio server the capture gets about one update a second.** (p1) [bug] (added 2026-12-31) since 1.16.5; PipeWire is not affected
+    `pulse_input.c` connects its stream with `PA_STREAM_NOFLAGS`; `pa_simple`, used until 58156a6, set
+    `PA_STREAM_ADJUST_LATENCY`. Without it the server keeps the source's own latency (1.6 s seen on a null sink) and
+    sends it in one block. Reproduced against a private server with noise playing: UPS 0 to 2; with the flag added, one
+    update a frame. Fix: the flag (with `PA_STREAM_DONT_MOVE` for a named source), and a `pulse.bats` test that plays
+    noise and checks the update rate: today's tests only check which source the stream is on.
+- [ ] **A suspended sink freezes the picture.** (p3) [bug] (added 2026-12-31) `pulse_input.c` pushes silence only without a stream
+    A stream that is up but delivers nothing (`pactl suspend-sink`) pushes no updates: UPS 0 (reproduced), so the bars
+    stay where they were and glava then idles on that frame. Push silence after a grace period, as `fifo.c` does. With
+    that in place, consider `PA_STREAM_DONT_INHIBIT_AUTO_SUSPEND`, so glava does not keep an idle sound card awake
+    (not tested).
+- [ ] **The first frames read uninitialised audio and interpolation buffers.** (p3) [bug] (added 2026-12-31) `glava.c:1042`, `render.c` rd_new
+    `lb`/`rb` and `interpolate_buf` come from malloc. Seen with `MALLOC_PERTURB_=90`: frame 1 reads the fill pattern
+    (wave_upload, setbufscale and textures without an FFT use it), and so does the first interpolated frame. At worst a
+    short glitch at start or after a full reload. Fix: calloc.
+- [ ] **FIFO sample formats.** (p3) [feature] (added 2026-12-31) `fifo.c` reads s16 stereo only
+    A request for the format (s16, s24, s32, float) and channel count, for writers that cannot be set to `22050:16:2`.
+
+## Windows and X11
+
+- [ ] **Window managers ignore setgeometry's position.** (p1) [bug] (added 2026-12-31) upstream #221; likely also #175, #168, #101, #243
+    `glx_wcb.c` create_and_bind never sets WM_NORMAL_HINTS, so the WM places the window itself. Reproduced: `setgeometry
+    900 500 400 300` lands at 600,312 on xfwm4 and 600,318 on kwin_x11; with `USPosition|USSize` hints at 905,529 and
+    900,536 (the spot plus the frame). Set the hints before mapping and in set_geometry. Decide: only for a geometry the
+    user set, not rc.glsl's default. StaticGravity may remove the frame offset (untested).
+- [ ] **A desktop-embedded glava takes the keyboard focus, and Alt+F4 can end it.** (p2) [bug] (added 2026-12-31) upstream #225, #236
+    No `InputHint` is ever set (`xwin.c` XSetWMHints has only the icon). Reproduced with `setfocused false`: closing the
+    last other window focuses glava on xfwm4 and kwin_x11, and on xfwm4 Alt+F4 then closes it. With `input = False` it
+    never got the focus. Set it for desktop-type and clickthrough windows, not where keys are used (the gallery), and
+    merge it with the icon's hints, which overwrite WM_HINTS.
+- [ ] **GLX picks the config with the most samples, and multisampling is off.** (p2) [perf] (added 2026-12-31) `glx_wcb.c` pick_config, `render.c` glDisable(GL_MULTISAMPLE)
+    Under Xvfb the window gets 8 samples nothing uses. PixelMelt/glava d2a5ebdbf reports Xorg GPU memory falling from
+    about 2.1 GiB to 0.2 GiB on a 4K RTX 3090 (their figure). Prefer the fewest samples; then check whether the README's
+    `FSAAAppControlled` workaround (upstream #165) is still needed, and run `just bench-compare`.
+- [ ] **glava started before the compositor stays on the wallpaper copy.** (p2) [bug] (added 2026-12-31) `render.c` calls xwin_compositing once, in rd_new
+    From a session's autostart glava can win the race with picom: it falls back to `xroot`, or to a black window without
+    a root pixmap, until a reload. Read from the code, not reproduced. Watch the `_NET_WM_CM_S<n>` owner (XFixes selection
+    events) and reload when one appears, or wait for it briefly as for the WM.
+- [ ] **A misspelled setxwintype or addxwinstate is accepted silently.** (p3) [bug] (added 2026-12-31) `xwin.c` xwin_settype, xwin_addstate
+    `--check --strict -r 'setxwintype "nosuch"'` exits 0 (reproduced); addxwinstate builds its atom the same way (read).
+    Check both against the values in `cli_info.c`.
+- [ ] **setfullscreencheck pauses for a fullscreen window on another monitor.** (p3) [feature] (added 2026-12-31) `xwin.c` xwin_should_render
+    It looks only at the active window's state, not at where it is. Pause only when it overlaps glava's window, or make
+    that a mode.
+
+## Shader preprocessor and configuration
+
+- [ ] **A `#line` in a shader that does not compile crashes glava.** (p2) [bug] (added 2026-12-31) `render.c:751`
+    `ss_lookup[ret]` takes the source number from the driver's log unchecked: `#line 1 999999` before an error
+    segfaults, also in `--check` (reproduced, ASan too). The `--status-fd` path beside it has the check.
+- [ ] **An odd `"` in a comment drops the `#request` lines after it.** (p2) [bug] (added 2026-12-31) `glsl_ext.c:944-978`
+    `quoted` stays set past the end of the line, later requests get no arguments, and one without arguments does nothing.
+    `#request setfloating true // a 24 "inch panel` hides every request below, and `--check` exits 0 (reproduced). Report
+    the unterminated quote on its line, reset it per directive, and stop arguments at `//` and `/*`.
+- [ ] **Valid input the preprocessor refuses.** (p2) [bug] (added 2026-12-31) `glsl_ext.c`, each reproduced
+    - Two blanks after `#define` (aligned defines): "No arguments provided to #define directive!".
+    - CRLF files (`mod bars\r`) and a UTF-8 BOM.
+    - A comment touching a hex color: `#ff0000// see issue #12` reads `#12` as a color.
+    - `#if(1)`, `#endif//x`, and a color at the start of a line: "Unexpected character".
+    - `-D SZ=4` over `#define SZ 3 /* a comment on two lines */` leaves the comment's end behind: a syntax error.
+- [ ] **Shader error line numbers drift.** (p2) [bug] (added 2026-12-31) `glsl_ext.c:952-984`
+    Each `#request` lowers the later numbers by one (its newline is dropped), each `#define FLAG` without a value raises
+    them by one. The status events' `line` is wrong too. Reproduced; the finished drift item covered only `@name:default`.
+- [ ] **A unit test for glsl_ext.c.** (p2) [test] (added 2026-12-31) the three items above are text in, text out
+    A table-driven `tests/glsl_ext_test.c` (output, `#line` numbers, errors), and a small fuzz run in the ASan job.
+- [ ] **A module that reads the audio in two stages transforms it twice.** (p2) [bug] (added 2026-12-31) `render.c` rd_update, `load_flags` is per stage
+    The transforms work in place and the flags start over for each stage, so a second stage with its own `transform` works
+    on the first one's result. Reproduced with `wrange` on silence: 0.75 instead of 0.5. No bundled module does this;
+    user modules can. Transform once per channel and frame, and warn when two stages ask for different transforms.
+- [ ] **A comma-decimal locale in the host program breaks every configuration.** (p2) [bug] (added 2026-12-31) strtof and `%f` in `glsl_ext.c`, `render.c`
+    The CLI never calls setlocale, but Qt programs such as OBS do. Reproduced by preloading `setlocale(LC_ALL, "")` with
+    de_DE: "request 'setautogainattack' expects a number, got '0.1'". Not tried inside OBS. Fix: `uselocale` with a C
+    `LC_NUMERIC` on GLava's threads.
+- [ ] **Say when a module setting gets an unknown word.** (p2) [feature] (added 2026-12-31) `-D COLOR_MODE=RAINBOW`, `CENTER=orb`, `CHANNEL=MONO`
+    They pass `--check --strict` and act as the value 0, since GLSL reads an undefined name in `#if` as 0. The settings
+    files' comments already list the words.
+- [ ] **Smaller configuration gaps.** (p3) [bug] (added 2026-12-31)
+    - `-m "my mod"` looks for "my": the request it builds is not quoted (`-s` quotes its own). `settitle ""` is refused.
+    - `-r 'setsmoothfactor inf'` and `setbgf nan ...` are accepted; the pipe refuses them.
+    - The default binding (`--pipe`, `--stdin`) refuses a trailing space: `#ff0000 ` and `5 ` (`name = value` trims it).
+    - `@file` and `:file` includes do not work in rc.glsl; the docs speak of modules only.
+    - "No module was selected" and "No backend available" give no `--status-fd` error event.
+    - Shader files are mapped `MAP_SHARED`: one truncated by an editor during a reload could be a SIGBUS (read only).
+- [ ] **Reload when a configuration file changes.** (p3) [feature] (added 2026-12-31) upstream #156
+    An opt-in switch: inotify on the directories of the files loaded (editors replace files), debounced, then the same
+    soft reload as `#reload`.
+- [ ] **More requests applied live from the pipe.** (p3) [feature] (added 2026-12-31) `render.c` live_requests
+    `setgravitystep`, `setfftscale`, `setfftcutoff`, `timecycle` and `settitle` are read each frame or
+    are one X call, yet wait for a reload.
+- [ ] **`-e` with a path.** (p3) [feature] (added 2026-12-31) upstream #224: an existing entry file given by its full path is not found
+
+## Shader modules
+
+- [ ] **`SAMPLE_RANGE 1.0` hangs glava until SIGKILL.** (p1) [bug] (added 2026-12-31) `util/smooth.glsl` scale_audio; upstream #166 ("it freezes my computer")
+    `-log(0)` is infinite and the sampling loops never end; `smooth_parameters.glsl` itself names 1.0 as a value.
+    Reproduced on llvmpipe: no frame, SIGTERM ignored; a GPU may hang or reset. Clamp the log's argument and
+    smin/smax to the texture, and test at 1.0.
+- [ ] **The averaging window favours older frames.** (p2) [bug] (added 2026-12-31) `util/common.glsl` window macros
+    `cos(TWOPI * t / sz)` without parentheses: `window(I, _AVG_FRAMES - 1)` becomes `I / 5 - 1`. The weights are .29 .09
+    .51 .97 .83, newest first, instead of .08 .54 1 .54 .08: lag, not smoothing. The pass also divides by the frame count
+    rather than the weights, so `setavgframes` and `setavgwindow` change the height (150 px at 1 or 2 frames, 81 at 3, 5
+    or 16), the CPU path uses a third shape and `WIN_FUNC` is dead. Fix all together, keeping today's default height.
+- [ ] **radial: colors and thin lines.** (p2) [bug] (added 2026-12-31) `radial/1.frag`, each reproduced
+    - Bars over SMOKE or PARTICLES get wrong colors (255,0,0 for #cc3333): `ALIAS_FACTOR` is not clamped, so alpha passes 1.
+    - A translucent OUTLINE (a piped `bg` too) has its alpha applied twice: the `APPLY_FRAG` at :128.
+    - `BAR_WIDTH=1` and `C_LINE=1` draw nothing: integer division; wrap them in float() as the other modules do.
+- [ ] **halo: CENTER_OFFSET_X/Y shrink the ring to a speck.** (p2) [bug] (added 2026-12-31) `halo/1.frag:51`
+    With `FIT 1` (the default) the larger offset is taken off the smaller side: at 900x300 with `CENTER_OFFSET_X=250` the
+    ring falls to the 5% floor. Use `min(w/2 - |ox|, h/2 - |oy|)`, and decide what a center past the edge does.
+- [ ] **radial: bars split or go missing unless NBARS and ROTATE line up.** (p3) [bug] (added 2026-12-31) `radial/1.frag:76-83`
+    Bars are cut by the screen angle but valued by the rotated one: `ROTATE=1.0 NBARS=40` draws bars of two heights,
+    `NBARS=41` loses one, and a piped `rotate` meets it all the time. Take both from ring_index(theta, ROTATE).
+- [ ] **bars: gaps vanish with setreference, and a window with room for few bars is blank.** (p3) [bug] (added 2026-12-31) `bars/1.frag:54-109`
+    The half-widths are rounded, the section is not: at 402x200 `setreference 400` loses every gap. 201 px wide with
+    `BAR_WIDTH=100` draws nothing (0 bars). Round bar and gap to whole pixels first, and draw at least one bar.
+- [ ] **circle: C_SMOOTH's soft edge is too dark.** (p3) [bug] (added 2026-12-31) `circle/2.frag:27`: straight colors averaged with transparent black
+    Edge pixels of a white ring are 36/255 instead of 96. Average premultiplied, then divide by the alpha.
+- [ ] **graph: JOIN_CHANNELS with DIRECTION -1 dips in the middle.** (p3) [bug] (added 2026-12-31) an index of 1.0 reads past the texture
+    `util/smooth.glsl` smooth_audio fetches texel `tex_sz`; clamp to `tex_sz - 1`. The earlier JOIN_CHANNELS fix missed it.
+- [ ] **vu: NEEDLE dials slide out of tall or narrow windows.** (p3) [bug] (added 2026-12-31) `vu/1.frag:56`
+    The pivot follows the height, the radius the width: at 120x400 with setmirror only the arc's top is left.
+- [ ] **A small setsmoothfactor blanks the lows.** (p3) [bug] (added 2026-12-31) `util/smooth.glsl`: 0/0 with one texel in range
+    `setsmoothfactor 0.001` removes the middle bars. Take the nearest texel when the weights are 0, and check the range.
+- [ ] **Smaller module bugs.** (p3) [bug] (added 2026-12-31)
+    - `CENTER MINIBARS` ignores INVERT, and its sides are the reverse of halo's ring (`util/ringfx.glsl:318`).
+    - radial: `PARTICLE_LIFT 1` leaves the particles inside the bars with BASS_SWELL.
+    - wave adds 0.02 a pixel from the middle, so 50 px out everything is white, whatever the palette; make it a setting.
+    - `CENTER_OFFSET_X/Y` are not `PX()`, so setreference scales the ring and not its place.
+    - `PALETTE_PERIOD 0` with CYCLE draws black; halo's line falls below 1 px in small windows.
+- [ ] **A last-frame uniform, and a waterfall module.** (p3) [feature] (added 2026-12-31) upstream #233; Neo-vortex/GlavaSharp has a `history` uniform
+    `prev` is the previous pass, never the previous frame. A pair of framebuffers for stages that ask gives trails and a
+    spectrogram. Check GlavaSharp's license before borrowing.
+- [ ] **Frequency limits in Hz.** (p3) [feature] (added 2026-12-31) upstream #166, second half
+    `SAMPLE_RANGE`, `SAMPLE_SCALE` and `setfftcutoff` have no unit; a lowest and highest frequency through the sample rate.
+- [ ] **A color for each channel.** (p3) [feature] (added 2026-12-31) upstream #195: no COLOR_MODE tells left from right
+- [ ] **A cursor uniform.** (p3) [feature] (added 2026-12-31) upstream #209; polled, since a click-through window gets no motion events
+
+## Command line, status and completions
+
+- [ ] **`--copy-config` empties the installed shaders through a symlink.** (p1) [bug] (added 2026-12-31) `glava.c:385` opens the source, then truncates the same file
+    With `~/.config/glava` (or `--config-dir`) a symlink to a writable install, as `~/.local/etc/xdg` is, every file ends
+    at 0 bytes and the exit status is 0 (reproduced). Compare device and inode, and write a temporary file then rename.
+- [ ] **`--copy-config` overwrites edited files without a word.** (p2) [feature] (added 2026-12-31) only the man page says so
+    Keep existing files or back them up, with `--force` for today's behavior.
+- [ ] **Failures that exit 0.** (p2) [bug] (added 2026-12-31) reproduced
+    `-C` into an existing unwritable directory prints an error for each file and exits 0. `--completion`, `--list`,
+    `--help` and `--version` into a full disk (`/dev/full`) exit 0. `--check -C` copies and never checks.
+- [ ] **Bash completion runs commands in module names.** (p2) [bug] (added 2026-12-31) `completions/glava.bash`, `compgen -W`
+    It expands its word list: a module directory named `$(command)` runs it on `-m <Tab>` (reproduced). Filter the words
+    in a loop instead. Also: `--force-mod=halo -D <Tab>` and `~/bin/glava -m <Tab>` offer nothing.
+- [ ] **The ready event and the window id are lost when an early reload fails.** (p2) [bug] (added 2026-12-31) `glava.c:1112`, `reload_kept`
+    A reload that fails before the first `ready` counts it as sent, and a caller waits forever (reproduced). Track what
+    was really sent.
+- [ ] **--status-fd: a stalled reader and --print-window.** (p3) [bug] (added 2026-12-31) `status.c`, `glava.c:953`, reproduced
+    A reader that stops reading freezes rendering, and the first SIGTERM, in write(): poll with a limit and drop events.
+    `--status-fd=1 --print-window` sends the events to stderr. A read-only descriptor is accepted.
+
+## OBS plugin
+
+- [ ] **The plugin cannot work with OBS 28 or later.** (p2) [bug] (added 2026-12-31) `glava-obs/entry.c` reads OBS's GLX context
+    OBS dropped its GLX renderer in May 2022 (ca2d02c2c). Its `gl_platform` now has an EGLDisplay where the plugin reads
+    a GLXContext, so `create` shares with garbage; the README mentions EGL builds as an exception. Read from OBS's source;
+    no OBS here to run. First refuse with a log line. Then pick: copy frames through memory or a dma-buf (no OBS internals,
+    works on Wayland), an EGL context in GLava, or drop the plugin. Whichever stays should also draw the texture as
+    premultiplied (video_render uses straight alpha blending; setopacity "native" gives premultiplied colors).
+
+## Gallery and example scripts
+
+- [ ] **mpd-album-colors.sh gives an artist's albums one color.** (p2) [bug] (added 2026-12-31) `examples/mpd-album-colors.sh:29`
+    `|` means "or" in an mpc format, so only the album artist is printed (reproduced). Escape it: `#|`. The test's fake mpc
+    ignores the format; make it check.
+- [ ] **Demo mode: one bad preset stops it, a missing one leaves glava running.** (p2) [bug] (added 2026-12-31) `examples/gallery_demo.py` tick, go, start
+    An exception in the GLib timer removes the timer. `fail()` exits inside a callback, past the cleanup: glava, the
+    signal generator and `demo.*` stay (both reproduced). Guard the callbacks, raise instead of exiting, and record child
+    pids so closing the gallery ends them, after a SIGKILL too.
+- [ ] **One unreadable file breaks the whole gallery.** (p2) [bug] (added 2026-12-31) `examples/gallery_data.py:82`, `:304`
+    A byte that is not UTF-8 or a dangling symlink among the user's presets, or a bad byte in ratings.tsv, is a traceback
+    and an empty list. Skip it with a warning; a `check` command could list such files.
+- [ ] **Saving a preset can seem to do nothing.** (p2) [bug] (added 2026-12-31) `examples/gallery_data.py:258-278`, reproduced
+    - Saved with a style on: the file is right, but the style stays selected and overrides the edit. Select "own".
+    - Over a preset of the other kind (`x/preset` and `x.preset`): the old one still wins, and `gallery.sh` and Python
+      disagree on which. Remove the other form, and have gallery.sh ask `gallery_data.py file NAME`.
+- [ ] **Smaller gallery bugs.** (p3) [bug] (added 2026-12-31) reproduced
+    - Rating anything deletes the ratings.tsv lines it does not understand, comments included.
+    - A style rated 0 cannot be selected again to undo it, even with hidden ones shown.
+    - The preview stops halfway without installed shaders (`gallery.sh:150`, set -e).
+- [ ] **Smaller driver script bugs.** (p3) [bug] (added 2026-12-31)
+    - pywal-colors.sh and volume-amplify.sh outlive glava until their next write.
+    - pywal-colors.sh misses a second change within one second; use `%.Y`.
+    - volume-amplify.sh matches pactl's translated text; set `LC_ALL=C` (read only). Its comment on 0 defaults is old.
+    - presets.sh with a real `current` directory links inside it and reports success.
+- [ ] **Install the gallery.** (p2) [feature] (added 2026-12-31) meson installs the presets and styles, not the scripts that read them
+    Ship it as `glava-gallery`, saying what it needs (fzf 0.40 or later, Python, GTK, rofi).
+- [ ] **Apply a style in one step.** (p3) [perf] (added 2026-12-31) `gallery_editor.py:384` restarts the preview for each of the style's settings
+
+## Tests, CI and packaging
+
+- [ ] **The weekly CI has failed on Arch since 2026-12-21.** (p1) [test] (added 2026-12-31) `tests/render.bats:1728`; it blocks the next release's tarball
+    Arch's Xvfb 26.1 reports a 1280x1024 monitor on a 320x240 screen (checked with xrandr in a container), so `--monitor
+    0` in percent comes out wrong. Give Xvfb `-crtcs 1@320x240` where it has the switch, or clip monitors to the root
+    window in xwin_monitors. The `release` job needs every test job.
+- [ ] **Assertions that cannot fail.** (p2) [test] (added 2026-12-31) `[ a ] && [ b ]` and `! cmd` in the middle of a bats test
+    `cli.bats:330`, `examples.bats:137, 144, 162, 164, 232, 243, 314`, `gallery.bats:65`, `help.bats:111, 115`. One
+    assertion a line and `run !`; run shellcheck on the suites in the lint (SC2314, SC2315).
+- [ ] **CI upkeep.** (p3) [chore] (added 2026-12-31) `.github/workflows/ci.yml`, `tools/ci.sh:185`
+    checkout and upload-artifact v4 are on the old Node; pin actions to commits (the release job can write). No job has
+    `timeout-minutes`. The installed glava is not tested with `help.bats`. No arm64 job, though the PKGBUILD claims aarch64.
+- [ ] **The Arch package is at 1.27.0.** (p3) [chore] (added 2026-12-31) README says it builds the newest release
+    `just pkgbuild 1.50.0`, and make it a release step.
+- [ ] **Gallery and shader paths without a test.** (p3) [test] (added 2026-12-31)
+    `--toggle-demo`, `--refresh`, `--reset`, `gallery.sh --save` and the fzf bindings; pixel tests for whole-number sizes,
+    translucent colors, halo's offsets and setreference below 1.
+- [ ] **bench: compare passes unreliable runs, and a failure loses the rest.** (p3) [bug] (added 2026-12-31) `bench/glava_bench.py`
+    `compare` ignores skipped frames and `complete: false` (reproduced), and results are written only at the end (read
+    only). It needs Python 3.11 (`datetime.UTC`), undocumented.
+- [ ] **No benchmark since 1.44.0.** (p3) [perf] (added 2026-12-31) five of the seven baselines are from 1.8.0
+    Run `just bench` and `just bench-compare`; the ring effects, FLOW, PULSE and wave_l/wave_r came later.
+
+## Docs
+
+- [ ] **Docs that contradict the code.** (p3) [docs] (added 2026-12-31)
+    - README says interpolation is on by default; rc.glsl turns it off. rc.glsl says setaccelfft accelerates the Fourier
+      transform; it moves only gravity and averaging to the GPU.
+    - `glava help setavgframes` gives 6 as the default; `smooth_parameters.glsl` sets 5.
+    - README's test packages lack those `tools/ci.sh deps` has (xdotool, python3-gi, GTK, curl).
+    - `--help`'s Environment lacks XDG_CONFIG_DIRS.
+- [ ] **Document the smoothing settings.** (p3) [docs] (added 2026-12-31) SAMPLE_RANGE, SAMPLE_SCALE, SAMPLE_MODE, ROUND_FORMULA
+    `glava help SAMPLE_RANGE` has no such topic and `docs/configuration.md` never explains them.
+
 ## 5. Other forks (reference)
 
 - Reference only (2026-12-08): GlavaSharp (Neo-vortex, a C#/Rust rewrite, upstream #265); Krzysztofci/bing-glava-suite
   (a Python GUI and multi-instance manager driving GLava, its roadmap asks for a `glava-ctl`, see section 6).
+- JACK input (2026-12-31): four forks have tried it, Gravechapa/glava most completely. PipeWire serves most of those
+  users, so it is not planned.
 
 ## Completed
 
