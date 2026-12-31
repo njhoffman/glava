@@ -332,6 +332,12 @@ static int mkdir_parents(const char* dest, mode_t mode) {
     return 0;
 }
 
+/* Whether both paths lead to the same file or directory, through any links */
+static bool same_file(const char* a, const char* b) {
+    struct stat sa, sb;
+    return !stat(a, &sa) && !stat(b, &sb) && sa.st_dev == sb.st_dev && sa.st_ino == sb.st_ino;
+}
+
 static void copy_cfg(const char* path, const char* dest, bool verbose) {
     size_t
         sl   = strlen(path),
@@ -349,6 +355,13 @@ static void copy_cfg(const char* path, const char* dest, bool verbose) {
         glava_abort();
     }
     
+    /* a user directory that links to the installed one: opening the copies would empty the files they come from */
+    if (same_file(path, dest)) {
+        fprintf(stderr, "'%s' is the installed configuration itself ('%s'): nothing to copy\n", dest, path);
+        closedir(dir);
+        glava_abort();
+    }
+
     struct dirent* d;
     while ((d = readdir(dir)) != NULL) {
         if (!strcmp(d->d_name, ".") || !strcmp(d->d_name, ".."))
@@ -382,6 +395,11 @@ static void copy_cfg(const char* path, const char* dest, bool verbose) {
                    never be used; env_default.glsl is read from the user's directory, so it is copied */
                 if (!strncmp(d->d_name, "env_", 4) && strcmp(d->d_name, "env_default.glsl"))
                     break;
+                if (same_file(p, f)) { /* a link to the installed file: it stays one */
+                    if (verbose)
+                        printf("keep '%s', a link to '%s'\n", f, p);
+                    break;
+                }
                 if ((source = open(p, O_RDONLY)) < 0) {
                     fprintf(stderr, "failed to open (source) '%s': %s\n", p, strerror(errno));
                     goto cleanup;

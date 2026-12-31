@@ -381,6 +381,27 @@ make_xdg_module() {
     [ "$status" -eq 0 ] && [[ $output != *symlink* ]] || { echo "$output"; return 1; }
 }
 
+@test "--copy-config never empties the installed files: a user directory or file that links to them" {
+    [ "$STANDALONE" = 1 ] || skip "copies from the source tree's shaders (standalone builds)"
+    # an installed tree of its own: the bug emptied the files it copied from
+    mkdir -p "$SANDBOX/tree/run" "$SANDBOX/tree/shaders" "$SANDBOX/user"
+    cp -r "$SRCDIR/shaders/glava" "$SANDBOX/tree/shaders/glava"
+    chmod -R u+w "$SANDBOX/tree/shaders"
+    ln -s "$SANDBOX/tree/shaders/glava" "$SANDBOX/linked"
+    cd "$SANDBOX/tree/run"
+    run "$GLAVA" --config-dir "$SANDBOX/linked" --copy-config
+    [ "$status" -ne 0 ] || { echo "exit 0: $output"; return 1; }
+    [[ $output == *"is the installed configuration itself"* ]] || { echo "$output"; return 1; }
+    diff -r "$SRCDIR/shaders/glava" "$SANDBOX/tree/shaders/glava"
+    # one file linked: it stays a link, and the others are copied
+    ln -s "$SANDBOX/tree/shaders/glava/rc.glsl" "$SANDBOX/user/rc.glsl"
+    run "$GLAVA" -v --config-dir "$SANDBOX/user" --copy-config
+    [ "$status" -eq 0 ] || { echo "$output"; return 1; }
+    [ -L "$SANDBOX/user/rc.glsl" ]
+    [ -s "$SANDBOX/user/bars.glsl" ]
+    diff -r "$SRCDIR/shaders/glava" "$SANDBOX/tree/shaders/glava"
+}
+
 @test "a positional argument is an error, with a hint for a detached --pipe value or a module name" {
     run "$GLAVA" radial
     [ "$status" -eq 2 ] && [[ $output == *"Unexpected argument 'radial': a module is chosen with -m radial"* ]] \
