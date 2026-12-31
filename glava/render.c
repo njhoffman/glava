@@ -1619,7 +1619,8 @@ struct glava_renderer* rd_new(const char**    paths,        const char* entry,
     MUTABLE char* xwintype = NULL, * wintitle = (char*) wintitle_default;
     MUTABLE char** xwinstates = malloc(1);
     MUTABLE size_t xwinstates_sz = 0;
-    bool loading_module = true, loading_smooth_pass = false, loading_presets = false,
+    /* read by the handlers, so MUTABLE: a clang block sees a plain variable as it was when the block was made */
+    MUTABLE bool loading_module = true, loading_smooth_pass = false, loading_presets = false,
         loading_args = false; /* the -r requests and --pipe's, after the files */
     MUTABLE struct gl_sfbo* current = NULL;
     MUTABLE size_t t_count = 0;
