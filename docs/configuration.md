@@ -117,7 +117,8 @@ itself and keeps its own colors; copy it again (`glava -C`) or change its `COLOR
 `DIRECTION 0` (the default) puts the low frequencies in the middle and the highs at the edges;
 `DIRECTION 1` puts the lows at the edges. `INVERT` swaps the channels in `bars`; `setmirror` in `rc.glsl` shows one
 channel (or both mixed) on both halves; with it, `bars` and `graph` draw one spectrum across the window, lows on the
-left (highs with `bars`' `DIRECTION 1` or `graph`'s `DIRECTION -1`; `DISABLE_MONO 1` keeps the halves). `wave`'s `CHANNEL` is `LEFT` (the default), `RIGHT` or `MIX`; `circle` takes
+left (highs with `bars`' `DIRECTION 1` or `graph`'s `DIRECTION -1`; `DISABLE_MONO 1` keeps the halves). `wave`'s `CHANNEL` is `LEFT` (the default), `RIGHT` or `MIX`,
+and its `BRIGHTEN` (0.02) lightens the color with each pixel from the center line (0 keeps it); `circle` takes
 `radial`'s `CENTER_OFFSET_X`, `CENTER_OFFSET_Y` (pixels; positive values move the center left and down) and
 `BASS_PULSE`. `wave`'s `CHANNEL` picks among the channels captured; `setchannel` in `rc.glsl` chooses what is captured
 for every module.

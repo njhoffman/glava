@@ -6,9 +6,9 @@
 /* how far the center radius grows with the bass (pixels at full bass; 0 is still), as radial's */
 #define BASS_PULSE PX(@bass_pulse:0)
 /* Offset (Y) of the visualization, as radial's */
-#define CENTER_OFFSET_Y @center_offset_y:0
+#define CENTER_OFFSET_Y PX(@center_offset_y:0)
 /* Offset (X) of the visualization */
-#define CENTER_OFFSET_X @center_offset_x:0
+#define CENTER_OFFSET_X PX(@center_offset_x:0)
 /* center line thickness (pixels) */
 #define C_LINE PX(@c_line:1.5)
 /* outline color: c_pos is the line's place on the spectrum (0 low, 1 high, by angle), c_level its height (0-1

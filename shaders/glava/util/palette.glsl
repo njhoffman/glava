@@ -41,6 +41,7 @@ uniform float timecycle; /* its wrap length */
    divide timecycle): the whole wraps' share of a period is taken first, so the float error stays small */
 float palette_phase() {
     float p = float(PALETTE_PERIOD);
+    if (p == 0.0) return 0.0; /* standing still */
     return fract(time / p + fract(cycles * fract(timecycle / p)));
 }
 
@@ -94,6 +95,7 @@ vec4 palette_hue(vec4 c, float angle) {
 /* The clock in periods: how many whole PALETTE_PERIODs have passed, and how far into this one (0-1) */
 void palette_periods(out float k, out float f) {
     float p = float(PALETTE_PERIOD);
+    if (p == 0.0) { k = f = 0.0; return; }
     float x = cycles * (timecycle / p) + time / p;
     k = floor(x);
     f = x - k;

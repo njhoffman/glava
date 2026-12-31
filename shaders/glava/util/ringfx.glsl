@@ -311,11 +311,16 @@ vec4 fx_center(vec2 at, float d, float radius) {
     a = smoothstep(0.30, 0.75, f) * (0.40 + 0.60 * bass);
     h = f;
     #elif CENTER == MINIBARS
-    /* a small spectrum, lows in the middle, the left channel on the left; each bar both ways from the middle */
+    /* a small spectrum, lows in the middle, each channel on the side the ring has it (ROTATE's PI / 2, INVERT); each
+       bar both ways from the middle */
     float cell = u.x * 11.0;
     float bar = (floor(cell) + 0.5) / 11.0;
     pos = min(abs(bar), 0.999);
-    float v = bar < 0.0 ? smooth_audio(audio_l, audio_sz, pos) : smooth_audio(audio_r, audio_sz, pos);
+    float left_side = bar * float(FX_LEFT);
+    #if INVERT > 0
+    left_side = -left_side;
+    #endif
+    float v = left_side > 0.0 ? smooth_audio(audio_l, audio_sz, pos) : smooth_audio(audio_r, audio_sz, pos);
     float top = max(v * 1.6 * float(CENTER_AMPLIFY) * (1.0 + bass * max(float(BASS_SWELL), 0.0)), 0.015);
     top = min(top, 0.85 * sqrt(max(1.0 - bar * bar, 0.0)));
     float inside = 0.5 - abs(fract(cell) - 0.5); /* from the cell's edge */

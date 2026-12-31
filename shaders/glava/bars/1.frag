@@ -51,13 +51,16 @@ void main() {
     #else
     float d = AREA.y - AREA_POS.y;
     #endif
-    float section = BAR_WIDTH + BAR_GAP;    /* size of section for each bar (including gap) */
+    /* whole pixels, both: with setreference they are fractions, and a bar rounded alone would cover its gap */
+    float bar = max(floor(float(BAR_WIDTH) + 0.5F), 1.0F);
+    float gap = float(BAR_GAP) > 0.0F ? max(floor(float(BAR_GAP) + 0.5F), 1.0F) : 0.0F;
+    float section = bar + gap;              /* size of section for each bar (including gap) */
     float center =  section / 2.0F;         /* half section, distance to center             */
     float m = abs(mod(dx, section));        /* position in section                          */
     float md = m - center;                  /* position in section from center line         */
-    float nbars = floor((AREA.x * 0.5F) / section) * 2;
+    float nbars = max(floor((AREA.x * 0.5F) / section), 1.0F) * 2; /* at least one a side, cut off by a narrow window */
     float p, s;
-    if (md < ceil(float(BAR_WIDTH) / 2) && md >= -floor(float(BAR_WIDTH) / 2)) {  /* if not in gap */
+    if (md < ceil(bar / 2) && md >= -floor(bar / 2)) {  /* if not in gap */
         s = dx / section;
         p = (sign(s) == 1.0 ? ceil(s) : floor(s));                    /* bar number: 1..N, or -1..-N */
         /* index the center of the bar: (k - 0.5) / N keeps the outermost bar inside [-1, 1]; adding an
@@ -106,7 +109,7 @@ void main() {
         v *= AMPLIFY * (1.0 + bass * max(float(BASS_SWELL), 0.0)); /* amplify result */
         if (d < v - BAR_OUTLINE_WIDTH) { /* if within range of the reported frequency, draw */
             #if BAR_OUTLINE_WIDTH > 0
-            if (md < ceil(float(BAR_WIDTH) / 2) - BAR_OUTLINE_WIDTH && md >= -floor(float(BAR_WIDTH) / 2) + BAR_OUTLINE_WIDTH)
+            if (md < ceil(bar / 2) - BAR_OUTLINE_WIDTH && md >= -floor(bar / 2) + BAR_OUTLINE_WIDTH)
                 fragment = COLOR;
             else
                 fragment = BAR_OUTLINE;

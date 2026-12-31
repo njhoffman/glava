@@ -5,7 +5,7 @@
 #define MIN_THICKNESS PX(@min_thickness:1)
 /* Max (vertical) line thickness */
 #define MAX_THICKNESS PX(@max_thickness:6)
-/* Base color to use, distance from center will multiply the RGB components */
+/* Base color to use; BRIGHTEN adds to it away from the center line */
 #define BASE_COLOR palette_color(0.0, 0.0, 0.0)
 /* How BASE_COLOR changes (see util/palette.glsl): HEIGHT keeps the first PALETTE color; CYCLE moves
    through the palette and HUE turns the color's hue, once every PALETTE_PERIOD seconds; DRIFT eases to a
@@ -20,6 +20,9 @@
 #define DRIFT_STOPS 0
 /* How far colors flash toward white on a beat (0 to 1; 0 is off) */
 #define BEAT_FLASH 0.0
+/* How much each pixel from the center line brightens the color (at 0.02, 50 pixels out is white; 0 keeps the
+   PALETTE color everywhere) */
+#define BRIGHTEN @brighten:0.02
 /* Amplitude */
 #define AMPLIFY PX(@amplify:500)
 /* The channel drawn: LEFT, RIGHT, or MIX (both, averaged) */

@@ -24,9 +24,12 @@ void main() {
         a6 = texelFetch(tex, ivec2((gl_FragCoord.x - 0), (gl_FragCoord.y - 1)), 0),
         a7 = texelFetch(tex, ivec2((gl_FragCoord.x - 1), (gl_FragCoord.y + 1)), 0);
 
-    vec4 avg = (a0 + a1 + a2 + a3 + a4 + a5 + a6 + a7) / 8.0;
     if (fragment.a == 0) {
-        fragment = avg;
+        /* the neighbours' color by their alpha: the empty ones thin it out and do not darken it */
+        float a = a0.a + a1.a + a2.a + a3.a + a4.a + a5.a + a6.a + a7.a;
+        if (a > 0)
+            fragment = vec4((a0.rgb * a0.a + a1.rgb * a1.a + a2.rgb * a2.a + a3.rgb * a3.a
+                             + a4.rgb * a4.a + a5.rgb * a5.a + a6.rgb * a6.a + a7.rgb * a7.a) / a, a / 8.0);
     }
     #endif
     #endif

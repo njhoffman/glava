@@ -72,8 +72,8 @@
    run off its edges (0). A window that holds them draws them as set either way */
 #define FIT 1
 /* Offset of the ring's center (pixels) */
-#define CENTER_OFFSET_Y @center_offset_y:0
-#define CENTER_OFFSET_X @center_offset_x:0
+#define CENTER_OFFSET_Y PX(@center_offset_y:0)
+#define CENTER_OFFSET_X PX(@center_offset_x:0)
 /* How much further the particles go at full bass (0.5 is half again; 0 is off) */
 #define BASS_SWELL @bass_swell:0.0
 /* What fills the inside of the ring: NONE; ORB, a glowing ball that swells with the bass and the beat; RIPPLES, rings

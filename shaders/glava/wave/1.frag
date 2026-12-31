@@ -29,6 +29,11 @@ out vec4 fragment;
 #request uniform "bass" bass
 uniform float bass; /* 0-1 */
 
+/* a configuration copied from an older wave.glsl lacks it */
+#ifndef BRIGHTEN
+#define BRIGHTEN 0.02
+#endif
+
 #ifndef CHANNEL
 #define CHANNEL LEFT
 #endif
@@ -67,7 +72,7 @@ void main() {
         || (diff <= dmax && diff >= dmin)) {
         /* brighter away from the center line; the color's alpha stays its own */
         vec4 base = BASE_COLOR;
-        fragment = vec4(base.rgb + abs((AREA.y * 0.5F) - s) * 0.02, base.a);
+        fragment = vec4(base.rgb + abs((AREA.y * 0.5F) - s) * float(BRIGHTEN), base.a);
     } else {
         fragment = vec4(0, 0, 0, 0);
     }

@@ -3560,3 +3560,166 @@ SH
     run on_display env GLAVA="$GLAVA" SANDBOX="$SANDBOX" bash "$SANDBOX/cases.sh"
     [[ $output == *done* && $output != *FAILED* ]] || { echo "$output"; return 1; }
 }
+
+# module_shot MODULE GEOMETRY ARGS...: MODULE in a window of GEOMETRY ("400 200") with an 80 Hz tone, to $SANDBOX/shot.png
+module_shot() {
+    local m=$1 geometry=$2
+    shift 2
+    SHOT_MODULE=$m SHOT_GEOMETRY=$geometry SHOT_SCREEN=640x480x24 SHOT_FREQ=80 SHOT_PIXEL="0 0" SHOT_WAIT=1 \
+        run gain_shot 0.5 "$@"
+    [ "$status" -eq 0 ] || { echo "$m: $output"; return 1; }
+}
+
+# shot_check ARGS... < SCRIPT: a python script with the shot as `img` (RGB) and `lit`, a pixel's brightest channel
+shot_check() {
+    python3 -I -c 'import math, sys
+from PIL import Image
+img = Image.open(sys.argv[1]).convert("RGB")
+lit = lambda x, y: max(img.getpixel((x, y)))
+exec(sys.stdin.read())' "$SANDBOX/shot.png" "$@" || { cat "$SANDBOX/glava.log"; return 1; }
+}
+
+@test "radial: every bar is whole and has one value, whatever ROTATE and NBARS" {
+    [ "$DISPLAY_MODE" = xvfb ] || skip "measures pixels on its own Xvfb display"
+    need_shots
+    local n
+    for n in 40 41; do
+        # every other bar red, the rest blue, all longer than the window
+        module_shot radial "400 400" -D NBARS=$n -D ROTATE=1.0 -D BAR_WIDTH=12 -D C_RADIUS=60 -D AMPLIFY=1000000.0 \
+            -D 'COLOR=(mod(floor(pos * 20.0 + 0.5), 2.0) < 0.5 ? #ff0000 : #0000ff)'
+        shot_check $n <<'PY'
+# round the circle at 170 px: the runs of one color
+ring = []
+for i in range(7200):
+    a = i * math.pi / 3600
+    r, g, b = img.getpixel((int(200 + 170 * math.cos(a)), int(200 + 170 * math.sin(a))))
+    ring.append("r" if r > 128 else "b" if b > 128 else ".")
+start = ring.index(".")
+ring = ring[start:] + ring[:start]
+runs = [run for run in "".join(ring).split(".") if run]
+assert len(runs) == 40, (sys.argv[2], len(runs))
+assert all(len(set(run)) == 1 for run in runs), "a bar with two values"
+assert min(map(len, runs)) > 0.6 * max(map(len, runs)), sorted(map(len, runs))
+PY
+    done
+}
+
+@test "bars: setreference keeps the gaps, and a window narrower than two bars still draws" {
+    [ "$DISPLAY_MODE" = xvfb ] || skip "measures pixels on its own Xvfb display"
+    need_shots
+    module_shot bars "402 200" -r 'setreference 400' -D BAR_OUTLINE_WIDTH=0 -D AMPLIFY=1000000.0 -D PALETTE=#ffffff
+    shot_check <<'PY'
+row = "".join("#" if lit(x, 190) > 100 else "." for x in range(402))
+bars = [b for b in row.split(".") if b]
+assert len(bars) > 80 and max(map(len, bars)) <= 4, row
+PY
+    module_shot bars "201 200" -D BAR_WIDTH=100 -D BAR_OUTLINE_WIDTH=0 -D AMPLIFY=1000000.0 -D PALETTE=#ffffff
+    shot_check <<'PY'
+assert sum(lit(x, 190) > 100 for x in range(201)) > 150
+PY
+}
+
+@test "circle: C_SMOOTH's soft edge is as bright as its coverage" {
+    [ "$DISPLAY_MODE" = xvfb ] || skip "measures pixels on its own Xvfb display"
+    need_shots
+    module_shot circle "300 300" -r 'setopacity native' -r 'setbg 00000000' -D BLOOM=0 -D PALETTE=#ffffff -D OUTLINE=#ffffff \
+        -D C_RADIUS=80 -D C_LINE=6 -D AMPLIFY=0
+    shot_check <<'PY'
+edge = [lit(x, y) for x in range(300) for y in range(300) if 0 < lit(x, y) < 250]
+assert len(edge) > 200, len(edge)
+# eighths of white: the share of the eight neighbours on the line
+odd = [v for v in edge if min(abs(v - 255 * n / 8) for n in range(1, 8)) > 2]
+assert not odd, sorted(set(odd))
+PY
+}
+
+@test "smooth_audio at 1.0 is the last texel, not the empty one past it (graph's JOIN_CHANNELS with DIRECTION -1)" {
+    [ "$DISPLAY_MODE" = xvfb ] || skip "measures pixels on its own Xvfb display"
+    need_shots
+    "$GLAVA" --copy-config >/dev/null
+    mkdir -p "$USERDIR/lastbin"
+    cat > "$USERDIR/lastbin/1.frag" <<'GLSL'
+#include ":util/smooth.glsl"
+#request uniform "audio_sz" audio_sz
+uniform int audio_sz;
+#request uniform "audio_l" audio_l
+#request transform audio_l "fft"
+uniform sampler1D audio_l;
+out vec4 fragColor;
+void main() {
+    float last = texelFetch(audio_l, audio_sz - 1, 0).r, got = smooth_audio(audio_l, audio_sz, 1.0);
+    fragColor = last <= 0.0 ? vec4(0, 0, 1, 1) : abs(got - last) < 1e-6 ? vec4(0, 1, 0, 1) : vec4(1, 0, 0, 1);
+}
+GLSL
+    # a tone near the top of the spectrum, so its last texel has a value
+    SHOT_MODULE=lastbin SHOT_FREQ=19000 SHOT_WAIT=1 SHOT_PIXEL="50 50" run gain_shot 0.9
+    [ "$output" = 0,255,0 ] || { echo "$output (blue: no value to test with)"; cat "$SANDBOX/glava.log"; return 1; }
+}
+
+@test "vu: a dial too narrow for its height stays whole, in the middle" {
+    [ "$DISPLAY_MODE" = xvfb ] || skip "measures pixels on its own Xvfb display"
+    need_shots
+    module_shot vu "120 400" -r 'setmirror true' -D 'FACE=vec4(0.0)' -D SCALE_COLOR=#00ff00 -D RED_ZONE=#00ff00 \
+        -D NEEDLE_COLOR=#00ff00 -D 'PEAK_COLOR=vec4(0.0)'
+    shot_check <<'PY'
+rows = [y for y in range(400) if any(lit(x, y) > 100 for x in range(120))]
+assert rows and rows[0] > 100 and rows[-1] < 300 and rows[-1] - rows[0] > 50, (rows[:1], rows[-1:])
+PY
+}
+
+@test "CENTER MINIBARS has each channel on the ring's side, and follows INVERT" {
+    [ "$DISPLAY_MODE" = xvfb ] || skip "measures pixels on its own Xvfb display"
+    need_shots
+    local m want i
+    for m in halo:0:right halo:1:left circle:0:right radial:0:left radial:1:right; do
+        IFS=: read -r m i want <<< "$m"
+        # the left channel alone
+        SHOT_RIGHT=0 module_shot $m "300 300" -D CENTER=MINIBARS -D INVERT=$i -D PALETTE=#ffffff -D C_RADIUS=128 -D BLOOM=0 \
+            -D CENTER_AMPLIFY=3 $([ $m = halo ] && echo "-D SMOKE=0 -D FIT=0")
+        shot_check $want <<'PY' || { echo "$m INVERT $i: not $want"; return 1; }
+inside = [x for x in range(300) for y in range(300) if lit(x, y) > 60 and math.hypot(x - 150, y - 150) < 110]
+left = sum(x < 150 for x in inside); right = len(inside) - left
+print(left, right)
+assert (left > 1.5 * right) if sys.argv[2] == "left" else (right > 1.5 * left)
+PY
+    done
+}
+
+@test "module settings: BRIGHTEN 0 keeps the wave's color, PALETTE_PERIOD 0 stands still, halo's line stays visible when shrunk" {
+    [ "$DISPLAY_MODE" = xvfb ] || skip "measures pixels on its own Xvfb display"
+    need_shots
+    module_shot wave "300 300" -D BRIGHTEN=0 -D PALETTE=#ff0000 -D AMPLIFY=250 -D BLOOM=0
+    shot_check <<'PY'
+seen = {img.getpixel((x, y)) for x in range(300) for y in range(300) if lit(x, y) > 200}
+assert seen == {(255, 0, 0)}, list(seen)[:5]
+PY
+    local mode
+    for mode in CYCLE DRIFT; do
+        module_shot wave "300 300" -D COLOR_MODE=$mode -D PALETTE_PERIOD=0 -D BRIGHTEN=0 -D PALETTE=#00ff00,#0000ff -D BLOOM=0
+        shot_check <<'PY' || { echo "$mode: nothing drawn"; return 1; }
+assert sum(lit(x, y) > 200 for x in range(300) for y in range(300)) > 200
+PY
+    done
+    module_shot halo "60 60" -D PARTICLES=0 -D SMOKE=0 -D BLOOM=0 -D PALETTE=#ffffff -D RING=#ffffff
+    shot_check <<'PY'
+rays = []
+for i in range(36):
+    a = i * math.pi / 18
+    rays.append(max(lit(int(30 + r * math.cos(a) / 2), int(30 + r * math.sin(a) / 2)) for r in range(8, 58)))
+assert min(rays) > 120, rays
+PY
+}
+
+@test "radial: PARTICLE_LIFT 1 starts the particles at the bars' tips, with BASS_SWELL too" {
+    [ "$DISPLAY_MODE" = xvfb ] || skip "measures pixels on its own Xvfb display"
+    need_shots
+    # bars wide enough to leave no gap and hide what is under them, near the ring; particles that hardly rise
+    module_shot radial "400 400" -D NBARS=16 -D BAR_WIDTH=90 -D C_RADIUS=60 -D AMPLIFY=80 -D BASS_SWELL=1 -D PARTICLES=8 \
+        -D PARTICLE_LIFT=1 -D SPREAD=1 -D PARTICLE_SIZE=6 -D PARTICLE_COLOR=#ff0000 -D PARTICLE_GAIN=100 -D PALETTE=#0000ff -D OUTLINE=#0000ff -D BLOOM=0
+    shot_check <<'PY'
+red  = [math.hypot(x - 200, y - 200) for x in range(400) for y in range(400) if img.getpixel((x, y))[0] > 100]
+blue = [math.hypot(x - 200, y - 200) for x in range(400) for y in range(400) if img.getpixel((x, y))[2] > 100]
+print("red", len(red), "furthest", max(red, default=0), "bars to", max(blue))
+assert max(red, default=0) > max(blue) - 6
+PY
+}

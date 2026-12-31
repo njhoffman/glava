@@ -38,6 +38,7 @@ vec4 halo_color(float h, float pos, float level) { return COLOR; }
 void main() {
     vec2 at = vec2(gl_FragCoord.x - float(screen.x) / 2.0 + float(CENTER_OFFSET_X),
                    gl_FragCoord.y - float(screen.y) / 2.0 + float(CENTER_OFFSET_Y));
+    float unit = 1.0; /* a pixel, in the ring's own measure */
     #if FIT > 0
     /* a window too small for the ring and the particles' whole rise draws them all smaller, by one factor, so they
        keep their proportions and stay on it; one that holds them draws them as set */
@@ -52,7 +53,8 @@ void main() {
            left is meant to be cut off, and keeps half the centered size */
         vec2 side = 0.5 * vec2(screen) - abs(vec2(float(CENTER_OFFSET_X), float(CENTER_OFFSET_Y)));
         float room = max(min(side.x, side.y), 0.25 * float(min(screen.x, screen.y)));
-        at /= clamp(room / max(extent, 1.0), 0.05, 1.0);
+        unit = 1.0 / clamp(room / max(extent, 1.0), 0.05, 1.0);
+        at *= unit;
     }
     #endif
     float d = length(at);
@@ -75,14 +77,16 @@ void main() {
     /* the ring on top: a circle, or pushed out by the spectrum at each angle */
     float dist = abs(d - radius);
     if (float(RING_AMPLIFY) > 0.0 && d > 0.5) {
-        float theta = atan(at.y, at.x), step_ = 1.0 / d, pos;
+        float theta = atan(at.y, at.x), step_ = unit / d, pos;
         float here = fx_raw(theta, pos), prev = fx_raw(theta - step_, pos), next = fx_raw(theta + step_, pos);
         /* between its heights half a pixel either side, so a steep part stays one line */
         float lo = radius + float(RING_AMPLIFY) * min(here, 0.5 * (here + min(prev, next)));
         float hi = radius + float(RING_AMPLIFY) * max(here, 0.5 * (here + max(prev, next)));
         dist = max(max(lo - d, d - hi), 0.0);
     }
-    float ring = 1.0 - smoothstep(float(C_LINE) * 0.5, float(C_LINE) * 0.5 + 1.0, dist);
+    /* shrunk to fit, it stays a pixel wide (or as thin as C_LINE has it), with a pixel's soft edge */
+    float line = 0.5 * max(float(C_LINE), min(float(C_LINE), 1.0) * unit);
+    float ring = 1.0 - smoothstep(line, line + unit, dist);
     if (ring > 0.0) {
         vec4 c = RING;
         result = over(vec4(c.rgb, c.a * ring), result);

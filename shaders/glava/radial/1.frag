@@ -32,7 +32,8 @@ uniform sampler1D audio_r;
 #ifndef PARTICLE_LIFT
 #define PARTICLE_LIFT 0.6
 #endif
-#define FX_LIFT (float(AMPLIFY) * float(PARTICLE_LIFT))
+/* with the bars' own BASS_SWELL, so PARTICLE_LIFT 1 stays at their tips */
+#define FX_LIFT (float(AMPLIFY) * float(PARTICLE_LIFT) * (1.0 + bass * max(float(BASS_SWELL), 0.0)))
 #ifndef PARTICLE_COLOR
 #define PARTICLE_COLOR palette_color(h, pos, level)
 #endif
@@ -72,16 +73,18 @@ void radial() {
         #endif
     }
     if (d > radius) {
-        const float section = (TWOPI / NBARS);         /* range (radians) for each bar */
-        const float center = ((TWOPI / NBARS) / 2.0F); /* center line angle */
-        float m = mod(theta, section);                 /* position in section (radians) */
+        const int side = max(int(NBARS) / 2, 1);       /* bars on each side, a whole number: an odd NBARS is one less */
+        const float section = PI / float(side);        /* range (radians) for each bar */
+        const float center = section / 2.0F;           /* center line angle */
+        float idx = ring_index(theta, ROTATE);         /* position (radians) in texture, [-pi, pi) */
+        float m = mod(idx, section);                   /* position in section (radians); of idx, so ROTATE turns the
+                                                          bars with their values and never cuts one in two */
         float ym = d * sin(center - m);                /* distance from center line (cartesian coords) */
         if (abs(ym) < float(BAR_WIDTH) / 2.0) {        /* if within width, draw audio */
-            float idx = ring_index(theta, ROTATE);     /* position (radians) in texture, [-pi, pi) */
             #if INVERT == 0
             idx = -idx;                                /* Invert if needed */
             #endif
-            float pos = int(abs(idx) / section) / float(NBARS / 2);        /* bar position, [0, 1) */
+            float pos = min(int(abs(idx) / section), side - 1) / float(side); /* bar position, [0, 1) */
             #define smooth_f(tex) smooth_audio(tex, audio_sz, pos)         /* smooth function format */
             float v;
             if (idx > 0) v = smooth_f(audio_l);                            /* left buffer */

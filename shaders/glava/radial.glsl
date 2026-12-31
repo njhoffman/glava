@@ -10,7 +10,7 @@
 #define C_LINE PX(@c_line:2)
 /* outline color */
 #define OUTLINE @bg:#333333
-/* number of bars (use even values for best results) */
+/* number of bars, half on each side (an odd number draws one less) */
 #define NBARS 160
 /* width (in pixels) of each bar*/
 #define BAR_WIDTH PX(@bar_width:4.5)
@@ -45,9 +45,9 @@
 #define BAR_ALIAS_FACTOR @bar_alias_factor:1.2
 #define C_ALIAS_FACTOR @c_alias_factor:1.8
 /* Offset (Y) of the visualization */
-#define CENTER_OFFSET_Y @center_offset_y:0
+#define CENTER_OFFSET_Y PX(@center_offset_y:0)
 /* Offset (X) of the visualization */
-#define CENTER_OFFSET_X @center_offset_x:0
+#define CENTER_OFFSET_X PX(@center_offset_x:0)
 
 /* (DEPRECATED) outline color */
 #define BAR_OUTLINE OUTLINE

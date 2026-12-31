@@ -53,8 +53,11 @@ vec4 needle_meter(vec2 p, vec2 size, float vu, float peak_db) {
     if (face <= 0.0) return c;
 
     /* the pivot under the face's bottom edge; the scale an arc of 100 degrees around it */
-    vec2 pivot = vec2(size.x * 0.5, -size.y * 0.15);
-    float radius = min(size.y * 0.95, size.x * 0.5 / sin(50.0 * DEG)) * 0.9;
+    float across_ = min(size.y * 0.95, size.x * 0.5 / sin(50.0 * DEG));
+    float radius = across_ * 0.9;
+    /* a face too tall for its width holds the dial of a lower one, in its middle */
+    float high = across_ / 0.95;
+    vec2 pivot = vec2(size.x * 0.5, (size.y - high) * 0.5 - high * 0.15);
     vec2 d = p - pivot;
     float dist = length(d);
     float ang = atan(d.x, d.y); /* 0 straight up, positive to the right */

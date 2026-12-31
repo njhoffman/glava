@@ -68,7 +68,7 @@ float smooth_audio(in sampler1D tex, int tex_sz, highp float idx) {
     return weight > 0 ? vmax : AUDIO_TEXEL(rm);
     #endif
     #else
-    return texelFetch(tex, int(round(idx * tex_sz)), 0).r;
+    return texelFetch(tex, clamp(int(round(idx * tex_sz)), 0, tex_sz - 1), 0).r; /* 1.0 is the last texel */
     #endif
 }
 

@@ -359,7 +359,8 @@ static const struct {
       "draws analog dials, LEDS segmented ladders; 0 VU is VU_REFERENCE dBFS." },
     { "wave", "The waveform as a line across the window",
       "The audio's waveform as a line across the middle, MIN_THICKNESS to MAX_THICKNESS thick, colored from "
-      "BASE_COLOR and PALETTE; MIRROR_YX 1 draws it down the middle." },
+      "BASE_COLOR and PALETTE, and brighter by BRIGHTEN a pixel from the middle; MIRROR_YX 1 draws it down the "
+      "middle." },
     { "test", "The pixel test's module (glava --run-tests, debug builds)",
       "The module GLava's own pixel test renders with test_rc.glsl; debug builds run it with --run-tests." },
 };
