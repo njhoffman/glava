@@ -273,3 +273,68 @@ SH
     run compgen -G "$GALLERY_STATE/demo.*"
     [ "$output" = "$GALLERY_STATE/demo.log" ] || [ -z "$output" ] || { echo "$output"; return 1; }
 }
+
+@test "glava-gallery --help: its layout, its width, the same three ways, fast" {
+    local start=$EPOCHREALTIME help
+    help=$("$EX/gallery.sh" --help)
+    (( ${EPOCHREALTIME/./} - ${start/./} < 2000000 )) || { echo "slow"; return 1; }
+    [[ ${help%%$'\n'*} == "glava-gallery - "* ]]
+    [ "$(grep -E '^[A-Z]' <<< "$help" | tr '\n' ' ')" = "Usage: Description: Commands: Arguments: Switches: Environment: Files: Examples: See also: " ] \
+        || { grep -E '^[A-Z]' <<< "$help"; return 1; }
+    [ "$("$EX/gallery.sh" -h)" = "$help" ]
+    [ "$("$EX/gallery.sh" help)" = "$help" ]
+    # colors never shift a column
+    [ "$(CLICOLOR_FORCE=1 "$EX/gallery.sh" --help | sed 's/\x1b\[[0-9]*m//g')" = "$help" ]
+    local w
+    for w in 60 80 200; do
+        run awk -v w="$(( w > 100 ? 100 : w ))" 'NR > 1 && length > w' <(FZF_PREVIEW_COLUMNS=$w "$EX/gallery.sh" --help)
+        [ -z "$output" ] || { echo "wider than $w: $output"; return 1; }
+    done
+    run "$EX/gallery.sh" --bogus
+    [ "$status" -eq 2 ]
+    [[ $output == *"unknown argument --bogus"* ]]
+}
+
+@test "glava-gallery: the script takes every switch and command its help, man page and completions name" {
+    local names n man
+    names=$("$EX/gallery.sh" --help | awk '/^[A-Z]/ { s = $1 } (s == "Switches:" || s == "Commands:") && /^  [^ ]/ { print ($1 == "-h,") ? $2 : $1 }')
+    [ "$(wc -l <<< "$names")" -eq 7 ] || { echo "$names"; return 1; }
+    man=$("$EX/gallery.sh" manpage)
+    "$EX/gallery.sh" completion zsh > "$SANDBOX/_glava-gallery"
+    "$EX/gallery.sh" completion bash > "$SANDBOX/complete.bash"
+    for n in $names; do
+        grep -qE "^    ([^ ]*\|)?$n(\|[^ ]*)?\)" "$EX/gallery.sh" || { echo "gallery.sh does not take $n"; return 1; }
+        grep -qF -- "${n//-/\\-}" <<< "$man" || { echo "$n is not in the man page"; return 1; }
+        grep -qF -- "'$n:" "$SANDBOX/_glava-gallery" || { echo "$n is not in the zsh completion"; return 1; }
+        grep -qwF -- "$n" "$SANDBOX/complete.bash" || { echo "$n is not in the bash completion"; return 1; }
+    done
+    run groff -man -ww -z <(printf '%s\n' "$man")
+    [ "$status" -eq 0 ]
+    [ -z "$output" ] || { echo "$output"; return 1; }
+    # what bash offers
+    run bash --norc -c 'source "$1"; COMP_WORDS=("$2" --demo bars-b) COMP_CWORD=2; _glava_gallery; echo "${COMPREPLY[*]}"
+        COMP_WORDS=("$2" completion "") COMP_CWORD=2; _glava_gallery; echo "${COMPREPLY[*]}"' _ "$SANDBOX/complete.bash" "$EX/gallery.sh"
+    [[ ${lines[0]} == *"bars-bass"* ]] || { echo "$output"; return 1; }
+    [ "${lines[1]}" = "zsh bash" ] || { echo "$output"; return 1; }
+}
+
+@test "glava-gallery: zsh completes its switches, shells and presets" {
+    command -v zsh > /dev/null || skip "zsh not installed"
+    mkdir "$SANDBOX/zc"
+    "$EX/gallery.sh" completion zsh > "$SANDBOX/zc/_glava-gallery"
+    ln -s "$EX/gallery.sh" "$SANDBOX/fake/glava-gallery"
+    run timeout 90 zsh -f "$SRCDIR/tests/zsh_complete.zsh" "$SANDBOX/zc" "glava-gallery --"
+    [[ $output == *"--demo"* && $output == *"--check"* ]] || { echo "$output"; return 1; }
+    run timeout 90 zsh -f "$SRCDIR/tests/zsh_complete.zsh" "$SANDBOX/zc" "glava-gallery completion "
+    [[ $output == *zsh*bash* || $output == *bash*zsh* ]] || { echo "$output"; return 1; }
+    run timeout 90 zsh -f "$SRCDIR/tests/zsh_complete.zsh" "$SANDBOX/zc" "glava-gallery --demo bars-b"
+    [[ $output == *"bars-bass"* ]] || { echo "$output"; return 1; }
+}
+
+@test "glava-gallery says when fzf is missing or too old" {
+    printf '#!/bin/sh\necho "0.38.0 (abc)"\n' > "$SANDBOX/fake/fzf"
+    chmod +x "$SANDBOX/fake/fzf"
+    run "$EX/gallery.sh"
+    [ "$status" -eq 1 ]
+    [[ $output == *"needs fzf 0.40 or later, this is 0.38.0"* ]] || { echo "$output"; return 1; }
+}

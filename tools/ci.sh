@@ -185,6 +185,12 @@ install_() {
     for suite in cli completion man; do
         GLAVA=$bin SRCDIR=$PWD bats "tests/$suite.bats" || failed=1
     done
+    # the gallery finds this install's presets, shaders and glava, and is documented and completed
+    local gallery=$prefix/bin/glava-gallery
+    grep -q $'^bars\t' < <("$gallery" --list) || { echo "glava-gallery lists no presets"; failed=1; }
+    grep -q -- '- #request mod bars' < <(NO_COLOR=1 "$gallery" --preview wave) || { echo "glava-gallery finds no shaders"; failed=1; }
+    [[ -f $prefix/share/man/man1/glava-gallery.1 && -f $prefix/share/zsh/site-functions/_glava-gallery \
+        && -f $prefix/share/bash-completion/completions/glava-gallery ]] || { echo "glava-gallery's man page or completions are missing"; failed=1; }
     ninja -C "$build" uninstall >/dev/null
     local left
     left=$( [[ ! -d $prefix ]] || find "$prefix" -type f) # uninstall removes the emptied prefix

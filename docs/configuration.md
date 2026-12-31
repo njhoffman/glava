@@ -132,7 +132,7 @@ percentage geometry, a vertical module stays along a monitor's edge:
 #request setgeometry 92% 0 8% 100%   /* along the primary monitor's right edge */
 ```
 
-Gallery presets (`just gallery`) show them: `bars-outward`, `bars-mono`, `bars-hanging`,
+Gallery presets (`glava-gallery`) show them: `bars-outward`, `bars-mono`, `bars-hanging`,
 `bars-vertical`, `graph-vertical`, `wave-vertical`, `radial-sunrise` (`CENTER_OFFSET_Y`).
 
 ## Bloom

@@ -3,7 +3,7 @@
 # that make it, against the installed defaults. Each preset runs in its own GLava window with a configuration
 # directory of its own, so ~/.config/glava is never read or changed.
 #
-#   examples/gallery.sh
+#   examples/gallery.sh                    (installed as glava-gallery, see its --help)
 #   examples/gallery.sh --demo [PRESET]    demo mode without the list
 #
 #   enter       run the preset, replacing the window opened last; on a preset that is running, turn it off
@@ -400,8 +400,13 @@ while True:
 browse() {
     local c
     for c in fzf python3; do
-        command -v "$c" > /dev/null || { echo "gallery: needs $c" >&2; exit 1; }
+        command -v "$c" > /dev/null || { echo "gallery: needs $c (see glava-gallery --help)" >&2; exit 1; }
     done
+    c=$(fzf --version)
+    if [[ $c =~ ^0\.([0-9]+) ]] && (( BASH_REMATCH[1] < 40 )); then
+        echo "gallery: needs fzf 0.40 or later, this is $c" >&2
+        exit 1
+    fi
     GALLERY_STATE=$(mktemp -d "${XDG_RUNTIME_DIR:-/tmp}/glava-gallery.XXXXXX")
     export GALLERY_STATE
     trap 'close_all; rm -rf "$GALLERY_STATE"' EXIT
@@ -454,5 +459,9 @@ case ${1:-} in
     --toggle-hidden) toggle_hidden ;;
     --report)       data report ;;
     --signal)       signal "$2" "$3" ;;
-    *)              sed -n '2,/^set -euo/{/^set -euo/d;s/^# \{0,1\}//p}' "$self" >&2; exit 2 ;;
+    --check)        data check ;;
+    -h|--help|help) exec "$here/gallery_help.sh" help ;;
+    manpage)        exec "$here/gallery_help.sh" manpage ;;
+    completion)     exec "$here/gallery_help.sh" completion "${2:-}" ;;
+    *)              echo "glava-gallery: unknown argument $1 (see glava-gallery --help)" >&2; exit 2 ;;
 esac

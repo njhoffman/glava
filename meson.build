@@ -187,9 +187,28 @@ if not get_option('standalone')
               'import re, sys; open(sys.argv[2], "w").write(re.sub(r"^(\\.IB? )/etc/xdg/glava", lambda m: m.group(1) + sys.argv[3], open(sys.argv[1]).read(), flags=re.M))',
               '@INPUT@', '@OUTPUT@', shader_dir / 'glava'])
   install_man(man_page)
-  # the example presets examples/gallery.sh browses
+  # the example presets, and the gallery that browses them: glava-gallery runs the scripts from datadir/glava/gallery
   install_subdir('presets', install_dir: datadir / 'glava')
   install_subdir('styles', install_dir: datadir / 'glava')
+  gallery_dir = datadir / 'glava' / 'gallery'
+  install_data('examples/gallery.sh', 'examples/gallery_help.sh', 'examples/gallery_data.py', 'examples/gallery_demo.py',
+               'examples/gallery_editor.py', install_dir: gallery_dir, install_mode: 'rwxr-xr-x')
+  install_data(
+    configure_file(input: 'dist/glava-gallery.in', output: 'glava-gallery', configuration: configuration_data({
+      'BINDIR':     get_option('prefix') / get_option('bindir'),
+      'SHADERDIR':  shader_dir,
+      'GALLERYDIR': get_option('prefix') / gallery_dir})),
+    install_dir: get_option('bindir'), install_mode: 'rwxr-xr-x')
+  # its man page and completions, printed by the script itself
+  gallery_help = files('examples/gallery_help.sh')
+  foreach page : [
+      ['glava-gallery.1',    ['manpage', glava_version], get_option('mandir') / 'man1', 'glava-gallery.1'],
+      ['_glava-gallery',     ['completion', 'zsh'],      datadir / 'zsh' / 'site-functions', '_glava-gallery'],
+      ['glava-gallery.bash', ['completion', 'bash'],     datadir / 'bash-completion' / 'completions', 'glava-gallery']]
+    install_data(
+      configure_file(output: page[0], capture: true, command: [find_program('bash'), gallery_help] + page[1]),
+      install_dir: page[2], rename: page[3])
+  endforeach
 endif
 install_subdir('resources', install_dir: resource_dir)
 

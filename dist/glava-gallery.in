@@ -1,0 +1,5 @@
+#!/bin/sh
+# The gallery of glava's example presets: this install's glava, shaders and presets, unless the environment says others
+export GLAVA="${GLAVA:-@BINDIR@/glava}" GLAVA_SHADERS="${GLAVA_SHADERS:-@SHADERDIR@/glava}"
+export PYTHONDONTWRITEBYTECODE=1 # nothing written beside the scripts, which an uninstall would leave
+exec "@GALLERYDIR@/gallery.sh" "$@"

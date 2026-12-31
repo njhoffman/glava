@@ -91,7 +91,7 @@ Note that some WMs listed without issues have specific overrides when using the 
 ## Preset gallery
 
 `presets/` holds small examples of what GLava's settings can do: each module, palettes and GLSL colors, sizes that follow
-the window, smoothing, piped colors, a translucent window and a two-pass module of your own. `examples/gallery.sh`
+the window, smoothing, piped colors, a translucent window and a two-pass module of your own. `glava-gallery`
 (`just gallery` from a checkout) browses them with fzf. The preview says what a preset shows and the exact settings
 that make it, against the installed defaults; Enter runs it in its own window, or turns it off if it is running
 (alt-enter opens it beside the others, ctrl-x closes them all). The windows leave the keyboard focus with the list,
@@ -102,7 +102,8 @@ Each preset also comes in some 25 color styles (`styles/*.style`: fire, ice, neo
 list says how many: shift-left and shift-right step through them, on a running preset in its window. alt-1 to alt-3
 rate the preset in the style it has, alt-0 hides it (alt-h shows the hidden ones, alt-backspace takes a rating back),
 and alt-r reports what your ratings say: the modules, styles and settings you like, and what to try next. Ratings, and
-presets and styles of your own, are in `~/.config/glava/gallery`. It needs fzf and python3.
+presets and styles of your own, are in `~/.config/glava/gallery`. It needs fzf 0.40 or later and python3; demo mode needs GTK 3 for
+Python and the editor rofi (`glava-gallery --help` names the packages).
 
 ctrl-d (or `just demo`, without the list) is demo mode: one preset after another, 20 seconds each, with its name in the
 corner of the window and the list following along. The keys work in its window once that has the focus: `?` lists them
