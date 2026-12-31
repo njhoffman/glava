@@ -776,6 +776,17 @@ Bytes per audio read, PulseAudio or FIFO, of 16-bit stereo: 1024 is 256 frames; 
 A positive multiple of 4, and at most four times
 .BR setbufsize .
 .TP
+.BI "setfifoformat " format
+Sample format of the FIFO input
+.RB ( "\-a fifo" ):
+.BR s16 " (the default), " s24 " (three bytes, little-endian), " s24_32
+(24 bits in four bytes, as MPD's format 24 writes them),
+.BR s32 " or " float .
+.TP
+.BI "setfifochannels " count
+Channels interleaved in the FIFO input, 1 to 8 (default 2). One is shown on both sides; of more, the first two are
+left and right.
+.TP
 .BI "setlatency " ms
 PulseAudio capture fragment (0 to 2000). The default 0 asks for one read at a
 time, a few milliseconds; PipeWire then shortens its period for every stream

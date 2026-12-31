@@ -29,6 +29,7 @@
 #include "glsl_words.h"
 #include "cli_info.h"
 #include "bands.h"
+#include "fifo.h"
 
 typeof(bind_types) bind_types = {
     [STDIN_TYPE_NONE]  = { .n = "NONE",  .i = STDIN_TYPE_NONE  },
@@ -1547,6 +1548,8 @@ struct glava_renderer* rd_new(const char**    paths,        const char* entry,
         .rate_request         = 22000,
         .samplesize_request   = 1024,
         .latency_request      = 0,
+        .fifo_format_request   = FIFO_S16,
+        .fifo_channels_request = 2,
         .audio_source_request = NULL
     };
 
@@ -2014,6 +2017,22 @@ struct glava_renderer* rd_new(const char**    paths,        const char* entry,
                       glava_config_abort();
                   }
                   r->rate_request = (size_t) v; })                                          },
+        { .name = "setfifoformat", .fmt = "s",
+          .handler = RHANDLER(name, args, {
+                  int f = fifo_format((char*) args[0]);
+                  if (f < 0) {
+                      status_config_error("Invalid FIFO sample format: '%s' (%s)", (char*) args[0], FIFO_FORMAT_NAMES);
+                      glava_config_abort();
+                  }
+                  r->fifo_format_request = f; })                                           },
+        { .name = "setfifochannels", .fmt = "i",
+          .handler = RHANDLER(name, args, {
+                  int v = *(int*) args[0];
+                  if (v < 1 || v > FIFO_CHANNELS_MAX) {
+                      status_config_error("Invalid FIFO channel count: %d (1 to %d)", v, FIFO_CHANNELS_MAX);
+                      glava_config_abort();
+                  }
+                  r->fifo_channels_request = v; })                                         },
         { .name = "setlatency", .fmt = "i",
           .handler = RHANDLER(name, args, {
                   int ms = *(int*) args[0];
@@ -3271,6 +3290,7 @@ static bool pipe_request_valid(struct glava_renderer* r, const char* name, const
         { "setbufscale",    1,    INT_MAX },
         { "setsamplerate",  1000, 384000  },
         { "setlatency",     0,    2000    },
+        { "setfifochannels", 1,   FIFO_CHANNELS_MAX },
         { "setautogain",        0, 1   },
         { "setautogainattack",  0, 60  },
         { "setautogainrelease", 0, 600 },
@@ -3298,6 +3318,10 @@ static bool pipe_request_valid(struct glava_renderer* r, const char* name, const
                     s[0], s[1]);
             return false;
         }
+    }
+    if (!strcmp(name, "setfifoformat") && fifo_format(s[0]) < 0) {
+        fprintf(stderr, "--pipe: #request setfifoformat: \"%s\" is none of %s\n", s[0], FIFO_FORMAT_NAMES);
+        return false;
     }
     if (!strcmp(name, "setshaderversion")) {
         int v = p[0].i;

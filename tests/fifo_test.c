@@ -143,11 +143,13 @@ int main(void) {
         .audio_out_r  = br,
         .audio_buf_sz = BUFSZ,
         .sample_sz    = SAMPLE,
+        .format       = FIFO_S16,
+        .fifo_channels = 2,
         .mutex        = PTHREAD_MUTEX_INITIALIZER
     };
     impl->init(&audio);
 
-    printf("1..9\n");
+    printf("1..16\n");
 
     pthread_t thread;
     pthread_create(&thread, NULL, impl->entry, &audio);
@@ -268,6 +270,48 @@ int main(void) {
     close(w);
     unlink(path);
     free(audio.source);
+
+    /* The other sample formats and channel counts: every frame is 0.5 and -0.25 on the first two channels */
+    static const struct { const char* name; int channels, bytes; unsigned char l[4], r[4]; } raw[] = {
+        { "s16",    1, 2, { 0x00, 0x40 },             { 0 } },
+        { "s16",    6, 2, { 0x00, 0x40 },             { 0x00, 0xe0 } },
+        { "s24",    2, 3, { 0x00, 0x00, 0x40 },       { 0x00, 0x00, 0xe0 } },
+        { "s24_32", 2, 4, { 0x00, 0x00, 0x40, 0x00 }, { 0x00, 0x00, 0xe0, 0x00 } }, /* the padding 0, */
+        { "s24_32", 2, 4, { 0x00, 0x00, 0x40, 0x00 }, { 0x00, 0x00, 0xe0, 0xff } }, /* or the sign */
+        { "s32",    2, 4, { 0x00, 0x00, 0x00, 0x40 }, { 0x00, 0x00, 0x00, 0xe0 } },
+        { "float",  2, 4, { 0x00, 0x00, 0x00, 0x3f }, { 0x00, 0x00, 0x80, 0xbe } },
+    };
+    for (size_t t = 0; t < sizeof(raw) / sizeof(*raw); ++t) {
+        static unsigned char bytes[FRAMES * 6 * 4];
+        size_t stride = (size_t) (raw[t].bytes * raw[t].channels);
+        memset(bytes, 0x11, sizeof(bytes)); /* what the channels after the second hold */
+        for (size_t f = 0; f < FRAMES; ++f) {
+            memcpy(bytes + f * stride, raw[t].l, (size_t) raw[t].bytes);
+            if (raw[t].channels > 1) memcpy(bytes + f * stride + raw[t].bytes, raw[t].r, (size_t) raw[t].bytes);
+        }
+        if (mkfifo(path, 0600) == -1) { perror("mkfifo"); return 2; }
+        audio.source        = strdup(path);
+        audio.terminate     = 0;
+        audio.format        = fifo_format(raw[t].name);
+        audio.fifo_channels = raw[t].channels;
+        pthread_create(&thread, NULL, impl->entry, &audio);
+        w = open(path, O_WRONLY);
+        write_all(w, bytes, FRAMES * stride);
+        sleep_ms(30);
+        float l[FRAMES], r[FRAMES], want_r = raw[t].channels > 1 ? -0.25F : 0.5F;
+        tail(l, r);
+        bool same = true;
+        for (int f = 0; f < FRAMES; ++f) same &= l[f] == 0.5F && r[f] == want_r;
+        snprintf(why, sizeof(why), "got %g/%g, want 0.5/%g", l[0], r[0], want_r);
+        char name[80];
+        snprintf(name, sizeof(name), "%s with %d channels is read", raw[t].name, raw[t].channels);
+        ok(same, name, why);
+        audio.terminate = 1;
+        pthread_join(thread, NULL);
+        close(w);
+        unlink(path);
+        free(audio.source);
+    }
 
     /* 8. A source that is not a FIFO is refused at init, instead of being read through and then
           returning EOF in a busy loop */

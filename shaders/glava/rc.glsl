@@ -266,6 +266,13 @@
    closest rate that divides the device's instead, and says so. */
 #request setsamplerate 22050
 
+/* What the "fifo" audio backend reads: s16, s24 (three bytes), s24_32
+   (24 bits in four bytes, MPD's format 24), s32 or float samples, and
+   how many channels, 1 to 8. The first two are left and right. MPD's
+   format "44100:f:2" is `setsamplerate 44100`, float and 2 here. */
+#request setfifoformat s16
+#request setfifochannels 2
+
 /* Do the gravity and averaging of the spectrum on the GPU instead of
    the CPU (the Fourier transform itself runs on the CPU either way).
    Avoid it on old integrated graphics hardware. */

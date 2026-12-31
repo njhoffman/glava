@@ -164,7 +164,7 @@ audio_output {
 }
 ```
 
-Note the `22050` sample rate -- this is the reccommended setting for GLava. Restart MPD (if nessecary) and start GLava with `glava --audio=fifo`.
+Note the `22050` sample rate -- this is the reccommended setting for GLava. Restart MPD (if nessecary) and start GLava with `glava --audio=fifo`. For another format, tell GLava what it reads: `"44100:f:2"` needs `setsamplerate 44100` and `setfifoformat float`, and `"44100:24:2"` `setfifoformat s24_32`, in `rc.glsl` or with `-r`.
 
 ## Using GLava with OBS
 

@@ -6,12 +6,20 @@
 #include <stdlib.h>
 #include <stdbool.h>
 
+/* setfifoformat's formats, in the machine's byte order (FIFO_S24, three bytes a sample, is little-endian) */
+enum { FIFO_S16, FIFO_S24, FIFO_S24_32, FIFO_S32, FIFO_FLOAT };
+#define FIFO_FORMAT_NAMES "s16, s24, s24_32, s32 or float"
+#define FIFO_CHANNELS_MAX 8
+/* the format of that name, or -1 */
+int fifo_format(const char* name);
+
 struct audio_data {
     volatile float* audio_out_r;
     volatile float* audio_out_l;
     bool modified;
     size_t audio_buf_sz, sample_sz;
-    int format;
+    int format;        /* of the FIFO's samples: FIFO_* */
+    int fifo_channels; /* interleaved in the FIFO: 1 is both sides, of more the first two are left and right */
     unsigned int rate;
     _Atomic unsigned int rate_used; /* the rate the backend captures at, when not `rate` (0: rate) */
     unsigned int latency_ms; /* PulseAudio fragment length (setlatency); 0: one sample_sz */

@@ -7,6 +7,8 @@
 #include <fcntl.h>
 #include <string.h>
 #include <errno.h>
+#include <math.h>
+#include <stdint.h>
 #include <poll.h>
 #include <time.h>
 
@@ -61,11 +63,55 @@ static int open_fifo(const char* path, bool* reported) {
     return -1;
 }
 
+static const struct { const char* name; size_t bytes; } formats[] = {
+    [FIFO_S16]    = { "s16",    2 },
+    [FIFO_S24]    = { "s24",    3 },
+    [FIFO_S24_32] = { "s24_32", 4 },
+    [FIFO_S32]    = { "s32",    4 },
+    [FIFO_FLOAT]  = { "float",  4 },
+};
+
+int fifo_format(const char* name) {
+    for (size_t t = 0; t < sizeof(formats) / sizeof(*formats); ++t)
+        if (!strcmp(formats[t].name, name)) return (int) t;
+    return -1;
+}
+
+/* One sample as a float, full scale to [-1, 1], as PulseAudio's are */
+static float sample(const unsigned char* p, int format) {
+    switch (format) {
+        case FIFO_S24:
+            return (float) ((int32_t) ((uint32_t) p[0] << 8 | (uint32_t) p[1] << 16 | (uint32_t) p[2] << 24)
+                            / 2147483648.0);
+        case FIFO_S24_32: { /* the upper byte is padding: some writers extend the sign into it, some leave it 0 */
+            uint32_t v;
+            memcpy(&v, p, sizeof(v));
+            return (float) ((int32_t) (v << 8) / 2147483648.0);
+        }
+        case FIFO_S32: {
+            int32_t v;
+            memcpy(&v, p, sizeof(v));
+            return (float) (v / 2147483648.0);
+        }
+        case FIFO_FLOAT: {
+            float v;
+            memcpy(&v, p, sizeof(v));
+            return isfinite(v) ? v : 0.0F; /* one NaN would stay in the averages */
+        }
+        default: {
+            int16_t v;
+            memcpy(&v, p, sizeof(v));
+            return v / 32768.0F;
+        }
+    }
+}
+
 /* Shift the buffers left by `frames` and append either the samples in `buf` or silence */
-static void push(struct audio_data* audio, const int16_t* buf, size_t frames) {
+static void push(struct audio_data* audio, const unsigned char* buf, size_t frames) {
     float* bl = (float*) audio->audio_out_l;
     float* br = (float*) audio->audio_out_r;
     size_t keep = audio->audio_buf_sz - frames;
+    size_t width = formats[audio->format].bytes, stride = width * (size_t) audio->fifo_channels;
 
     pthread_mutex_lock(&audio->mutex);
 
@@ -75,13 +121,12 @@ static void push(struct audio_data* audio, const int16_t* buf, size_t frames) {
     for (size_t n = 0; n < frames; ++n) {
         float l = 0, r = 0;
         if (buf) {
-            /* s16 full scale to [-1, 1], as PulseAudio's float samples are */
-            if (audio->channels == 1) {
-                l = r = ((float) buf[n * 2] + (float) buf[n * 2 + 1]) / 2 / 32768.0F;
-            } else {
-                l = buf[n * 2]     / 32768.0F;
-                r = buf[n * 2 + 1] / 32768.0F;
-            }
+            const unsigned char* at = buf + n * stride;
+            l = r = sample(at, audio->format);
+            if (audio->fifo_channels > 1)
+                r = sample(at + width, audio->format);
+            if (audio->channels == 1)
+                l = r = (l + r) / 2;
         }
         bl[keep + n] = l;
         br[keep + n] = r;
@@ -95,11 +140,11 @@ static void push(struct audio_data* audio, const int16_t* buf, size_t frames) {
 static void* entry(void* data) {
     struct audio_data* audio = (struct audio_data *) data;
 
-    /* One update is `sample_sz` bytes of interleaved s16 stereo: sample_sz / 4 frames */
-    size_t ssz    = audio->sample_sz;
-    size_t frames = ssz / 4;
-    /* on the heap: up to 4 MiB, too much for the stack */
-    int16_t* buf = malloc(ssz);
+    /* setsamplesize counts bytes of s16 stereo, whatever the FIFO's format: an update is sample_sz / 4 frames */
+    size_t frames = audio->sample_sz / 4;
+    size_t ssz    = frames * formats[audio->format].bytes * (size_t) audio->fifo_channels;
+    /* on the heap: megabytes with a large setsamplesize, too much for the stack */
+    unsigned char* buf = malloc(ssz);
     if (!buf) {
         fprintf(stderr, "FIFO backend: out of memory for a %zu-byte update\n", ssz);
         return NULL;
@@ -143,7 +188,7 @@ static void* entry(void* data) {
                 silent = true;
                 break;
             default: {
-                ssize_t n = read(pfd.fd, (char*) buf + have, ssz - have);
+                ssize_t n = read(pfd.fd, buf + have, ssz - have);
                 if (n > 0) {
                     have += (size_t) n;
                     if (have == ssz) {

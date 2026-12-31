@@ -13,6 +13,7 @@ typedef struct glava_renderer {
     char    reload_id[65];        /* the last `#reload ID`'s, for the status event that answers it; "" for none */
     bool    mirror_input;
     size_t  bufsize_request, rate_request, samplesize_request;
+    int     fifo_format_request, fifo_channels_request; /* setfifoformat (FIFO_*, fifo.h), setfifochannels */
     int     latency_request; /* setlatency: capture fragment in ms, 0 for the read size */
     unsigned int rate_used;  /* the rate the audio arrives at, when the backend chose another (0: rate_request) */
     float   idle_delay; /* seconds of silent input before rendering pauses; 0 never pauses */

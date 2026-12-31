@@ -282,6 +282,7 @@ static bool same_audio(const glava_renderer* a, const glava_renderer* b) {
     const char* sb = b->audio_source_request ? b->audio_source_request : "";
     return a->bufsize_request == b->bufsize_request && a->rate_request == b->rate_request
         && a->samplesize_request == b->samplesize_request && a->latency_request == b->latency_request
+        && a->fifo_format_request == b->fifo_format_request && a->fifo_channels_request == b->fifo_channels_request
         && a->mirror_input == b->mirror_input && !strcmp(sa, sb);
 }
 
@@ -1098,7 +1099,8 @@ renderer_ready: {}
                     src;
                 }),
             .rate         = (unsigned int) rd->rate_request,
-            .format       = -1,
+            .format       = rd->fifo_format_request,
+            .fifo_channels = rd->fifo_channels_request,
             .terminate    = 0,
             .failed       = 0,
             .channels     = rd->mirror_input ? 1 : 2,

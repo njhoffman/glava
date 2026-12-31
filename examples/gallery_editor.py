@@ -37,7 +37,7 @@ SWATCHES = ("#ff3030", "#ff8030", "#ffd030", "#a0e040", "#40e060", "#20d0c0", "#
 # requests that are not a look: the module and window the gallery sets itself, and what only a module file may ask for
 NOT_HERE = {"mod", "nativeonly", "settesteval", "settitle", "setfocused", "uniform", "transform", "image",
             "setprintframes", "setforcegeometry", "setforceraised", "setbufscale", "setversion", "setshaderversion",
-            "setsource"}
+            "setsource", "setfifoformat", "setfifochannels"}
 HEX = re.compile(r"#([0-9a-fA-F]{6})([0-9a-fA-F]{2})?")
 NUMBER = re.compile(r"-?(\d+\.?\d*|\.\d+)")
 
