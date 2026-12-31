@@ -25,6 +25,7 @@
 #include "glsl_ext.h"
 #include "status.h"
 #include "glsl_version.h"
+#include "glsl_words.h"
 #include "cli_info.h"
 #include "bands.h"
 
@@ -259,6 +260,7 @@ struct gl_data {
     int stdin_type;
     struct rd_bind* binds;
     struct glsl_define* defines; /* --define overrides, NULL-terminated, or NULL */
+    char** unknown_words; /* the warnings of unknown_word, NULL-terminated, or NULL */
     char** pinned;               /* names of the set* requests given with -r, NULL-terminated, or NULL */
     struct rd_overrides* overrides; /* where --pipe commands are kept across reloads (glava.c's), or NULL */
     struct request_spec { const char* name; const char* fmt; }* request_specs; /* rd_new's requests, for --pipe */
@@ -488,6 +490,33 @@ static void images_setup(struct gl_data* gl, struct gl_sfbo* stages, size_t stag
     images_bind(gl);
 }
 
+const char* const* rd_unknown_words(struct glava_renderer* r) {
+    return (const char* const*) r->gl->unknown_words;
+}
+
+static void free_words(struct gl_data* gl) {
+    for (size_t t = 0; gl->unknown_words && gl->unknown_words[t]; ++t)
+        free(gl->unknown_words[t]);
+    free(gl->unknown_words);
+    gl->unknown_words = NULL;
+}
+
+/* A module setting whose value is a word nothing defines (glsl_words.h): warn, once however many stages test it */
+static void unknown_word(void* data, const char* name, const char* word, const char* meant) {
+    struct gl_data* gl = data;
+    char say[256];
+    size_t n = 0;
+    snprintf(say, sizeof(say), "setting %s: unknown word %s, which acts as 0%s%s%s", name, word,
+             meant ? " (did you mean " : "", meant ? meant : "", meant ? "?)" : "");
+    for (; gl->unknown_words && gl->unknown_words[n]; ++n)
+        if (!strcmp(gl->unknown_words[n], say))
+            return;
+    gl->unknown_words = realloc(gl->unknown_words, (n + 2) * sizeof(char*));
+    gl->unknown_words[n]     = strdup(say);
+    gl->unknown_words[n + 1] = NULL;
+    fprintf(stderr, "WARNING: %s; `glava --list=defines -m MODULE` lists the settings and their words\n", say);
+}
+
 bool rd_reload_failed(struct glava_renderer* r) {
     bool failed = r->gl->reload_failed;
     r->gl->reload_failed = false;
@@ -700,7 +729,10 @@ static GLuint shaderload(const char*             rpath,
         return 0;
     }
     memcpy(buf + written, ext.processed, ext.p_len);
-    if (!raw) ext_unmap_file(map, map_len);
+    if (!raw) {
+        ext_unmap_file(map, map_len);
+        glsl_unknown_words(buf, written + ext.p_len, unknown_word, gl);
+    }
     
     /* errors left by earlier calls (a --check run goes on past a failed program) are not this shader's */
     while (glGetError() != GL_NO_ERROR);
@@ -1671,6 +1703,7 @@ struct glava_renderer* rd_new(const char**    paths,        const char* entry,
             }                                                               \
             free(gl->wincfg);                                               \
             free(gl->monitor);                                              \
+            free_words(gl);                                                 \
             free(gl->request_specs);                                        \
             free(gl->pipe_values);                                          \
             free(gl);                                                       \
@@ -4410,6 +4443,7 @@ void rd_destroy(struct glava_renderer* r) {
     else
         r->gl->wcb->destroy(r->gl->w);
     free(r->gl->wincfg);
+    free_words(r->gl);
     free(r->gl->request_specs);
     free(r->gl->pipe_values);
     if (r->gl->interpolate_buf[0]) free(r->gl->interpolate_buf[0]);

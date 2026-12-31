@@ -83,7 +83,8 @@ Each test runs in a sandbox with its own shader paths, so they never touch `~/.c
 processing without a window. Run it after changes to `glsl_ext.c` or the request code in `render.c`. ASan needs
 `detect_stack_use_after_return=0`: the request handlers are GCC nested functions, called through trampolines.
 C unit tests (`tests/*_test.c`, built next to glava, run by `meson test` and `tests/units.bats`): `fifo_test` drives the
-FIFO audio backend against a real FIFO, `glsl_version_test` the shader `#version` scanner; neither needs a window.
+FIFO audio backend against a real FIFO, `glsl_version_test` the shader `#version` scanner, `glsl_ext_test` the preprocessor
+(`--fuzz COUNT SEED`; `asan.bats` runs that too), `glsl_words_test` the unknown-word check; none needs a window.
 `tests/render.bats` renders on its own Xvfb display (llvmpipe, `GLAVA_WM_WAIT=0` since Xvfb has no window manager)
 whenever `xvfb-run` is installed, so `just test` covers window creation and shader compilation without opening windows;
 `GLAVA_TEST_RENDER=1` runs it on the real display (the GPU driver) instead, and enables the bench render test.

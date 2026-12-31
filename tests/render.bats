@@ -622,6 +622,23 @@ define_module() {
     [ "$status" -eq 2 ] && [[ $output == *"NAME an identifier"* ]] || { echo "$status: $output"; return 1; }
 }
 
+@test "a setting with a word its module does not know is warned about once, and fails --check --strict" {
+    run xvfb "" timeout 20 "$GLAVA" "${AUDIO[@]}" --check -m radial -D COLOR_MODE=RAINBOW -D CENTER=orb
+    [ "$status" -eq 0 ] || { echo "$status: $output"; return 1; }
+    [ "$(grep -c 'setting COLOR_MODE: unknown word RAINBOW, which acts as 0;' <<< "$output")" -eq 1 ] || { echo "$output"; return 1; }
+    [[ $output == *"setting CENTER: unknown word orb, which acts as 0 (did you mean ORB?)"* ]] || { echo "$output"; return 1; }
+    run xvfb "" timeout 20 "$GLAVA" "${AUDIO[@]}" --check --strict -m radial -D COLOR_MODE=RAINBOW -D CENTER=orb
+    [ "$status" -eq 2 ] || { echo "$status: $output"; return 1; }
+    [[ $output == *"Error: 2 settings with an unknown word (--strict)"* ]] || { echo "$output"; return 1; }
+    # every module as installed knows its own words
+    local m
+    for m in bars circle graph halo radial vu wave; do
+        run xvfb "" timeout 20 "$GLAVA" "${AUDIO[@]}" --check --strict -m $m
+        [ "$status" -eq 0 ] || { echo "$m: $output"; return 1; }
+        [[ $output != *"unknown word"* ]] || { echo "$m: $output"; return 1; }
+    done
+}
+
 @test "--check --strict fails on a --define that matches nothing; --strict needs --check" {
     define_module
     run xvfb "" timeout 20 "$GLAVA" "${AUDIO[@]}" --check --strict -m defmod -D 'NOSUCH=1' -D 'NOTHING=2' -D 'FILL=#ffffff'

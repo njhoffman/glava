@@ -25,6 +25,7 @@ run_unit() {
 }
 
 @test "shader #version scanner" { run_unit glsl_version_test; }
+@test "settings with an unknown word" { run_unit glsl_words_test; }
 
 @test "shader preprocessor: colors, requests, comments, line numbers" { run_unit glsl_ext_test; }
 

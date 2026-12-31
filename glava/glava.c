@@ -1101,6 +1101,11 @@ instantiate: {}
                              d->name, d->name);
             }
         }
+        int unknown = 0;
+        for (const char* const* w = rd_unknown_words(rd); strict && w && *w; ++w) {
+            ++unknown;
+            status_error("config", NULL, 0, "%s", *w);
+        }
         rd_destroy(rd);
         for (t = 0; t < owned_sz; ++t)
             free(owned[t]);
@@ -1118,7 +1123,9 @@ instantiate: {}
         if (unmatched > 0)
             fprintf(stderr, "Error: %d --define%s matched no #define (--strict)\n", unmatched,
                     unmatched == 1 ? "" : "s");
-        if (failures > 0 || unmatched > 0)
+        if (unknown > 0)
+            fprintf(stderr, "Error: %d setting%s with an unknown word (--strict)\n", unknown, unknown == 1 ? "" : "s");
+        if (failures > 0 || unmatched > 0 || unknown > 0)
             glava_exit(GLAVA_EXIT_CONFIG);
         if (verbose) printf("check: ok\n");
         glava_exit(EXIT_SUCCESS);

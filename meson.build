@@ -122,7 +122,7 @@ libglava = shared_library(
   'glava',
   sources: files(
     'glava/autogain.c', 'glava/bands.c', 'glava/bench.c', 'glava/cli_info.c', 'glava/fifo.c', 'glava/glad.c', 'glava/glava.c',
-    'glava/glfw_wcb.c', 'glava/glsl_ext.c', 'glava/glsl_version.c', 'glava/glx_wcb.c',
+    'glava/glfw_wcb.c', 'glava/glsl_ext.c', 'glava/glsl_version.c', 'glava/glsl_words.c', 'glava/glx_wcb.c',
     'glava/pulse_input.c', 'glava/render.c', 'glava/status.c', 'glava/xwin.c', 'glava/ximage.c')
     + [completions_h, version_h],
   dependencies: glava_dependencies,
@@ -222,6 +222,13 @@ glsl_version_test = executable('glsl_version_test',
   include_directories: include_directories('glava'),
   install:      false)
 test('glsl_version', glsl_version_test, protocol: 'tap')
+
+# Settings with a word their #if does not know (C, no GL)
+glsl_words_test = executable('glsl_words_test',
+  sources:      ['tests/glsl_words_test.c', 'glava/glsl_words.c'],
+  include_directories: include_directories('glava'),
+  install:      false)
+test('glsl_words', glsl_words_test, protocol: 'tap')
 
 # Band levels and beat onsets behind the bass/mid/high/beat uniforms (C, no GL)
 bands_test = executable('bands_test',

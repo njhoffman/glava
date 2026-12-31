@@ -171,7 +171,7 @@ _glava() {
     '(-h --help -V --version -C --copy-config --list --completion : *)--list=[List the names of KIND, one per line, for scripts and completion]:kind:_glava_kinds' \
     '(- : *)--completion=[Print the completion script for SHELL, as glava completion does]:shell:_glava_shells' \
     '--check[Compile the shaders offscreen and exit; exit 2 on errors]' \
-    '--strict[With --check, fail on an unused --define]' \
+    '--strict[With --check, fail on an unused --define or unknown word]' \
     '--print-window[Print the X window id once the window is mapped]' \
     '--config-dir=[User configuration directory]:directory:_files -/' \
     '--status-fd=[Write events as JSON lines to descriptor FD]:file descriptor:' \

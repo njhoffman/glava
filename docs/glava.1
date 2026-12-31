@@ -392,7 +392,8 @@ also exit 2 when a
 .B \-\-define
 matches no
 .B #define
-of the module or its settings (otherwise only a warning). Without
+of the module or its settings, or a setting has a word its module does not know
+(COLOR_MODE=RAINBOW), which GLSL takes for 0; otherwise both only warn. Without
 .B \-\-check
 it is an error.
 .TP

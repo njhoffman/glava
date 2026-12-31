@@ -111,7 +111,7 @@ complete -c glava -l color            -x -a '(__glava_values --color)' -d 'Color
 complete -c glava -l list             -x -a '(__glava_values --list)' -d 'List the names of KIND, one per line, for scripts and completion'
 complete -c glava -l completion       -x -a '(__glava_values --completion)' -d 'Print the completion script for SHELL, as glava completion does'
 complete -c glava -l check            -d 'Compile the shaders offscreen and exit; exit 2 on errors'
-complete -c glava -l strict           -d 'With --check, fail on an unused --define'
+complete -c glava -l strict           -d 'With --check, fail on an unused --define or unknown word'
 complete -c glava -l print-window     -d 'Print the X window id once the window is mapped'
 complete -c glava -l config-dir       -x -a '(__fish_complete_directories)' -d 'User configuration directory'
 complete -c glava -l status-fd        -x -d 'Write events as JSON lines to descriptor FD'

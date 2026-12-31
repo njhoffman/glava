@@ -108,6 +108,8 @@ void rd_set_overrides(struct glava_renderer*, struct rd_overrides*, struct rd_ov
 /* Whether a soft reload from this renderer (rd_new with it as reuse) failed to compile, and it still has its
    window; reading it clears it */
 bool rd_reload_failed(struct glava_renderer*);
+/* The settings given a word their module does not know, a line each, NULL-terminated; NULL for none */
+const char* const* rd_unknown_words(struct glava_renderer*);
 
 struct rd_pipe_state* rd_save_pipe (struct glava_renderer*);
 void             rd_restore_pipe   (struct glava_renderer*, struct rd_pipe_state*);
