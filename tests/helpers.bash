@@ -99,7 +99,9 @@ glava_setup() {
         USERDIR=$SANDBOX/config/glava
     fi
     mkdir -p "$USERDIR"
-    # without a sound server libpulse forks glava to start one; under AddressSanitizer such a fork can hang, and stays
+    # without a sound server libpulse forks glava to start one, and without a session bus libdbus (libpulse's) does;
+    # under AddressSanitizer such a fork can hang in malloc, and stays
+    export DBUS_SESSION_BUS_ADDRESS=${DBUS_SESSION_BUS_ADDRESS:-unix:path=$SANDBOX/no-bus}
     printf 'autospawn = no\n' > "$SANDBOX/pulse-client.conf"
     export PULSE_CLIENTCONFIG=$SANDBOX/pulse-client.conf
 }

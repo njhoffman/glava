@@ -6,6 +6,13 @@ Upstream releases up to `v1.6.3` (plus 90 later upstream commits, through `6fc0e
 
 ## [Unreleased]
 
+## [1.60.2] - 2027-01-01
+
+### Fixed
+
+- The tests pass where there is no D-Bus session and on slow machines, so this release carries its source tarball and
+  `PKGBUILD`, which 1.59.0 to 1.60.1 lack. glava itself is as in 1.60.1.
+
 ## [1.60.1] - 2026-12-31
 
 ### Fixed
