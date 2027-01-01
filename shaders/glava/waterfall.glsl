@@ -27,8 +27,9 @@
    first color to its last with the bass; CHANNELS, HEIGHT in the palette's first half, or for CHANNEL RIGHT its
    second */
 #define COLOR_MODE HEIGHT
-/* One to eight colors, comma separated, in order. The first is the --pipe binding fg */
-#define PALETTE @fg:#30208c, #b02a8c, #ff7038, #ffe8a0
+/* One to eight colors, comma separated, in order. The first two are the --pipe bindings fg and fg2 (with fg alone
+   piped, every level has that color) */
+#define PALETTE @fg:#7030c0, @fg2:(@fg:#ffc070)
 /* Seconds for CYCLE, HUE and FLOW to come round, and DRIFT's seconds per color */
 #define PALETTE_PERIOD 30
 /* DRIFT: 0 drifts between vivid random colors, 1 between the PALETTE colors in a shuffled order */
