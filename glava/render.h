@@ -106,6 +106,7 @@ const char* const* rd_unknown_words(struct glava_renderer*);
 
 struct rd_pipe_state* rd_save_pipe (struct glava_renderer*);
 void             rd_restore_pipe   (struct glava_renderer*, struct rd_pipe_state*);
+void             rd_keep_motion    (struct glava_renderer* next, const struct glava_renderer* last);
 void             rd_time           (struct glava_renderer*);
 void*            rd_get_impl_window(struct glava_renderer*);
 struct gl_wcb*   rd_get_wcb        (struct glava_renderer*);

@@ -2553,7 +2553,15 @@ struct glava_renderer* rd_new(const char**    paths,        const char* entry,
     /* where the window goes: on the monitor setmonitor names, or on the whole screen while it is not there */
     {
         int g[4];
-        if (geometry_resolve(gl, true, g) || geometry_resolve(gl, false, g))
+        struct gl_data* rg = reuse ? reuse->gl : NULL;
+        /* the monitor was away already: no second warning, and a status event once it is back */
+        if (rg && gl->monitor && rg->monitor && !strcmp(gl->monitor, rg->monitor))
+            gl->monitor_missing = rg->monitor_missing;
+        if (geometry_resolve(gl, true, g))
+            memcpy(gl->geometry, g, sizeof(g));
+        else if (rg) /* a running window stays where it is until the monitor comes */
+            memcpy(gl->geometry, rg->geometry, sizeof(gl->geometry));
+        else if (geometry_resolve(gl, false, g))
             memcpy(gl->geometry, g, sizeof(g));
     }
     gl->wcb->set_placed(gl->placed || gl->monitor);
@@ -4760,6 +4768,19 @@ struct rd_pipe_state {
     size_t sz;
     struct pipe_value values[];
 };
+
+/* After a soft reload that kept the audio: go on with what was measured of it. Measured anew, the first sound would
+   count as a beat, and gravity would take steps of a whole second's fall until the update rate is known again. */
+void rd_keep_motion(struct glava_renderer* next, const struct glava_renderer* last) {
+    struct gl_data* to = next->gl;
+    const struct gl_data* from = last->gl;
+    to->fr = from->fr;
+    to->ur = from->ur;
+    if (from->wants_bands) { /* else they were never fed, or long ago */
+        to->bands      = from->bands;
+        to->bands_last = from->bands_last;
+    }
+}
 
 struct rd_pipe_state* rd_save_pipe(struct glava_renderer* r) {
     struct gl_data* gl = r->gl;

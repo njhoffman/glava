@@ -1324,6 +1324,8 @@ renderer_ready: {}
                 if (verbose) printf("The audio settings changed: restarting the audio input\n");
                 stop_audio(&audio, thread, b0, b1, lb, rb);
                 audio_running = false;
+            } else {
+                rd_keep_motion(next, rd);
             }
             rd_restore_pipe(next, rd_save_pipe(rd));
             rd_set_overrides(next, &overrides, &applied);

@@ -54,6 +54,9 @@ Reviewed: 2026-12-31
     short glitch at start or after a full reload. Fix: calloc.
 - [x] **FIFO sample formats.** (p3) [feature] (added 2026-12-31) (done 2026-12-31 16:51) `fifo.c` reads s16 stereo only
     A request for the format (s16, s24, s32, float) and channel count, for writers that cannot be set to `22050:16:2`.
+- [ ] **Needless work without new sound.** (p3) [perf] (added 2027-01-01) `pulse_input.c` entry(), `fifo.c`, `render.c` handle_audio
+    The audio thread wakes about 86 times a second, idle too; a missing FIFO is opened again as often; and the smoothing
+    pass is drawn again on frames with no new sound (a 144 Hz monitor).
 
 ## Windows and X11
 
@@ -82,6 +85,11 @@ Reviewed: 2026-12-31
     It looks only at the active window's state, not at where it is. Pause only when it overlaps glava's window, or make
     that a mode. 2026-12-31: rc.glsl documents the other-monitor case as its purpose (sparing the GPU for a game), so
     `true` should keep it; a third value (`covered`: only over all of glava's window) is the way: added.
+- [x] **A reload while setmonitor's monitor is away spreads the window over the whole screen.** (p2) [bug] (added 2027-01-01) (done 2027-01-01 09:28) `render.c`, rd_new's placement
+    The running window stays put (window_upkeep), but the next renderer resolves against the whole X screen and moves it
+    there; each reload also warns and sends `monitor missing` again. Keep the old place and the flag.
+- [ ] **A wallpaper change is lost while idle and hidden.** (p3) [bug] (added 2027-01-01) `render.c` rd_update: `bg_changed()` clears the flag
+    and the setidlehide branch returns before the copy, so sound brings the old wallpaper back (setopacity "xroot" only).
 
 ## Shader preprocessor and configuration
 
@@ -128,6 +136,15 @@ Reviewed: 2026-12-31
     `setgravitystep`, `setfftscale`, `setfftcutoff`, `timecycle` and `settitle` are read each frame or
     are one X call, yet wait for a reload.
 - [x] **`-e` with a path.** (p3) [feature] (added 2026-12-31) (done 2026-12-31 15:19) upstream #224: an existing entry file given by its full path is not found
+- [x] **A soft reload fires a false beat and stops gravity for a second.** (p2) [bug] (added 2027-01-01) (done 2027-01-01 09:28) `render.c` rd_new, rd_save_pipe
+    The next renderer starts with `ur` 1 (gravity's step is 4.2 an update instead of about 0.05) and empty bands, whose
+    first sound is always an onset: BEAT_FLASH, BEAT_RING and halo's swell fire on each of backdrop's reloads.
+- [ ] **A reload that fails on rc.glsl or an env preset leaks a file descriptor.** (p3) [bug] (added 2027-01-01) `render.c` the entry file's `open`
+    The `recover` jump frees the text but not the descriptor; the `-r` loop's buffer leaks the same way. Close it once read.
+- [ ] **A stage file added or removed during a load overruns the stages.** (p3) [bug] (added 2027-01-01) `render.c` the second scan of the module
+    The array is sized by a first scan and filled by a second with no bound. Stop at `count`, calloc it.
+- [ ] **--watch goes deaf after a watched directory is replaced.** (p3) [bug] (added 2027-01-01) `watch.c` note(), watch_poll()
+    A path already listed is never watched again and IN_IGNORED is passed over (reproduced).
 
 ## Shader modules
 
@@ -262,6 +279,10 @@ Reviewed: 2026-12-31
 - [x] **The gallery's list looks like fzx's todos, in the user's own fzf colors.** (p2) [feature] (added 2027-01-01) (done 2027-01-01 01:10) `gallery.sh` sets its own `--color`
     over fzfrc's, and its keys take ctrl-s and alt-n from it. Take colors, borders and prompt from the user's fzf
     options; full width with the preview below, columns, a bar of toggles, and the todos module's keys.
+- [ ] **An index of the clips, for backdrop's menu.** (p3) [feature] (added 2027-01-01) Clip files are named by a hash, so nothing else can find a
+    preset's. Write `index.json` (preset, style, file) beside them, and the costs `--bench` measured.
+- [ ] **Try a look on the desktop from the gallery page.** (p3) [feature] (added 2027-01-01) A button that has the running backdrop show it live, before
+    an export; needs a command of backdrop's that takes a preset file without writing the config.
 
 ## Tests, CI and packaging
 

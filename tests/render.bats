@@ -1854,6 +1854,24 @@ PY
         || { cat "$SANDBOX/xwininfo"; return 1; }
 }
 
+@test "setmonitor: a reload while the monitor is away leaves the window where it is, and says nothing twice" {
+    [ "$DISPLAY_MODE" = xvfb ] || skip "needs its own Xvfb display, without a window manager"
+    monitor_shim
+    printf 'L 0 0 160 240\nR 160 0 160 240 primary\n' > "$SANDBOX/monitors"
+    local mon="$SANDBOX/monitors"
+    COMMAND_ENV="ASAN_OPTIONS=${ASAN_OPTIONS:+$ASAN_OPTIONS:}verify_asan_link_order=0 LD_PRELOAD=$SANDBOX/monitors.so GLAVA_TEST_MONITORS=$mon" \
+        COMMAND_GEOMETRY="--monitor R -r 'setgeometry 10 10 50% 50%'" \
+        command_run "SH:printf 'L 0 0 160 240\n' > $mon" "SH:sleep 1" '#reload' \
+            "SH:xwininfo -id \$(sed -n 's/.*\"window\":\"\([^\"]*\)\".*/\1/p' $SANDBOX/status.jsonl | tail -n 1) > $SANDBOX/away" \
+            "SH:printf 'R 100 0 160 240\n' > $mon" "SH:sleep 1"
+    grep -q "Absolute upper-left X: *170$" "$SANDBOX/away" && grep -q "Width: 80$" "$SANDBOX/away" && grep -q "Height: 120$" "$SANDBOX/away" \
+        || { cat "$SANDBOX/away" "$SANDBOX/glava.log"; return 1; }
+    grep -q '"event":"reload"' "$SANDBOX/status.jsonl" || { cat "$SANDBOX/status.jsonl"; return 1; }
+    [ "$(grep -c '"state":"missing"' "$SANDBOX/status.jsonl")" = 1 ] || { cat "$SANDBOX/status.jsonl"; return 1; }
+    # and it follows the monitor once it is back
+    grep -q '"state":"present"' "$SANDBOX/status.jsonl" && grep -q "Absolute upper-left X: *110$" "$SANDBOX/xwininfo" \
+        || { cat "$SANDBOX/status.jsonl" "$SANDBOX/xwininfo"; return 1; }
+}
 @test "setgeometry in percent of the screen; --list=monitors and --monitor with Xvfb's own monitor" {
     [ "$DISPLAY_MODE" = xvfb ] || skip "needs its own Xvfb display, without a window manager"
     cat > "$SANDBOX/mon.sh" <<SH
@@ -2541,6 +2559,21 @@ near() {
         || { echo "not a stop: $output"; return 1; }
 }
 
+@test "a soft reload keeps the measured bands: a steady tone is no new beat" {
+    [ "$DISPLAY_MODE" = xvfb ] || skip "measures pixels on its own Xvfb display"
+    # red: a beat since the (re)load, kept through the frame before; green: the bass
+    BANDS_RELOAD=1 BANDS_SHADER='#request uniform "beat" beat
+uniform float beat;
+#request uniform "bass" bass
+uniform float bass;
+#request uniform "last" last
+uniform sampler2D last;
+out vec4 fragColor;
+void main() { fragColor = vec4(max(beat, texelFetch(last, ivec2(gl_FragCoord.xy), 0).r), bass, 0, 1); }' run bands_shot 80
+    near 255,255,0 "${lines[0]}" || { echo "the tone's start is a beat: $output"; cat "$SANDBOX/glava.log"; return 1; }
+    near 0,255,0 "${lines[1]}" || { echo "after the reload: $output"; cat "$SANDBOX/glava.log"; return 1; }
+}
+
 @test "palette: a reload keeps the clock, so CYCLE goes on from where it was" {
     [ "$DISPLAY_MODE" = xvfb ] || skip "measures pixels on its own Xvfb display"
     # black to white and back over 20 s: a reload that restarted the clock would show black again
@@ -2615,6 +2648,10 @@ uniform float high;
 out vec4 fragColor;
 void main() { fragColor = vec4(bass, mid, high, 1.0); }
 GLSL
+    [ -z "${BANDS_SHADER-}" ] || printf '%s\n' "$BANDS_SHADER" > "$USERDIR/bands/1.frag"
+    # a pass that reads `last` needs one after it
+    [ -z "${BANDS_SHADER-}" ] || printf '%s\n' '#request uniform "prev" prev' 'uniform sampler2D prev;' 'out vec4 fragColor;' \
+        'void main() { fragColor = texelFetch(prev, ivec2(gl_FragCoord.xy), 0); }' > "$USERDIR/bands/2.frag"
     cat > "$SANDBOX/bands.sh" <<SH
 timeout 30 python3 -I -c '
 import math, os, struct, time
@@ -2639,15 +2676,17 @@ GLAVA_WM_WAIT=0 timeout 30 "$GLAVA" -a fifo -s "$SANDBOX/audio.fifo" -r 'setsamp
 glava=\$!
 . "$SRCDIR/tests/shoot.bash"
 wait_frames "$SANDBOX/glava.log" 2 \$glava && sleep 2 && shoot "$SANDBOX/shot.png"
+if [ -n "${BANDS_RELOAD-}" ]; then pkill -USR1 -P \$glava; sleep 2; shoot "$SANDBOX/after.png"; fi
 kill \$glava \$writer 2>/dev/null
 wait
 SH
     xvfb_run 200x200x24 bash "$SANDBOX/bands.sh" > /dev/null 2>&1
     [ -f "$SANDBOX/shot.png" ] || { cat "$SANDBOX/glava.log"; return 1; }
-    python3 -I - "$SANDBOX/shot.png" <<'PY'
+    python3 -I - "$SANDBOX/shot.png" ${BANDS_RELOAD:+"$SANDBOX/after.png"} <<'PY'
 import sys
 from PIL import Image
-print("%d,%d,%d" % Image.open(sys.argv[1]).convert("RGB").getpixel((50, 50)))
+for shot in sys.argv[1:]:
+    print("%d,%d,%d" % Image.open(shot).convert("RGB").getpixel((50, 50)))
 PY
 }
 

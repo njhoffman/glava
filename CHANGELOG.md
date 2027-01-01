@@ -6,6 +6,15 @@ Upstream releases up to `v1.6.3` (plus 90 later upstream commits, through `6fc0e
 
 ## [Unreleased]
 
+## [1.62.1] - 2027-01-01
+
+### Fixed
+
+- A reload that keeps the window and the audio (`#reload`, `SIGUSR1`, `--watch`) no longer sets off a beat (`BEAT_FLASH`, `BEAT_RING`, halo's
+  swell), starts the bass, mid and high levels from nothing, or lets bars drop without `setgravitystep` for a second.
+- A reload while the monitor `setmonitor` names is unplugged leaves the window where it is, as the manual says, rather than over the
+  whole screen, and does not say again that the monitor is missing.
+
 ## [1.62.0] - 2027-01-01
 
 ### Added
