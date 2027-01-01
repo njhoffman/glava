@@ -6,6 +6,21 @@ Upstream releases up to `v1.6.3` (plus 90 later upstream commits, through `6fc0e
 
 ## [Unreleased]
 
+## [1.61.0] - 2027-01-01
+
+### Added
+
+- `glava-gallery`'s list: ctrl-y copies the preset's name, alt-y the glava command it stands for; ctrl-r reads the presets
+  again.
+
+### Changed
+
+- `glava-gallery`'s list takes its colors, borders and prompt from your own fzf options (`FZF_DEFAULT_OPTS_FILE`,
+  `FZF_DEFAULT_OPTS`), and has a plain look without any. It is full width with the preview below; names have their
+  module's color, and the bar under it shows which switches are on.
+- Its keys: ctrl-e edits a preset (was alt-e), alt-N makes a new one (was alt-n), alt-a steps through the audio sources (was
+  ctrl-s), so ctrl-s and alt-n do what your fzf options say.
+
 ## [1.60.2] - 2027-01-01
 
 ### Fixed

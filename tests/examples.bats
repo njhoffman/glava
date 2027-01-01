@@ -156,7 +156,7 @@ exec sleep 30'
 
 @test "gallery previews the settings against the installed defaults, its own files and its pipe input" {
     NO_COLOR=1 run "$EX/gallery.sh" --preview bars-spectrum
-    [[ ${lines[0]} == "Bars colored by frequency" ]] || { echo "$output"; return 1; }
+    [[ ${lines[2]} == "Bars colored by frequency   bars-spectrum" ]] || { echo "$output"; return 1; }
     [[ $output == *$'- #define COLOR_MODE HEIGHT\n+ #define COLOR_MODE SPECTRUM'* ]] || { echo "$output"; return 1; }
     [[ $output == *"  #request mod bars (the default)"* ]] || { echo "$output"; return 1; }
     [[ $output == *"glava -m bars -D COLOR_MODE=SPECTRUM -D 'PALETTE=#ff3030, "* ]] || { echo "$output"; return 1; }
@@ -203,14 +203,14 @@ exec sleep 30'
     pid=$(cat "$GALLERY_STATE/w0/pid")
     running "$pid"
     run "$EX/gallery.sh" --preview bars
-    [[ $output == *"Running: enter turns it off"* ]] || { echo "$output"; return 1; }
+    [[ ${lines[0]} == *"● running" ]] || { echo "$output"; return 1; }
     "$EX/gallery.sh" --toggle bars 3>&-
     [ -z "$(ls -d "$GALLERY_STATE"/w* 2>/dev/null)" ]
     [ ! -e "$GALLERY_STATE/last" ]
     for _ in $(seq 20); do running "$pid" || break; sleep 0.1; done
     ! running "$pid" || return 1
     run "$EX/gallery.sh" --preview bars
-    [[ $output != *"Running:"* ]] || { echo "$output"; return 1; }
+    [[ ${lines[0]} == *"○ not running" ]] || { echo "$output"; return 1; }
     # another preset replaces it; a second window of its own is turned off with the first, the others stay
     "$EX/gallery.sh" --toggle bars 3>&-
     "$EX/gallery.sh" --run add wave 3>&-
@@ -290,8 +290,9 @@ exec sleep 30'
     [ "$n" -eq $(( $(ls "$SRCDIR"/styles/*.style | wc -l) + 1 )) ]
     first=$("$data" styles bars | sed -n '2s/\t.*//p')
     run "$EX/gallery.sh" --rows
-    [[ ${lines[0]} == $'bars\t  bars '*" $n styles  Bars, as installed" ]] || { echo "$output"; return 1; }
-    [ "$(grep -c '^bars-glsl.* styles ' <<< "$output")" = 0 ]
+    [[ ${lines[0]} =~ ^bars$'\t'"  bars "\ +"bars "\ +"Bars, as installed"$ ]] || { echo "$output"; return 1; }
+    run "$EX/gallery.sh" --preview bars
+    [[ ${lines[1]} == "not rated   style 1/$n: its own colors" ]] || { echo "$output"; return 1; }
     local GLAVA=$GLAVA_GALLERY_RUN
     export GLAVA
     "$EX/gallery.sh" --style bars +1 # not running: nothing starts
@@ -313,7 +314,7 @@ exec sleep 30'
     run "$data" styles mine
     [ "$(cut -f 1 <<< "$output" | tr '\n' ' ')" = "own fire plum " ] || { echo "$output"; return 1; }
     run "$EX/gallery.sh" --preview mine
-    [[ ${lines[0]} == Mine && ${lines[1]} == "Style 1/3: its own colors, not rated" ]] || { echo "$output"; return 1; }
+    [[ ${lines[0]} == wave*"○ not running" && ${lines[1]} == "not rated   style 1/3: its own colors" && ${lines[2]} == "Mine   mine" ]] || { echo "$output"; return 1; }
 }
 
 @test "gallery ratings: kept in a file, the best style first, 0 hides a style or the preset, reported and pruned" {
@@ -330,7 +331,7 @@ exec sleep 30'
     [ "$("$data" style wave)" = fire ]
     ! "$data" styles wave | grep -q '^ice' || return 1
     run "$EX/gallery.sh" --rows
-    grep -q $'^wave\t.* \*\*\* .* styles  \[fire\] ' <<< "$output" || { echo "$output"; return 1; }
+    grep -q $'^wave\t.* ★★★  Fire  ' <<< "$output" || { echo "$output"; return 1; }
     run "$EX/gallery.sh" --report
     [[ $output == *"3 ratings, 1.7 on average"* && $output == *"wave, Fire"* ]] || { echo "$output"; return 1; }
     # the whole preset, hidden, shown on request, pruned and brought back
@@ -342,7 +343,7 @@ exec sleep 30'
     [[ $output != *$'bars\t'* && $output == *$'wave\t'* ]] || { echo "$output"; return 1; }
     "$EX/gallery.sh" --toggle-hidden
     run "$EX/gallery.sh" --rows
-    [[ $output == *$'bars\t  bars x  '* ]] || { echo "$output"; return 1; }
+    [[ $output =~ bars$'\t'"  bars "\ +"bars  x  " ]] || { echo "$output"; return 1; }
     run "$data" prune
     [[ $output == *"bars.preset: rated 0" && -f $SANDBOX/presets/bars.preset ]]
     "$EX/gallery.sh" --rate bars -

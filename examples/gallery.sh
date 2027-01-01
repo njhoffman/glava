@@ -16,15 +16,20 @@
 #   ctrl-d      demo mode: the presets one after another from this one, 20 seconds each, with the preset's name over
 #               the window; keys work in the window (? lists them), and the list follows. ctrl-d again, or enter
 #               on a preset, leaves it
-#   alt-e       edit the preset in rofi menus (alt-n: a new one); a change shows at once where it runs
+#   ctrl-e      edit the preset in rofi menus (alt-N: a new one); a change shows at once where it runs
 #   alt-s       save its edits, over it or under a new name; alt-u drops them
 #   alt-h       show the hidden presets too (alt-backspace brings one back), or hide them again
 #   alt-r       what the ratings say: the modules, styles and settings liked best, and pairs to try next
 #   ctrl-x      close every window the gallery opened (quitting closes them too)
 #   alt-l       the presets' names over their windows, or not
-#   ctrl-s      the audio of the windows, open ones too: automatic (the default output while it plays, else one that
+#   alt-a       the audio of the windows, open ones too: automatic (the default output while it plays, else one that
 #               does), each output that plays, or a generated signal (tones sweeping across the spectrum over a beat)
 #               for a machine that plays nothing. See gallery_audio.py
+#   ctrl-y      copy the preset's name; alt-y the glava command it stands for
+#   ctrl-r      read the presets again
+#
+# The list has the colors, borders and prompt of your own fzf options (FZF_DEFAULT_OPTS_FILE, FZF_DEFAULT_OPTS), and a
+# plain look of its own without any.
 #
 # A preset is presets/NAME.preset, or presets/NAME/preset next to the module directories it needs: `# title:` and
 # `# shows:` lines, `# pipe: LINE` lines written to glava's standard input (for --pipe), other `#` lines as
@@ -107,9 +112,10 @@ shell_words() {
 }
 
 if [[ -z ${NO_COLOR:-} ]]; then
-    bold=$'\e[1m' red=$'\e[31m' green=$'\e[32m' dim=$'\e[2m' off=$'\e[0m'
+    bold=$'\e[1m' red=$'\e[38;5;203m' green=$'\e[38;5;114m' gold=$'\e[38;5;221m' dim=$'\e[2m' off=$'\e[0m'
+    lit=$'\e[38;5;43m' unlit=$'\e[38;5;240m' accent=$'\e[38;5;45m'
 else
-    bold='' red='' green='' dim='' off=''
+    bold='' red='' green='' gold='' dim='' off='' lit='' unlit='' accent=''
 fi
 
 # what the list's keys do: key, group, the action's word for ctrl-\\ ("-": not in that menu), what it does
@@ -120,11 +126,11 @@ alt-enter	Windows	add	run it beside the others
 ctrl-x	Windows	close-all	close every window
 ctrl-d	Windows	toggle-demo	demo mode, from this preset on
 alt-l	Windows	toggle-labels	the presets' names over their windows, or not
-ctrl-s	Windows	toggle-audio	the next audio source
+alt-a	Windows	toggle-audio	the next audio source
 shift-left	Look	style -1	the previous color style
 shift-right	Look	style +1	the next color style
-alt-e	Look	edit	edit the preset
-alt-n	Look	new	make a new one
+ctrl-e	Look	edit	edit the preset
+alt-N	Look	new	make a new one
 alt-s	Look	save	save its edits
 alt-u	Look	reset	drop its edits
 alt-1	Ratings	rate 1	rate it 1
@@ -134,6 +140,9 @@ alt-0	Ratings	rate 0	hide it, and have it removed later
 alt-bspace	Ratings	rate -	take its rating back
 alt-h	Ratings	toggle-hidden	show the hidden presets, or not
 alt-r	Ratings	report	what the ratings say
+ctrl-y	List	copy	copy the preset's name
+alt-y	List	copy-command	copy the glava command it stands for
+ctrl-r	List	-	read the presets again
 f1	List	-	these keys, or the preset again
 ctrl-\	List	-	a menu of these actions
 esc	List	-	leave, and close the windows
@@ -149,13 +158,15 @@ show_keys() {
     done < <(keys)
 }
 
-look=(--ansi --layout=reverse --border=rounded --pointer='▌'
-      --color='dark,fg:-1,bg:-1,hl:4,fg+:-1,hl+:12,border:8,label:15:bold,prompt:12,pointer:12,info:8,header:7')
-
-# add to the look what this fzf knows (Ubuntu 24.04 has 0.44): an option it does not know keeps the list from opening
+# the list's look is the user's: colors, borders and prompt come from their fzf options. Without any, a plain one, of what
+# this fzf knows (Ubuntu 24.04 has 0.44): an option it does not know keeps the list from opening
+look=(--ansi)
 fit_look() {
     local minor=999
-    [[ $(fzf --version) =~ ^0\.([0-9]+) ]] && minor=${BASH_REMATCH[1]}
+    [[ $(fzf --version 2>/dev/null) =~ ^0\.([0-9]+) ]] && minor=${BASH_REMATCH[1]}
+    # the file is read from 0.48 on
+    if [[ -n ${FZF_DEFAULT_OPTS:-} ]] || { [[ -n ${FZF_DEFAULT_OPTS_FILE:-} ]] && (( minor >= 48 )); }; then return; fi
+    look+=(--layout=reverse --border=rounded)
     if (( minor >= 42 )); then look+=(--info=inline-right); else look+=(--info=inline); fi
     (( minor < 52 )) || look+=(--highlight-line)
 }
@@ -166,17 +177,22 @@ actions() {
     fit_look
     local pick word arg
     pick=$(keys | awk -F '\t' -v d="$dim" -v o="$off" '$3 != "-" { printf "%s\t%-48s %s%s%s\n", $3, $4, d, $1, o }' \
-        | fzf "${look[@]}" --delimiter=$'\t' --with-nth=2 --prompt='action> ' --border-label=" $1 " --no-multi \
+        | fzf "${look[@]}" --delimiter=$'\t' --with-nth=2 --border-label=" $1: actions " --no-multi \
             --preview-window=hidden) || return 0
     read -r word arg <<< "${pick%%$'\t'*}"
     case $word in
         add)        run_preset add "$1" ;;
+        copy-command) copy "$1" command > /dev/null ;;
+        copy)       copy "$1" > /dev/null ;;
         new)        "$self" --edit ;;
         report)     "$self" --report | less -+F ;;
         style|rate) "$self" "--$word" "$1" "$arg" ;;
         *)          "$self" "--$word" "$1" ;;
     esac
 }
+
+# stars N: a rating of 1 to 3
+stars() { printf '%.*s' "$1" '★★★'; printf '%.*s' "$(( 3 - $1 ))" '☆☆☆'; }
 
 preview() {
     if [[ -n ${GALLERY_STATE:-} && -f $GALLERY_STATE/keys ]]; then show_keys; return; fi
@@ -190,18 +206,28 @@ preview() {
     for (( i = 0; i < ${#args[@]}; ++i )); do
         [[ ${args[i]} == -m ]] && module=${args[i + 1]:-bars}
     done
-    printf '%s%s%s\n' "$bold" "$(header "$f" title)" "$off"
     styles=$(data styles "$1")
+    local state=○ left right title marks='not rated' width=${FZF_PREVIEW_COLUMNS:-80} rule cost
+    # its module, and at the right whether it runs; its rating and style; its title and name
+    left=$module right='○ not running'
+    [[ -z ${GALLERY_STATE:-} || -z $(running_slots "$1") ]] || { state=● right='● running'; }
+    printf '%s%s%s%*s%s%s%s\n' "$dim" "$left" "$off" $(( width > ${#left} + ${#right} + 2 ? width - ${#left} - ${#right} : 2 )) '' \
+        "$([[ $state == ● ]] && echo "$green" || echo "$dim")" "$right" "$off"
     rating=$(awk -F '\t' -v s="$style" '$1 == s { print $4 }' <<< "$styles")
-    printf 'Style %s: %s' "$(awk -F '\t' -v s="$style" '$1 == s { n = NR } END { print n "/" NR }' <<< "$styles")" \
-        "$(awk -F '\t' -v s="$style" '$1 == s { print $2 ($3 == "dynamic" ? ", moving" : "") }' <<< "$styles")"
     case $rating in
-        '') printf ', not rated\n' ;;
-        0)  printf ', rated 0 (hidden)\n' ;;
-        *)  printf ', rated %s\n' "$rating" ;;
+        '') ;;
+        0)  marks='rated 0 (hidden)' ;;
+        *)  marks=$(stars "$rating") ;;
     esac
-    "$here/gallery_bench.py" --show "$1" # what it costs, when it was measured
-    echo
+    printf '%s%s%s   style %s: %s\n' "$([[ -z $rating ]] && echo "$dim" || echo "$gold")" "$marks" "$off" \
+        "$(awk -F '\t' -v s="$style" '$1 == s { n = NR } END { print n "/" NR }' <<< "$styles")" \
+        "$(awk -F '\t' -v s="$style" '$1 == s { print $2 ($3 == "dynamic" ? ", moving" : "") }' <<< "$styles")"
+    title=$(header "$f" title)
+    printf '%s%s%s   %s%s%s\n' "$bold" "$title" "$off" "$dim" "$1" "$off"
+    cost=$("$here/gallery_bench.py" --show "$1")
+    [[ -z $cost ]] || printf '%s%s%s\n' "$dim" "$cost" "$off"
+    printf -v rule '%*s' "$width" ''
+    printf '%s%s%s\n' "$dim" "${rule// /─}" "$off"
     header "$f" shows
     sed -n '/^# \(title\|shows\|pipe\|styles\):/d; s/^# \{0,1\}//p' "$f"
     printf '\n%sSettings, against the installed defaults:%s\n' "$bold" "$off"
@@ -246,10 +272,7 @@ preview() {
         header "$f" pipe | sed 's/^/  /'
     fi
     printf '\n%sglava %s%s\n' "$dim" "$(shell_words "${args[@]}")" "$off"
-    local state=${GALLERY_STATE:-}
-    if [[ -n $state && -n $(running_slots "$1") ]]; then
-        printf '\n%sRunning: enter turns it off%s\n' "$green" "$off"
-    fi
+    state=${GALLERY_STATE:-}
     if [[ -n $state && -f $state/failed.$1 ]]; then
         printf '\n%sThe last run failed:%s\n' "$red" "$off"
         tail -n 8 "$state/failed.$1"
@@ -428,10 +451,33 @@ toggle_hidden() {
 
 audio() { "$here/gallery_audio.py" "$@"; }
 
-# the line under the list: what the windows listen to, and the keys to start with
+# the bar under the list: its switches, lit when they are on, what the windows listen to, and the keys to start with
 status_line() {
-    printf '%sf1%s keys  %sctrl-\\%s actions  %sctrl-d%s demo  %sctrl-s%s audio: %s\n' \
-        "$bold" "$off" "$bold" "$off" "$bold" "$off" "$bold" "$off" "$(audio label)"
+    local sep="  $unlit|$off  " demo=$unlit hidden=$unlit names=$lit keys=$unlit
+    [[ -z ${GALLERY_STATE:-} ]] || {
+        ! demo_pid > /dev/null || demo=$lit
+        [[ ! -f $GALLERY_STATE/hidden ]] || hidden=$lit
+        [[ ! -f $GALLERY_STATE/nolabels ]] || names=$unlit
+        [[ ! -f $GALLERY_STATE/keys ]] || keys=$lit
+    }
+    printf '%s' "${demo}demo$off  ${names}names$off  ${hidden}hidden$off$sep${accent}audio: $(audio label)$off" \
+        "$sep${keys}f1 keys$off  ${unlit}ctrl-"$'\\'" actions$off"
+    echo
+}
+
+# copy NAME [command]: the preset's name, or the glava command it stands for, to the clipboard; says what it did
+copy() {
+    local text=$1 args tool
+    if [[ ${2:-} == command ]]; then
+        mapfile -d '' args < <(data args "$1" "$(current_style "$1")")
+        text="glava $(shell_words "${args[@]}")"
+    fi
+    for tool in "${WAYLAND_DISPLAY:+wl-copy}" "xsel -ib" "xclip -selection clipboard"; do
+        command -v "${tool%% *}" > /dev/null || continue
+        # shellcheck disable=SC2086 # a command and its switches
+        printf '%s' "$text" | $tool > /dev/null 2>&1 && { printf '%scopied %s%s\n' "$lit" "$text" "$off"; return; }
+    done
+    printf '%scannot copy: needs wl-copy, xsel or xclip%s\n' "$red" "$off"
 }
 
 # the windows that are open again, with the audio there is now
@@ -543,15 +589,18 @@ browse() {
     local foot=header
     if grep -q -- '--footer=' < <(fzf --help 2>&1); then foot=footer; : > "$GALLERY_STATE/footer"; fi
     export GALLERY_COLOR=1
-    rows | fzf "${listen[@]}" "${look[@]}" --delimiter=$'\t' --with-nth=2 --prompt='preset> ' --no-sort --no-multi \
+    # the bar again after a switch, and after a copy's message (bg-transform: fzf 0.63)
+    local bar="transform-$foot($s --status-line)" later=''
+    ! grep -q -- "bg-transform" < <(fzf --man 2>/dev/null) || later="+bg-transform-$foot(sleep 2; $s --status-line)"
+    rows | fzf "${listen[@]}" "${look[@]}" --delimiter=$'\t' --with-nth=2 --no-sort --no-multi \
         --border-label=' glava gallery ' "--$foot=$(status_line)" \
-        --preview="$s --preview {1}" --preview-window='right,55%,wrap,nohidden,border-left' \
-        --bind="f1:execute-silent($s --toggle-keys)+refresh-preview" \
-        --bind="ctrl-\\:execute($s --actions {1})+$reload+transform-$foot($s --status-line)" \
-        --bind="alt-l:execute-silent($s --toggle-labels)" \
-        --bind="enter:execute-silent($s --toggle {1})+$reload" \
+        --preview="$s --preview {1}" --preview-window='down,45%,wrap,nohidden,border-top' \
+        --bind="f1:execute-silent($s --toggle-keys)+refresh-preview+$bar" \
+        --bind="ctrl-\\:execute($s --actions {1})+$reload+$bar" \
+        --bind="alt-l:execute-silent($s --toggle-labels)+$bar" \
+        --bind="enter:execute-silent($s --toggle {1})+$reload+$bar" \
         --bind="alt-enter:execute-silent($s --run add {1})+$reload" \
-        --bind="ctrl-x:execute-silent($s --close-all)+$reload" \
+        --bind="ctrl-x:execute-silent($s --close-all)+$reload+$bar" \
         --bind="shift-left:execute-silent($s --style {1} -1)+$reload" \
         --bind="shift-right:execute-silent($s --style {1} +1)+$reload" \
         --bind="alt-1:execute-silent($s --rate {1} 1)+$reload" \
@@ -559,14 +608,17 @@ browse() {
         --bind="alt-3:execute-silent($s --rate {1} 3)+$reload" \
         --bind="alt-0:execute-silent($s --rate {1} 0)+$reload" \
         --bind="alt-bspace:execute-silent($s --rate {1} -)+$reload" \
-        --bind="ctrl-d:execute-silent($s --toggle-demo {1})+$reload" \
-        --bind="alt-e:execute-silent($s --edit {1})+$reload" \
-        --bind="alt-n:execute-silent($s --edit)+$reload" \
+        --bind="ctrl-d:execute-silent($s --toggle-demo {1})+$reload+$bar" \
+        --bind="ctrl-e:execute-silent($s --edit {1})+$reload" \
+        --bind="alt-N:execute-silent($s --edit)+$reload" \
         --bind="alt-s:execute-silent($s --save {1})+$reload" \
         --bind="alt-u:execute-silent($s --reset {1})+$reload" \
-        --bind="alt-h:execute-silent($s --toggle-hidden)+$reload" \
+        --bind="alt-h:execute-silent($s --toggle-hidden)+$reload+$bar" \
         --bind="alt-r:execute($s --report | less -+F)" \
-        --bind="ctrl-s:transform-$foot($s --toggle-audio)" || true
+        --bind="ctrl-r:$reload+$bar" \
+        --bind="ctrl-y:transform-$foot($s --copy {1})$later" \
+        --bind="alt-y:transform-$foot($s --copy {1} command)$later" \
+        --bind="alt-a:transform-$foot($s --toggle-audio)" || true
 }
 
 # in braces, so bash has read it all before it runs: a list left open outlives a change of this file (an update, an edit)
@@ -580,6 +632,7 @@ case ${1:-} in
     --toggle)       toggle_preset "$2" ;;
     --close-all)    close_all ;;
     --toggle-audio) toggle_audio ;;
+    --copy)         copy "$2" "${3:-}" ;;
     --toggle-demo)  toggle_demo "$2" ;;
     --demo)         exec "$here/gallery_demo.py" --focus "${@:2}" ;;
     --bench)        exec "$here/gallery_bench.py" "${@:2}" ;;

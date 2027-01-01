@@ -394,7 +394,7 @@ SH
     [ -z "$("$audio" args | tr '\0' '|')" ]
 }
 
-@test "gallery: open windows follow the audio, by ctrl-s and when another output starts to play" {
+@test "gallery: open windows follow the audio, by alt-a and when another output starts to play" {
     fake_audio
     staying_glava
     "$EX/gallery_audio.py" now
@@ -513,7 +513,7 @@ on_xvfb() {
 d=$(dirname "$(dirname "$0")")
 case $1 in --version) cat "$d/fzf.version"; exit ;; --help) echo "--listen=SOCKET"; exit ;; esac
 # the menu of actions: the one in `pick`
-for a in "$@"; do [[ $a != '--prompt=action> ' ]] || { grep -m 1 "^$(< "$d/pick")"$'\t'; exit; }; done
+for a in "$@"; do [[ $a != --border-label=*': actions ' ]] || { grep -m 1 "^$(< "$d/pick")"$'\t'; exit; }; done
 printf '%s\0' "$@" > "$d/fzf.args"
 cat > "$d/fzf.rows"
 exit 130
@@ -549,9 +549,9 @@ SH
     press alt-0; [ "$(rating)" = 0 ]
     press alt-h; [ -e "$state/hidden" ] || { ls "$state"; return 1; }
     press alt-bspace
-    press ctrl-s; [ "$(< "$state/audio")" = relay ]; [[ $output == *"audio: relay from afar"* ]]
-    press ctrl-s; [ -e "$state/synthetic" ]
-    press ctrl-s; [ ! -e "$state/synthetic" ] && [ ! -e "$state/audio" ]
+    press alt-a; [ "$(< "$state/audio")" = relay ]; [[ $output == *"audio: relay from afar"* ]]
+    press alt-a; [ -e "$state/synthetic" ]
+    press alt-a; [ ! -e "$state/synthetic" ] && [ ! -e "$state/audio" ]
     press f1; [ -e "$state/keys" ]
     run "$EX/gallery.sh" --preview bars; [[ $output == *ctrl-x*"close every window"* ]] || { echo "$output"; return 1; }
     press f1; [ ! -e "$state/keys" ]
@@ -564,15 +564,66 @@ SH
     echo '{"-D": {"AMPLIFY": "50"}, "-r": {}}' > "$state/edit.bars"
     press alt-u; [ ! -e "$state/edit.bars" ]
     : > "$SANDBOX/menus"
-    replies ESC; press alt-e; [ -s "$SANDBOX/menus" ]
+    replies ESC; press ctrl-e; [ -s "$SANDBOX/menus" ]
     : > "$SANDBOX/menus"
-    replies ESC; press alt-n; [ -s "$SANDBOX/menus" ]
+    replies ESC; press alt-N; [ -s "$SANDBOX/menus" ]
+    fake_clip
+    press ctrl-y; [ "$(< "$SANDBOX/clip")" = bars ]; [[ $output == *"copied bars"* ]]
+    press alt-y; [ "$(< "$SANDBOX/clip")" = "glava -m bars" ] || { cat "$SANDBOX/clip"; return 1; }
+    press ctrl-r; [[ $output == *bars* ]]
     # a new binding needs a line above
     diff <(printf '%s\n' "${pressed[@]}" | sort -u) <(tr '\0' '\n' < "$SANDBOX/fzf.args" | sed -n 's/^--bind=\([^:]*\):.*/\1/p' | sort)
 }
 
+# fake_clip: a clipboard that is the file $SANDBOX/clip
+fake_clip() {
+    printf '#!/bin/sh\ncat > "%s/clip"\n' "$SANDBOX" | tee "$SANDBOX/fake/xsel" > "$SANDBOX/fake/wl-copy"
+    chmod +x "$SANDBOX/fake/xsel" "$SANDBOX/fake/wl-copy"
+}
+
+@test "gallery: the bar says which switches are on, and the keys are fzf's own elsewhere" {
+    fake_audio
+    unset NO_COLOR
+    local on=$'\e[38;5;43m' off=$'\e[38;5;240m'
+    run "$EX/gallery.sh" --status-line
+    [[ $output == "${off}demo"*"${on}names"*"${off}hidden"*"audio: "*"${off}f1 keys"* ]] || { echo "$output"; return 1; }
+    "$EX/gallery.sh" --toggle-labels
+    "$EX/gallery.sh" --toggle-hidden
+    "$EX/gallery.sh" --toggle-keys
+    run "$EX/gallery.sh" --status-line
+    [[ $output == "${off}demo"*"${off}names"*"${on}hidden"*"${on}f1 keys"* ]] || { echo "$output"; return 1; }
+    # sorting and moving: fzf's defaults, and what people bind in their own options
+    # in the list a preset's name has its module's color
+    run env GALLERY_COLOR=1 "$EX/gallery.sh" --rows
+    [[ ${lines[0]} == *$'\e[38;5;75mbars '* && $output == *$'\e[38;5;80mwave '* ]] || { echo "${lines[0]@Q}"; return 1; }
+    ! grep -nE -- '--bind="(ctrl-s|ctrl-[fbupnwg]|alt-[nbfwg]):' "$EX/gallery.sh" || return 1
+}
+
+@test "gallery: the list has the look of the user's fzf options, and one of its own only without any" {
+    fake_audio
+    cat > "$SANDBOX/fake/fzf" <<'SH'
+#!/usr/bin/env bash
+case $1 in --version) echo "0.60.0 (test)"; exit ;; --help|--man) exit ;; esac
+printf '%s\n' "$@" > "$(dirname "$(dirname "$0")")/fzf.args"
+cat > /dev/null
+exit 130
+SH
+    chmod +x "$SANDBOX/fake/fzf"
+    local look='^--(color|border|layout|info|pointer|prompt|highlight-line)(=|$)'
+    echo '--color=fg:1' > "$SANDBOX/fzfrc"
+    unset FZF_DEFAULT_OPTS FZF_DEFAULT_OPTS_FILE
+    FZF_DEFAULT_OPTS_FILE=$SANDBOX/fzfrc env -u GALLERY_STATE "$EX/gallery.sh" < /dev/null
+    ! grep -E -- "$look" "$SANDBOX/fzf.args" || return 1
+    FZF_DEFAULT_OPTS=--color=fg:1 env -u GALLERY_STATE "$EX/gallery.sh" < /dev/null
+    ! grep -E -- "$look" "$SANDBOX/fzf.args" || return 1
+    env -u GALLERY_STATE "$EX/gallery.sh" < /dev/null
+    grep -qx -- '--layout=reverse' "$SANDBOX/fzf.args"
+    ! grep -E -- '^--(color|prompt)=' "$SANDBOX/fzf.args" || return 1
+}
+
 @test "gallery: an older fzf gets only the options it knows" {
     fake_audio
+    unset FZF_DEFAULT_OPTS FZF_DEFAULT_OPTS_FILE
     cat > "$SANDBOX/fake/fzf" <<'SH'
 #!/usr/bin/env bash
 d=$(dirname "$(dirname "$0")")

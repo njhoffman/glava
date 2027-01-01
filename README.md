@@ -97,8 +97,8 @@ the window, smoothing, piped colors, frequency limits, a translucent window and 
 that make it, against the installed defaults; Enter runs it in its own window, or turns it off if it is running
 (alt-enter opens it beside the others, ctrl-x closes them all). The windows leave the keyboard focus with the list,
 where the window manager allows it. Presets get a configuration directory of their own, so `~/.config/glava` is never touched. They listen
-to the default output while it plays, else to one that does; ctrl-s steps through the outputs that play and a generated
-signal, for a machine that plays nothing. f1 lists every key, ctrl-\ opens a menu of actions. `glava-gallery --test` runs
+to the default output while it plays, else to one that does; alt-a steps through the outputs that play and a generated
+signal, for a machine that plays nothing. f1 lists every key, ctrl-\ opens a menu of actions. The list takes its colors, borders and prompt from your own fzf options. `glava-gallery --test` runs
 them all (`--all`: in every color style) and names those that do not work; `glava-gallery --bench` measures what each costs (its
 time a frame, CPU and memory), which the preview then shows.
 
@@ -122,9 +122,9 @@ corner of the window and the list following along. The keys work in its window o
 use; c goes through every style too, a switches to sample audio, space pauses, q leaves). Enter on a preset in the list
 leaves it too. It needs GTK 3 for Python (python3-gi, python3-gi-cairo, gir1.2-gtk-3.0).
 
-alt-e in the list, or e in demo mode, edits a preset in rofi menus: every setting of its module, with what it does and
+ctrl-e in the list, or e in demo mode, edits a preset in rofi menus: every setting of its module, with what it does and
 takes, its colors, and the window and audio settings. Changes show at once; alt-s (s in demo mode) saves them over the
-preset or under a new name, always in your own directory, and alt-u (r) drops them. alt-n starts a new preset.
+preset or under a new name, always in your own directory, and alt-u (r) drops them. alt-N starts a new preset.
 
 A preset is a short text file: `# title:` and `# shows:` lines, then GLava's arguments, one per line:
 

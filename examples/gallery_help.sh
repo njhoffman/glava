@@ -22,7 +22,7 @@ U	glava-gallery completion SHELL
 U	glava-gallery manpage
 S	Description
 P	Without arguments: an fzf list of the presets, whose preview shows what each one demonstrates and its settings against the installed defaults. Enter runs the preset in a window of its own, or turns it off; f1 lists the other keys, and ? does in demo mode. ctrl-\ opens a menu of what can be done with a preset. The windows have a configuration directory of their own, so your rc.glsl and module settings are not read or changed.
-P	The windows listen to the default output while it plays, else to one that does (that needs pactl); ctrl-s steps through the outputs that play and a generated signal.
+P	The windows listen to the default output while it plays, else to one that does (that needs pactl); alt-a steps through the outputs that play and a generated signal.
 P	web serves a page for a browser on this machine: a short clip of each preset in every style, and the presets with a control for each setting, which a glava window beside the browser follows as it moves. What you make there is saved as a preset of your own, or exported to backdrop.
 P	It needs fzf 0.40 or later and python3. Demo mode, --test and the names over the windows also need GTK 3 for Python (python3-gi, python3-gi-cairo, gir1.2-gtk-3.0), and editing a preset needs rofi. The clips of web need Xvfb and ffmpeg.
 S	Commands

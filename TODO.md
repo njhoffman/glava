@@ -259,6 +259,9 @@ Reviewed: 2026-12-31
 - [x] **Install the gallery.** (p2) [feature] (added 2026-12-31) (done 2026-12-31 13:31) meson installs the presets and styles, not the scripts that read them
     Ship it as `glava-gallery`, saying what it needs (fzf 0.40 or later, Python, GTK, rofi).
 - [x] **Apply a style in one step.** (p3) [perf] (added 2026-12-31) (done 2026-12-31 15:33) `gallery_editor.py:384` restarts the preview for each of the style's settings
+- [x] **The gallery's list looks like fzx's todos, in the user's own fzf colors.** (p2) [feature] (added 2027-01-01) (done 2027-01-01 01:10) `gallery.sh` sets its own `--color`
+    over fzfrc's, and its keys take ctrl-s and alt-n from it. Take colors, borders and prompt from the user's fzf
+    options; full width with the preview below, columns, a bar of toggles, and the todos module's keys.
 
 ## Tests, CI and packaging
 

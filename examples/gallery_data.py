@@ -403,7 +403,7 @@ def rate(g, name, style, value):
 
 
 def stars(rating):
-    return "   " if rating is None else "x  " if rating == 0 else "*" * rating + " " * (3 - rating)
+    return "   " if rating is None else "x  " if rating == 0 else "★" * rating + "☆" * (3 - rating)
 
 
 def running():
@@ -419,9 +419,16 @@ def running():
     return out
 
 
+# a preset's name in the list has its module's color, one of the 256
+MODULE_COLORS = {"bars": 75, "circle": 141, "graph": 114, "halo": 176, "radial": 214, "wave": 80, "waterfall": 117, "vu": 180}
+
+
 def rows(g, hidden):
     names = [n for n in sorted(g.presets) if hidden or not g.hidden(n)]
-    width = max([len(n) for n in names] + [0])
+    chosen = {n: g.current_style(n) for n in names}
+    titles = {n: "" if s == OWN else g.style_title(s) for n, s in chosen.items()}
+    wide, modules, looks = (max([len(x) for x in xs] + [0]) for xs in (
+        names, [g.preset(n).module for n in names], titles.values()))
     on = running()
     # colors only for the list, which asks for them
     color = bool(os.environ.get("GALLERY_COLOR")) and not os.environ.get("NO_COLOR")
@@ -429,13 +436,14 @@ def rows(g, hidden):
     def paint(code, s):
         return "\033[%sm%s\033[0m" % (code, s) if color and s.strip() else s
     for n in names:
-        count, style = len(g.styles_of(n)), g.current_style(n)
-        print("%s\t%s %s %s %s  %s%s%s" % (
-            n, paint("32", "●" if n in on else " "), paint("1;32" if n in on else "1", "%-*s" % (width, n)),
-            paint("33", stars(0 if g.hidden(n) else g.rating(n, style))),
-            paint("2", "%2d styles" % count if count > 1 else "         "),
-            "" if style == OWN else paint("35", "[%s]" % style) + " ",
-            paint("36", "(edited)") + " " if edited(n) else "", g.preset(n).title))
+        module, cells = g.preset(n).module, []
+        cells.append(paint("38;5;114", "●" if n in on else " ") + " " + paint(
+            "%s38;5;%d" % ("1;" if n in on else "", MODULE_COLORS.get(module, 110)), n.ljust(wide)))
+        cells.append(paint("38;5;244", module.ljust(modules)))
+        cells.append(paint("38;5;221", stars(0 if g.hidden(n) else g.rating(n, chosen[n]))))
+        if looks:  # a column only while a preset has another style than its own
+            cells.append(paint("38;5;176", titles[n].ljust(looks)))
+        print("%s\t%s" % (n, "  ".join(cells + [g.preset(n).title + (paint("38;5;80", "  edited") if edited(n) else "")])))
 
 
 def set_style(g, name, to):
