@@ -109,6 +109,9 @@ The `dist` job builds the source tarball (`tools/ci.sh dist`, `just dist`: `buil
 `.sha256`, built outside git, `--version` checked) on every push; on a `vX.Y.Z` tag, once every job passes, the `release`
 job attaches both to the GitHub release (creating it from the CHANGELOG section if it is missing). `dist/` is the
 session templates, not output.
+The release job also attaches a `PKGBUILD` for the release (`tools/pkgbuild.sh` needs the published checksum, so it cannot
+run before the push). The copy in `packaging/arch/` moves with `just pkgbuild X.Y.Z` after a push, once the newest
+release's job is done; commit it with the next change.
 
 ## Benchmarks
 

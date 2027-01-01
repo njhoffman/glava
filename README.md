@@ -42,8 +42,9 @@ use `bats bash-completion zsh fish groff man-db xvfb xauth libgl1-mesa-dri mesa-
 python3-pil pulseaudio pulseaudio-utils desktop-file-utils feh curl xdotool fzf python3-gi python3-gi-cairo gir1.2-gtk-3.0` (fish is optional: its completion tests skip without it).
 
 ## Installation
-This fork has an Arch Linux package: `packaging/arch/glava-njhoffman` builds the newest release's tarball
-(`cd packaging/arch/glava-njhoffman && makepkg -si`). It provides and replaces `glava`.
+This fork has an Arch Linux package, which provides and replaces `glava`. Each [release](https://github.com/njhoffman/glava/releases)
+from 1.58.0 on has its `PKGBUILD` attached: download it into an empty directory and run `makepkg -si` there. The copy in
+`packaging/arch/glava-njhoffman` may be a few releases behind.
 
 The distribution packages below build upstream's 1.6.3, without this fork's changes. If your distribution is not listed please use the compilation instructions above.
 

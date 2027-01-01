@@ -141,3 +141,8 @@ jobs:
             gh release create "$tag" --verify-tag --title "glava ${tag#v}" --notes-file notes.md
           fi
           gh release upload "$tag" build-dist/* --clobber
+      - name: Attach the Arch package's PKGBUILD for this release
+        run: |
+          cp -r packaging/arch/glava-njhoffman pkg
+          PKGBUILD_DIR=pkg tools/pkgbuild.sh "${GITHUB_REF_NAME#v}"
+          gh release upload "$GITHUB_REF_NAME" pkg/PKGBUILD --clobber

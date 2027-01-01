@@ -1,7 +1,7 @@
 #!/usr/bin/env bats
 # packaging/arch/glava-njhoffman (the Arch PKGBUILD and its .SRCINFO) and tools/pkgbuild.sh, which moves it to a release
 
-# shellcheck disable=SC2154 # pkgver, pkgrel, source and sha256sums come from the PKGBUILD a test sources
+# shellcheck disable=SC2154 # pkgver, pkgrel, source, optdepends and sha256sums come from the PKGBUILD a test sources
 load helpers
 
 setup()    { glava_setup; }
@@ -30,6 +30,11 @@ srcinfo() { sed -n "s/^\t$1 = //p" "$2" | head -n 1; }
     [ "$(srcinfo source "$PKG/.SRCINFO")" = "${source[0]}" ]
     [ "$(srcinfo sha256sums "$PKG/.SRCINFO")" = "${sha256sums[0]}" ]
     [[ ${source[0]} == "https://github.com/njhoffman/glava/releases/download/v$pkgver/glava-$pkgver.tar.gz" ]]
+    local d
+    for d in "${optdepends[@]}"; do
+        grep -qxF "$(printf '\toptdepends = %s' "$d")" "$PKG/.SRCINFO" || { echo ".SRCINFO lacks $d"; return 1; }
+    done
+    [ "$(grep -c '^.optdepends = ' "$PKG/.SRCINFO")" = "${#optdepends[@]}" ]
     # the suspected packaging traps: arch-meson's --auto-features=enabled requiring libobs, meson's strip
     # leaving makepkg's -debug package empty
     grep -q -- '-Dobs=disabled' "$PKG/PKGBUILD"

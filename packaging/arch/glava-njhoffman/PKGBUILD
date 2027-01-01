@@ -1,7 +1,7 @@
 # Maintainer: njhoffman <https://github.com/njhoffman>
 # The njhoffman/glava fork, from its release tarball. `just pkgbuild VERSION` moves this to a published release.
 pkgname=glava-njhoffman
-pkgver=1.27.0
+pkgver=1.51.1
 pkgrel=1
 pkgdesc='OpenGL audio spectrum visualizer (njhoffman fork)'
 arch=('x86_64' 'aarch64')
@@ -10,10 +10,16 @@ license=('GPL-3.0-only')
 # libGL is dlopened at run time, so no link dependency names it
 depends=('glibc' 'libglvnd' 'libpulse' 'libx11' 'libxext' 'libxrandr' 'libxrender')
 makedepends=('meson' 'python')
+# all for glava-gallery, which releases from 1.53.0 on install
+optdepends=('fzf: browse the presets with glava-gallery'
+            'python: glava-gallery'
+            "python-gobject: glava-gallery's demo mode"
+            "gtk3: glava-gallery's demo mode"
+            'rofi: edit presets in glava-gallery')
 provides=('glava')
 conflicts=('glava' 'glava-git')
 source=("https://github.com/njhoffman/glava/releases/download/v${pkgver}/glava-${pkgver}.tar.gz")
-sha256sums=('f260d31bffd9cb1695919d3896487a5ed98ef486328ca566204184639be04015')
+sha256sums=('4a1f05f96353f9a6989719c87e1496edad336553dbd841296be61b1031354c69')
 
 build() {
   # -Dobs=disabled: arch-meson's --auto-features=enabled would make the OBS plugin of releases before 1.53.0 required.

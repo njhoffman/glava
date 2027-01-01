@@ -17,7 +17,7 @@ Reviewed: 2026-12-31
     libGL), hiding GLX_EXT_swap_control from glXQueryExtensionsString; still needs a real radeonsi/iris machine.
     2026-12-08: still blocked here (the dev machine has only the GTX 960); run `setswap 0`/`1` with `setprintframes`
     on an AMD or Intel host.
-- [ ] **CI flake: a --pipe buffer test timed out under clang.** (p3) [test] (added 2026-12-09) 6f5c786's clang job:
+- [~] **CI flake: a --pipe buffer test timed out under clang.** (p3) [test] (added 2026-12-09) 6f5c786's clang job:
     "--pipe #request: the buffer settings are checked against each other" hit xvfb_run's 120 s limit (5 lines, 5 s
     of sleeps); 15 runs alone in the same container passed. Watch for it; if it returns, keep glava.log and a ps of
     the sandbox when xvfb_run times out.
@@ -257,7 +257,7 @@ Reviewed: 2026-12-31
 - [x] **CI upkeep.** (p3) [chore] (added 2026-12-31) (done 2026-12-31 15:06) `.github/workflows/ci.yml`, `tools/ci.sh:185`
     checkout and upload-artifact v4 are on the old Node; pin actions to commits (the release job can write). No job has
     `timeout-minutes`. The installed glava is not tested with `help.bats`. No arm64 job, though the PKGBUILD claims aarch64.
-- [ ] **The Arch package is at 1.27.0.** (p3) [chore] (added 2026-12-31) README says it builds the newest release
+- [x] **The Arch package is at 1.27.0.** (p3) [chore] (added 2026-12-31) (done 2026-12-31 19:22) README says it builds the newest release
     `just pkgbuild 1.50.0`, and make it a release step. From 1.53.0 on, add optdepends for glava-gallery (fzf,
     python-gobject, gtk3, rofi).
 - [x] **Gallery and shader paths without a test.** (p3) [test] (added 2026-12-31) (done 2026-12-31 15:06)
