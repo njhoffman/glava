@@ -6,6 +6,8 @@ Upstream releases up to `v1.6.3` (plus 90 later upstream commits, through `6fc0e
 
 ## [Unreleased]
 
+## [1.63.0] - 2027-01-01
+
 ### Added
 
 - `glava-gallery web` has Try on the desktop: the preset, as changed on the page, where backdrop draws its visualizers, without saving
@@ -15,8 +17,8 @@ Upstream releases up to `v1.6.3` (plus 90 later upstream commits, through `6fc0e
 
 ### Changed
 
-- Less work in silence and between audio updates: an idle glava pushes no silence and wakes its audio thread a tenth as often, and the
-  audio textures are uploaded and smoothed again only for new sound.
+- Less work in silence and between audio updates: an idle glava pushes no silence while there is no source, and its audio
+  thread wakes 11 times a second with a FIFO and 21 with PulseAudio (before: over 90). The audio textures are uploaded and smoothed again only for new sound.
 - The renderer changed, so `glava-gallery web` records its clips once more.
 
 ### Fixed

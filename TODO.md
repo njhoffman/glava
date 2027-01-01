@@ -312,8 +312,11 @@ Reviewed: 2026-12-31
 - [x] **A gallery test hung once.** (p3) [test] (added 2027-01-01) (done 2027-01-01 11:37) "a list left open outlives a change of the script" stood for
     eight minutes beside five other suites, then passed 14 of 14, also in the same mix. It has no fake `pactl`, so the list
     asks the real PulseAudio: the first place to look. (It was the fake `fzf`, which read an open stdin for ever.)
-- [~] **No benchmark since 1.44.0.** (p3) [perf] (added 2026-12-31) five of the seven baselines are from 1.8.0
+- [x] **No benchmark since 1.44.0.** (p3) [perf] (added 2026-12-31) (done 2027-01-01 11:51) five of the seven baselines are from 1.8.0
     Run `just bench` and `just bench-compare`; the ring effects, FLOW, PULSE and wave_l/wave_r came later.
+- [ ] **A new benchmark baseline, on a quiet desktop.** (p3) [perf] (added 2027-01-01) the one of 2027-01-01 was too noisy to be one
+    backdrop's videos and visualizers shared the GPU: fps spread over 15% in six of eight modules, p95 twice the baseline's, the
+    same for 1.62.1. With backdrop stopped, run `just bench-baseline --runs=10`; see then whether halo is slower than in 1.43.
 
 ## Docs
 
