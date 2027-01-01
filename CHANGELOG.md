@@ -6,6 +6,8 @@ Upstream releases up to `v1.6.3` (plus 90 later upstream commits, through `6fc0e
 
 ## [Unreleased]
 
+## [1.58.0] - 2026-12-31
+
 ### Added
 
 - The `waterfall` module: the spectrum's history scrolling away, falling, rising or sideways as a spectrogram, with three
