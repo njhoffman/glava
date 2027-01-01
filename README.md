@@ -43,7 +43,7 @@ python3-pil pulseaudio pulseaudio-utils desktop-file-utils feh curl xdotool fzf 
 
 ## Installation
 This fork has an Arch Linux package, which provides and replaces `glava`. Each [release](https://github.com/njhoffman/glava/releases)
-from 1.58.0 on has its `PKGBUILD` attached: download it into an empty directory and run `makepkg -si` there. The copy in
+from 1.58.1 on has its `PKGBUILD` attached: download it into an empty directory and run `makepkg -si` there. The copy in
 `packaging/arch/glava-njhoffman` may be a few releases behind.
 
 The distribution packages below build upstream's 1.6.3, without this fork's changes. If your distribution is not listed please use the compilation instructions above.

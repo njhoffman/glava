@@ -6,6 +6,12 @@ Upstream releases up to `v1.6.3` (plus 90 later upstream commits, through `6fc0e
 
 ## [Unreleased]
 
+## [1.58.1] - 2026-12-31
+
+### Fixed
+
+- CI's lint with shellcheck 0.12, which Arch now has: it refused `-s bats`, so 1.58.0's release got no tarball.
+
 ## [1.58.0] - 2026-12-31
 
 ### Added
