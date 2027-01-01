@@ -264,7 +264,7 @@ Reviewed: 2026-12-31
 - [x] **bench: compare passes unreliable runs, and a failure loses the rest.** (p3) [bug] (added 2026-12-31) (done 2026-12-31 15:06) `bench/glava_bench.py`
     `compare` ignores skipped frames and `complete: false` (reproduced), and results are written only at the end (read
     only). It needs Python 3.11 (`datetime.UTC`), undocumented.
-- [~] **No benchmark since 1.44.0.** (p3) [perf] (added 2026-12-31) five of the seven baselines are from 1.8.0
+- [ ] **No benchmark since 1.44.0.** (p3) [perf] (added 2026-12-31) five of the seven baselines are from 1.8.0
     Run `just bench` and `just bench-compare`; the ring effects, FLOW, PULSE and wave_l/wave_r came later.
 
 ## Docs
