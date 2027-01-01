@@ -39,7 +39,12 @@ fake() { printf '#!/usr/bin/env bash\n%s\n' "$2" > "$SANDBOX/fake/$1" && chmod +
         [ "$rc" -eq 0 ] || { echo "$s: $rc (124: it was still running)"; return 1; }
         [ -s "$SANDBOX/out" ] || { echo "$s wrote nothing"; return 1; }
     done
-    if kill -0 "$(cat "$SANDBOX/pactl.pid")" 2>/dev/null; then echo "pactl was left running"; return 1; fi
+    # gone, or a zombie: a container's PID 1 may never collect it (GitHub's is tail), and kill -0 finds those too
+    local pid _
+    pid=$(cat "$SANDBOX/pactl.pid")
+    for _ in $(seq 20); do [[ $(ps -o stat= -p "$pid") == [!Z]* ]] || return 0; sleep 0.1; done
+    echo "pactl was left running: $(ps -o pid=,stat=,args= -p "$pid")"
+    return 1
 }
 
 @test "presets refuses a real directory named current" {

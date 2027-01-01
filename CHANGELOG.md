@@ -10,6 +10,9 @@ Upstream releases up to `v1.6.3` (plus 90 later upstream commits, through `6fc0e
 
 ### Fixed
 
+- Gallery: leaving demo mode waits until the demo has ended, and ends one that hangs on its way out. It took a demo that
+  had only begun to exit for gone.
+- The test that `volume-amplify.sh` leaves no `pactl` behind failed in containers whose first process collects no ended ones.
 - CI's lint with shellcheck 0.12, which Arch now has: it refused `-s bats`, so 1.58.0's release got no tarball.
 
 ## [1.58.0] - 2026-12-31

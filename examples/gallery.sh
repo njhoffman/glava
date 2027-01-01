@@ -217,18 +217,20 @@ running_slots() {
 }
 
 # the demo's process, when it runs
+running() { [[ $(ps -o stat= -p "$1" 2>/dev/null) == [!Z]* ]]; } # not one that ended and is not collected yet
 demo_pid() {
     local pid
     pid=$(cat "$GALLERY_STATE/demo.pid" 2>/dev/null) || return 1
-    [[ $(ps -o stat= -p "$pid" 2>/dev/null) == [!Z]* ]] && echo "$pid"
+    running "$pid" && echo "$pid"
 }
 
 stop_demo() {
     local pid _
     if pid=$(demo_pid); then
         kill "$pid" 2>/dev/null || true
-        for _ in {1..40}; do demo_pid > /dev/null || break; sleep 0.05; done
-        ! demo_pid > /dev/null || kill -9 "$pid" 2>/dev/null || true
+        # the process, not its pid file, which it removes before it ends
+        for _ in {1..40}; do running "$pid" || break; sleep 0.05; done
+        ! running "$pid" || kill -9 "$pid" 2>/dev/null || true
     fi
     # what one that was killed left; its glava and signal generator ended with it
     rm -rf "$GALLERY_STATE"/demo.*/ "$GALLERY_STATE/demo.pid" "$GALLERY_STATE/demo.json"
