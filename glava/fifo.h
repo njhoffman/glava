@@ -26,6 +26,7 @@ struct audio_data {
     char *source; // pulse source
     int channels;
     _Atomic int terminate; /* set by the main thread to end the audio thread */
+    _Atomic int idle;      /* set by the main thread while it is idle: silence needs no more updates */
     _Atomic int failed;    /* set by the audio thread when it cannot go on: the main thread ends glava (glava_abort) */
     pthread_mutex_t mutex;
 };

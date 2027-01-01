@@ -23,6 +23,9 @@ size_t audio_impls_idx = 0;
 
 /* FIFO backend */
 
+/* while glava is idle, how often it looks for the end of that, and for a FIFO that is not there (ms) */
+#define IDLE_WAIT 100
+
 static void init(struct audio_data* audio) {
     if (!audio->source) {
         audio->source = strdup("/tmp/mpd.fifo");
@@ -169,7 +172,9 @@ static void* entry(void* data) {
            silence, then tries to open it again */
         if (pfd.fd < 0)
             pfd.fd = open_fifo(audio->source, &reported);
-        switch (poll(&pfd, 1, silent ? period : grace)) {
+        /* poll() returns at once when audio comes, however long it may wait */
+        bool resting = silent && audio->idle;
+        switch (poll(&pfd, 1, resting && period < IDLE_WAIT ? IDLE_WAIT : silent ? period : grace)) {
             case -1:
                 if (errno == EINTR) break;
                 /* not fatal: Start over
@@ -184,7 +189,7 @@ static void* entry(void* data) {
                 nanosleep(&(struct timespec) { .tv_sec = period / 1000, .tv_nsec = (period % 1000) * 1000000L }, NULL);
                 break;
             case 0:
-                push(audio, NULL, frames);
+                if (!resting) push(audio, NULL, frames);
                 silent = true;
                 break;
             default: {

@@ -149,7 +149,7 @@ int main(void) {
     };
     impl->init(&audio);
 
-    printf("1..16\n");
+    printf("1..17\n");
 
     pthread_t thread;
     pthread_create(&thread, NULL, impl->entry, &audio);
@@ -159,7 +159,7 @@ int main(void) {
     if (w == -1) { perror("open writer"); return 2; }
 
     int16_t chunk[FRAMES * 2];
-    char why[160] = "";
+    char why[160] = "", got[96] = "";
 
     /* 1. An update that arrives in two writes is used whole, not half new and half stale */
     make_chunk(chunk, 100);
@@ -232,6 +232,29 @@ int main(void) {
     sleep_ms(30);
     ok(tail_is_chunk(5000, why, sizeof(why)), "a writer that connects later is read", why);
 
+    /* 5b. While glava is idle, silence is not pushed on and on, and sound still arrives at once */
+    wait_silent(500);
+    audio.idle = 1;
+    sleep_ms(150);
+    pthread_mutex_lock(&audio.mutex);
+    audio.modified = false;
+    pthread_mutex_unlock(&audio.mutex);
+    struct rusage use0, use1;
+    getrusage(RUSAGE_SELF, &use0);
+    sleep_ms(400);
+    getrusage(RUSAGE_SELF, &use1);
+    pthread_mutex_lock(&audio.mutex);
+    bool pushed = audio.modified;
+    pthread_mutex_unlock(&audio.mutex);
+    long wakes = use1.ru_nvcsw - use0.ru_nvcsw;
+    make_chunk(chunk, 6000);
+    write_all(w, chunk, sizeof(chunk));
+    sleep_ms(30);
+    bool heard = tail_is_chunk(6000, got, sizeof(got));
+    snprintf(why, sizeof(why), "pushed %d, %ld wakes in 400 ms, %s", pushed, wakes, got);
+    ok(!pushed && wakes < 20 && heard, "idle: silence is not repeated, and sound is read at once", why);
+    audio.idle = 0;
+
     /* 6. The thread exits soon after `terminate`, even with no data arriving */
     audio.terminate = 1;
     struct timespec deadline;
@@ -260,7 +283,6 @@ int main(void) {
     make_chunk(chunk, 7000);
     write_all(w, chunk, sizeof(chunk));
     sleep_ms(30);
-    char got[96];
     bool read_late = tail_is_chunk(7000, got, sizeof(got));
     snprintf(why, sizeof(why), "%.0f ms of CPU in 300 ms waiting, silent %d, %s",
              cpu * 1000, waited_silent, got);

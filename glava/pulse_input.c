@@ -237,7 +237,10 @@ static void* entry(void* data) {
 
     /* the time one update of silence stands for, while there is no stream */
     long silence_ns = (long) ((double) (c.chunk_len / 2) / audio->rate * 1e9);
-    struct timespec tick = { .tv_sec = 0, .tv_nsec = 50 * 1000000 };
+    /* While the stream records, the mainloop's own thread takes the audio, and this one only looks whether the source
+       is still there; so it does while glava is idle, which silence changes nothing of. */
+    const struct timespec rest = { .tv_sec = 0, .tv_nsec = 50 * 1000000 };
+    struct timespec tick = rest;
     if (silence_ns < tick.tv_nsec) tick.tv_nsec = silence_ns;
     double silent_for = 0;
     /* a stream that delivers nothing for this long (seconds) has a suspended sink, not a late fragment: silence, too */
@@ -336,7 +339,9 @@ static void* entry(void* data) {
 
         pa_threaded_mainloop_unlock(c.loop);
 
-        if (!streaming || stalled) {
+        bool silence = !streaming || stalled;
+        bool resting = !silence || audio->idle;
+        if (silence) {
             if (!streaming && !reported && why) {
                 const char* name = source_named ? audio->source : c.target[0] ? c.target : NULL;
                 fprintf(stderr, "waiting for PulseAudio source \"%s\": %s\n", name ? name : "default", why);
@@ -344,13 +349,13 @@ static void* entry(void* data) {
                              "reason", why);
                 reported = true;
             }
-            silent_for += (double) tick.tv_nsec / 1e9;
+            if (!resting) silent_for += (double) tick.tv_nsec / 1e9;
             if (silent_for * 1e9 >= (double) silence_ns) {
                 push_update(&c, NULL);
                 silent_for = 0;
             }
         } else silent_for = 0;
-        nanosleep(&tick, NULL);
+        nanosleep(resting ? &rest : &tick, NULL);
     }
 
     pa_threaded_mainloop_lock(c.loop);

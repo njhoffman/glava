@@ -1243,6 +1243,8 @@ renderer_ready: {}
             }
         }
 
+        audio.idle = rd->idle; /* the audio thread pushes no silence then, and wakes less */
+
         /* setautogain, after idle detection (which looks at the level captured) */
         if (rd->autogain <= 0.0F) {
             autogain_reset(&gain);

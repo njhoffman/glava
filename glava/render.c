@@ -154,6 +154,8 @@ struct gl_bind {
     struct sm_fb sm, av, gr_store;
     struct gr_fb gr;
     bool optimize_fft;
+    bool drawn;        /* its textures hold the newest audio ... */
+    bool interpolated; /* ... or a step towards it, which the next frame moves on from */
     size_t t_base; /* its transforms' first slot in gl_data's t_data */
 };
 
@@ -283,6 +285,8 @@ struct gl_data {
     bool idle_hide;     /* setidlehide: while idle show only the background color */
     int  ref_height;    /* setreference: the window height module sizes are written for; 0 for pixels */
     bool idle_cleared;  /* the window shows the cleared frame */
+    bool audio_new;     /* audio came since the last frame drawn (not every update is: idle, hidden) */
+    bool bg_stale;      /* the wallpaper changed since bg_tex was copied */
     int  idle_geom[4];  /* the window's size and position when it was cleared */
     /* the newest --pipe value per binding (the last slot is STDIN), uploaded to every stage */
     struct pipe_value {
@@ -1695,6 +1699,8 @@ struct glava_renderer* rd_new(const char**    paths,        const char* entry,
         .idle_hide         = false,
         .ref_height        = 0,
         .idle_cleared      = false,
+        .audio_new         = false,
+        .bg_stale          = false,
         .bg_setup          = false,
         .test_mode         = test_mode,
         .check_failures    = check || reuse ? 0 : -1, /* a soft reload falls back to the running renderer */
@@ -2375,8 +2381,10 @@ struct glava_renderer* rd_new(const char**    paths,        const char* entry,
         }
         size_t map_len;
         const char* map = ext_map_file(fd, &map_len);
+        int map_err = errno;
+        close(fd); /* map is a copy; an error in the configuration jumps past the end of this */
         if (!map) {
-            status_config_error("Failed to load entry '%s': %s", se_buf, strerror(errno));
+            status_config_error("Failed to load entry '%s': %s", se_buf, strerror(map_err));
             glava_config_abort();
         }
         entry_map_len = map_len;
@@ -2404,7 +2412,6 @@ struct glava_renderer* rd_new(const char**    paths,        const char* entry,
         
         entry_map = NULL;
         ext_unmap_file(map, map_len);
-        close(fd);
         ext.cd = data;
 
         if (auto_desktop) {
@@ -2438,8 +2445,10 @@ struct glava_renderer* rd_new(const char**    paths,        const char* entry,
                 }
                 watch_note(se_buf);
                 map = ext_map_file(fd, &map_len);
+                map_err = errno;
+                close(fd);
                 if (!map) {
-                    status_config_error("Failed to load presets at '%s': %s", se_buf, strerror(errno));
+                    status_config_error("Failed to load presets at '%s': %s", se_buf, strerror(map_err));
                     glava_config_abort();
                 }
                 entry_map_len = map_len;
@@ -2455,7 +2464,6 @@ struct glava_renderer* rd_new(const char**    paths,        const char* entry,
 
                 entry_map = NULL;
                 ext_unmap_file(map, map_len);
-                close(fd);
             } else {
                 fprintf(stderr, "Failed to detect the desktop environment! "
                         "Is the window manager EWMH compliant?\n");
@@ -2503,8 +2511,11 @@ struct glava_renderer* rd_new(const char**    paths,        const char* entry,
             snprintf(fbuf, sizeof(fbuf), "[request arg %d]", idx);
             ext.source     = rbuf;
             ext.source_len = rlen;
+            entry_map_len  = rlen;
+            entry_map      = rbuf; /* freed by a soft reload that an error in it ends */
             ext_process(&ext, fbuf);
             ext_free(&ext);
+            entry_map = NULL;
             free(rbuf); /* request arguments are copied out of the source */
             ++idx;
         }
@@ -2666,7 +2677,7 @@ struct glava_renderer* rd_new(const char**    paths,        const char* entry,
                 found = false;
         
                 dir = opendir(shaders);
-                while ((d = readdir(dir)) != NULL) {
+                while (dir && (d = readdir(dir)) != NULL) {
                     if (d->d_type == DT_REG || d->d_type == DT_UNKNOWN || d->d_type == DT_LNK) {
                         snprintf(buf, sizeof(buf), "%d." SHADER_EXT_FRAG, (int) idx);
                         if (!strcmp(buf, d->d_name)) {
@@ -2676,7 +2687,7 @@ struct glava_renderer* rd_new(const char**    paths,        const char* entry,
                         }
                     }
                 }
-                closedir(dir);
+                if (dir) closedir(dir);
                 ++idx;
             } while (found);
 
@@ -2698,7 +2709,8 @@ struct glava_renderer* rd_new(const char**    paths,        const char* entry,
             }
             if (dir) closedir(dir);
         
-            stages = malloc(sizeof(struct gl_sfbo) * count);
+            /* zeroed: a stage deleted since it was counted stays an empty one, which is not drawn */
+            stages = calloc(count, sizeof(struct gl_sfbo));
 
             size_t pipe_binds_len = 0;
 
@@ -2710,7 +2722,7 @@ struct glava_renderer* rd_new(const char**    paths,        const char* entry,
                 found = false;
             
                 dir = opendir(shaders);
-                while ((d = readdir(dir)) != NULL) {
+                while (dir && (d = readdir(dir)) != NULL) {
                     if (d->d_type == DT_REG || d->d_type == DT_UNKNOWN || d->d_type == DT_LNK) {
                         snprintf(buf, sizeof(buf), "%d." SHADER_EXT_FRAG, (int) idx);
                         if (!strcmp(buf, d->d_name)) {
@@ -2813,9 +2825,9 @@ struct glava_renderer* rd_new(const char**    paths,        const char* entry,
                         }
                     }
                 }
-                closedir(dir);
+                if (dir) closedir(dir);
                 ++idx;
-            } while (found);
+            } while (found && idx <= count); /* one added since they were counted has no place in stages */
         }
     }
     
@@ -3923,6 +3935,7 @@ static bool compositor_started(struct glava_renderer* r) {
 bool rd_update(struct glava_renderer* r, float* lb, float* rb, size_t bsz, bool modified) {
     struct gl_data* gl = r->gl;
     size_t t, a, fbsz = bsz * sizeof(float);
+    if (modified) gl->audio_new = true;
     
     if (gl->wcb->should_close(gl->w)) {
         r->alive = false;
@@ -3956,6 +3969,7 @@ bool rd_update(struct glava_renderer* r, float* lb, float* rb, size_t bsz, bool 
     bool cursor_read = false;
 
     bool bg_new = gl->copy_desktop && gl->wcb->bg_changed(gl->w);
+    if (bg_new) gl->bg_stale = true; /* reading it cleared the flag, and a hidden window copies nothing until sound returns */
 
     /* Idle (input silent for setidle seconds, the visuals have settled): skip the frame
        unless the window needs a redraw */
@@ -4094,10 +4108,11 @@ bool rd_update(struct glava_renderer* r, float* lb, float* rb, size_t bsz, bool 
     }
 
     /* Resize and grab new background data if needed */
-    if (gl->copy_desktop && (bg_new
+    if (gl->copy_desktop && (gl->bg_stale
                              || ww != gl->lww || wh != gl->lwh
                              || wx != gl->lwx || wy != gl->lwy)) {
         gl->bg_tex = xwin_copyglbg(r, gl->bg_tex);
+        gl->bg_stale = false;
     }
 
     gl->lwx = wx;
@@ -4291,9 +4306,16 @@ bool rd_update(struct glava_renderer* r, float* lb, float* rb, size_t bsz, bool 
                 }
                 
                 glActiveTexture(GL_TEXTURE0 + offset);
+
+                /* Between audio updates the samples are the same, unless they are interpolated: the textures of the
+                   last frame are kept then */
+                bool steps = gl->interpolate && !bind->optimize_fft;
+                bool fresh = gl->audio_new || steps || bind->interpolated || !bind->drawn || gl->test_mode;
+                bind->drawn        = true;
+                bind->interpolated = steps;
                 
                 /* Update texture with our data */
-                if (!bind->optimize_fft || modified)
+                if (bind->optimize_fft ? modified : fresh)
                     update_1d_tex(tex, sz, gl->interpolate ? (ubuf ? ubuf : buf) : buf);
                 
                 /* The GLSL passes below draw with their own programs into 1D framebuffers */
@@ -4403,21 +4425,23 @@ bool rd_update(struct glava_renderer* r, float* lb, float* rb, size_t bsz, bool 
                     
                     /* Allocate and setup our per-bind data, if needed */
                     struct sm_fb* sm = &bind->sm;
-                    bind_1d_fbo(sm, sz);
+                    if (fresh) {
+                        bind_1d_fbo(sm, sz);
                     
-                    glUseProgram(gl->sm_prog);
-                    glActiveTexture(GL_TEXTURE0 + offset);
-                    glBindTexture(GL_TEXTURE_1D, tex);
-                    glUniform1i(gl->sm_uw, sz);  /* target texture width */
-                    glUniform1i(gl->sm_usz, sz); /* source texture width */
-                    glUniform1i(gl->sm_utex, offset);
-                    glUniform1f(gl->sm_urate, audio_rate);
-                    if (!gl->premultiply_alpha) glDisable(GL_BLEND);
-                    glViewport(0, 0, sz, 1);
-                    drawoverlay(&gl->overlay);
-                    glViewport(0, 0, ww, wh);
-                    if (!gl->premultiply_alpha) glEnable(GL_BLEND);
-                    moved = true;
+                        glUseProgram(gl->sm_prog);
+                        glActiveTexture(GL_TEXTURE0 + offset);
+                        glBindTexture(GL_TEXTURE_1D, tex);
+                        glUniform1i(gl->sm_uw, sz);  /* target texture width */
+                        glUniform1i(gl->sm_usz, sz); /* source texture width */
+                        glUniform1i(gl->sm_utex, offset);
+                        glUniform1f(gl->sm_urate, audio_rate);
+                        if (!gl->premultiply_alpha) glDisable(GL_BLEND);
+                        glViewport(0, 0, sz, 1);
+                        drawoverlay(&gl->overlay);
+                        glViewport(0, 0, ww, wh);
+                        if (!gl->premultiply_alpha) glEnable(GL_BLEND);
+                        moved = true;
+                    }
 
                     tex = sm->tex; /* replace input texture with our processed one */
                 }
@@ -4594,6 +4618,7 @@ bool rd_update(struct glava_renderer* r, float* lb, float* rb, size_t bsz, bool 
     /* timecycle 0: never wraps (as upstream, whose `time -= timecycle` then took off nothing) */
     gl->time   = gl->timecycle > 0.0F ? (float) fmod(elapsed, (double) gl->timecycle) : (float) elapsed;
     gl->cycles = gl->timecycle > 0.0F ? (float) floor(elapsed / (double) gl->timecycle) : 0.0F;
+    gl->audio_new = false;
     ++gl->fcounter;           /* increment frame counter                          */
     if (modified) {           /* if this is an update/key frame                   */
         ++gl->ucounter;       /*   increment update frame counter                 */

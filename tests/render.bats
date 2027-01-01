@@ -3950,6 +3950,140 @@ PY
     [ "$(grep -c '"event":"reload_failed"' "$SANDBOX/status.jsonl")" = 1 ] || { cat "$SANDBOX/status.jsonl"; return 1; }
 }
 
+@test "--watch goes on after the directory of a loaded file is replaced: moved over, deleted, a link led elsewhere" {
+    [ "$DISPLAY_MODE" = xvfb ] || skip "needs its own Xvfb display, without a window manager"
+    [ "$(uname)" = Linux ] || skip "needs inotify"
+    "$GLAVA" --copy-config >/dev/null
+    local u=$USERDIR n="sleep 1; grep -c '\"event\":\"reload\"' '$SANDBOX/status.jsonl' >> '$SANDBOX/counts'"
+    mv "$u" "$u.a"
+    cp -r "$u.a" "$u.b"
+    ln -s "$u.a" "$u" # as a dotfiles manager or a versioned install has it
+    COMMAND_IDLE="-r 'setidle 0' -m bars --watch" command_run \
+        "SH:ln -sfn '$u.b' '$u'" "SH:$n" "SH:echo >> '$u.b/bars.glsl'" "SH:$n" \
+        "SH:cp -r '$u.b' '$u.c'; mv '$u.b' '$u.old'; mv '$u.c' '$u.b'" "SH:$n" "SH:echo >> '$u.b/bars.glsl'" "SH:$n" \
+        "SH:rm -r '$u.b'; sleep 1.5; cp -r '$u.old' '$u.b'" "SH:$n" "SH:echo >> '$u.b/bars.glsl'" "SH:$n" \
+        "SH:echo >> '$u.old/bars.glsl'" "SH:$n"
+    [ -f "$SANDBOX/alive" ] || { cat "$SANDBOX/glava.log"; return 1; }
+    # deleting it is a change of its own, and so is its return; the old one is no longer watched
+    [ "$(tr '\n' ' ' < "$SANDBOX/counts")" = "1 2 3 4 6 7 7 " ] || { cat "$SANDBOX/counts" "$SANDBOX/status.jsonl" "$SANDBOX/glava.log"; return 1; }
+}
+
+@test "a reload that fails in rc.glsl closes the file" {
+    [ "$DISPLAY_MODE" = xvfb ] || skip "needs its own Xvfb display, without a window manager"
+    [ -d /proc/self/fd ] || skip "needs /proc"
+    "$GLAVA" --copy-config >/dev/null
+    local count="for f in /proc/\$pid/fd/*; do readlink \$f; done | grep -c rc.glsl >> '$SANDBOX/counts'"
+    command_run "SH:printf '\n#request setswap nonsense\n' >> '$USERDIR/rc.glsl'" \
+        '#reload' '#reload' '#reload' "SH:$count" "SH:sed -i '\$d' '$USERDIR/rc.glsl'" '#reload' "SH:$count"
+    [ "$(grep -c '"event":"reload_failed"' "$SANDBOX/status.jsonl")" = 3 ] || { cat "$SANDBOX/status.jsonl" "$SANDBOX/glava.log"; return 1; }
+    grep -q '"event":"reload"' "$SANDBOX/status.jsonl" || { cat "$SANDBOX/status.jsonl"; return 1; }
+    [ "$(tr '\n' ' ' < "$SANDBOX/counts")" = "0 0 " ] || { echo "still open: $(< "$SANDBOX/counts")"; return 1; }
+}
+
+@test "a stage added or deleted while the module loads is left out, and nothing is written past the others" {
+    command -v "${CC:-cc}" >/dev/null || skip "needs a C compiler for the shim"
+    # the directory is read once for each stage and the gap after them, for the warning, and then to compile them:
+    # on the sixth time a third stage is there, or the second is gone
+    cat > "$SANDBOX/stages.c" <<'C'
+#define _GNU_SOURCE
+#include <dirent.h>
+#include <dlfcn.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <unistd.h>
+DIR* opendir(const char* path) {
+    static int times = 0;
+    DIR* (*real)(const char*) = (DIR* (*)(const char*)) dlsym(RTLD_NEXT, "opendir");
+    size_t len = strlen(path);
+    if (len > 6 && !strcmp(path + len - 6, "/twost") && ++times == 6) {
+        char f[4096];
+        const char* rm = getenv("GLAVA_TEST_RM");
+        snprintf(f, sizeof(f), "%s/%s", path, rm ? rm : "3.frag");
+        if (rm) unlink(f);
+        else {
+            FILE* to = fopen(f, "w");
+            fputs("out vec4 c; void main() { c = vec4(1); }\n", to);
+            fclose(to);
+        }
+    }
+    return real(path);
+}
+C
+    "${CC:-cc}" -shared -fPIC -o "$SANDBOX/stages.so" "$SANDBOX/stages.c" -ldl
+    local rm
+    for rm in '' 2.frag; do
+        rm -rf "$USERDIR/twost"
+        mkdir -p "$USERDIR/twost"
+        printf 'out vec4 c; void main() { c = vec4(1); }\n' | tee "$USERDIR/twost/1.frag" > "$USERDIR/twost/2.frag"
+        run on_display env ${rm:+"GLAVA_TEST_RM=$rm"} ASAN_OPTIONS="${ASAN_OPTIONS:+$ASAN_OPTIONS:}verify_asan_link_order=0" \
+            LD_PRELOAD="$SANDBOX/stages.so" timeout 60 "$GLAVA" "${AUDIO[@]}" -v --check -m twost
+        [ "$status" -eq 0 ] || { echo "$rm: $status: $output"; return 1; }
+        [[ $output == *"compiling: '1.frag'"* && $output != *"compiling: '3.frag'"* ]] || { echo "$output"; return 1; }
+        if [ -n "$rm" ]; then [ ! -e "$USERDIR/twost/2.frag" ]; else [ -e "$USERDIR/twost/3.frag" ]; fi
+    done
+}
+
+@test "setopacity xroot: a wallpaper changed while setidlehide hides the window is the one behind it when sound returns" {
+    [ "$DISPLAY_MODE" = xvfb ] || skip "needs its own Xvfb display, without a window manager"
+    need_shots
+    command -v "${CC:-cc}" >/dev/null || skip "needs a C compiler for the wallpaper"
+    cat > "$SANDBOX/wall.c" <<'C'
+#include <stdio.h>
+#include <stdlib.h>
+#include <unistd.h>
+#include <X11/Xlib.h>
+#include <X11/Xatom.h>
+/* the wallpaper in argv[1]'s color, for as long as it runs */
+int main(int argc, char** argv) {
+    Display* d = XOpenDisplay(NULL);
+    if (!d || argc < 2) return 1;
+    Window root = DefaultRootWindow(d);
+    Pixmap p = XCreatePixmap(d, root, 640, 480, DefaultDepth(d, 0));
+    GC gc = XCreateGC(d, p, 0, NULL);
+    XSetForeground(d, gc, strtoul(argv[1], NULL, 16));
+    XFillRectangle(d, p, gc, 0, 0, 640, 480);
+    XChangeProperty(d, root, XInternAtom(d, "_XROOTPMAP_ID", False), XA_PIXMAP, 32, PropModeReplace, (unsigned char*) &p, 1);
+    XSync(d, False);
+    puts("set"); fflush(stdout);
+    sleep(60);
+    return 0;
+}
+C
+    "${CC:-cc}" -o "$SANDBOX/wall" "$SANDBOX/wall.c" -lX11
+    cat > "$SANDBOX/tone.py" <<'PY'
+import math, os, struct, sys, time
+fd, end, t = os.open(sys.argv[1], os.O_WRONLY), time.time() + 8, 0
+try:
+    while time.time() < end:
+        os.write(fd, b"".join(struct.pack("<hh", *[int(3000 * math.sin(i / 20))] * 2) for i in range(t, t + 441)))
+        t += 441
+        time.sleep(0.01)
+except BrokenPipeError:
+    pass
+PY
+    cat > "$SANDBOX/walls.sh" <<SH
+. "$SRCDIR/tests/shoot.bash"
+"$SANDBOX/wall" ff0000 > "$SANDBOX/set1" & one=\$!
+wait_log "$SANDBOX/set1" set \$one
+GLAVA_WM_WAIT=0 timeout 40 "$GLAVA" -a fifo -s "$SANDBOX/audio.fifo" -r 'setopacity xroot' -r 'setidle 1' -r 'setidlehide true' \
+    -r 'setgeometry 0 0 200 200' -m wave --status-fd=7 7> "$SANDBOX/status.jsonl" > "$SANDBOX/glava.log" 2>&1 & glava=\$!
+wait_log "$SANDBOX/status.jsonl" '"event":"idle","state":"on"' \$glava
+sleep 0.5
+"$SANDBOX/wall" 00ff00 > "$SANDBOX/set2" & two=\$!
+wait_log "$SANDBOX/set2" set \$two
+sleep 1
+python3 -I "$SANDBOX/tone.py" "$SANDBOX/audio.fifo" & tone=\$!
+wait_log "$SANDBOX/status.jsonl" '"event":"idle","state":"off"' \$glava
+sleep 1
+shoot "$SANDBOX/shot.png"
+kill \$glava \$tone \$one \$two; wait
+SH
+    xvfb_run 640x480x24 bash "$SANDBOX/walls.sh" > /dev/null 2>&1
+    run python3 -I -c 'import sys; from PIL import Image; print("%d,%d,%d" % Image.open(sys.argv[1]).convert("RGB").getpixel((5, 5)))' "$SANDBOX/shot.png"
+    [ "$output" = "0,255,0" ] || { echo "behind the window: $output"; cat "$SANDBOX/glava.log" "$SANDBOX/status.jsonl"; return 1; }
+}
+
 @test "COLOR_MODE CHANNELS: the left channel in the palette's first color, the right in the second; one gradient with setmirror" {
     [ "$DISPLAY_MODE" = xvfb ] || skip "measures pixels on its own Xvfb display"
     local m
