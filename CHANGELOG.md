@@ -6,6 +6,13 @@ Upstream releases up to `v1.6.3` (plus 90 later upstream commits, through `6fc0e
 
 ## [Unreleased]
 
+## [1.60.1] - 2026-12-31
+
+### Fixed
+
+- `glava-gallery`'s list opens with fzf 0.40 to 0.51 again (Ubuntu 24.04 has 0.44): since 1.59.0 it passed options only a
+  newer fzf knows, and fzf refused to start.
+
 ## [1.60.0] - 2026-12-31
 
 ### Added

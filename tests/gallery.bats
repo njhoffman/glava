@@ -354,6 +354,7 @@ SH
 # a PulseAudio whose default output is silent while another, `relay`, plays; $SANDBOX/hush silences that too, and
 # $SANDBOX/loud has the default output play
 fake_audio() {
+    export GALLERY_HEAR_SECONDS=20 # the fake one ends by itself; on a loaded machine it takes longer than half a second
     cat > "$SANDBOX/fake/pactl" <<'SH'
 #!/usr/bin/env bash
 case "$*" in
@@ -421,7 +422,8 @@ on_xvfb() {
     python3 -c 'import gi; gi.require_version("Gtk", "3.0"); gi.require_foreign("cairo")' 2> /dev/null \
         || skip "needs GTK 3 for Python"
     printf '%s\n' "$1" > "$SANDBOX/x.sh"
-    GLAVA_WM_WAIT=0 run timeout 150 xvfb-run -a -s "-screen 0 800x700x24" bash "$SANDBOX/x.sh" 3>&-
+    # -noreset: a server that resets as its last window goes refuses one that opens then
+    GLAVA_WM_WAIT=0 run timeout 150 xvfb-run -a -s "-screen 0 800x700x24 -noreset" bash "$SANDBOX/x.sh" 3>&-
 }
 
 @test "gallery: a preset's name is over its window, and goes with it" {
@@ -504,11 +506,12 @@ on_xvfb() {
     local real key cmd bind state=$GALLERY_STATE pressed=(ctrl-d) # ctrl-d's has a test of its own
     real=$(command -v fzf || true)
     staying_glava
-    # an fzf that notes its arguments and the list, and leaves
+    # an fzf that notes its arguments and the list, and leaves; its version is the real one's, which checks them below
+    if [[ -n $real ]]; then "$real" --version; else echo "0.60.0 (fake)"; fi > "$SANDBOX/fzf.version" 2> /dev/null
     cat > "$SANDBOX/fake/fzf" <<'SH'
 #!/usr/bin/env bash
-case $1 in --version) echo "0.60.0 (fake)"; exit ;; --help) echo "--listen=SOCKET"; exit ;; esac
 d=$(dirname "$(dirname "$0")")
+case $1 in --version) cat "$d/fzf.version"; exit ;; --help) echo "--listen=SOCKET"; exit ;; esac
 # the menu of actions: the one in `pick`
 for a in "$@"; do [[ $a != '--prompt=action> ' ]] || { grep -m 1 "^$(< "$d/pick")"$'\t'; exit; }; done
 printf '%s\0' "$@" > "$d/fzf.args"
@@ -566,6 +569,31 @@ SH
     replies ESC; press alt-n; [ -s "$SANDBOX/menus" ]
     # a new binding needs a line above
     diff <(printf '%s\n' "${pressed[@]}" | sort -u) <(tr '\0' '\n' < "$SANDBOX/fzf.args" | sed -n 's/^--bind=\([^:]*\):.*/\1/p' | sort)
+}
+
+@test "gallery: an older fzf gets only the options it knows" {
+    fake_audio
+    cat > "$SANDBOX/fake/fzf" <<'SH'
+#!/usr/bin/env bash
+d=$(dirname "$(dirname "$0")")
+case $1 in --version) cat "$d/fzf.version"; exit ;; --help) exit ;; esac
+printf '%s\n' "$@" > "$d/fzf.args"
+cat > /dev/null
+exit 130
+SH
+    chmod +x "$SANDBOX/fake/fzf"
+    local version info highlight
+    while read -r version info highlight; do
+        echo "$version (test)" > "$SANDBOX/fzf.version"
+        env -u GALLERY_STATE "$EX/gallery.sh" < /dev/null
+        grep -qx -- "--info=$info" "$SANDBOX/fzf.args" || { echo "$version: no $info"; return 1; }
+        [ "$(grep -cx -- --highlight-line "$SANDBOX/fzf.args")" = "$highlight" ] || { echo "$version: highlight"; return 1; }
+    done <<'EOF'
+0.40.0 inline 0
+0.44.1 inline-right 0
+0.52.0 inline-right 1
+1.0.0 inline-right 1
+EOF
 }
 
 @test "gallery: the preview is whole without installed shaders" {

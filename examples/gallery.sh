@@ -149,12 +149,21 @@ show_keys() {
     done < <(keys)
 }
 
-look=(--ansi --layout=reverse --border=rounded --info=inline-right --highlight-line --pointer='▌'
+look=(--ansi --layout=reverse --border=rounded --pointer='▌'
       --color='dark,fg:-1,bg:-1,hl:4,fg+:-1,hl+:12,border:8,label:15:bold,prompt:12,pointer:12,info:8,header:7')
+
+# add to the look what this fzf knows (Ubuntu 24.04 has 0.44): an option it does not know keeps the list from opening
+fit_look() {
+    local minor=999
+    [[ $(fzf --version) =~ ^0\.([0-9]+) ]] && minor=${BASH_REMATCH[1]}
+    if (( minor >= 42 )); then look+=(--info=inline-right); else look+=(--info=inline); fi
+    (( minor < 52 )) || look+=(--highlight-line)
+}
 
 # actions NAME: a menu of them over the list; the one picked runs
 actions() {
     need_state
+    fit_look
     local pick word arg
     pick=$(keys | awk -F '\t' -v d="$dim" -v o="$off" '$3 != "-" { printf "%s\t%-48s %s%s%s\n", $3, $4, d, $1, o }' \
         | fzf "${look[@]}" --delimiter=$'\t' --with-nth=2 --prompt='action> ' --border-label=" $1 " --no-multi \
@@ -519,6 +528,7 @@ browse() {
         echo "gallery: needs fzf 0.40 or later, this is $c" >&2
         exit 1
     fi
+    fit_look
     GALLERY_STATE=$(mktemp -d "${XDG_RUNTIME_DIR:-/tmp}/glava-gallery.XXXXXX")
     export GALLERY_STATE
     trap 'close_all; rm -rf "$GALLERY_STATE"' EXIT
