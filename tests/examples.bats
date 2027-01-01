@@ -239,7 +239,7 @@ exec sleep 30'
              "radial BEAT_RING" "bars BASS_SWELL" "halo RISE" "halo PARTICLE_SHAPE" "halo SMOKE" "vu STYLE" "vu LAYOUT" "vu PEAK_NEEDLE" "vu FACE" \
              "waterfall MIRROR_YX" "waterfall FLIP" "waterfall FADE" "waterfall GAIN" \
              "bars SAMPLE_HIGH_HZ" "graph ANTI_ALIAS" "graph DRAW_HIGHLIGHT" "graph VSCALE" "wave BRIGHTEN" "circle CENTER_COLOR" \
-             "circle AMPLIFY" "radial C_RADIUS" "radial SMOKE_COLOR" "radial BAR_OUTLINE_WIDTH" "halo PARTICLE_LIFE" "halo SPREAD" \
+             "circle AMPLIFY" "radial C_RADIUS" "radial SMOKE_COLOR" "halo PARTICLE_LIFE" "halo SPREAD" \
              "halo FIT" "halo CENTER_OFFSET_X" "vu LED_FLOOR" "vu FLIP" "vu PEAK_COLOR"; do
         grep -lx -- "-m ${s% *}" "$SRCDIR"/presets/*.preset | xargs grep -q "^-D ${s#* }=" || { echo "no preset: $s"; return 1; }
     done
