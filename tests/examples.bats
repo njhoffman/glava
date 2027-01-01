@@ -123,6 +123,11 @@ cat > "'"$SANDBOX"'/stdin.$$"
 [[ -n $src ]] && head -c 4096 "$src" | wc -c > "'"$SANDBOX"'/audio.$$"
 exec sleep 30'
     export GLAVA_GALLERY_RUN=$SANDBOX/fake/glava-fake
+    # no outputs of this machine's: what plays there would be a source to step through
+    mkdir -p "$SANDBOX/nosound"
+    printf '#!/bin/sh\nexit 1\n' > "$SANDBOX/nosound/pactl"
+    chmod +x "$SANDBOX/nosound/pactl"
+    PATH=$SANDBOX/nosound:$PATH
 }
 
 @test "gallery lists every preset with a title and what it shows, the installed bars first" {

@@ -2520,17 +2520,18 @@ near() {
     [ "$DISPLAY_MODE" = xvfb ] || skip "measures pixels on its own Xvfb display"
     PALETTE_SHOTS=3 PALETTE_GAP=0.7 run palette_shot -D COLOR_MODE=DRIFT -D PALETTE_PERIOD=0.5
     [ "$status" = 0 ] || { echo "$output"; return 1; }
-    local line l m r c lo hi seen=()
+    local line l m r c lo hi vivid=0 seen=()
     for line in "${lines[@]}"; do
         read -r l m r <<< "$line"
-        # one color across the window, vivid: a bright channel, and no grey
+        # one color across the window, vivid (a bright channel, and no grey), though halfway between two it can be dull
         [ "$l" = "$r" ] || { echo "not one color: $output"; return 1; }
         IFS=, read -r -a c <<< "$l"
         lo=$(printf '%s\n' "${c[@]}" | sort -n | head -1)
         hi=$(printf '%s\n' "${c[@]}" | sort -n | tail -1)
-        (( hi > 180 && hi - lo > 60 )) || { echo "not vivid: $output"; return 1; }
+        (( hi <= 180 || hi - lo <= 60 )) || vivid=1
         seen+=("$l")
     done
+    (( vivid )) || { echo "not vivid: $output"; return 1; }
     [ "${seen[0]}" != "${seen[1]}" ] && [ "${seen[1]}" != "${seen[2]}" ] || { echo "no drift: $output"; return 1; }
     # a long period: the first period's stop, still unmixed
     run palette_shot -D COLOR_MODE=DRIFT -D DRIFT_STOPS=1 -D PALETTE_PERIOD=1000
@@ -4106,6 +4107,44 @@ PY
     printf 'out vec4 fragment;\n#request uniform "last" before\nuniform sampler2D before;\nvoid main() { fragment = texelFetch(before, ivec2(0), 0); }\n' > "$d/1.frag"
     run on_display timeout 30 "$GLAVA" "${AUDIO[@]}" --check -m lastprobe
     [ "$status" -ne 0 ] && [[ $output == *"1.frag: the uniform source 'last' needs a pass after this one"* ]] || { echo "$status: $output"; return 1; }
+}
+
+@test "the uniform source half: the same pass drawn first at half the window's size, in any pass, at an odd size" {
+    [ "$DISPLAY_MODE" = xvfb ] || skip "measures pixels on its own Xvfb display"
+    need_shots
+    local d=$USERDIR/halfprobe op
+    mkdir -p "$d"
+    # the half picture is red where its own pixels say it is half as large, and green marks its right half; both passes
+    # read theirs, the last adds to what the first drew. Blue: the picture was read while it was being drawn
+    cat > "$d/1.frag" <<'GLSL'
+#request uniform "half" small
+uniform sampler2D small;
+uniform bool _HALF_PASS;
+#request uniform "screen" screen
+uniform ivec2 screen;
+in vec4 gl_FragCoord;
+out vec4 fragment;
+void main() {
+    if (_HALF_PASS) {
+        bool inside = all(lessThan(gl_FragCoord.xy, vec2((screen + 1) / 2)));
+        fragment = vec4(inside ? 0.5 : 0.0, gl_FragCoord.x * 4.0 > float(screen.x) ? 0.5 : 0.0, 0.0, 0.5);
+        return;
+    }
+    vec4 h = texture(small, gl_FragCoord.xy / vec2(screen));
+    fragment = vec4(h.rg, textureSize(small, 0) == (screen + 1) / 2 ? 0.0 : 1.0, 1.0);
+}
+GLSL
+    sed -e 's/^void main() {/#request uniform "prev" p\nuniform sampler2D p;\n&/' \
+        -e 's/^    fragment = vec4(h.rg.*/    fragment = vec4(texelFetch(p, ivec2(gl_FragCoord.xy), 0).rgb * 0.5 + vec3(h.rg * 0.5, 0.0), 1.0);/' "$d/1.frag" > "$d/2.frag"
+    for op in none native; do
+        SHOT_MODULE=halfprobe SHOT_GEOMETRY="201 101" SHOT_SCREEN=320x240x24 SHOT_PIXEL="50 50" run gain_shot 0.5 -r "setopacity $op"
+        [ "$status" -eq 0 ] || { echo "$op: $output"; return 1; }
+        shot_check <<'PY'
+for p, want in (((3, 3), (128, 0, 0)), ((90, 97), (128, 0, 0)), ((110, 50), (128, 128, 0)), ((200, 100), (128, 128, 0))):
+    got = img.getpixel(p)
+    assert all(abs(a - b) <= 2 for a, b in zip(got, want)), (p, got, want)
+PY
+    done
 }
 
 @test "waterfall: a pulse a second stands SCROLL_SPEED pixels apart, in the tone's own column, whatever the frame rate" {

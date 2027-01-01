@@ -38,18 +38,20 @@ uniform float _bloom_mid;
 #request uniform "high" _bloom_high
 uniform float _bloom_high;
 
+/* The stage is drawn at half the window's size first, which sums the glow at a quarter of its pixels, then at its own,
+   which reads that as `glow_half` and adds it */
+#request uniform "half" glow_half
+uniform sampler2D glow_half;
+uniform bool _HALF_PASS;
+
 in vec4 gl_FragCoord;
 out vec4 fragment;
 
 #define _BLOOM_TAPS 32
 
-void main() {
+/* the glow around at_px (window pixels), premultiplied */
+vec4 _bloom_sum(vec2 at_px) {
     vec2 px = 1.0 / vec2(screen);
-    vec2 uv = gl_FragCoord.xy * px;
-    vec4 base = texture(tex, uv);
-    #if _PREMULTIPLY_ALPHA == 0
-    base.rgb *= base.a;
-    #endif
     /* a disc of taps on a golden-angle spiral, weighted toward the middle, turned by a different angle at each pixel
        (interleaved gradient noise): the same taps everywhere would draw faint copies of a thin line */
     float turn = 6.28318530718 * fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
@@ -61,7 +63,7 @@ void main() {
         float r = sqrt((float(i) + 0.5) / float(_BLOOM_TAPS));
         float a = float(i) * 2.39996323;
         float w = 1.0 - 0.7 * r;
-        vec2 at = uv + rot * vec2(cos(a), sin(a)) * r * float(BLOOM_RADIUS) * px;
+        vec2 at = (at_px + rot * vec2(cos(a), sin(a)) * r * float(BLOOM_RADIUS)) * px;
         wsum += w;
         /* 1.0 is the far edge's outer side: it would wrap to the first texel */
         if (any(lessThan(at, vec2(0.0))) || any(greaterThanEqual(at, vec2(1.0)))) continue;
@@ -71,7 +73,22 @@ void main() {
         #endif
         glow += t * w;
     }
-    glow /= wsum;
+    return glow / wsum;
+}
+
+void main() {
+    if (_HALF_PASS) { /* a pixel here is two by two of the window's: its middle is their shared corner */
+        fragment = _bloom_sum(gl_FragCoord.xy * 2.0);
+        return;
+    }
+    vec4 base = texelFetch(tex, ivec2(gl_FragCoord.xy), 0);
+    #if _PREMULTIPLY_ALPHA == 0
+    base.rgb *= base.a;
+    #endif
+    /* stretched to the window's size; the mean of four reads, so the turned taps leave no grain */
+    vec2 hp = 1.0 / vec2(textureSize(glow_half, 0)), at = gl_FragCoord.xy * 0.5 * hp;
+    vec4 glow = 0.25 * (texture(glow_half, at + hp * vec2(-0.5, -0.5)) + texture(glow_half, at + hp * vec2(0.5, -0.5))
+                        + texture(glow_half, at + hp * vec2(-0.5, 0.5)) + texture(glow_half, at + hp * vec2(0.5, 0.5)));
     vec4 tint = BLOOM_COLOR;
     glow.rgb = mix(glow.rgb, tint.rgb * max(glow.r, max(glow.g, glow.b)), clamp(tint.a, 0.0, 1.0));
     float level = clamp(max(_bloom_bass, max(_bloom_mid, _bloom_high)), 0.0, 1.0);

@@ -164,6 +164,10 @@ struct gl_sfbo {
     bool indirect, nativeonly;
     bool keeps_last;           /* the stage reads its own last frame (`#request uniform "last"`) */
     GLuint last_fbo, last_tex; /* that frame, for a stage that keeps it */
+    bool draws_half;           /* the stage is drawn at half the size first (`#request uniform "half"`) */
+    GLuint half_fbo, half_tex; /* that picture, half_w x half_h */
+    int half_w, half_h;
+    GLint half_uniform;        /* _HALF_PASS: true while it is drawn */
     const char* name;
     struct gl_bind* binds;
     GLint rate_uniform; /* _audio_rate (util/smooth.glsl), -1 when the stage does not use it */
@@ -1003,6 +1007,39 @@ static void setup_sfbo(struct gl_sfbo* s, int w, int h) {
     glBindFramebuffer(GL_FRAMEBUFFER, 0);
 }
 
+/* The half-size picture of a stage that draws one: also the last stage's, which has no framebuffer otherwise. Made, or
+   sized again, when the window's size is not what it was made for */
+static void setup_half(struct gl_sfbo* s, int w, int h) {
+    w = (w + 1) / 2;
+    h = (h + 1) / 2;
+    if (s->half_fbo && s->half_w == w && s->half_h == h)
+        return;
+    bool made = s->half_fbo != 0;
+    s->half_w = w;
+    s->half_h = h;
+    if (!made) {
+        glGenTextures(1, &s->half_tex);
+        glGenFramebuffers(1, &s->half_fbo);
+    }
+    glBindTexture(GL_TEXTURE_2D, s->half_tex);
+    /* read at twice its size: between its pixels, and not past its edges */
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+    /* a dim glow in 8 bits has steps one can see once it is stretched and scaled */
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA16F, w, h, 0, GL_RGBA, GL_FLOAT, NULL);
+    if (!made) {
+        glBindFramebuffer(GL_FRAMEBUFFER, s->half_fbo);
+        glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, s->half_tex, 0);
+        if (glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) {
+            fprintf(stderr, "error in framebuffer state\n");
+            glava_abort();
+        }
+        glBindFramebuffer(GL_FRAMEBUFFER, 0);
+    }
+}
+
 static void overlay(struct overlay_data* d) {
     GLfloat buf[18];
     buf[0] = -1.0f; buf[1] = -1.0f; buf[2] = 0.0f;
@@ -1140,7 +1177,10 @@ static struct gl_bind_src bind_sources[] = {
     { .name = "cursor", .type = BIND_VEC2, .src_type = SRC_CURSOR },
     /* what the same stage drew in the frame before */
     #define SRC_LAST 19
-    { .name = "last", .type = BIND_SAMPLER2D, .src_type = SRC_LAST }
+    { .name = "last", .type = BIND_SAMPLER2D, .src_type = SRC_LAST },
+    /* what the same stage drew just before, at half the window's width and height, with `uniform bool _HALF_PASS` true */
+    #define SRC_HALF 20
+    { .name = "half", .type = BIND_SAMPLER2D, .src_type = SRC_HALF }
 };
 
 #define window(t, sz) (0.53836 - (0.46164 * cos(TWOPI * (double) t  / (double) sz)))
@@ -2267,6 +2307,7 @@ struct glava_renderer* rd_new(const char**    paths,        const char* entry,
                   if ((src->src_type >= SRC_BASS && src->src_type <= SRC_BEAT)
                       || (src->src_type >= SRC_VU_L && src->src_type <= SRC_PEAK_R)) gl->wants_bands = true;
                   if (src->src_type == SRC_LAST) current->keeps_last = true;
+                  if (src->src_type == SRC_HALF) current->draws_half = true;
                   ++current->binds_sz;
                   current->binds = realloc(current->binds, current->binds_sz * sizeof(struct gl_bind));
                   current->binds[current->binds_sz - 1] = (struct gl_bind) {
@@ -2739,6 +2780,7 @@ struct glava_renderer* rd_new(const char**    paths,        const char* entry,
                                     --s->binds_sz;
                                 }
                                 s->rate_uniform = glGetUniformLocation(id, "_audio_rate");
+                                s->half_uniform = glGetUniformLocation(id, "_HALF_PASS");
                                 if (gl->stdin_type != STDIN_TYPE_NONE) {
                                     s->stdin_uniform = glGetUniformLocation(id, "STDIN");
                                 }
@@ -3827,6 +3869,7 @@ static void window_upkeep(struct gl_data* gl) {
                         hold what the stage reads (offset from the channel's own, the left's covered the right's) */
 #define WAVE_UNIT 40 /* texture units past any the audio passes use */
 #define LAST_UNIT 42 /* after the two waves */
+#define HALF_UNIT 43
 static void wave_upload(struct gl_data* gl, const float* lb, const float* rb, size_t sz) {
     size_t n = sz < WAVE_SAMPLES ? sz : WAVE_SAMPLES, start = sz - n;
     size_t stop = start > WAVE_SAMPLES ? start - WAVE_SAMPLES : 0;
@@ -4406,6 +4449,7 @@ bool rd_update(struct glava_renderer* r, float* lb, float* rb, size_t bsz, bool 
                     glBindTexture(GL_TEXTURE_2D, current->last_tex);
                     glUniform1i(bind->uniform, LAST_UNIT);
                     break;
+                case SRC_HALF:     glUniform1i(bind->uniform, HALF_UNIT);                 break; /* bound once drawn */
                 case SRC_AUDIO_L:  handle_audio(gl->audio_tex_l, lb, ilb, bsz, 1, true); break;
                 case SRC_AUDIO_R:  handle_audio(gl->audio_tex_r, rb, irb, bsz, 2, true); break;
                 case SRC_AUDIO_SZ: glUniform1i(bind->uniform, bsz);                       break;
@@ -4444,6 +4488,25 @@ bool rd_update(struct glava_renderer* r, float* lb, float* rb, size_t bsz, bool 
             }
         }
         
+        /* Its half-size picture first, which the stage then reads. Not blended: it is stored as written */
+        if (current->draws_half) {
+            glActiveTexture(GL_TEXTURE0 + HALF_UNIT);
+            glBindTexture(GL_TEXTURE_2D, 0); /* the one drawn to must not be read */
+            setup_half(current, ww, wh);
+            glBindTexture(GL_TEXTURE_2D, 0);
+            glBindFramebuffer(GL_FRAMEBUFFER, current->half_fbo);
+            glViewport(0, 0, current->half_w, current->half_h);
+            if (!gl->premultiply_alpha) glDisable(GL_BLEND);
+            if (current->half_uniform != -1) glUniform1i(current->half_uniform, 1);
+            drawoverlay(&gl->overlay);
+            if (current->half_uniform != -1) glUniform1i(current->half_uniform, 0);
+            if (!gl->premultiply_alpha) glEnable(GL_BLEND);
+            glViewport(0, 0, ww, wh);
+            glBindFramebuffer(GL_FRAMEBUFFER, current->indirect ? current->fbo : gl->test_mode ? gl->off_sfbo.fbo : 0);
+            glActiveTexture(GL_TEXTURE0 + HALF_UNIT);
+            glBindTexture(GL_TEXTURE_2D, current->half_tex);
+        }
+
         /* The window pass with native transparency, where blending is otherwise off: draw the premultiplied result
            over the background it was cleared to instead of replacing it, so setbg and --pipe=background show where
            the module leaves the window transparent. Over a transparent background this changes nothing. */
@@ -4610,6 +4673,8 @@ static void delete_gl_objects(struct gl_data* gl) {
         if (s->fbo) glDeleteFramebuffers(1, &s->fbo);
         if (s->last_tex) glDeleteTextures(1, &s->last_tex);
         if (s->last_fbo) glDeleteFramebuffers(1, &s->last_fbo);
+        if (s->half_tex) glDeleteTextures(1, &s->half_tex);
+        if (s->half_fbo) glDeleteFramebuffers(1, &s->half_fbo);
         for (size_t b = 0; b < s->binds_sz; ++b) {
             struct gl_bind* bind = &s->binds[b];
             delete_sm_fb(&bind->sm);
