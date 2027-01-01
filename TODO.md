@@ -17,13 +17,15 @@ Reviewed: 2026-12-31
     libGL), hiding GLX_EXT_swap_control from glXQueryExtensionsString; still needs a real radeonsi/iris machine.
     2026-12-08: still blocked here (the dev machine has only the GTX 960); run `setswap 0`/`1` with `setprintframes`
     on an AMD or Intel host.
-- [~] **CI flake: a --pipe buffer test timed out under clang.** (p3) [test] (added 2026-12-09) 6f5c786's clang job:
+- [x] **CI flake: a --pipe buffer test timed out under clang.** (p3) [test] (added 2026-12-09) (done 2026-12-31 20:00) 6f5c786's clang job:
     "--pipe #request: the buffer settings are checked against each other" hit xvfb_run's 120 s limit (5 lines, 5 s
     of sleeps); 15 runs alone in the same container passed. Watch for it; if it returns, keep glava.log and a ps of
     the sandbox when xvfb_run times out.
     2026-12-10: v1.48.0's tag run, "a failed reload puts back the window it moved", the same 120 s (gcc); 40 runs under
     load passed (here one test hung each run for its own reason: uutils' timeout, fixed). tests/bin/xvfb-run waited for its Xvfb without a limit, which may be it (not shown: 360 TERMs to an
     idle Xvfb all worked); it has one now, and a run out of time prints what was still running and glava's logs.
+    2026-12-31: no CI run since has hit the limit, and 186 runs of both tests in the clang container, 6 at a time, passed
+    (slowest 25 s). If it returns, the output now says what hung.
 - [ ] **Wayland backend.** (p3) [feature] (added 2026-12-04) upstream #250, #257, #244
     Fork Teenarp2003/glava-wayland (10 commits, 2026-06) adds `glava/wayland_wcb.c` with wlr-layer-shell
     (background layer, input passthrough), plus `docs/WAYLAND.md` and a pywal contrib. Review it as the base rather than
