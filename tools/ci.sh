@@ -89,7 +89,7 @@ deps() {
             bats bash-completion zsh fish groff man-db bsdutils python3 \
             xvfb xauth libgl1-mesa-dri mesa-utils x11-apps x11-utils imagemagick python3-pil \
             pulseaudio pulseaudio-utils systemd desktop-file-utils curl feh \
-            xdotool fzf python3-gi python3-gi-cairo gir1.2-gtk-3.0
+            xdotool fzf ffmpeg python3-gi python3-gi-cairo gir1.2-gtk-3.0
     elif command -v pacman >/dev/null; then
         pacman_install \
             base-devel clang meson ninja pkgconf git \
@@ -97,7 +97,7 @@ deps() {
             bats bash-completion zsh fish groff man-db util-linux python \
             xorg-server-xvfb xorg-xauth mesa-utils xorg-xwd xorg-xprop xorg-xwininfo imagemagick python-pillow \
             pulseaudio systemd desktop-file-utils curl feh \
-            xdotool fzf python-gobject python-cairo gtk3
+            xdotool fzf ffmpeg python-gobject python-cairo gtk3
     else
         echo "ci.sh: no apt-get or pacman" >&2
         return 1

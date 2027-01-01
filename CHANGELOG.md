@@ -6,6 +6,33 @@ Upstream releases up to `v1.6.3` (plus 90 later upstream commits, through `6fc0e
 
 ## [Unreleased]
 
+## [1.59.0] - 2026-12-31
+
+### Added
+
+- Gallery: it finds the sound by itself. Its windows and demo mode listen to the default output while that plays, else to an
+  output that does (music sent elsewhere, or relayed from another machine), and follow when it changes. ctrl-s (`a` in
+  the demo) steps through automatic, each output that plays and the generated signal; the line under the list says which,
+  and when it is silent.
+- Gallery: each preset's name over its window, as in demo mode (alt-l hides them).
+- `glava-gallery --test`: runs every preset, and every style with each module (`--all`: every pair), and names those that
+  fail, warn, draw nothing or do not move.
+- `glava-gallery web`: the gallery in the browser. A short clip of each preset in every style, and a control for each setting,
+  which a glava window follows as it moves. What you make is saved as a preset of your own or exported to backdrop (one with `visualizer import`).
+- `glava-gallery --bench`: what each preset costs (time a frame, CPU, memory), as a table, in the preview and on the web page.
+- Gallery: f1 lists the keys in the preview, ctrl-\ opens a menu of what can be done with the preset, presets that run are
+  marked, and the list has colors.
+
+### Changed
+
+- Gallery: the generated signal swells and fades. Its steady level pinned the VU meters, which looked stuck.
+
+### Fixed
+
+- Gallery: switching the audio reaches the windows that are open. One opened on a silent output stayed empty (the waterfall,
+  bars, graph and wave draw nothing in silence).
+- Gallery: demo mode no longer prints GTK's warnings about the desktop's theme and the accessibility bus.
+
 ## [1.58.1] - 2026-12-31
 
 ### Fixed

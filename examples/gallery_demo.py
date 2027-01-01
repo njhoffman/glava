@@ -24,11 +24,13 @@ import warnings
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import gallery_audio as audio
 import gallery_data as data
 
 warnings.simplefilter("ignore", DeprecationWarning)  # GTK 3 itself is
 os.environ["GDK_BACKEND"] = "x11"
 os.environ["GDK_SCALE"] = "1"  # pixels, as glava's own window
+os.environ["NO_AT_BRIDGE"] = "1"  # no widgets here for the accessibility bus, which only adds a warning without one
 try:
     import gi
     gi.require_version("Gtk", "3.0")
@@ -37,7 +39,11 @@ try:
     gi.require_version("PangoCairo", "1.0")
     gi.require_foreign("cairo")
     import cairo
-    from gi.repository import GdkX11, GLib, Gtk, Pango, PangoCairo  # noqa: F401 (GdkX11 gives a window its get_xid)
+    from gi.repository import GLib
+    # nor for the theme: what GTK finds wrong with the desktop's is not the gallery's to say (other warnings are)
+    GLib.log_set_handler("Gtk", GLib.LogLevelFlags.LEVEL_WARNING, lambda domain, level, message, _:
+                         "Theme parsing error" in message or print("%s: %s" % (domain, message), file=sys.stderr), None)
+    from gi.repository import GdkX11, Gtk, Pango, PangoCairo  # noqa: F401 (GdkX11 gives a window its get_xid)
 except (ImportError, ValueError) as e:
     sys.exit("gallery: demo mode needs GTK 3 for Python (python3-gi, python3-gi-cairo, gir1.2-gtk-3.0): %s" % e)
 
@@ -276,6 +282,8 @@ class Glava:
             self.signal = subprocess.Popen([GALLERY, "--signal", str(fifo), "22050"], stdin=subprocess.DEVNULL,
                                            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
                                            preexec_fn=ends_with_us)
+        else:
+            args += audio.args(demo.state)
         args += self.args
         if not any(a == "--pipe" or a.startswith(("--pipe=", "-p")) for a in self.args):
             args.append("--pipe=fg")  # for #define and #reload; a module without @fg only warns
@@ -341,18 +349,9 @@ class Glava:
         new = self.demo.gallery.args(self.name, style)
         if self.undone:
             return False  # what it runs with is not what it was told
-        old_d, new_d = defines(self.args), defines(new)
-        old_r, new_r = defines(self.args, "-r"), defines(new, "-r")
-        if set(old_r) - set(new_r):
+        lines = data.live_changes(self.args, new, self.demo.defaults(data.module_of(new)))
+        if lines is None:
             return False
-        lines = ["#request %s %s" % kv for kv in new_r.items() if old_r.get(kv[0]) != kv[1]]
-        for k in {**old_d, **new_d}:
-            if old_d.get(k) == new_d.get(k):
-                continue
-            value = new_d.get(k, self.demo.defaults(data.module_of(new)).get(k))
-            if value is None:
-                return False
-            lines.append("#define %s %s" % (k, value))
         self.args, self.style = new, style
         self.send(lines + ["#reload"])
         return True
@@ -390,11 +389,6 @@ class Glava:
         shutil.rmtree(self.dir, ignore_errors=True)
 
 
-def defines(args, flag="-D"):
-    sep = data.SEPARATOR[flag]
-    return {v.partition(sep)[0]: v.partition(sep)[2] for f, v in zip(args, args[1:]) if f == flag}
-
-
 class Demo:
     def __init__(self, start, focus, state):
         self.state, self.focus = state, focus
@@ -417,6 +411,12 @@ class Demo:
         self.usage, self.usage_text, self.gpu, self.gpu_text = None, "", None, ""
         self.next_at = time.monotonic() + SECONDS
         self.seen = self.files()
+        if not audio.read_now(state):  # no list that looks already
+            audio.refresh(state)
+            subprocess.Popen([str(Path(audio.__file__).resolve()), "watch", str(os.getpid())], stdin=subprocess.DEVNULL,
+                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, preexec_fn=ends_with_us,
+                             env={**os.environ, "GALLERY_STATE": str(state)})
+        self.heard = audio.args(state)
         (state / "demo.pid").write_text("%d\n" % os.getpid())
         for s in (signal.SIGTERM, signal.SIGINT, signal.SIGHUP):
             GLib.unix_signal_add(GLib.PRIORITY_DEFAULT, s, self.quit)
@@ -590,9 +590,9 @@ class Demo:
             self.all_styles = not self.all_styles
             self.say("every color style of each preset" if self.all_styles else "each preset in its best style")
         elif key == "a":
-            synthetic = self.state / "synthetic"
-            synthetic.unlink() if synthetic.exists() else synthetic.touch()
-            self.say("sample audio" if synthetic.exists() else "live audio")
+            audio.step(self.state)
+            self.heard = audio.args(self.state)
+            self.say("audio: " + audio.chosen(self.state)[2])
             self.start()
         elif key == "e":
             self.edit([self.name, self.style])
@@ -659,6 +659,12 @@ class Demo:
             self.refresh()
         if not (self.paused or self.coming or self.start_timer or self.editor) and now >= self.next_at:
             self.rotate()
+        heard = audio.args(self.state)
+        if heard != self.heard:  # the watcher found another output playing
+            self.heard = heard
+            if not self.coming and not (self.state / "synthetic").exists():
+                self.say("audio: " + audio.chosen(self.state)[2])
+                self.start()
         if self.message and now > self.message_until:
             self.message = ""
             self.refresh()
@@ -757,7 +763,7 @@ class Demo:
                 ("1 2 3", "rate this preset and style"), ("0", "hide it, and remove it next time"),
                 ("space", "go on by itself" if self.paused else "pause"),
                 ("c", "only the best style of each" if self.all_styles else "every color style too"),
-                ("a", "live audio" if (self.state / "synthetic").exists() else "sample audio"),
+                ("a", "next audio source (%s)" % audio.chosen(self.state)[2]),
                 ("e", "edit it")] + ([("s", "save the changes"), ("r", "drop the changes")] if data.edited(self.name) else []) + [
                 ("i", ("show its settings", "hide the name", "show the name")[self.info]),
                 ("I", ("show FPS", "show resource use", "hide resource use")[self.resources]),

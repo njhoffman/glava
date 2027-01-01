@@ -171,7 +171,10 @@ if not get_option('standalone')
   install_subdir('styles', install_dir: datadir / 'glava')
   gallery_dir = datadir / 'glava' / 'gallery'
   install_data('examples/gallery.sh', 'examples/gallery_help.sh', 'examples/gallery_data.py', 'examples/gallery_demo.py',
-               'examples/gallery_editor.py', install_dir: gallery_dir, install_mode: 'rwxr-xr-x')
+               'examples/gallery_editor.py', 'examples/gallery_audio.py', 'examples/gallery_label.py',
+               'examples/gallery_test.py', 'examples/gallery_bench.py', 'examples/gallery_web.py',
+               install_dir: gallery_dir, install_mode: 'rwxr-xr-x')
+  install_data('examples/gallery_web.html', install_dir: gallery_dir)
   install_data(
     configure_file(input: 'dist/glava-gallery.in', output: 'glava-gallery', configuration: configuration_data({
       'BINDIR':     get_option('prefix') / get_option('bindir'),

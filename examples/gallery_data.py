@@ -271,6 +271,29 @@ def with_edits(args, edits):
     return out
 
 
+def defines(args, flag="-D"):
+    """What the arguments set with the flag: {name: value}, the last of each"""
+    sep = SEPARATOR[flag]
+    return {v.partition(sep)[0]: v.partition(sep)[2] for f, v in zip(args, args[1:]) if f == flag}
+
+
+def live_changes(old, new, defaults, installed=None):
+    """The lines for --pipe that turn a glava running with the old arguments into one with the new ([]: none needed), None
+    when it takes a new one: something taken out whose value as installed is not known"""
+    old_d, new_d, old_r, new_r = defines(old), defines(new), defines(old, "-r"), defines(new, "-r")
+    new_r.update({k: (installed or {}).get(k) for k in set(old_r) - set(new_r)})
+    lines = []
+    for what, was, to, known in (("request", old_r, new_r, {}), ("define", old_d, new_d, defaults)):
+        for k in {**was, **to}:
+            value = to.get(k, known.get(k))
+            if was.get(k) == to.get(k):
+                continue
+            if value is None:
+                return None
+            lines.append("#%s %s %s" % (what, k, value))
+    return lines
+
+
 # the settings that are a preset's colors, which a style may have
 COLORS = ("COLOR_MODE", "PALETTE", "PALETTE_PERIOD", "DRIFT_STOPS", "BEAT_FLASH", "BLOOM_COLOR")
 NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.+-]*")
@@ -383,15 +406,36 @@ def stars(rating):
     return "   " if rating is None else "x  " if rating == 0 else "*" * rating + " " * (3 - rating)
 
 
+def running():
+    """The presets with a window of the gallery's open"""
+    d, out = os.environ.get("GALLERY_STATE"), set()
+    for w in Path(d).glob("w*") if d else ():
+        try:
+            pid = (w / "pid").read_text().strip()
+            if Path("/proc/%s/stat" % pid).read_text().rpartition(")")[2].split()[0] != "Z":
+                out.add((w / "name").read_text().strip())
+        except OSError:
+            pass  # opening or closing
+    return out
+
+
 def rows(g, hidden):
     names = [n for n in sorted(g.presets) if hidden or not g.hidden(n)]
     width = max([len(n) for n in names] + [0])
+    on = running()
+    # colors only for the list, which asks for them
+    color = bool(os.environ.get("GALLERY_COLOR")) and not os.environ.get("NO_COLOR")
+
+    def paint(code, s):
+        return "\033[%sm%s\033[0m" % (code, s) if color and s.strip() else s
     for n in names:
         count, style = len(g.styles_of(n)), g.current_style(n)
-        print("%s\t%-*s %s %s  %s%s%s" % (n, width, n, stars(0 if g.hidden(n) else g.rating(n, style)),
-                                        "%2d styles" % count if count > 1 else "         ",
-                                        "" if style == OWN else "[%s] " % style,
-                                        "(edited) " if edited(n) else "", g.preset(n).title))
+        print("%s\t%s %s %s %s  %s%s%s" % (
+            n, paint("32", "●" if n in on else " "), paint("1;32" if n in on else "1", "%-*s" % (width, n)),
+            paint("33", stars(0 if g.hidden(n) else g.rating(n, style))),
+            paint("2", "%2d styles" % count if count > 1 else "         "),
+            "" if style == OWN else paint("35", "[%s]" % style) + " ",
+            paint("36", "(edited)") + " " if edited(n) else "", g.preset(n).title))
 
 
 def set_style(g, name, to):

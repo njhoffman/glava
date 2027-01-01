@@ -7,6 +7,7 @@
 #   examples/gallery.sh --demo [PRESET]    demo mode without the list
 #
 #   enter       run the preset, replacing the window opened last; on a preset that is running, turn it off
+#   f1          every key, in the preview; ctrl-\ a menu of what can be done with the preset
 #   alt-enter   run it in another window, beside the others
 #   shift-left, shift-right    the previous or next color style (on a running preset, in its window too)
 #   alt-1, alt-2, alt-3        rate the preset in its current style; alt-0 hides it, and has it removed when presets
@@ -20,8 +21,10 @@
 #   alt-h       show the hidden presets too (alt-backspace brings one back), or hide them again
 #   alt-r       what the ratings say: the modules, styles and settings liked best, and pairs to try next
 #   ctrl-x      close every window the gallery opened (quitting closes them too)
-#   ctrl-s      switch the audio of windows opened next: the default output, or a generated signal (tones
-#               sweeping across the spectrum over a beat) for a machine that plays nothing
+#   alt-l       the presets' names over their windows, or not
+#   ctrl-s      the audio of the windows, open ones too: automatic (the default output while it plays, else one that
+#               does), each output that plays, or a generated signal (tones sweeping across the spectrum over a beat)
+#               for a machine that plays nothing. See gallery_audio.py
 #
 # A preset is presets/NAME.preset, or presets/NAME/preset next to the module directories it needs: `# title:` and
 # `# shows:` lines, `# pipe: LINE` lines written to glava's standard input (for --pipe), other `#` lines as
@@ -109,7 +112,65 @@ else
     bold='' red='' green='' dim='' off=''
 fi
 
+# what the list's keys do: key, group, the action's word for ctrl-\\ ("-": not in that menu), what it does
+keys() {
+    cat <<'KEYS'
+enter	Windows	toggle	run the preset, or turn it off
+alt-enter	Windows	add	run it beside the others
+ctrl-x	Windows	close-all	close every window
+ctrl-d	Windows	toggle-demo	demo mode, from this preset on
+alt-l	Windows	toggle-labels	the presets' names over their windows, or not
+ctrl-s	Windows	toggle-audio	the next audio source
+shift-left	Look	style -1	the previous color style
+shift-right	Look	style +1	the next color style
+alt-e	Look	edit	edit the preset
+alt-n	Look	new	make a new one
+alt-s	Look	save	save its edits
+alt-u	Look	reset	drop its edits
+alt-1	Ratings	rate 1	rate it 1
+alt-2	Ratings	rate 2	rate it 2
+alt-3	Ratings	rate 3	rate it 3
+alt-0	Ratings	rate 0	hide it, and have it removed later
+alt-bspace	Ratings	rate -	take its rating back
+alt-h	Ratings	toggle-hidden	show the hidden presets, or not
+alt-r	Ratings	report	what the ratings say
+f1	List	-	these keys, or the preset again
+ctrl-\	List	-	a menu of these actions
+esc	List	-	leave, and close the windows
+KEYS
+}
+
+show_keys() {
+    local key group _ what last=''
+    while IFS=$'\t' read -r key group _ what; do
+        [[ $group == "$last" ]] || printf '%s%s%s%s\n' "${last:+$'\n'}" "$bold" "$group" "$off"
+        last=$group
+        printf '  %s%-12s%s %s\n' "$green" "$key" "$off" "$what"
+    done < <(keys)
+}
+
+look=(--ansi --layout=reverse --border=rounded --info=inline-right --highlight-line --pointer='▌'
+      --color='dark,fg:-1,bg:-1,hl:4,fg+:-1,hl+:12,border:8,label:15:bold,prompt:12,pointer:12,info:8,header:7')
+
+# actions NAME: a menu of them over the list; the one picked runs
+actions() {
+    need_state
+    local pick word arg
+    pick=$(keys | awk -F '\t' -v d="$dim" -v o="$off" '$3 != "-" { printf "%s\t%-48s %s%s%s\n", $3, $4, d, $1, o }' \
+        | fzf "${look[@]}" --delimiter=$'\t' --with-nth=2 --prompt='action> ' --border-label=" $1 " --no-multi \
+            --preview-window=hidden) || return 0
+    read -r word arg <<< "${pick%%$'\t'*}"
+    case $word in
+        add)        run_preset add "$1" ;;
+        new)        "$self" --edit ;;
+        report)     "$self" --report | less -+F ;;
+        style|rate) "$self" "--$word" "$1" "$arg" ;;
+        *)          "$self" "--$word" "$1" ;;
+    esac
+}
+
 preview() {
+    if [[ -n ${GALLERY_STATE:-} && -f $GALLERY_STATE/keys ]]; then show_keys; return; fi
     local f shaders module=bars own='' args=() i a old
     f=$(preset_file "$1")
     shaders=$(shaders_dir)
@@ -126,10 +187,12 @@ preview() {
     printf 'Style %s: %s' "$(awk -F '\t' -v s="$style" '$1 == s { n = NR } END { print n "/" NR }' <<< "$styles")" \
         "$(awk -F '\t' -v s="$style" '$1 == s { print $2 ($3 == "dynamic" ? ", moving" : "") }' <<< "$styles")"
     case $rating in
-        '') printf ', not rated\n\n' ;;
-        0)  printf ', rated 0 (hidden)\n\n' ;;
-        *)  printf ', rated %s\n\n' "$rating" ;;
+        '') printf ', not rated\n' ;;
+        0)  printf ', rated 0 (hidden)\n' ;;
+        *)  printf ', rated %s\n' "$rating" ;;
     esac
+    "$here/gallery_bench.py" --show "$1" # what it costs, when it was measured
+    echo
     header "$f" shows
     sed -n '/^# \(title\|shows\|pipe\|styles\):/d; s/^# \{0,1\}//p' "$f"
     printf '\n%sSettings, against the installed defaults:%s\n' "$bold" "$off"
@@ -290,16 +353,22 @@ run_preset() {
     args=(--config-dir "$w/config"
           -r "setgeometry $((40 + 50 * (slot % 8))) $((60 + 40 * (slot % 8))) 640 360"
           -r "settitle \"GLava gallery: $name$([[ $style == own ]] || echo " ($style)")\""
-          -r "setfocused false") # the keys stay with the list
+          -r "setfocused false" # the keys stay with the list
+          --status-fd=9)
+    # gallery_label.py writes it over the window
+    { printf '%s\n' "$name"; [[ $style == own ]] || awk -F '\t' -v s="$style" '$1 == s { print $2 }' < <(data styles "$name")
+    } > "$w/label"
     if [[ -f $GALLERY_STATE/synthetic ]]; then
         mkfifo "$w/audio.fifo"
         args+=(-a fifo -s "$w/audio.fifo")
         "$self" --signal "$w/audio.fifo" 22050 > /dev/null 2>&1 < /dev/null &
         echo $! > "$w/signal.pid"
+    else
+        mapfile -d '' -O "${#args[@]}" args < <(audio args)
     fi
     header "$f" pipe > "$w/stdin"
     mapfile -d '' -O "${#args[@]}" args < <(data args "$name" "$style")
-    "$glava_bin" "${args[@]}" < "$w/stdin" > "$w/log" 2>&1 &
+    "$glava_bin" "${args[@]}" < "$w/stdin" > "$w/log" 2>&1 9> "$w/status" &
     echo $! > "$w/pid"
     echo "$slot" > "$GALLERY_STATE/last"
     rm -f "$GALLERY_STATE/failed.$name"
@@ -348,23 +417,62 @@ toggle_hidden() {
     if [[ -f $GALLERY_STATE/hidden ]]; then rm -f "$GALLERY_STATE/hidden"; else : > "$GALLERY_STATE/hidden"; fi
 }
 
-audio_header() {
-    local audio=default
-    [[ -f $GALLERY_STATE/synthetic ]] && audio="generated signal"
-    printf 'enter: run/stop  alt-enter: add  ctrl-x: close all\n'
-    printf 'shift-left/right: style  alt-1/2/3: rate  alt-0: hide\n'
-    printf 'ctrl-d: demo mode  alt-e: edit  alt-n: new  alt-s: save\n'
-    printf 'alt-h: hidden  alt-r: report  ctrl-s: audio (%s)\n' "$audio"
+audio() { "$here/gallery_audio.py" "$@"; }
+
+# the line under the list: what the windows listen to, and the keys to start with
+status_line() {
+    printf '%sf1%s keys  %sctrl-\\%s actions  %sctrl-d%s demo  %sctrl-s%s audio: %s\n' \
+        "$bold" "$off" "$bold" "$off" "$bold" "$off" "$bold" "$off" "$(audio label)"
+}
+
+# the windows that are open again, with the audio there is now
+restart_windows() {
+    local w slot name
+    ! demo_pid > /dev/null || return 0 # it follows by itself
+    for w in "$GALLERY_STATE"/w*; do
+        slot=${w##*/w}
+        [[ -f $w/name ]] || continue
+        name=$(< "$w/name")
+        running "$(cat "$w/pid" 2>/dev/null)" || continue
+        echo "$slot" > "$GALLERY_STATE/last"
+        run_preset replace "$name"
+    done
 }
 
 toggle_audio() {
     need_state
-    if [[ -f $GALLERY_STATE/synthetic ]]; then rm -f "$GALLERY_STATE/synthetic"; else : > "$GALLERY_STATE/synthetic"; fi
-    audio_header
+    audio next
+    restart_windows
+    status_line
+}
+
+# audio_changed [windows]: gallery_audio.py found another output playing, or this one silent
+audio_changed() {
+    need_state
+    [[ ${1:-} != windows ]] || restart_windows
+    [[ -S $GALLERY_STATE/fzf.sock ]] || return 0
+    python3 -I - "$GALLERY_STATE/fzf.sock" "$([[ -f $GALLERY_STATE/footer ]] && echo footer || echo header)" \
+        "$(status_line)" <<'PY' || true
+import socket, sys
+path, where, text = sys.argv[1:]
+body = ("change-%s:%s" % (where, text)).encode()
+with socket.socket(socket.AF_UNIX) as s:
+    s.settimeout(1)
+    s.connect(path)
+    s.sendall(b"POST / HTTP/1.1\r\nHost: localhost\r\nContent-Length: %d\r\nConnection: close\r\n\r\n" % len(body) + body)
+    s.recv(4096)
+PY
+}
+
+# toggle_file NAME: one of the list's switches, a file in the state directory
+toggle_file() {
+    need_state
+    if [[ -f $GALLERY_STATE/$1 ]]; then rm -f "${GALLERY_STATE:?}/${1:?}"; else : > "$GALLERY_STATE/$1"; fi
 }
 
 # signal FIFO RATE: interleaved s16 stereo at RATE, in real time, until the reader goes away: a tone sweeping up
-# the spectrum on the left and down on the right, every six seconds, over a 55 Hz beat twice a second
+# the spectrum on the left and down on the right, every six seconds, over a 55 Hz beat twice a second. The
+# tones swell and fade every three seconds: at one level they would pin the VU meters
 signal() {
     command -v python3 > /dev/null || { echo "gallery: the generated signal needs python3" >&2; exit 1; }
     # exec: the pid the gallery records is the generator's, so closing a window stops it even when glava never
@@ -386,7 +494,9 @@ while True:
         kick += step * 55
         beat = 0.45 * math.exp(-(s % 0.5) * 18) * math.sin(kick)
         noise = 0.05 * (random.random() - 0.5)
-        left, right = 0.35 * math.sin(up) + beat + noise, 0.35 * math.sin(down) + beat + noise
+        swell = 0.03 + 0.32 * (0.5 - 0.5 * math.cos(s * math.tau / 3))
+        beat *= 0.2 + 2.3 * swell
+        left, right = swell * math.sin(up) + beat + noise, swell * math.sin(down) + beat + noise
         buf += struct.pack("<hh", int(max(-1, min(1, left)) * 32000), int(max(-1, min(1, right)) * 32000))
     try:
         os.write(fd, buf)
@@ -417,12 +527,21 @@ browse() {
     grep -q 'listen.*SOCKET' < <(fzf --help 2>&1) && listen=(--listen="$GALLERY_STATE/fzf.sock")
     s=$(printf '%q' "$self")
     reload="reload-sync($s --rows)+refresh-preview"
-    rows | fzf "${listen[@]}" --delimiter=$'\t' --with-nth=2 --prompt='preset> ' --no-sort --layout=reverse \
-        --header="$(audio_header)" \
-        --preview="$s --preview {1}" --preview-window='right,60%,wrap,nohidden' \
-        --bind="enter:execute-silent($s --toggle {1})+refresh-preview" \
-        --bind="alt-enter:execute-silent($s --run add {1})+refresh-preview" \
-        --bind="ctrl-x:execute-silent($s --close-all)+refresh-preview" \
+    audio now
+    "$here/gallery_audio.py" watch $$ < /dev/null > /dev/null 2>&1 &
+    "$here/gallery_label.py" < /dev/null > "$GALLERY_STATE/label.log" 2>&1 & # without GTK it says so there, and ends
+    local foot=header
+    if grep -q -- '--footer=' < <(fzf --help 2>&1); then foot=footer; : > "$GALLERY_STATE/footer"; fi
+    export GALLERY_COLOR=1
+    rows | fzf "${listen[@]}" "${look[@]}" --delimiter=$'\t' --with-nth=2 --prompt='preset> ' --no-sort --no-multi \
+        --border-label=' glava gallery ' "--$foot=$(status_line)" \
+        --preview="$s --preview {1}" --preview-window='right,55%,wrap,nohidden,border-left' \
+        --bind="f1:execute-silent($s --toggle-keys)+refresh-preview" \
+        --bind="ctrl-\\:execute($s --actions {1})+$reload+transform-$foot($s --status-line)" \
+        --bind="alt-l:execute-silent($s --toggle-labels)" \
+        --bind="enter:execute-silent($s --toggle {1})+$reload" \
+        --bind="alt-enter:execute-silent($s --run add {1})+$reload" \
+        --bind="ctrl-x:execute-silent($s --close-all)+$reload" \
         --bind="shift-left:execute-silent($s --style {1} -1)+$reload" \
         --bind="shift-right:execute-silent($s --style {1} +1)+$reload" \
         --bind="alt-1:execute-silent($s --rate {1} 1)+$reload" \
@@ -430,14 +549,14 @@ browse() {
         --bind="alt-3:execute-silent($s --rate {1} 3)+$reload" \
         --bind="alt-0:execute-silent($s --rate {1} 0)+$reload" \
         --bind="alt-bspace:execute-silent($s --rate {1} -)+$reload" \
-        --bind="ctrl-d:execute-silent($s --toggle-demo {1})+refresh-preview" \
+        --bind="ctrl-d:execute-silent($s --toggle-demo {1})+$reload" \
         --bind="alt-e:execute-silent($s --edit {1})+$reload" \
         --bind="alt-n:execute-silent($s --edit)+$reload" \
         --bind="alt-s:execute-silent($s --save {1})+$reload" \
         --bind="alt-u:execute-silent($s --reset {1})+$reload" \
         --bind="alt-h:execute-silent($s --toggle-hidden)+$reload" \
         --bind="alt-r:execute($s --report | less -+F)" \
-        --bind="ctrl-s:transform-header($s --toggle-audio)" || true
+        --bind="ctrl-s:transform-$foot($s --toggle-audio)" || true
 }
 
 # in braces, so bash has read it all before it runs: a list left open outlives a change of this file (an update, an edit)
@@ -453,6 +572,11 @@ case ${1:-} in
     --toggle-audio) toggle_audio ;;
     --toggle-demo)  toggle_demo "$2" ;;
     --demo)         exec "$here/gallery_demo.py" --focus "${@:2}" ;;
+    --bench)        exec "$here/gallery_bench.py" "${@:2}" ;;
+    web)            exec "$here/gallery_web.py" "${@:2}" ;;
+    --runs=*|--size=*|--show) exec "$here/gallery_bench.py" "$@" ;; # likewise of --bench
+    --port=*|--open|--record) exec "$here/gallery_web.py" "$@" ;; # and of web
+    --all|--jobs=*|--keep=*) exec "$here/gallery_test.py" "$@" ;; # the switches of --test, before it or without
     --refresh)      refresh "$2" ;;
     --edit)         if [[ -n ${2:-} ]]; then exec "$here/gallery_editor.py" "$2"; else exec "$here/gallery_editor.py"; fi ;;
     --save)         exec "$here/gallery_editor.py" --save "$2" "$(current_style "$2")" ;;
@@ -461,6 +585,12 @@ case ${1:-} in
     --style)        change_style "$2" "$3" ;;
     --rate)         rate "$2" "$3" ;;
     --toggle-hidden) toggle_hidden ;;
+    --toggle-labels) toggle_file nolabels ;;
+    --toggle-keys)  toggle_file keys ;;
+    --actions)      actions "$2" ;;
+    --status-line)  need_state; status_line ;;
+    --audio-changed) audio_changed "${2:-}" ;;
+    --test)         exec "$here/gallery_test.py" "${@:2}" ;;
     --report)       data report ;;
     --signal)       signal "$2" "$3" ;;
     --check)        data check ;;

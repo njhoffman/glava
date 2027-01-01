@@ -1,0 +1,332 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GLava gallery</title>
+<link rel="icon" href="data:,">
+<style>
+:root { --bg: #101216; --panel: #181b21; --line: #2a2f38; --text: #e4e7ec; --dim: #949ca9; --on: #ffb454; --bad: #ff7a70; color-scheme: dark; }
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.45 system-ui, sans-serif; }
+button, select, input { font: inherit; color: inherit; background: var(--panel); border: 1px solid var(--line); border-radius: 5px; padding: 5px 9px; }
+button { cursor: pointer; } button:hover { border-color: var(--dim); }
+button.main { background: var(--on); border-color: var(--on); color: #1a1206; font-weight: 600; }
+button[aria-pressed=true] { border-color: var(--on); color: var(--on); }
+:focus-visible { outline: 2px solid var(--on); outline-offset: 1px; }
+header { position: sticky; top: 0; z-index: 2; background: var(--bg); border-bottom: 1px solid var(--line); padding: 10px 18px; display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; }
+h1 { font-size: 16px; margin: 0 6px 0 0; } h2 { font-size: 20px; margin: 0; } h3 { font-size: 13px; margin: 20px 0 6px; color: var(--dim); font-weight: 600; }
+#search { width: 14em; } .grow { flex: 1; } .dim { color: var(--dim); } .bad { color: var(--bad); }
+#grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 16px; padding: 18px; }
+.card { display: block; text-align: left; padding: 0; overflow: hidden; background: var(--panel); }
+.card .words { padding: 8px 10px 10px; } .card b { display: block; } .card small { color: var(--dim); display: flex; gap: 8px; justify-content: space-between; }
+.clip { aspect-ratio: 16 / 9; width: 100%; display: block; background: #000; object-fit: cover; }
+div.clip { display: grid; place-items: center; color: var(--dim); font-size: 12px; }
+#one { display: grid; grid-template-columns: minmax(300px, 1fr) minmax(380px, 1.1fr); gap: 24px; padding: 18px; max-width: 1500px; margin: auto; }
+#look { position: sticky; top: 70px; align-self: start; max-height: calc(100vh - 80px); overflow: auto; }
+#big .clip { border-radius: 6px; } .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 10px 0; }
+#styles { display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 8px; }
+#styles button { padding: 0; overflow: hidden; font-size: 12px; } #styles span { display: block; padding: 3px 6px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bar { height: 5px; }
+.set { display: grid; grid-template-columns: 11.5em 1fr auto; gap: 4px 12px; align-items: center; padding: 7px 0; border-bottom: 1px solid var(--line); }
+.set label { overflow-wrap: anywhere; font: 12.5px ui-monospace, monospace; } .set.own label { color: var(--on); }
+.set p { grid-column: 2 / 4; margin: 0; color: var(--dim); font-size: 12px; } .set .what { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; min-width: 0; }
+.set input[type=range] { flex: 1; min-width: 90px; padding: 0; accent-color: var(--on); } .set input[type=number] { width: 6.5em; } .set input[type=text] { flex: 1; min-width: 8em; }
+.set input[type=color] { width: 38px; height: 30px; padding: 2px; } .set input[type=checkbox] { width: 18px; height: 18px; accent-color: var(--on); }
+.stop { display: inline-flex; align-items: center; } .stop button { padding: 2px 6px; border: 0; background: none; color: var(--dim); }
+.undo { visibility: hidden; padding: 2px 8px; } .set.edited .undo, .set.own .undo { visibility: visible; }
+code { display: block; background: var(--panel); border-radius: 5px; padding: 8px 10px; overflow-wrap: anywhere; font-size: 12px; user-select: all; }
+#said { position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%); background: var(--panel); border: 1px solid var(--on); border-radius: 6px; padding: 9px 14px; max-width: 80vw; z-index: 4; }
+#said.wrong { border-color: var(--bad); }
+dialog { background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: 8px; width: 26em; max-width: 92vw; } dialog::backdrop { background: #000a; }
+dialog label { display: block; margin: 10px 0; } dialog input { width: 100%; background: var(--bg); }
+@media (max-width: 800px) { #one { grid-template-columns: 1fr; } #look { position: static; max-height: none; } .set { grid-template-columns: 1fr auto; } .set .what, .set p { grid-column: 1 / 3; } }
+</style>
+<header>
+  <h1>GLava gallery</h1>
+  <button id="back" hidden>All presets</button>
+  <span id="filters" class="row" style="margin:0">
+    <input id="search" type="search" placeholder="Find a preset" aria-label="Find a preset">
+    <select id="module" aria-label="Module"></select>
+    <select id="style" aria-label="Color style"></select>
+    <select id="order" aria-label="Order"><option value="name">by name<option value="rating">best rated first<option value="cost">cheapest first</select>
+  </span>
+  <span class="grow"></span>
+  <span id="status" class="dim" role="status"></span>
+  <button id="audio" title="What the live window listens to: press for the next source"></button>
+  <button id="stop" hidden>Close the live window</button>
+</header>
+<main>
+  <div id="grid"></div>
+  <div id="one" hidden>
+    <section id="look">
+      <div id="big"></div>
+      <div class="row"><h2 id="title"></h2><span id="mine" class="dim"></span></div>
+      <p id="shows" class="dim" style="margin:0"></p>
+      <p id="cost" class="dim" style="margin:4px 0"></p>
+      <div class="row"><button id="run" class="main">Open live window</button><span id="stars"></span></div>
+      <p id="error" class="bad" role="alert"></p>
+      <h3>Color styles</h3><div id="styles"></div>
+      <h3>Command</h3><code id="command"></code>
+    </section>
+    <section>
+      <div class="row"><button id="save" class="main">Save as my preset</button><button id="export">Export to backdrop</button><button id="reset">Undo all changes</button>
+        <span class="grow"></span><input id="find" type="search" placeholder="Find a setting" aria-label="Find a setting"></div>
+      <div id="settings"></div>
+    </section>
+  </div>
+</main>
+<div id="said" role="status" hidden></div>
+<dialog id="ask"><form method="dialog"><h2 id="asktitle"></h2><p id="asktext" class="dim"></p>
+  <label>Name<input id="askname" required pattern="[A-Za-z0-9][A-Za-z0-9_.+\-]*" title="Letters, digits and . _ + -"></label>
+  <label id="asklabel">Title<input id="askmore"></label>
+  <div class="row"><button id="askok" class="main" value="ok"></button><button value="" formnovalidate>Cancel</button></div></form></dialog>
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
+let all = { presets: [], styles: {} }, now = null, status = {}, sending = Promise.resolve(), sequence = 0;
+
+async function api(path, body) {
+  const r = await fetch('/api/' + path, body && { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  const out = await r.json();
+  if (!r.ok) throw new Error(out.error || r.statusText);
+  return out;
+}
+function say(text, wrong = false) {
+  $('said').textContent = text; $('said').className = wrong ? 'wrong' : ''; $('said').hidden = false;
+  clearTimeout(say.timer); say.timer = setTimeout(() => { $('said').hidden = true; }, wrong ? 9000 : 4000);
+}
+const attempt = f => async (...args) => { try { return await f(...args); } catch (e) { say(e.message, true); } };
+
+// clips: only those in sight play; one that is missing is asked for when it comes into sight
+const asked = new Set();
+const sight = new IntersectionObserver(entries => {
+  const wanted = new Map();
+  for (const { target: t, isIntersecting: seen } of entries) {
+    if (t.tagName === 'VIDEO') { if (seen) t.play().catch(() => {}); else t.pause(); }
+    else if (seen && t.dataset.name && !asked.has(t.dataset.name + ' ' + t.dataset.style)) {
+      asked.add(t.dataset.name + ' ' + t.dataset.style);
+      wanted.set(t.dataset.name, [...wanted.get(t.dataset.name) || [], t.dataset.style]);
+    }
+  }
+  // each goes before all that waits: the last asked is recorded first
+  for (const [name, styles] of [...wanted].reverse()) api('clips', { name, styles }).catch(() => {});
+}, { rootMargin: '150px' });
+function clip(preset, style) {
+  const s = preset.styles.find(s => s.name === style);
+  const e = s && s.clip ? el('video', { className: 'clip', src: '/clip/' + s.clip, muted: true, loop: true, playsInline: true, preload: 'metadata' })
+    : el('div', { className: 'clip', textContent: status.clips ? 'no clip' : 'recording' });
+  e.dataset.name = preset.name; e.dataset.style = style;
+  sight.observe(e);
+  return e;
+}
+// those that were being recorded, once they are there
+const fill = attempt(async () => {
+  const waiting = new Map();
+  for (const d of document.querySelectorAll('div.clip[data-name]')) {
+    if (!asked.has(d.dataset.name + ' ' + d.dataset.style)) continue;
+    if (!waiting.has(d.dataset.name)) waiting.set(d.dataset.name, new Set());
+    waiting.get(d.dataset.name).add(d.dataset.style);
+  }
+  for (const [name, styles] of waiting) {
+    const got = await api('clips', { name, styles: [...styles] }), p = all.presets.find(p => p.name === name);
+    for (const [s, file] of Object.entries(got)) {
+      if (!file || !p) continue;
+      p.styles.find(x => x.name === s).clip = file;
+      for (const d of document.querySelectorAll('div.clip')) if (d.dataset.name === name && d.dataset.style === s) { sight.unobserve(d); d.replaceWith(clip(p, s)); }
+    }
+  }
+});
+
+const title = s => (all.styles[s] || {}).title || s;
+const best = p => Math.max(-1, ...p.styles.map(s => s.rating ?? -1));
+function grid() {
+  const words = $('search').value.toLowerCase().split(/\s+/).filter(Boolean), module = $('module').value, style = $('style').value, order = $('order').value;
+  const shown = all.presets.filter(p => !p.hidden && (!module || p.module === module) && p.styles.some(s => s.name === style)
+    && words.every(w => `${p.name} ${p.title} ${p.shows}`.toLowerCase().includes(w)));
+  if (order === 'rating') shown.sort((a, b) => best(b) - best(a));
+  if (order === 'cost') shown.sort((a, b) => (a.cost ? a.cost.frame_ms : 1e9) - (b.cost ? b.cost.frame_ms : 1e9));
+  $('grid').replaceChildren(...shown.map(p => {
+    const r = p.styles.find(s => s.name === style).rating;
+    return el('button', { className: 'card', onclick: () => go(p.name, style) }, clip(p, style),
+      el('div', { className: 'words' }, el('b', { textContent: p.title }), el('small', {},
+        el('span', { textContent: p.name + (p.mine ? ', yours' : '') + (p.edited ? ', changed' : '') }),
+        el('span', { textContent: [r ? '★'.repeat(r) : '', p.cost ? p.cost.frame_ms.toFixed(1) + ' ms' : ''].filter(Boolean).join('  ') }))));
+  }));
+  if (!shown.length) $('grid').append(el('p', { className: 'dim', textContent: 'No preset matches. Clear the search, or pick another module or style.' }));
+}
+const load = async () => { all = await api('presets'); };
+const go = (name, style) => { location.hash = name ? `${encodeURIComponent(name)}/${encodeURIComponent(style || 'own')}` : ''; };
+
+const route = attempt(async () => {
+  const [name, style] = location.hash.slice(1).split('/').map(decodeURIComponent), p = all.presets.find(p => p.name === name);
+  $('grid').hidden = Boolean(p); $('one').hidden = !p; $('back').hidden = !p; $('filters').hidden = Boolean(p);
+  if (!p) { now = null; document.title = 'GLava gallery'; grid(); return; }
+  const use = p.styles.some(s => s.name === style) ? style : 'own', same = now && now.name === name;
+  const got = await api(`preset?name=${encodeURIComponent(name)}&style=${encodeURIComponent(use)}`);
+  now = got; document.title = p.title + ' - GLava gallery';
+  if (!same) scrollTo(0, 0);
+  one(p); settings();
+  if (status.live) await live();
+});
+const live = async () => { update(await api('run', { name: now.name, style: now.style })); };
+
+function one(p) {
+  $('title').textContent = p.title; $('shows').textContent = p.shows;
+  $('mine').textContent = p.name + (p.mine ? ', yours' : '');
+  $('cost').textContent = p.cost ? `${p.cost.frame_ms.toFixed(2)} ms a frame, ${p.cost.cpu.toFixed(1)}% CPU at 60 fps, ${p.cost.memory.toFixed(0)} MiB: ${p.cost.rank} of ${p.cost.of}, cheapest first` : '';
+  $('big').replaceChildren(clip(p, now.style));
+  const mine = p.styles.find(s => s.name === now.style).rating;
+  $('stars').replaceChildren(...[1, 2, 3].map(n => el('button', { textContent: '★'.repeat(n), ariaLabel: 'Rate it ' + n, ariaPressed: String(mine === n),
+    onclick: attempt(async () => { await api('rate', { name: now.name, style: now.style, value: mine === n ? '-' : String(n) }); await load(); one(all.presets.find(x => x.name === now.name)); }) })));
+  $('styles').replaceChildren(...p.styles.map(s => {
+    const colors = all.styles[s.name].colors;
+    return el('button', { ariaPressed: String(s.name === now.style), title: title(s.name), onclick: () => go(p.name, s.name) }, clip(p, s.name),
+      Object.assign(el('div', { className: 'bar' }), { style: colors.length ? `background:linear-gradient(90deg,${[...colors, colors.at(-1)].join()})` : '' }),
+      el('span', { textContent: title(s.name) + (s.rating ? ' ' + '★'.repeat(s.rating) : '') }));
+  }));
+}
+
+// one change after another, and of those to one setting only the newest that waits
+const waiting = new Map();
+function change(flag, values) {
+  for (const [k, v] of Object.entries(values)) waiting.set(flag + ' ' + k, v);
+  const mine = ++sequence;
+  sending = sending.then(attempt(async () => {
+    if (!waiting.size || !now) return;
+    const todo = { '-D': {}, '-r': {} };
+    for (const [k, v] of waiting) todo[k.slice(0, 2)][k.slice(3)] = v;
+    waiting.clear();
+    for (const f of ['-D', '-r']) if (Object.keys(todo[f]).length) {
+      const got = await api('change', { name: now.name, style: now.style, flag: f, values: todo[f] });
+      if (got.name === now.name && got.style === now.style) now = got;
+    }
+    marks();
+    if (mine === sequence) $('error').textContent = '';
+  }));
+  return sending;
+}
+const HEX = /^#([0-9a-f]{6})([0-9a-f]{2})?$/i;
+const split = text => { const out = ['']; let deep = 0; for (const c of text) { deep += (c === '(') - (c === ')'); if (c === ',' && !deep) out.push(''); else out[out.length - 1] += c; } return out.map(x => x.trim()).filter(Boolean); };
+
+// RRGGBBAA without the #, as setbg takes it
+function hexControl(value, set, describe) {
+  const pick = el('input', { type: 'color', value: '#' + value.slice(0, 6), ariaLabel: describe });
+  const alpha = el('input', { type: 'range', min: 0, max: 255, value: parseInt(value.slice(6) || 'ff', 16), ariaLabel: describe + ', how solid' });
+  pick.oninput = alpha.oninput = () => set(pick.value.slice(1) + Number(alpha.value).toString(16).padStart(2, '0'));
+  return [pick, 'solid', alpha];
+}
+function colorControl(value, set, describe) {
+  const text = el('input', { type: 'text', value, ariaLabel: describe }), m = HEX.exec(value);
+  const pick = el('input', { type: 'color', value: m ? '#' + m[1].toLowerCase() : '#808080', ariaLabel: describe + ', picker' });
+  pick.oninput = () => { const a = HEX.exec(text.value); text.value = pick.value + (a && a[2] || ''); set(text.value); };
+  text.onchange = () => { const c = HEX.exec(text.value); if (c) pick.value = '#' + c[1].toLowerCase(); set(text.value.trim()); };
+  return [pick, text];
+}
+function control(s, set) {
+  const v = s.value, redraw = () => settings();
+  if (s.choices && s.choices.length) {
+    const have = s.choices.includes(v) ? s.choices : [v, ...s.choices];
+    return [Object.assign(el('select', { id: 's-' + s.name, onchange: e => set(e.target.value) }, ...have.map(c => el('option', { value: c, textContent: c || '(not set)' }))), { value: v })];
+  }
+  if (s.kind === 'colors') {
+    const have = split(v), put = c => set(c.join(', '));
+    const out = have.map((c, i) => {
+      const m = HEX.exec(c), pick = el('input', { type: 'color', value: m ? '#' + m[1].toLowerCase() : '#808080', title: c, ariaLabel: `Color ${i + 1}` });
+      pick.oninput = () => { have[i] = pick.value + (m && m[2] || ''); put(have); };
+      return el('span', { className: 'stop' }, pick, have.length > 1 ? el('button', { textContent: '×', ariaLabel: `Take out color ${i + 1}`, onclick: () => { have.splice(i, 1); put(have).then(redraw); } }) : '');
+    });
+    if (have.length < 8) out.push(el('button', { textContent: 'Add', onclick: () => { have.push(HEX.test(have.at(-1)) ? have.at(-1) : '#ffffff'); put(have).then(redraw); } }));
+    return out;
+  }
+  if (s.kind === 'hex' && /^[0-9a-f]{6}([0-9a-f]{2})?$/i.test(v)) return hexControl(v, set, s.name);
+  if (s.kind === 'color') return colorControl(v, set, s.name);
+  const px = /^PX\((.*)\)$/.exec(v), bare = px ? px[1] : v, base = (/^PX\((.*)\)$/.exec(s.installed) || [0, s.installed])[1];
+  if (s.kind === 'whole' && (base === '0' || base === '1') && (v === '0' || v === '1') && !/percent|degrees|seconds|how many|pixels/i.test(s.about))
+    return [el('input', { type: 'checkbox', id: 's-' + s.name, checked: v === '1', onchange: e => set(e.target.checked ? '1' : '0') })];
+  if (['whole', 'pixels', 'number', 'amount'].includes(s.kind) && /^-?(\d+\.?\d*|\.\d+)$/.test(bare)) {
+    const n = Number(bare), d = Number(base) || 0, whole = s.kind === 'whole', unit = / 0 to 1\b|\(0 to 1/.test(s.about), percent = /percent|0 to 100/.test(s.about);
+    const top = unit ? 1 : percent ? Math.max(100, n) : Math.max(Math.abs(d) * 3, Math.abs(n) * 1.5, s.kind === 'pixels' ? 20 : whole ? 4 : 2), low = d < 0 || n < 0 ? -top : 0;
+    const step = whole ? 1 : top > 200 ? 1 : top > 20 ? 0.5 : top > 4 ? 0.1 : 0.01, wrap = x => px ? `PX(${x})` : whole ? x : x;
+    const slide = el('input', { type: 'range', min: low, max: top, step, value: n, id: 's-' + s.name }), box = el('input', { type: 'number', step: whole ? 1 : 'any', value: n, ariaLabel: s.name + ', number' });
+    slide.oninput = () => { box.value = slide.value; set(wrap(slide.value)); };
+    box.onchange = () => { if (box.value !== '') { slide.value = box.value; set(wrap(box.value)); } };
+    return [slide, box];
+  }
+  return [el('input', { type: 'text', id: 's-' + s.name, value: v, onchange: e => set(e.target.value.trim()) })];
+}
+function rows(list, flag) {
+  return list.map(s => {
+    const row = el('div', { className: 'set' }); row.dataset.key = flag + ' ' + s.name; row.dataset.words = `${s.name} ${s.about}`.toLowerCase();
+    row.append(el('label', { textContent: s.name, htmlFor: 's-' + s.name }), el('div', { className: 'what' }, ...control(s, v => change(flag, { [s.name]: v }))),
+      el('button', { className: 'undo', textContent: 'As installed', title: 'Installed: ' + (s.installed || 'not set'), onclick: () => change(flag, { [s.name]: null }).then(settings) }),
+      el('p', { textContent: s.about }));
+    return row;
+  });
+}
+function settings() {
+  const color = s => now.colors.includes(s.name) || s.kind === 'color' || /^BLOOM/.test(s.name) && s.name === 'BLOOM_COLOR';
+  const groups = [['Colors', now.settings.filter(color), '-D'], ['Glow', now.settings.filter(s => !color(s) && /^BLOOM/.test(s.name)), '-D'],
+    ['Shape and movement', now.settings.filter(s => !color(s) && !/^BLOOM/.test(s.name)), '-D'],
+    ['Window, sound and smoothing', now.requests, '-r']];
+  const at = scrollY;
+  $('settings').replaceChildren(...groups.filter(g => g[1].length).flatMap(([name, list, flag]) => [el('h3', { textContent: name }), ...rows(list, flag)]));
+  scrollTo(0, at); marks(); find();
+}
+function marks() {
+  const by = new Map([...now.settings.map(s => ['-D ' + s.name, s]), ...now.requests.map(s => ['-r ' + s.name, s])]);
+  for (const row of document.querySelectorAll('.set')) { const s = by.get(row.dataset.key); if (s) { row.classList.toggle('own', s.set); row.classList.toggle('edited', s.edited); } }
+  $('command').textContent = now.command; $('reset').disabled = !now.edited;
+}
+function find() { const w = $('find').value.toLowerCase(); for (const r of document.querySelectorAll('.set')) r.hidden = !r.dataset.words.includes(w); }
+
+function ask(heading, text, ok, name, more) {
+  $('asktitle').textContent = heading; $('asktext').textContent = text; $('askok').textContent = ok; $('askname').value = name;
+  $('asklabel').hidden = more === undefined; $('askmore').value = more || ''; $('ask').returnValue = ''; $('ask').showModal(); $('askname').select();
+  return new Promise(done => $('ask').addEventListener('close', () => done($('ask').returnValue === 'ok' ? [$('askname').value, $('askmore').value] : null), { once: true }));
+}
+$('save').onclick = attempt(async () => {
+  await sending;
+  const p = all.presets.find(p => p.name === now.name);
+  const got = await ask('Save as my preset', 'It goes to your own presets. The name of this one saves over it: a shipped preset stays as it is, and yours is shown in its place.', 'Save', p.mine ? p.name : 'my-' + p.name, p.mine ? p.title : '');
+  if (!got) return;
+  const saved = await api('save', { name: now.name, style: now.style, as: got[0], title: got[1].trim() });
+  await load(); say('Saved to ' + saved.file);
+  if (location.hash === `#${encodeURIComponent(saved.name)}/own`) await route(); else go(saved.name, 'own');
+});
+$('export').onclick = attempt(async () => {
+  await sending;
+  const got = await ask('Export to backdrop', 'It becomes a visualizer preset of backdrop\'s, with the changes made here.', 'Export', now.name.replace(/[^\w-]/g, '-'));
+  if (got) say((await api('export', { name: now.name, style: now.style, as: got[0] })).said || 'Exported');
+});
+$('reset').onclick = attempt(async () => { await sending; now = await api('reset', { name: now.name, style: now.style }); settings(); });
+$('run').onclick = attempt(live);
+$('stop').onclick = attempt(async () => update(await api('stop', {})));
+$('audio').onclick = attempt(async () => update(await api('audio', {})));
+$('back').onclick = () => go('');
+$('find').oninput = find;
+for (const id of ['search', 'module', 'style', 'order']) $(id).addEventListener('input', grid);
+
+function update(s) {
+  status = s;
+  $('audio').textContent = 'Audio: ' + s.audio; $('stop').hidden = !s.live; $('export').hidden = !s.backdrop;
+  $('run').textContent = s.live && now && s.live.name === now.name ? 'Live: changes show in its window' : 'Open live window';
+  $('status').textContent = s.clips || (s.waiting ? `Recording ${s.waiting} clip${s.waiting === 1 ? '' : 's'}` : '');
+  if (now) $('error').textContent = s.live ? s.live.error : '';
+}
+let lost = false;
+setInterval(async () => {
+  if (document.hidden) return;
+  try { update(await api('status')); if (lost) { lost = false; say('The gallery is back'); } if (status.waiting || document.querySelector('div.clip[data-name]')) await fill(); }
+  catch { if (!lost) { lost = true; $('status').textContent = 'The gallery has ended: start glava-gallery web again'; } }
+}, 2000);
+addEventListener('hashchange', route);
+attempt(async () => {
+  [all] = await Promise.all([api('presets'), api('status').then(update)]);
+  $('module').append(el('option', { value: '', textContent: 'every module' }), ...[...new Set(all.presets.map(p => p.module))].sort().map(m => el('option', { value: m, textContent: m })));
+  $('style').append(...Object.entries(all.styles).map(([s, { title }]) => el('option', { value: s, textContent: title })));
+  await route();
+})();
+</script>
+</html>

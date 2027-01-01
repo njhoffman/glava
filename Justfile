@@ -89,6 +89,10 @@ run *ARGS: build
 gallery: build
     cd glava && GLAVA=../{{ dev }}/glava ../examples/gallery.sh
 
+# The gallery in the browser
+gallery-web *ARGS: build
+    cd glava && GLAVA=../{{ dev }}/glava ../examples/gallery.sh web --open {{ ARGS }}
+
 # the presets one after another, 20 seconds each, with keys in the window (? lists them)
 demo *PRESET: build
     cd glava && GLAVA=../{{ dev }}/glava ../examples/gallery.sh --demo {{ PRESET }}

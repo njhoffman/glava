@@ -14,12 +14,19 @@ S	Usage
 U	glava-gallery
 U	glava-gallery --demo [PRESET]
 U	glava-gallery --list | --report | --check
+U	glava-gallery --test [--all] [PRESET...] [switches]
+U	glava-gallery --bench [--show] [PRESET...] [switches]
+U	glava-gallery web [--port=N] [--open]
+U	glava-gallery web --record [--all]
 U	glava-gallery completion SHELL
 U	glava-gallery manpage
 S	Description
-P	Without arguments: an fzf list of the presets, whose preview shows what each one demonstrates and its settings against the installed defaults. Enter runs the preset in a window of its own, or turns it off; ? in demo mode and the list's header name the other keys. The windows have a configuration directory of their own, so your rc.glsl and module settings are not read or changed.
-P	It needs fzf 0.40 or later and python3. Demo mode also needs GTK 3 for Python (python3-gi, python3-gi-cairo, gir1.2-gtk-3.0), and editing a preset needs rofi.
+P	Without arguments: an fzf list of the presets, whose preview shows what each one demonstrates and its settings against the installed defaults. Enter runs the preset in a window of its own, or turns it off; f1 lists the other keys, and ? does in demo mode. ctrl-\ opens a menu of what can be done with a preset. The windows have a configuration directory of their own, so your rc.glsl and module settings are not read or changed.
+P	The windows listen to the default output while it plays, else to one that does (that needs pactl); ctrl-s steps through the outputs that play and a generated signal.
+P	web serves a page for a browser on this machine: a short clip of each preset in every style, and the presets with a control for each setting, which a glava window beside the browser follows as it moves. What you make there is saved as a preset of your own, or exported to backdrop.
+P	It needs fzf 0.40 or later and python3. Demo mode, --test and the names over the windows also need GTK 3 for Python (python3-gi, python3-gi-cairo, gir1.2-gtk-3.0), and editing a preset needs rofi. The clips of web need Xvfb and ffmpeg.
 S	Commands
+T	web	Serve the gallery as a web page, to browse and change presets in
 T	completion SHELL	Print the completion script for zsh or bash
 T	manpage	Print the man page
 S	Arguments
@@ -30,6 +37,17 @@ T	--demo	One preset after another, 20 seconds each, with keys in the window
 T	--list	Print the presets: name, TAB, title
 T	--report	Print what your ratings say, and what to try next
 T	--check	Name the preset and style files that cannot be read (status 1)
+T	--test	Run every preset, and every style with each module, and name those that do not work (status 1); with PRESET, those in every style
+T	--all	With --test: every preset in every style; with web --record: the clips of every style too
+T	--jobs=N	With --test: how many windows at a time (1 to 32; default: 6)
+T	--keep=DIR	With --test: save a picture and the messages of each that fails
+T	--bench	Measure what each preset costs, keep the numbers for the preview, and print them as a table
+T	--runs=N	With --bench: how often each runs (1 to 99; default: 3)
+T	--size=SIZE	With --bench: the windows' size, WIDTHxHEIGHT (default: 800x600)
+T	--show	With --bench: print what was measured last, measuring nothing
+T	--port=N	With web: the port on 127.0.0.1 (default: 8477)
+T	--open	With web: open the page in the browser
+T	--record	With web: record the clips that are missing, and end
 T	-h, --help	Show this help
 S	Environment
 T	GLAVA	The glava to run
@@ -40,9 +58,14 @@ T	GLAVA_SHADERS	The installed shaders the preview compares with
 T	GALLERY_DEMO_SECONDS	How long demo mode shows a preset (default: 20)
 S	Files
 T	~/.config/glava/gallery/	presets/NAME.preset, styles/NAME.style and ratings.tsv
+T	~/.local/state/glava/gallery-bench.json	What --bench measured
+T	~/.cache/glava/gallery/	The clips of web
 S	Examples
 E	glava-gallery	Browse the presets
 E	glava-gallery --demo bars-bass	Demo mode, starting with the preset bars-bass
+E	glava-gallery --test bars-bass	Check bars-bass in every style
+E	glava-gallery web --open	Browse and change presets in the browser
+E	glava-gallery --bench --show	What each preset costs, as last measured
 E	glava-gallery --report	The modules, styles and settings you rated best
 S	See also
 P	glava(1), glava --help
@@ -93,22 +116,22 @@ manpage() {
 }
 
 # switches: --NAME<TAB>description, of the Switches section, and commands: likewise
-switches() { spec | awk -F '\t' '$1 == "S" { s = $2 } s == "Switches" && $1 == "T" { n = $2; sub(/^-., /, "", n); print n "\t" $3 }'; }
+switches() { spec | awk -F '\t' '$1 == "S" { s = $2 } s == "Switches" && $1 == "T" { n = $2; sub(/^-., /, "", n); sub(/=[A-Z]+$/, "=", n); print n "\t" $3 }'; }
 commands() { spec | awk -F '\t' '$1 == "S" { s = $2 } s == "Commands" && $1 == "T" { split($2, a, " "); print a[1] "\t" $3 }'; }
 
 # shellcheck disable=SC2016 # it writes shell code
 completion() {
-    local name what
+    local name what q="'\\''"
     case $1 in
         zsh)
             echo '#compdef glava-gallery gallery.sh'
             echo '# written by `glava-gallery completion zsh`'
             echo 'local -a commands switches presets'
             echo 'commands=('
-            while IFS=$'\t' read -r name what; do printf "  '%s:%s'\n" "$name" "$what"; done < <(commands)
+            while IFS=$'\t' read -r name what; do printf "  '%s:%s'\n" "$name" "${what//\'/$q}"; done < <(commands)
             echo ')'
             echo 'switches=('
-            while IFS=$'\t' read -r name what; do printf "  '%s:%s'\n" "$name" "$what"; done < <(switches)
+            while IFS=$'\t' read -r name what; do printf "  '%s:%s'\n" "$name" "${what//\'/$q}"; done < <(switches)
             cat <<'EOF'
   '-h:Show this help'
 )
@@ -122,7 +145,7 @@ if (( CURRENT == 2 )); then
 elif (( CURRENT == 3 )); then
   case $words[2] in
     (completion) _wanted shells expl shell compadd zsh bash ;;
-    (--demo)
+    (--demo|--test|--bench)
       presets=(${${(f)"$($words[1] --list 2>/dev/null)"}//:/\\:})
       presets=(${presets/$'\t'/:})
       _describe -t presets preset presets ;;
@@ -140,7 +163,7 @@ EOF
     elif (( COMP_CWORD == 2 )); then
         case ${COMP_WORDS[1]} in
             completion) words=(zsh bash) ;;
-            --demo) mapfile -t words < <("${COMP_WORDS[0]}" --list 2>/dev/null | cut -f 1) ;;
+            --demo|--test|--bench) mapfile -t words < <("${COMP_WORDS[0]}" --list 2>/dev/null | cut -f 1) ;;
         esac
     fi
     COMPREPLY=()

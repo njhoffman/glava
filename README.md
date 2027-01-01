@@ -96,8 +96,18 @@ the window, smoothing, piped colors, frequency limits, a translucent window and 
 (`just gallery` from a checkout) browses them with fzf. The preview says what a preset shows and the exact settings
 that make it, against the installed defaults; Enter runs it in its own window, or turns it off if it is running
 (alt-enter opens it beside the others, ctrl-x closes them all). The windows leave the keyboard focus with the list,
-where the window manager allows it. Presets get a configuration directory of their own, so `~/.config/glava` is never touched. On a
-machine that plays nothing, ctrl-s switches new windows to a generated signal.
+where the window manager allows it. Presets get a configuration directory of their own, so `~/.config/glava` is never touched. They listen
+to the default output while it plays, else to one that does; ctrl-s steps through the outputs that play and a generated
+signal, for a machine that plays nothing. f1 lists every key, ctrl-\ opens a menu of actions. `glava-gallery --test` runs
+them all (`--all`: in every color style) and names those that do not work; `glava-gallery --bench` measures what each costs (its
+time a frame, CPU and memory), which the preview then shows.
+
+`glava-gallery web --open` (`just gallery-web`) is the gallery in the browser: a short clip of each preset, in every style, to
+browse, search and sort by rating or cost. An opened preset has a control for each of its settings (sliders, color
+pickers, menus), and a glava window beside the browser follows them as they move. Save what you make as a preset of your
+own, or export it to [backdrop](https://github.com/njhoffman/backdrop). The page is for this machine only. The clips are recorded out of sight (that
+needs Xvfb and ffmpeg) and kept in `~/.cache/glava/gallery`, a style's when it is first looked at; `glava-gallery web
+--record --all` makes them all at once.
 
 Each preset also comes in some 25 color styles (`styles/*.style`: fire, ice, neon, flowing and bass-driven ones), and the
 list says how many: shift-left and shift-right step through them, on a running preset in its window. alt-1 to alt-3

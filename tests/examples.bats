@@ -174,7 +174,7 @@ exec sleep 30'
     running "$first"
     running "$second"
     run cat "$SANDBOX/glava.log"
-    [[ ${lines[0]} == "--config-dir $GALLERY_STATE/w0/config -r setgeometry 40 60 640 360 -r settitle \"GLava gallery: bars-piped\" -r setfocused false -m bars --pipe=fg --pipe=bg" ]] \
+    [[ ${lines[0]} == "--config-dir $GALLERY_STATE/w0/config -r setgeometry 40 60 640 360 -r settitle \"GLava gallery: bars-piped\" -r setfocused false --status-fd=9 -m bars --pipe=fg --pipe=bg" ]] \
         || { echo "$output"; return 1; }
     [[ ${lines[1]} == *"/w1/config "*"two-pass-glow"*"-m glow" && ${lines[2]} == *"/w1/config "*"wave"*"-m wave"* ]] \
         || { echo "$output"; return 1; }
@@ -282,7 +282,7 @@ exec sleep 30'
     [ "$n" -eq $(( $(ls "$SRCDIR"/styles/*.style | wc -l) + 1 )) ]
     first=$("$data" styles bars | sed -n '2s/\t.*//p')
     run "$EX/gallery.sh" --rows
-    [[ ${lines[0]} == $'bars\tbars '*" $n styles  Bars, as installed" ]] || { echo "$output"; return 1; }
+    [[ ${lines[0]} == $'bars\t  bars '*" $n styles  Bars, as installed" ]] || { echo "$output"; return 1; }
     [ "$(grep -c '^bars-glsl.* styles ' <<< "$output")" = 0 ]
     local GLAVA=$GLAVA_GALLERY_RUN
     export GLAVA
@@ -334,7 +334,7 @@ exec sleep 30'
     [[ $output != *$'bars\t'* && $output == *$'wave\t'* ]] || { echo "$output"; return 1; }
     "$EX/gallery.sh" --toggle-hidden
     run "$EX/gallery.sh" --rows
-    [[ $output == *$'bars\tbars x  '* ]] || { echo "$output"; return 1; }
+    [[ $output == *$'bars\t  bars x  '* ]] || { echo "$output"; return 1; }
     run "$data" prune
     [[ $output == *"bars.preset: rated 0" && -f $SANDBOX/presets/bars.preset ]]
     "$EX/gallery.sh" --rate bars -
@@ -350,7 +350,7 @@ exec sleep 30'
     command -v python3 > /dev/null || skip "needs python3"
     gallery_setup
     run "$EX/gallery.sh" --toggle-audio
-    [[ $output == *"audio (generated signal)"* ]] || { echo "$output"; return 1; }
+    [[ $output == *"audio: generated signal"* ]] || { echo "$output"; return 1; }
     GLAVA=$GLAVA_GALLERY_RUN "$EX/gallery.sh" --run add bars 3>&-
     local _
     for _ in $(seq 50); do [ -s "$SANDBOX"/audio.* ] 2>/dev/null && break; sleep 0.1; done
@@ -367,5 +367,5 @@ exec sleep 30'
     sleep 0.3
     ! pgrep -f "$GALLERY_STATE/w" > /dev/null || { pgrep -fa "$GALLERY_STATE/w"; return 1; }
     run "$EX/gallery.sh" --toggle-audio
-    [[ $output == *"audio (default)"* ]]
+    [[ $output == *"audio: auto, "* || $output == *"audio: default output"* ]] || { echo "$output"; return 1; }
 }

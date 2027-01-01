@@ -351,7 +351,156 @@ SH
     [[ $output != *"syntax error"* ]] || { echo "$output"; return 1; }
 }
 
+# a PulseAudio whose default output is silent while another, `relay`, plays; $SANDBOX/hush silences that too, and
+# $SANDBOX/loud has the default output play
+fake_audio() {
+    cat > "$SANDBOX/fake/pactl" <<'SH'
+#!/usr/bin/env bash
+case "$*" in
+    get-default-sink) echo card ;;
+    "-f json list sinks") echo '[{"index":1,"name":"card","description":"Sound card"},{"index":2,"name":"relay","description":"relay from afar"}]' ;;
+    "-f json list sink-inputs") echo '[{"sink":1,"corked":false},{"sink":2,"corked":false}]' ;;
+esac
+SH
+    cat > "$SANDBOX/fake/parec" <<'SH'
+#!/usr/bin/env bash
+d=$(dirname "$(dirname "$0")")
+from=/dev/zero
+[[ $* != *relay.monitor* || -e $d/hush ]] || from=/dev/urandom
+[[ $* != *card.monitor* || ! -e $d/loud ]] || from=/dev/urandom
+head -c 4000 $from
+SH
+    chmod +x "$SANDBOX/fake/pactl" "$SANDBOX/fake/parec"
+}
+
+@test "gallery: automatic audio is the default output while it plays, else the one that does, and stays in a pause" {
+    fake_audio
+    local audio=$EX/gallery_audio.py
+    "$audio" now
+    [ "$("$audio" label)" = "auto, relay from afar" ]
+    [ "$("$audio" args | tr '\0' '|')" = '-r|setsource "relay.monitor"|' ]
+    : > "$SANDBOX/hush"; "$audio" now # between two songs
+    [ "$("$audio" label)" = "auto, relay from afar (silent)" ]
+    : > "$SANDBOX/loud"; "$audio" now
+    [ "$("$audio" label)" = "auto, Sound card" ]
+    [ -z "$("$audio" args | tr '\0' '|')" ] # glava follows the default output by itself
+    "$audio" next; [ "$(< "$GALLERY_STATE/audio")" = card ]
+    [ "$("$audio" args | tr '\0' '|')" = '-r|setsource "card.monitor"|' ]
+    # no PulseAudio tools at all: the default output
+    printf '#!/bin/sh\nexit 127\n' > "$SANDBOX/fake/pactl"
+    rm "$GALLERY_STATE/audio" "$GALLERY_STATE/audio.now"; "$audio" now
+    [ "$("$audio" label)" = "default output" ]
+    [ -z "$("$audio" args | tr '\0' '|')" ]
+}
+
+@test "gallery: open windows follow the audio, by ctrl-s and when another output starts to play" {
+    fake_audio
+    staying_glava
+    "$EX/gallery_audio.py" now
+    "$EX/gallery.sh" --run add bars 3>&-
+    local pid=$(< "$GALLERY_STATE/w0/pid") _
+    "$EX/gallery.sh" --toggle-audio > /dev/null 3>&-  # relay, named: the window is a new one
+    [ "$(< "$GALLERY_STATE/w0/pid")" != "$pid" ] || [ -e "$GALLERY_STATE/w1" ] || { ls -R "$GALLERY_STATE"; return 1; }
+    ! kill -0 "$pid" 2> /dev/null || [[ $(ps -o stat= -p "$pid") == Z* ]]
+    rm "$GALLERY_STATE/audio"
+    "$EX/gallery.sh" --audio-changed windows 3>&-
+    pid=$(cat "$GALLERY_STATE"/w*/pid)
+    GALLERY_AUDIO_SECONDS=0.3 timeout 20 "$EX/gallery_audio.py" watch $$ 3>&- &
+    local watcher=$!
+    sleep 1; : > "$SANDBOX/loud"
+    for _ in {1..80}; do [ "$(cat "$GALLERY_STATE"/w*/pid 2> /dev/null)" = "$pid" ] || break; sleep 0.1; done
+    kill $watcher
+    [ "$(cat "$GALLERY_STATE"/w*/pid)" != "$pid" ] || { echo "the window stayed on the silent output"; return 1; }
+    "$EX/gallery.sh" --close-all
+}
+
+# on_xvfb SCRIPT: the bash SCRIPT on a display of its own, where GTK for Python is there
+on_xvfb() {
+    command -v xvfb-run > /dev/null || skip "needs xvfb-run"
+    command -v xdotool > /dev/null || skip "needs xdotool"
+    python3 -c 'import gi; gi.require_version("Gtk", "3.0"); gi.require_foreign("cairo")' 2> /dev/null \
+        || skip "needs GTK 3 for Python"
+    printf '%s\n' "$1" > "$SANDBOX/x.sh"
+    GLAVA_WM_WAIT=0 run timeout 150 xvfb-run -a -s "-screen 0 800x700x24" bash "$SANDBOX/x.sh" 3>&-
+}
+
+@test "gallery: a preset's name is over its window, and goes with it" {
+    : > "$GALLERY_STATE/synthetic"
+    export EX
+    # shellcheck disable=SC2016 # for the script
+    on_xvfb '
+        "$EX/gallery_label.py" 2> "$GALLERY_STATE/label.log" & label=$!
+        names() { xdotool search --onlyvisible --classname "^glava-demo$" 2> /dev/null | wc -l; }
+        want() { for _ in {1..200}; do [[ $(names) == "$1" ]] && return; sleep 0.1; done; echo "$(names) names, not $1"; cat "$GALLERY_STATE/label.log"; exit 1; }
+        "$EX/gallery.sh" --run add bars; want 1
+        "$EX/gallery.sh" --run add wave; want 2
+        "$EX/gallery.sh" --toggle-labels; want 0
+        "$EX/gallery.sh" --toggle-labels; want 2
+        "$EX/gallery.sh" --close-all; want 0
+        mv "$GALLERY_STATE" "$GALLERY_STATE.gone"
+        for _ in {1..50}; do kill -0 $label 2> /dev/null || exit 0; sleep 0.1; done
+        echo "it outlives the gallery"; kill $label; exit 1'
+    [ "$status" -eq 0 ] || { echo "$output"; return 1; }
+}
+
+@test "gallery --test: passes what draws, and names an empty window, a broken module and a style" {
+    mkdir -p "$SANDBOX/presets"
+    cp "$SRCDIR/presets/bars.preset" "$SANDBOX/presets/"
+    printf '# title: Empty\n# styles: none\n-m bars\n-D COLOR=vec4(0.0)\n-D OUTLINE=vec4(0.0)\n' > "$SANDBOX/presets/empty.preset"
+    printf '# title: Broken\n# styles: none\n-m broken\n' > "$SANDBOX/presets/broken.preset"
+    mkdir "$SANDBOX/styles"; cp "$SRCDIR/styles/fire.style" "$SANDBOX/styles/"
+    export EX GLAVA_GALLERY_DIR=$SANDBOX/presets GLAVA_GALLERY_STYLES=$SANDBOX/styles
+    # shellcheck disable=SC2016 # for the script
+    on_xvfb '"$EX/gallery.sh" --test --jobs=2 --keep="$GALLERY_STATE/kept"'
+    [ "$status" -eq 1 ] || { echo "$status: $output"; return 1; }
+    [[ $output == *"FAIL  empty, own: nothing drawn"* && $output == *"FAIL  broken, own: glava ended"* \
+        && $output == *"4 run, 2 failed"* ]] || { echo "$output"; return 1; }
+    [ -s "$GALLERY_STATE/kept/empty.own.png" ]
+    [ -s "$GALLERY_STATE/kept/broken.own.log" ]
+    run "$EX/gallery_test.py" --jobs=0
+    [ "$status" -ne 0 ]
+}
+
+@test "gallery --bench: measures presets, names one that fails, and keeps the numbers for the preview" {
+    mkdir -p "$SANDBOX/presets"
+    cp "$SRCDIR/presets/bars.preset" "$SRCDIR/presets/wave.preset" "$SANDBOX/presets/"
+    printf '# title: Broken\n# styles: none\n-m broken\n' > "$SANDBOX/presets/broken.preset"
+    export EX GLAVA_GALLERY_DIR=$SANDBOX/presets XDG_STATE_HOME=$SANDBOX/state
+    run "$EX/gallery.sh" --bench --show
+    [ "$status" -eq 1 ]
+    [[ $output == *"nothing measured yet"* ]] || { echo "$output"; return 1; }
+    on_xvfb '"$EX/gallery.sh" --bench --runs=1 --size=200x150'
+    [ "$status" -eq 1 ] || { echo "$status: $output"; return 1; }
+    [[ $output == *"FAIL  broken: "* && $output == *"preset "*"60 fps"* ]] || { echo "$output"; return 1; }
+    run "$EX/gallery.sh" --show
+    [[ $(grep -cE '^(bars|wave) +[0-9.]+ ms ' <<< "$output") == 2 ]] || { echo "$output"; return 1; }
+    NO_COLOR=1 run "$EX/gallery.sh" --preview bars
+    [[ $output == *" ms a frame at 200x150 ("*" of 2, cheapest first), "* ]] || { echo "$output"; return 1; }
+    run "$EX/gallery.sh" --bench --runs=0
+    [ "$status" -ne 0 ]
+}
+
+@test "gallery web: serves the presets, changes a window live, saves, exports, records clips, and refuses other sites" {
+    : "${GLAVA:?}"
+    printf '#!/bin/sh\necho "$*" > "%s/exported"\ncat "$3" >> "%s/exported"\necho "Preset $4 added"\n' "$SANDBOX" "$SANDBOX" > "$SANDBOX/fake/backdrop"
+    chmod +x "$SANDBOX/fake/backdrop"
+    mkdir -p "$SANDBOX/presets"
+    cp "$SRCDIR/presets/bars.preset" "$SRCDIR/presets/wave.preset" "$SANDBOX/presets/"
+    fake_audio
+    export EX GLAVA_GALLERY_DIR=$SANDBOX/presets XDG_CACHE_HOME=$SANDBOX/cache XDG_STATE_HOME=$SANDBOX/state
+    # shellcheck disable=SC2016 # for the script
+    on_xvfb 'python3 "$EX/../tests/gallery_web_client.py"'
+    [ "$status" -eq 0 ] || { echo "$output"; return 1; }
+    [[ $(< "$SANDBOX/exported") == "visualizer import "*" from-glava"* ]] || { cat "$SANDBOX/exported"; return 1; }
+    grep -qxF -- "-D BAR_WIDTH=PX(20)" "$SANDBOX/exported"
+    grep -qxF -- "-D BAR_WIDTH=PX(20)" "$GLAVA_GALLERY_CONFIG/presets/mine.preset"
+    grep -qxF -- "# title: Mine" "$GLAVA_GALLERY_CONFIG/presets/mine.preset"
+    run "$EX/gallery.sh" web --port=99999
+    [ "$status" -ne 0 ]
+}
+
 @test "gallery: every key's command in the list does what it says, and fzf takes the bindings" {
+    fake_audio
     local real key cmd bind state=$GALLERY_STATE pressed=(ctrl-d) # ctrl-d's has a test of its own
     real=$(command -v fzf || true)
     staying_glava
@@ -360,6 +509,8 @@ SH
 #!/usr/bin/env bash
 case $1 in --version) echo "0.60.0 (fake)"; exit ;; --help) echo "--listen=SOCKET"; exit ;; esac
 d=$(dirname "$(dirname "$0")")
+# the menu of actions: the one in `pick`
+for a in "$@"; do [[ $a != '--prompt=action> ' ]] || { grep -m 1 "^$(< "$d/pick")"$'\t'; exit; }; done
 printf '%s\0' "$@" > "$d/fzf.args"
 cat > "$d/fzf.rows"
 exit 130
@@ -375,7 +526,7 @@ SH
     fi
     # press KEY: runs the command its binding has, on the preset bars
     press() {
-        bind=$(tr '\0' '\n' < "$SANDBOX/fzf.args" | sed -n "s/^--bind=$1://p")
+        bind=$(tr '\0' '\n' < "$SANDBOX/fzf.args" | sed -n "s/^--bind=${1//\\/\\\\}://p")
         [ -n "$bind" ] || { echo "no binding for $1"; return 1; }
         cmd=${bind#*(}; cmd=${cmd%%)*}
         pressed+=("$1")
@@ -395,8 +546,16 @@ SH
     press alt-0; [ "$(rating)" = 0 ]
     press alt-h; [ -e "$state/hidden" ] || { ls "$state"; return 1; }
     press alt-bspace
+    press ctrl-s; [ "$(< "$state/audio")" = relay ]; [[ $output == *"audio: relay from afar"* ]]
     press ctrl-s; [ -e "$state/synthetic" ]
-    press ctrl-s; [ ! -e "$state/synthetic" ]
+    press ctrl-s; [ ! -e "$state/synthetic" ] && [ ! -e "$state/audio" ]
+    press f1; [ -e "$state/keys" ]
+    run "$EX/gallery.sh" --preview bars; [[ $output == *ctrl-x*"close every window"* ]] || { echo "$output"; return 1; }
+    press f1; [ ! -e "$state/keys" ]
+    press alt-l; [ -e "$state/nolabels" ]
+    press alt-l; [ ! -e "$state/nolabels" ]
+    echo 'rate 2' > "$SANDBOX/pick"; press 'ctrl-\'; [ "$(rating)" = 2 ] || { echo "$output"; return 1; }
+    press alt-bspace
     echo '{"-D": {"AMPLIFY": "50"}, "-r": {}}' > "$state/edit.bars"
     replies =keyed; press alt-s; [ -e "$GLAVA_GALLERY_CONFIG/presets/keyed.preset" ]
     echo '{"-D": {"AMPLIFY": "50"}, "-r": {}}' > "$state/edit.bars"
@@ -463,13 +622,13 @@ SH
 
 @test "glava-gallery: the script takes every switch and command its help, man page and completions name" {
     local names n man
-    names=$("$EX/gallery.sh" --help | awk '/^[A-Z]/ { s = $1 } (s == "Switches:" || s == "Commands:") && /^  [^ ]/ { print ($1 == "-h,") ? $2 : $1 }')
-    [ "$(wc -l <<< "$names")" -eq 7 ] || { echo "$names"; return 1; }
+    names=$("$EX/gallery.sh" --help | awk '/^[A-Z]/ { s = $1 } (s == "Switches:" || s == "Commands:") && /^  [^ ]/ { print ($1 == "-h,") ? $2 : $1 }' | sed -E 's/=[A-Z]+$/=/')
+    [ "$(wc -l <<< "$names")" -eq 19 ] || { echo "$names"; return 1; }
     man=$("$EX/gallery.sh" manpage)
     "$EX/gallery.sh" completion zsh > "$SANDBOX/_glava-gallery"
     "$EX/gallery.sh" completion bash > "$SANDBOX/complete.bash"
     for n in $names; do
-        grep -qE "^    ([^ ]*\|)?$n(\|[^ ]*)?\)" "$EX/gallery.sh" || { echo "gallery.sh does not take $n"; return 1; }
+        grep -qE "^    ([^ ]*\|)?$n[*]?(\|[^ ]*)?\)" "$EX/gallery.sh" || { echo "gallery.sh does not take $n"; return 1; }
         grep -qF -- "${n//-/\\-}" <<< "$man" || { echo "$n is not in the man page"; return 1; }
         grep -qF -- "'$n:" "$SANDBOX/_glava-gallery" || { echo "$n is not in the zsh completion"; return 1; }
         grep -qwF -- "$n" "$SANDBOX/complete.bash" || { echo "$n is not in the bash completion"; return 1; }

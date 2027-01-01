@@ -21,7 +21,7 @@ Sync with upstream: `git fetch upstream && git merge upstream/master`.
   - `pulse_input.c`, `fifo.c`: audio input (PulseAudio, MPD FIFO)
   - `glad.c`/`glad.h`/`khrplatform.h`: generated GL loader (do not hand-edit; regenerate via `glad_generate.sh`)
 - `glava-cli/cli.c`: the `glava` executable, a thin wrapper around `libglava`
-- `examples/gallery*`: the preset gallery, installed as `glava-gallery` (`dist/glava-gallery.in` runs the scripts from
+- `examples/gallery*`: the preset gallery and its web page (`gallery_web.py`, `.html`), installed as `glava-gallery` (`dist/glava-gallery.in` runs the scripts from
   `datadir/glava/gallery`); its help, man page and completions come from the one spec in `gallery_help.sh`
 - `examples/`: driver scripts for `--pipe` and presets (tested by `tests/examples.bats` with fake mpc/pactl/pkill)
 - `dist/`: templates for the systemd user unit and the XDG autostart entry (meson fills in the binary's path)

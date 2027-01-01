@@ -216,6 +216,20 @@ Reviewed: 2026-12-31
 
 ## Gallery and example scripts
 
+- [x] **Some gallery presets draw nothing on the GPU, waterfall among them.** (p1) [bug] (added 2026-12-31) (done 2026-12-31 21:27) Seen on the GTX 960 with
+    the generated signal too; the tests render in software only.
+- [x] **A script that runs every preset and every style and says which do not draw.** (p1) [test] (added 2026-12-31) (done 2026-12-31 21:27) On the real
+    display (the GPU) and on Xvfb, with the generated signal: an error, a warning or an empty window fails.
+- [x] **Gallery: choose the audio source by itself.** (p2) [feature] (added 2026-12-31) (done 2026-12-31 21:27) The default output when it plays, else the one
+    that does (`backdrop_relay` here); ctrl-s steps through automatic, each playing output and the generated signal; silence is said.
+- [x] **Gallery: the preset's label on its window, as in demo mode.** (p2) [feature] (added 2026-12-31) (done 2026-12-31 21:27)
+- [x] **Benchmark every preset, to compare what they cost.** (p2) [feature] (added 2026-12-31) (done 2026-12-31 22:01) `glava-gallery --test` also measures:
+    GPU time a frame, CPU and memory, per preset, as a sorted table and a file to keep.
+- [x] **A web interface to explore, tweak and export presets.** (p2) [feature] (added 2026-12-31) (done 2026-12-31 22:01) Short clips of each preset in each
+    style, browsed on one page; every setting with a control of its own, the glava window following as it moves; save as a preset of
+    one's own, and export to backdrop.
+- [x] **Gallery: the list in fzx's style.** (p2) [feature] (added 2026-12-31) (done 2026-12-31 21:27) F1 for the keys, ctrl-\ for the actions, its layout and colors,
+    or fzx itself.
 - [x] **mpd-album-colors.sh gives an artist's albums one color.** (p2) [bug] (added 2026-12-31) (done 2026-12-31 12:39) `examples/mpd-album-colors.sh:29`
     `|` means "or" in an mpc format, so only the album artist is printed (reproduced). Escape it: `#|`. The test's fake mpc
     ignores the format; make it check.
