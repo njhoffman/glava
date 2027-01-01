@@ -99,6 +99,9 @@ glava_setup() {
         USERDIR=$SANDBOX/config/glava
     fi
     mkdir -p "$USERDIR"
+    # without a sound server libpulse forks glava to start one; under AddressSanitizer such a fork can hang, and stays
+    printf 'autospawn = no\n' > "$SANDBOX/pulse-client.conf"
+    export PULSE_CLIENTCONFIG=$SANDBOX/pulse-client.conf
 }
 
 # sandbox_procs: the glava, X servers, PulseAudio daemons, window managers (kwin_x11, its dbus-daemon, fakedesk) and
