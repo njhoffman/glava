@@ -6,6 +6,18 @@ Upstream releases up to `v1.6.3` (plus 90 later upstream commits, through `6fc0e
 
 ## [Unreleased]
 
+## [1.62.0] - 2027-01-01
+
+### Added
+
+- `just gallery-clips` records every clip that `glava-gallery web` shows, each preset in every style.
+
+### Changed
+
+- `glava-gallery web` keeps its clips over an update of glava: one is recorded anew only when its preset, style, module's
+  shaders or glava's renderer changed. A release and a development build share them, and a clip that no gallery has used
+  for a week is deleted. The clips made so far are recorded once more.
+
 ## [1.61.0] - 2027-01-01
 
 ### Added

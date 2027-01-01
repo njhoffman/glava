@@ -181,6 +181,14 @@ if not get_option('standalone')
       'SHADERDIR':  shader_dir,
       'GALLERYDIR': get_option('prefix') / gallery_dir})),
     install_dir: get_option('bindir'), install_mode: 'rwxr-xr-x')
+  # what the gallery's clips are named for: the source that draws them (gallery_web.py's RENDERER has the same files)
+  custom_target('gallery-renderer',
+    input:       files('glava/render.c', 'glava/bands.c', 'glava/autogain.c', 'glava/glsl_ext.c'),
+    output:      'renderer.sha256',
+    command:     ['sh', '-c', 'cat "$@" | sha256sum', 'sh', '@INPUT@'],
+    capture:     true,
+    install:     true,
+    install_dir: gallery_dir)
   # its man page and completions, printed by the script itself
   gallery_help = files('examples/gallery_help.sh')
   foreach page : [

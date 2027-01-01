@@ -23,6 +23,8 @@ Sync with upstream: `git fetch upstream && git merge upstream/master`.
 - `glava-cli/cli.c`: the `glava` executable, a thin wrapper around `libglava`
 - `examples/gallery*`: the preset gallery and its web page (`gallery_web.py`, `.html`), installed as `glava-gallery` (`dist/glava-gallery.in` runs the scripts from
   `datadir/glava/gallery`); its help, man page and completions come from the one spec in `gallery_help.sh`
+  Its clips are named for what draws them: a new source file that changes the picture goes into `RENDERER` in `gallery_web.py`
+  and the same list in `meson.build`; a change to how clips are recorded bumps `FORMAT`
 - `examples/`: driver scripts for `--pipe` and presets (tested by `tests/examples.bats` with fake mpc/pactl/pkill)
 - `dist/`: templates for the systemd user unit and the XDG autostart entry (meson fills in the binary's path)
 - `shaders/glava/`: GLSL modules (`bars`, `circle`, `graph`, `radial`, `wave`), `rc.glsl` (main config), `env_*.glsl` (per-WM defaults), `test/` and `test_rc.glsl` (test mode)

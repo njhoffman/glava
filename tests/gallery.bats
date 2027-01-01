@@ -742,3 +742,53 @@ EOF
     [ "$status" -eq 1 ]
     [[ $output == *"needs fzf 0.40 or later, this is 0.38.0"* ]] || { echo "$output"; return 1; }
 }
+
+@test "gallery web: a clip is named for its preset, style, shaders and renderer, and deleted a week after its last use" {
+    cp -r "$SRCDIR/shaders/glava" "$SANDBOX/shaders-changed"
+    export EX GLAVA_SHADERS=$SANDBOX/shaders-changed XDG_CACHE_HOME=$SANDBOX/cache
+    run python3 - <<'PY'
+import os, sys, time
+sys.path.insert(0, os.environ["EX"])
+import gallery_web as w
+g = w.data.Gallery()
+top = w.Path(os.environ["GLAVA_SHADERS"])
+
+
+def names():
+    c = w.Clips()
+    return [c.file(g, *p).name for p in (("bars", "own"), ("bars", "fire"), ("wave", "own"))]
+
+
+def check(ok, *said):
+    if not ok:
+        sys.exit(" ".join(map(str, said)))
+
+
+first = names()
+check(len(set(first)) == 3, "two clips have one name", first)
+os.environ["GLAVA"] = "/bin/true"  # another build of the same source
+check(names() == first, "the glava that runs changes the names")
+with open(top / "bars/1.frag", "a") as f:
+    f.write("// changed\n")
+now = names()
+check(now[0] != first[0] and now[1] != first[1] and now[2] == first[2], "a shader of bars:", first, now)
+with open(top / "util/smooth.glsl", "a") as f:
+    f.write("// changed\n")
+check(names()[2] != first[2], "a shared shader changes nothing")
+w.renderer = lambda: "another"
+check(names()[2] != now[2], "the renderer changes nothing")
+
+c = w.Clips()
+c.dir.mkdir(parents=True)
+used, unused, recent, part, other = (c.dir / n for n in (c.file(g, "bars", "fire").name, "0" * 24 + ".webm", "1" * 24 + ".webm",
+                                                         "2" * 24 + ".part1", "notes.webm"))
+for f in (used, unused, recent, part, other):
+    f.write_text("x")
+    if f != recent:
+        os.utime(f, (time.time() - 8 * 86400,) * 2)
+check(c.tidy(g) == 2, "deleted another number")
+check(sorted(c.dir.iterdir()) == sorted((used, recent, other)), list(c.dir.iterdir()))
+check(time.time() - used.stat().st_mtime < 60, "its use is not noted")
+PY
+    [ "$status" -eq 0 ] || { echo "$output"; return 1; }
+}

@@ -8,8 +8,10 @@ A preset opened there runs in a glava window beside the browser, and follows eac
 over --pipe). What is changed is saved as a preset of your own (gallery_data.py), or handed to backdrop.
 
 Clips are recorded on a display of their own (Xvfb), so nothing shows while they are made: the presets in their own
-colors first, a style when it is first looked at. They are kept in ~/.cache/glava/gallery, named for what they show, so a
-preset that changed gets a new one. That needs Xvfb and ffmpeg; without them the page has no clips and works otherwise.
+colors first, a style when it is first looked at. They are kept in ~/.cache/glava/gallery, named for what decides their
+picture: the preset and style, the module's shaders and the source of glava's renderer. So a change to one of those records
+them anew, and another version of glava alone does not. One that no gallery has used for a week is deleted. That needs
+Xvfb and ffmpeg; without them the page has no clips and works otherwise.
 examples/gallery.sh starts it (`gallery.sh web`). GLAVA is the binary.
 """
 import collections
@@ -41,7 +43,9 @@ HERE = Path(__file__).resolve().parent
 GALLERY = str(HERE / "gallery.sh")
 PORT = 8477
 WIDTH, HEIGHT, RATE, SECONDS = 480, 270, 24, 3
-FORMAT = "1"  # of the clips: another number records them all anew
+FORMAT = "2"  # of the clips: another number records them all anew
+RENDERER = ("render.c", "bands.c", "autogain.c", "glsl_ext.c")  # what draws them; meson.build has the same list
+KEEP_DAYS = 7  # how long a clip that no gallery uses stays
 WORKERS = 3
 
 
@@ -98,6 +102,29 @@ def tell(run, lines):
         run.stdin.flush()
 
 
+def renderer():
+    """Names the renderer by its source: the checkout's, or what the build noted of it beside an installed gallery"""
+    with contextlib.suppress(OSError):
+        return hashlib.sha256(b"".join((HERE.parent / "glava" / f).read_bytes() for f in RENDERER)).hexdigest()
+    with contextlib.suppress(OSError):
+        return (HERE / "renderer.sha256").read_text().split()[0]
+    return subprocess.run([glava(), "--version"], capture_output=True, text=True).stdout.strip()
+
+
+def shaders_of(module):
+    """Names what the module draws with: its shaders and defaults, and those every module shares"""
+    top = editor.shader_dir()
+    if top is None:
+        return subprocess.run([glava(), "--version"], capture_output=True, text=True).stdout.strip()
+    files = [top / f for f in ("rc.glsl", "env_default.glsl", "smooth_parameters.glsl", module + ".glsl")]
+    files += sorted(f for d in (module, "util") for f in (top / d).rglob("*"))
+    found = hashlib.sha256()
+    for f in files:
+        if f.is_file():
+            found.update(("%s\0%s\0" % (f.relative_to(top), hashlib.sha256(f.read_bytes()).hexdigest())).encode())
+    return found.hexdigest()
+
+
 class Clips:
     """The recorded clips, and the threads that record the missing ones"""
 
@@ -106,12 +133,11 @@ class Clips:
         self.queue, self.failed, self.busy = collections.OrderedDict(), {}, set()
         self.changed = threading.Condition()
         self.display, self.server, self.over = None, None, False
-        self.version = ""
+        self.renderer, self.shaders = renderer(), {}
         missing = [p for p in ("Xvfb", "ffmpeg") if not shutil.which(p)]
         self.why_not = "clips need %s" % " and ".join(missing) if missing else ""
 
     def open(self):
-        self.version = subprocess.run([glava(), "--version"], capture_output=True, text=True).stdout.strip()
         if self.why_not:
             return
         r, w = os.pipe()
@@ -141,12 +167,32 @@ class Clips:
     def file(self, g, name, style):
         """Where its clip is, or goes: named for all that decides what it shows"""
         preset = g.preset(name)
-        key = [FORMAT, self.version, *data_args(g, name, style), *preset.pipe]
+        args = data_args(g, name, style)
+        module = data.module_of(args)
+        if module not in self.shaders:
+            self.shaders[module] = shaders_of(module)
+        key = [FORMAT, self.renderer, self.shaders[module], *args, *preset.pipe]
         if preset.path.name == "preset":
             for f in sorted(preset.path.parent.rglob("*")):
                 if f.is_file():
                     key.append(hashlib.sha256(f.read_bytes()).hexdigest())
         return self.dir / (hashlib.sha256("\0".join(key).encode()).hexdigest()[:24] + ".webm")
+
+    def tidy(self, g):
+        """Delete the clips that no gallery has used for KEEP_DAYS. Those of this one count as used now; another install's,
+        with other shaders, are kept by its own use"""
+        mine = {self.file(g, n, s).name for n in g.presets for s in g.styles_of(n)}
+        old, gone = time.time() - KEEP_DAYS * 86400, 0
+        for f in self.dir.glob("*"):
+            if not re.fullmatch(r"[0-9a-f]{24}\.(webm|part\d+)", f.name):
+                continue
+            with contextlib.suppress(OSError):  # another gallery may have been faster
+                if f.name in mine:
+                    os.utime(f)
+                elif f.stat().st_mtime < old:
+                    f.unlink()
+                    gone += 1
+        return gone
 
     def ask(self, g, pairs, first=False):
         """Record these when they are missing; with `first`, before what waits"""
@@ -637,6 +683,7 @@ def main(argv):
                 except OSError as e:
                     data.fail("cannot serve on port %d: %s" % (port, e.strerror))
             site.clips.open()
+            site.clips.tidy(site.g)
             if only:
                 return record(site, everything)
             audio.refresh(site.state)

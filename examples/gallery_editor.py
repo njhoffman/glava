@@ -221,13 +221,18 @@ def settings(module):
     return out
 
 
+def shader_dir():
+    """The installed shaders, None without any"""
+    shaders = [os.environ.get("GLAVA_SHADERS"), data.HERE.parent / "shaders/glava", Path.home() / ".local/etc/xdg/glava",
+               "/etc/xdg/glava"]
+    return next((Path(s) for s in shaders if s and Path(s, "rc.glsl").is_file()), None)
+
+
 @functools.lru_cache(None)
 def requests():
     """The requests a preset may have: (name, arguments, choices, what it does, its value as installed)"""
     installed = {}
-    shaders = [os.environ.get("GLAVA_SHADERS"), data.HERE.parent / "shaders/glava", Path.home() / ".local/etc/xdg/glava",
-               "/etc/xdg/glava"]
-    d = next((Path(s) for s in shaders if s and Path(s, "rc.glsl").is_file()), None)
+    d = shader_dir()
     for f in ("rc.glsl", "smooth_parameters.glsl") if d else ():
         for m in re.finditer(r"^#request (\w+) +(.+?) *$", (d / f).read_text(encoding="utf-8"), re.M):
             installed.setdefault(m.group(1), re.sub(r"\s*(/\*|//).*", "", m.group(2)))

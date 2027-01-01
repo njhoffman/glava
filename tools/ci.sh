@@ -189,6 +189,10 @@ install_() {
     local gallery=$prefix/bin/glava-gallery
     grep -q $'^bars\t' < <("$gallery" --list) || { echo "glava-gallery lists no presets"; failed=1; }
     grep -q -- '- #request mod bars' < <(NO_COLOR=1 "$gallery" --preview wave) || { echo "glava-gallery finds no shaders"; failed=1; }
+    # an installed gallery names its clips as the checkout's does
+    [[ $(python3 -B -c 'import sys; sys.path.insert(0, sys.argv[1]); import gallery_web; print(gallery_web.renderer())' \
+        "$prefix/share/glava/gallery") == "$(python3 -B -c 'import sys; sys.path.insert(0, "examples"); import gallery_web; print(gallery_web.renderer())')" ]] \
+        || { echo "renderer.sha256 is not of the files in gallery_web.py's RENDERER"; failed=1; }
     [[ -f $prefix/share/man/man1/glava-gallery.1 && -f $prefix/share/zsh/site-functions/_glava-gallery \
         && -f $prefix/share/bash-completion/completions/glava-gallery ]] || { echo "glava-gallery's man page or completions are missing"; failed=1; }
     ninja -C "$build" uninstall >/dev/null

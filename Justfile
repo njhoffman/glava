@@ -93,6 +93,10 @@ gallery: build
 gallery-web *ARGS: build
     cd glava && GLAVA=../{{ dev }}/glava ../examples/gallery.sh web --open {{ ARGS }}
 
+# record the gallery's missing clips, every preset in every style, for gallery-web and the installed glava-gallery alike
+gallery-clips: build
+    cd glava && GLAVA=../{{ dev }}/glava ../examples/gallery.sh web --record --all
+
 # the presets one after another, 20 seconds each, with keys in the window (? lists them)
 demo *PRESET: build
     cd glava && GLAVA=../{{ dev }}/glava ../examples/gallery.sh --demo {{ PRESET }}

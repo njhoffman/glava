@@ -107,7 +107,8 @@ browse, search and sort by rating or cost. An opened preset has a control for ea
 pickers, menus), and a glava window beside the browser follows them as they move. Save what you make as a preset of your
 own, or export it to [backdrop](https://github.com/njhoffman/backdrop). The page is for this machine only. The clips are recorded out of sight (that
 needs Xvfb and ffmpeg) and kept in `~/.cache/glava/gallery`, a style's when it is first looked at; `glava-gallery web
---record --all` makes them all at once.
+--record --all` (`just gallery-clips`) makes them all at once, which takes an hour or more the first time. A clip is made
+anew only when its preset, its style, the module's shaders or GLava's renderer changed, and deleted after a week without use.
 
 Each preset also comes in some 25 color styles (`styles/*.style`: fire, ice, neon, flowing and bass-driven ones), and the
 list says how many: shift-left and shift-right step through them, on a running preset in its window. alt-1 to alt-3

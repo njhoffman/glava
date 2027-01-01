@@ -288,6 +288,9 @@ Reviewed: 2026-12-31
 - [x] **bench: compare passes unreliable runs, and a failure loses the rest.** (p3) [bug] (added 2026-12-31) (done 2026-12-31 15:06) `bench/glava_bench.py`
     `compare` ignores skipped frames and `complete: false` (reproduced), and results are written only at the end (read
     only). It needs Python 3.11 (`datetime.UTC`), undocumented.
+- [ ] **A gallery test hung once.** (p3) [test] (added 2027-01-01) "a list left open outlives a change of the script" stood for
+    eight minutes beside five other suites, then passed 14 of 14, also in the same mix. It has no fake `pactl`, so the list
+    asks the real PulseAudio: the first place to look.
 - [ ] **No benchmark since 1.44.0.** (p3) [perf] (added 2026-12-31) five of the seven baselines are from 1.8.0
     Run `just bench` and `just bench-compare`; the ring effects, FLOW, PULSE and wave_l/wave_r came later.
 
