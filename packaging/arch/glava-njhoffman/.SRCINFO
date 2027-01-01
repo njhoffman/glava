@@ -1,6 +1,6 @@
 pkgbase = glava-njhoffman
 	pkgdesc = OpenGL audio spectrum visualizer (njhoffman fork)
-	pkgver = 1.58.1
+	pkgver = 1.60.2
 	pkgrel = 1
 	url = https://github.com/njhoffman/glava
 	arch = x86_64
@@ -23,7 +23,7 @@ pkgbase = glava-njhoffman
 	provides = glava
 	conflicts = glava
 	conflicts = glava-git
-	source = https://github.com/njhoffman/glava/releases/download/v1.58.1/glava-1.58.1.tar.gz
-	sha256sums = 2b2ffb61b1a730740eb6accb024a2dc81c612519311f4c8824f26487383b5898
+	source = https://github.com/njhoffman/glava/releases/download/v1.60.2/glava-1.60.2.tar.gz
+	sha256sums = 829551ea5b8282d4daa22e68e95749fb95a75137019c82327b87e2a2a4ef75ce
 
 pkgname = glava-njhoffman
