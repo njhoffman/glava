@@ -440,6 +440,8 @@ browse() {
         --bind="ctrl-s:transform-header($s --toggle-audio)" || true
 }
 
+# in braces, so bash has read it all before it runs: a list left open outlives a change of this file (an update, an edit)
+{
 case ${1:-} in
     '')             browse ;;
     --list)         list ;;
@@ -467,3 +469,5 @@ case ${1:-} in
     completion)     exec "$here/gallery_help.sh" completion "${2:-}" ;;
     *)              echo "glava-gallery: unknown argument $1 (see glava-gallery --help)" >&2; exit 2 ;;
 esac
+exit
+}

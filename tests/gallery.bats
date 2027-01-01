@@ -332,6 +332,25 @@ SH
     [[ $output == *"The last run failed:"* ]] || { echo "$output"; return 1; }
 }
 
+@test "gallery: a list left open outlives a change of the script" {
+    mkdir "$SANDBOX/copy"
+    cp -r "$SRCDIR/examples" "$SRCDIR/presets" "$SRCDIR/styles" "$SRCDIR/shaders" "$SANDBOX/copy/"
+    # an fzf that is open while the script gains a line, as an update or an edit in place would give it
+    cat > "$SANDBOX/fake/fzf" <<SH
+#!/usr/bin/env bash
+case \$1 in --version) echo "0.60.0 (fake)"; exit ;; --help) echo "--listen=SOCKET"; exit ;; esac
+cat > /dev/null
+text=\$(sed 's/^running_slots() {/# a line more (of some length, as an edit adds)\n&/' "$SANDBOX/copy/examples/gallery.sh")
+printf '%s\n' "\$text" > "$SANDBOX/copy/examples/gallery.sh"
+exit 130
+SH
+    chmod +x "$SANDBOX/fake/fzf"
+    run env -u GALLERY_STATE "$SANDBOX/copy/examples/gallery.sh"
+    grep -q '^# a line more' "$SANDBOX/copy/examples/gallery.sh"
+    [ "$status" -eq 0 ] || { echo "$status: $output"; return 1; }
+    [[ $output != *"syntax error"* ]] || { echo "$output"; return 1; }
+}
+
 @test "gallery: every key's command in the list does what it says, and fzf takes the bindings" {
     local real key cmd bind state=$GALLERY_STATE pressed=(ctrl-d) # ctrl-d's has a test of its own
     real=$(command -v fzf || true)
