@@ -105,10 +105,12 @@ time a frame, CPU and memory), which the preview then shows.
 `glava-gallery web --open` (`just gallery-web`) is the gallery in the browser: a short clip of each preset, in every style, to
 browse, search and sort by rating or cost. An opened preset has a control for each of its settings (sliders, color
 pickers, menus), and a glava window beside the browser follows them as they move. Save what you make as a preset of your
-own, or export it to [backdrop](https://github.com/njhoffman/backdrop). The page is for this machine only. The clips are recorded out of sight (that
+own, try it on the desktop where [backdrop](https://github.com/njhoffman/backdrop) draws its visualizers, or export it
+to backdrop. The page is for this machine only. The clips are recorded out of sight (that
 needs Xvfb and ffmpeg) and kept in `~/.cache/glava/gallery`, a style's when it is first looked at; `glava-gallery web
 --record --all` (`just gallery-clips`) makes them all at once, which takes an hour or more the first time. A clip is made
-anew only when its preset, its style, the module's shaders or GLava's renderer changed, and deleted after a week without use.
+anew only when its preset, its style, the module's shaders or GLava's renderer changed, and deleted after a week without use. `index.json`
+beside the clips names each preset's clip in each style, and what `--bench` measured of it, for other programs.
 
 Each preset also comes in some 25 color styles (`styles/*.style`: fire, ice, neon, flowing and bass-driven ones), and the
 list says how many: shift-left and shift-right step through them, on a running preset in its window. alt-1 to alt-3

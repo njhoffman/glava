@@ -591,7 +591,7 @@ browse() {
     export GALLERY_COLOR=1
     # the bar again after a switch, and after a copy's message (bg-transform: fzf 0.63)
     local bar="transform-$foot($s --status-line)" later=''
-    ! grep -q -- "bg-transform" < <(fzf --man 2>/dev/null) || later="+bg-transform-$foot(sleep 2; $s --status-line)"
+    ! grep -q -- "bg-transform" < <(fzf --man < /dev/null 2>&1) || later="+bg-transform-$foot(sleep 2; $s --status-line)"
     rows | fzf "${listen[@]}" "${look[@]}" --delimiter=$'\t' --with-nth=2 --no-sort --no-multi \
         --border-label=' glava gallery ' "--$foot=$(status_line)" \
         --preview="$s --preview {1}" --preview-window='down,45%,wrap,nohidden,border-top' \

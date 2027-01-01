@@ -134,6 +134,7 @@ class Clips:
         self.changed = threading.Condition()
         self.display, self.server, self.over = None, None, False
         self.renderer, self.shaders = renderer(), {}
+        self.index, self.indexing = {}, threading.Lock()
         missing = [p for p in ("Xvfb", "ffmpeg") if not shutil.which(p)]
         self.why_not = "clips need %s" % " and ".join(missing) if missing else ""
 
@@ -181,7 +182,8 @@ class Clips:
     def tidy(self, g):
         """Delete the clips that no gallery has used for KEEP_DAYS. Those of this one count as used now; another install's,
         with other shaders, are kept by its own use"""
-        mine = {self.file(g, n, s).name for n in g.presets for s in g.styles_of(n)}
+        found = {(n, s): self.file(g, n, s).name for n in g.presets for s in g.styles_of(n)}
+        mine = set(found.values())
         old, gone = time.time() - KEEP_DAYS * 86400, 0
         for f in self.dir.glob("*"):
             if not re.fullmatch(r"[0-9a-f]{24}\.(webm|part\d+)", f.name):
@@ -192,7 +194,28 @@ class Clips:
                 elif f.stat().st_mtime < old:
                     f.unlink()
                     gone += 1
+        self.write_index(g, {pair: f for pair, f in found.items() if (self.dir / f).is_file()})
         return gone
+
+    def write_index(self, g, clips):
+        """index.json beside the clips, for other programs: each preset with a clip, its clips by style and its cost.
+        With the clips given, those alone; a list of the gallery that ran last"""
+        costs = bench.kept()["presets"]
+        with self.indexing:
+            self.index.update(clips)
+            presets = {}
+            for (name, style), f in sorted(self.index.items()):
+                p = g.presets.get(name)
+                if p is None:  # deleted since
+                    continue
+                c = costs.get(name)
+                e = presets.setdefault(name, {"title": p.title, "module": p.module, "clips": {}, "cost": c and {
+                    k: c.get(k) for k in ("frame_ms", "cpu_ms", "memory")}})
+                e["clips"][style] = f
+            with contextlib.suppress(OSError):  # no directory (no clips), or a full disk: the clips are there without it
+                new = self.dir / ("index.%d.part" % os.getpid())
+                new.write_text(json.dumps({"format": 1, "presets": presets}, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+                new.replace(self.dir / "index.json")
 
     def ask(self, g, pairs, first=False):
         """Record these when they are missing; with `first`, before what waits"""
@@ -218,6 +241,7 @@ class Clips:
                 self.busy.add(f)
             try:
                 self.record(g, name, style, f, slot)
+                self.write_index(g, {(name, style): f.name})
             except (OSError, data.Failure, subprocess.SubprocessError) as e:
                 self.failed[f] = str(e)
                 data.warn("no clip of %s, %s: %s" % (name, style, e))
@@ -444,14 +468,28 @@ class Site:
     def export(self, name, style, as_name):
         """The preset as it is now, a look of backdrop's"""
         data.check_name(as_name)
+        return self.backdrop(name, style, "import", as_name)
+
+    def try_on(self, name, style):
+        """The preset as it is now on the desktop, where backdrop shows its visualizers: nothing is saved"""
+        said = self.backdrop(name, style, "try")["said"]
+        return {"said": said.splitlines()[0] if said else ""}
+
+    def backdrop(self, name, style, action, *more):
+        """`backdrop visualizer ACTION` of a file with the preset (name None: of none): what it says"""
         if not shutil.which("backdrop"):
             data.fail("backdrop is not installed")
-        args = self.g.args(name, style)
+        args = self.g.args(name, style) if name else []
         with tempfile.TemporaryDirectory(prefix="glava-export.") as d:
-            f = Path(d) / (as_name + ".preset")
-            f.write_text("\n".join(["# title: " + self.g.preset(name).title, *data.arg_lines(args)]) + "\n", encoding="utf-8")
-            out = subprocess.run(["backdrop", "visualizer", "import", str(f), as_name], stdin=subprocess.DEVNULL,
-                                 capture_output=True, text=True, timeout=30, env={**os.environ, "NO_COLOR": "1"})
+            if name:
+                f = Path(d) / (name + ".preset")
+                f.write_text("\n".join(["# title: " + self.g.preset(name).title, *data.arg_lines(args)]) + "\n", encoding="utf-8")
+                more = (str(f), *more)
+            try:
+                out = subprocess.run(["backdrop", "visualizer", action, *more], stdin=subprocess.DEVNULL, capture_output=True,
+                                     text=True, timeout=30, env={**os.environ, "NO_COLOR": "1"})
+            except subprocess.TimeoutExpired:
+                data.fail("backdrop does not answer")
         said = (out.stdout + out.stderr).strip()
         if out.returncode:
             data.fail("backdrop: " + (said.splitlines()[-1] if said else "status %d" % out.returncode))
@@ -478,6 +516,8 @@ class Site:
         if what == "stop":
             self.live.close()
             return self.status()
+        if what == "untry":
+            return self.backdrop(None, None, "try", "--clear")
         name, style = text("name"), text("style", data.OWN)
         if style not in self.g.styles_of(name):
             data.fail("%s has no style %s" % (name, style))
@@ -495,6 +535,8 @@ class Site:
             return self.save(name, style, text("as"), text("title", ""))
         if what == "export":
             return self.export(name, style, text("as"))
+        if what == "try":
+            return self.try_on(name, style)
         if what == "rate":
             data.rate(self.g, name, style, text("value"))
             self.reload()

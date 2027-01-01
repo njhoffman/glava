@@ -54,7 +54,7 @@ def heard(names):
     runs = {}
     for n in names:
         try:
-            runs[n] = subprocess.Popen(["timeout", HEAR, "parec", "-d", n + ".monitor", "--format=s16le", "--rate=8000",
+            runs[n] = subprocess.Popen(["timeout", "-k", "1", HEAR, "parec", "-d", n + ".monitor", "--format=s16le", "--rate=8000",
                                         "--channels=1", "--latency-msec=50"], stdin=subprocess.DEVNULL,
                                        stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
         except OSError:

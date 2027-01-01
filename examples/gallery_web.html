@@ -70,7 +70,7 @@ dialog label { display: block; margin: 10px 0; } dialog input { width: 100%; bac
       <h3>Command</h3><code id="command"></code>
     </section>
     <section>
-      <div class="row"><button id="save" class="main">Save as my preset</button><button id="export">Export to backdrop</button><button id="reset">Undo all changes</button>
+      <div class="row"><button id="save" class="main">Save as my preset</button><button id="try" title="Shows it where backdrop draws its visualizers, without saving it">Try on the desktop</button><button id="untry" title="Drops backdrop's unsaved changes" hidden>Take it off the desktop</button><button id="export">Export to backdrop</button><button id="reset">Undo all changes</button>
         <span class="grow"></span><input id="find" type="search" placeholder="Find a setting" aria-label="Find a setting"></div>
       <div id="settings"></div>
     </section>
@@ -300,6 +300,11 @@ $('export').onclick = attempt(async () => {
   const got = await ask('Export to backdrop', 'It becomes a visualizer preset of backdrop\'s, with the changes made here.', 'Export', now.name.replace(/[^\w-]/g, '-'));
   if (got) say((await api('export', { name: now.name, style: now.style, as: got[0] })).said || 'Exported');
 });
+$('try').onclick = attempt(async () => {
+  await sending;
+  say((await api('try', { name: now.name, style: now.style })).said || 'It shows on the desktop'); $('untry').hidden = false;
+});
+$('untry').onclick = attempt(async () => { await api('untry', {}); $('untry').hidden = true; say('The desktop is as it was saved'); });
 $('reset').onclick = attempt(async () => { await sending; now = await api('reset', { name: now.name, style: now.style }); settings(); });
 $('run').onclick = attempt(live);
 $('stop').onclick = attempt(async () => update(await api('stop', {})));
@@ -310,7 +315,7 @@ for (const id of ['search', 'module', 'style', 'order']) $(id).addEventListener(
 
 function update(s) {
   status = s;
-  $('audio').textContent = 'Audio: ' + s.audio; $('stop').hidden = !s.live; $('export').hidden = !s.backdrop;
+  $('audio').textContent = 'Audio: ' + s.audio; $('stop').hidden = !s.live; $('export').hidden = $('try').hidden = !s.backdrop;
   $('run').textContent = s.live && now && s.live.name === now.name ? 'Live: changes show in its window' : 'Open live window';
   $('status').textContent = s.clips || (s.waiting ? `Recording ${s.waiting} clip${s.waiting === 1 ? '' : 's'}` : '');
   if (now) $('error').textContent = s.live ? s.live.error : '';

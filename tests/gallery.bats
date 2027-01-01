@@ -3,6 +3,8 @@
 
 load helpers
 
+export BATS_TEST_TIMEOUT=${BATS_TEST_TIMEOUT:-300} # one that hangs ends, and says which
+
 setup() {
     glava_setup
     EX=$SRCDIR/examples
@@ -10,6 +12,9 @@ setup() {
     export GLAVA_GALLERY_CONFIG=$SANDBOX/mine
     mkdir -p "$GALLERY_STATE" "$SANDBOX/fake"
     export PATH=$SANDBOX/fake:$PATH
+    # no test asks the user's own sound server, which can be slow to answer: one without outputs, until fake_audio
+    printf '#!/bin/sh\nexit 1\n' | tee "$SANDBOX/fake/pactl" > "$SANDBOX/fake/parec"
+    chmod +x "$SANDBOX/fake/pactl" "$SANDBOX/fake/parec"
     cd "$SRCDIR/glava"
 }
 teardown() { glava_teardown; }
@@ -338,7 +343,7 @@ SH
     # an fzf that is open while the script gains a line, as an update or an edit in place would give it
     cat > "$SANDBOX/fake/fzf" <<SH
 #!/usr/bin/env bash
-case \$1 in --version) echo "0.60.0 (fake)"; exit ;; --help) echo "--listen=SOCKET"; exit ;; esac
+case \$1 in --version) echo "0.60.0 (fake)"; exit ;; --help) echo "--listen=SOCKET"; exit ;; --man) exit ;; esac
 cat > /dev/null
 text=\$(sed 's/^running_slots() {/# a line more (of some length, as an edit adds)\n&/' "$SANDBOX/copy/examples/gallery.sh")
 printf '%s\n' "\$text" > "$SANDBOX/copy/examples/gallery.sh"
@@ -484,7 +489,11 @@ on_xvfb() {
 
 @test "gallery web: serves the presets, changes a window live, saves, exports, records clips, and refuses other sites" {
     : "${GLAVA:?}"
-    printf '#!/bin/sh\necho "$*" > "%s/exported"\ncat "$3" >> "%s/exported"\necho "Preset $4 added"\n' "$SANDBOX" "$SANDBOX" > "$SANDBOX/fake/backdrop"
+    cat > "$SANDBOX/fake/backdrop" <<SH
+#!/bin/sh
+{ echo "\$*"; [ "\$3" = --clear ] || cat "\$3"; } > "$SANDBOX/backdrop.\$2\$( [ "\$3" != --clear ] || echo .clear)"
+if [ "\$2" = import ]; then echo "Preset \$4 added"; else echo "Bars shows on the desktop, unsaved"; echo "  more"; fi
+SH
     chmod +x "$SANDBOX/fake/backdrop"
     mkdir -p "$SANDBOX/presets"
     cp "$SRCDIR/presets/bars.preset" "$SRCDIR/presets/wave.preset" "$SANDBOX/presets/"
@@ -493,8 +502,11 @@ on_xvfb() {
     # shellcheck disable=SC2016 # for the script
     on_xvfb 'python3 "$EX/../tests/gallery_web_client.py"'
     [ "$status" -eq 0 ] || { echo "$output"; return 1; }
-    [[ $(< "$SANDBOX/exported") == "visualizer import "*" from-glava"* ]] || { cat "$SANDBOX/exported"; return 1; }
-    grep -qxF -- "-D BAR_WIDTH=PX(20)" "$SANDBOX/exported"
+    [[ $(< "$SANDBOX/backdrop.import") == "visualizer import "*" from-glava"* ]] || { cat "$SANDBOX/backdrop.import"; return 1; }
+    [[ $(< "$SANDBOX/backdrop.try") == "visualizer try "*"/bars.preset"* ]] || { cat "$SANDBOX/backdrop.try"; return 1; }
+    [ "$(< "$SANDBOX/backdrop.try.clear")" = "visualizer try --clear" ]
+    grep -qxF -- "-D BAR_WIDTH=PX(20)" "$SANDBOX/backdrop.import"
+    grep -qxF -- "-D BAR_WIDTH=PX(20)" "$SANDBOX/backdrop.try"
     grep -qxF -- "-D BAR_WIDTH=PX(20)" "$GLAVA_GALLERY_CONFIG/presets/mine.preset"
     grep -qxF -- "# title: Mine" "$GLAVA_GALLERY_CONFIG/presets/mine.preset"
     run "$EX/gallery.sh" web --port=99999
@@ -745,7 +757,7 @@ EOF
 
 @test "gallery web: a clip is named for its preset, style, shaders and renderer, and deleted a week after its last use" {
     cp -r "$SRCDIR/shaders/glava" "$SANDBOX/shaders-changed"
-    export EX GLAVA_SHADERS=$SANDBOX/shaders-changed XDG_CACHE_HOME=$SANDBOX/cache
+    export EX GLAVA_SHADERS=$SANDBOX/shaders-changed XDG_CACHE_HOME=$SANDBOX/cache XDG_STATE_HOME=$SANDBOX/state
     run python3 - <<'PY'
 import os, sys, time
 sys.path.insert(0, os.environ["EX"])
@@ -787,8 +799,22 @@ for f in (used, unused, recent, part, other):
     if f != recent:
         os.utime(f, (time.time() - 8 * 86400,) * 2)
 check(c.tidy(g) == 2, "deleted another number")
-check(sorted(c.dir.iterdir()) == sorted((used, recent, other)), list(c.dir.iterdir()))
+index = c.dir / "index.json"
+check(sorted(c.dir.iterdir()) == sorted((used, recent, other, index)), list(c.dir.iterdir()))
 check(time.time() - used.stat().st_mtime < 60, "its use is not noted")
+
+# the index for other programs names it, with what --bench measured, and then the next one recorded
+costs = w.bench.store()
+costs.parent.mkdir(parents=True)
+costs.write_text('{"presets": {"bars": {"frame_ms": 0.5, "cpu_ms": 1.5, "memory": 90, "runs": 3}}}')
+c.tidy(g)
+c.write_index(g, {("wave", "own"): "3" * 24 + ".webm"})
+got = w.json.loads(index.read_text())
+# (another preset that looks the same in that style has the same clip)
+check(got["format"] == 1 and got["presets"]["bars"] == {"title": g.presets["bars"].title, "module": "bars",
+      "clips": {"fire": used.name}, "cost": {"frame_ms": 0.5, "cpu_ms": 1.5, "memory": 90}}, got)
+check(got["presets"]["wave"] == {"title": g.presets["wave"].title, "module": "wave", "clips": {"own": "3" * 24 + ".webm"},
+      "cost": None}, got)
 PY
     [ "$status" -eq 0 ] || { echo "$output"; return 1; }
 }

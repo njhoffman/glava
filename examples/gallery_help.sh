@@ -59,7 +59,7 @@ T	GALLERY_DEMO_SECONDS	How long demo mode shows a preset (default: 20)
 S	Files
 T	~/.config/glava/gallery/	presets/NAME.preset, styles/NAME.style and ratings.tsv
 T	~/.local/state/glava/gallery-bench.json	What --bench measured
-T	~/.cache/glava/gallery/	The clips of web; one not used for a week is deleted
+T	~/.cache/glava/gallery/	The clips of web, and index.json, which names each preset's; one not used for a week is deleted
 S	Examples
 E	glava-gallery	Browse the presets
 E	glava-gallery --demo bars-bass	Demo mode, starting with the preset bars-bass

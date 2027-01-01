@@ -88,6 +88,9 @@ try:
 
     status, got = ask("api/export", {"name": "bars", "style": "own", "as": "from-glava"})
     check(status == 200 and got["said"] == "Preset from-glava added", "export:", got)
+    status, got = ask("api/try", {"name": "bars", "style": "own"})
+    check(status == 200 and got["said"] == "Bars shows on the desktop, unsaved", "try:", got)
+    check(ask("api/untry", {})[0] == 200, "untry")
     check(ask("api/save", {"name": "bars", "style": "own", "as": "../x"})[0] == 400, "a name with a path passes")
     check(ask("api/save", {"name": "bars", "style": "own", "as": "wave"})[0] == 400, "another preset's name passes")
     status, got = ask("api/save", {"name": "bars", "style": "own", "as": "mine", "title": "Mine"})

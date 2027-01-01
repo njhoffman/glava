@@ -6,6 +6,26 @@ Upstream releases up to `v1.6.3` (plus 90 later upstream commits, through `6fc0e
 
 ## [Unreleased]
 
+### Added
+
+- `glava-gallery web` has Try on the desktop: the preset, as changed on the page, where backdrop draws its visualizers, without saving
+  it (needs backdrop's `visualizer try`).
+- `~/.cache/glava/gallery/index.json` names each preset's clip in each style, and what `glava-gallery --bench` measured of it, for
+  other programs.
+
+### Changed
+
+- Less work in silence and between audio updates: an idle glava pushes no silence and wakes its audio thread a tenth as often, and the
+  audio textures are uploaded and smoothed again only for new sound.
+- The renderer changed, so `glava-gallery web` records its clips once more.
+
+### Fixed
+
+- `--watch` goes on after the directory of a loaded file is replaced (a dotfiles manager, a link led elsewhere), and reloads then.
+- With `setopacity "xroot"` and `setidlehide`, a wallpaper changed in silence is the one shown when sound returns.
+- A reload that fails in `rc.glsl` no longer leaves the file open, and one with a wrong `-r` no longer leaks.
+- A stage file added to or deleted from a module while it loads no longer writes past the stages or crashes.
+
 ## [1.62.1] - 2027-01-01
 
 ### Fixed
