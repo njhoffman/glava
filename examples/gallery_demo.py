@@ -56,9 +56,9 @@ def ends_with_us(libc=ctypes.CDLL(None)):
 def guarded(callback):
     """A GLib callback that an exception does not end: GLib drops a timer whose callback raised. It is said once"""
     @functools.wraps(callback)
-    def call(self, *args):
+    def call(self, *args, **options):
         try:
-            return callback(self, *args)
+            return callback(self, *args, **options)
         except Exception as e:  # noqa: BLE001 (whatever it was, the demo and its windows go on)
             if not isinstance(e, data.Failure):
                 e = "%s: %s" % (type(e).__name__, e)

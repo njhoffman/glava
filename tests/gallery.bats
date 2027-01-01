@@ -50,9 +50,9 @@ SH
         key 3;           is "\\u2605\\u2605\\u2605"
         key question;    is "previous, next preset"
         key question;    isnt "previous, next preset"
-        key i;           is "setautogain"
+        key i;           is "BLOOM_RADIUS"
         key i;           isnt "top-right"
-        key i;           is "top-right"; isnt "setautogain"
+        key i;           is "top-right"; isnt "BLOOM_RADIUS"
         key I;           is " FPS"
         key I;           is "Memory"
         key I;           isnt "top-left"
@@ -62,6 +62,7 @@ SH
         for _ in {1..50}; do kill -0 $pid 2>/dev/null || break; sleep 0.1; done
         ! kill -0 $pid 2>/dev/null || { echo "q did not end it"; exit 1; }' bars
     grep -q $'^bars-aurora\town\t3\t' "$GLAVA_GALLERY_CONFIG/ratings.tsv" || { cat "$GLAVA_GALLERY_CONFIG/ratings.tsv"; return 1; }
+    ! grep 'gallery: demo: ' "$SANDBOX/demo.log" || return 1 # an error in one of its callbacks
     [ ! -e "$GALLERY_STATE/demo.pid" ]
     [ ! -e "$GALLERY_STATE/demo.json" ]
     ! compgen -G "$GALLERY_STATE/demo.*/" || return 1

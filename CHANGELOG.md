@@ -18,6 +18,10 @@ Upstream releases up to `v1.6.3` (plus 90 later upstream commits, through `6fc0e
   other centers, `halo-comets`, `halo-corner`, `radial-sun`, `vu-studio`, and two modules to start your own from: `trails`
   (`last`) and `cursor-light` (`cursor`).
 
+### Fixed
+
+- Rating a preset in the gallery's demo mode updates the list again, and rating it 0 goes on to the next one.
+
 ## [1.57.1] - 2026-12-31
 
 ### Fixed
