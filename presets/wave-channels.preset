@@ -1,0 +1,9 @@
+# title: Wave, the right channel
+# shows: CHANNEL RIGHT with COLOR_MODE CHANNELS, which gives the right channel the palette's second color: run it beside another with CHANNEL LEFT for both
+-m wave
+-D CHANNEL=RIGHT
+-D COLOR_MODE=CHANNELS
+-D PALETTE=#ff4060, #40a0ff
+-D BRIGHTEN=0
+-D MIN_THICKNESS=PX(2)
+-D BLOOM=60

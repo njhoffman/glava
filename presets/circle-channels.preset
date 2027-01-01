@@ -1,0 +1,9 @@
+# title: Circle, a color for each channel
+# shows: COLOR_MODE CHANNELS round the circle: one half of the ring is the left channel, the other the right, with more swing (AMPLIFY)
+-m circle
+-r setgeometry 0 0 600 600
+-D COLOR_MODE=CHANNELS
+-D PALETTE=#ff5040, #40b0ff
+-D C_LINE=PX(4)
+-D AMPLIFY=PX(220)
+-D BLOOM=70

@@ -1,0 +1,3 @@
+# title: A user module that follows the pointer
+# shows: #request uniform "cursor", the pointer in the window: dots that grow with their frequency, lit round the pointer (move it over the window)
+-m cursorlight

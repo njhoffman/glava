@@ -91,7 +91,7 @@ Note that some WMs listed without issues have specific overrides when using the 
 ## Preset gallery
 
 `presets/` holds small examples of what GLava's settings can do: each module, palettes and GLSL colors, sizes that follow
-the window, smoothing, piped colors, a translucent window and a two-pass module of your own. `glava-gallery`
+the window, smoothing, piped colors, frequency limits, a translucent window and modules of your own (a glow in two passes, trails, one that follows the pointer). `glava-gallery`
 (`just gallery` from a checkout) browses them with fzf. The preview says what a preset shows and the exact settings
 that make it, against the installed defaults; Enter runs it in its own window, or turns it off if it is running
 (alt-enter opens it beside the others, ctrl-x closes them all). The windows leave the keyboard focus with the list,

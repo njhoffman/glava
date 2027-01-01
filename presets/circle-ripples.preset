@@ -1,0 +1,10 @@
+# title: Circle with ripples
+# shows: CENTER RIPPLES in the circle module, the colors flowing round and outward (COLOR_MODE FLOW)
+-m circle
+-r setgeometry 0 0 600 600
+-D CENTER=RIPPLES
+-D COLOR_MODE=FLOW
+-D PALETTE_PERIOD=10
+-D C_LINE=PX(3)
+-D PALETTE=#40e0ff, #6060ff, #ff60e0
+-D BLOOM=60

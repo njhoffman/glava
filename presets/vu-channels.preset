@@ -1,0 +1,12 @@
+# title: LED meters, a color for each channel
+# shows: COLOR_MODE CHANNELS on LED ladders: LED_FLOOR shows quieter sound, LED_OFF 0 hides the unlit segments and FLIP 1 runs them from the right
+-m vu
+-r setgeometry 0 0 600 120
+-D STYLE=LEDS
+-D COLOR_MODE=CHANNELS
+-D PALETTE=#ff4060, #ffb080, #3080ff, #80ffe0
+-D LED_FLOOR=-48
+-D LED_OFF=0.0
+-D SEGMENTS=40
+-D FLIP=1
+-D BLOOM=60

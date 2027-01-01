@@ -1,0 +1,9 @@
+# title: Graph, a color for each channel
+# shows: COLOR_MODE CHANNELS on a joined graph: the left half in the palette's first two colors, the right in its last two
+-m graph
+-D COLOR_MODE=CHANNELS
+-D JOIN_CHANNELS=1
+-D PALETTE=#601030, #ff5080, #103060, #40c0ff
+-D GRADIENT=PX(150)
+-D BLOOM=50
+-D VSCALE=PX(500)

@@ -1,0 +1,9 @@
+# title: Circle round a scope
+# shows: CENTER SCOPE in the circle module, in its own CENTER_COLOR
+-m circle
+-r setgeometry 0 0 600 600
+-D CENTER=SCOPE
+-D CENTER_COLOR=#ffe080
+-D C_LINE=PX(3)
+-D PALETTE=#ff7030
+-D BLOOM=60

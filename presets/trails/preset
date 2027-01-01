@@ -1,0 +1,3 @@
+# title: A user module with trails
+# shows: #request uniform "last", what the same pass drew in the frame before: 1.frag draws the waveform over its own last frame, moved outward and dimmed; 2.frag puts it on the window
+-m trails

@@ -1,0 +1,11 @@
+# title: Radial, a color for each channel
+# shows: COLOR_MODE CHANNELS round the ring, the bars longer and edged (BAR_OUTLINE_WIDTH)
+-m radial
+-r setgeometry 0 0 600 600
+-D COLOR_MODE=CHANNELS
+-D PALETTE=#ff3060, #ffb080, #3060ff, #80ffe0
+-D NBARS=96
+-D BAR_WIDTH=PX(6)
+-D BAR_OUTLINE_WIDTH=1
+-D BAR_OUTLINE=#101018
+-D BLOOM=40

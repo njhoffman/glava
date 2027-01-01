@@ -1,0 +1,11 @@
+# title: Oscilloscope
+# shows: a thin, even line: MIN_THICKNESS and MAX_THICKNESS alike, BRIGHTEN 0 for one steady color, and a green phosphor glow (BLOOM_REACT 0 keeps it steady)
+-m wave
+-D MIN_THICKNESS=PX(1)
+-D MAX_THICKNESS=PX(2)
+-D BRIGHTEN=0
+-D OUTLINE=#00000000
+-D PALETTE=#50ff70
+-D BLOOM=90
+-D BLOOM_REACT=0
+-D AMPLIFY=PX(350)

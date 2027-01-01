@@ -1,0 +1,9 @@
+# title: Wave, colored by the bass
+# shows: COLOR_MODE PULSE: the line goes from blue to hot pink as the bass hits, and swings wider (BASS_SWELL)
+-m wave
+-D COLOR_MODE=PULSE
+-D PALETTE=#2040c0, #a040ff, #ff3080
+-D BASS_SWELL=0.6
+-D MIN_THICKNESS=PX(3)
+-D BRIGHTEN=0.004
+-D BLOOM=80

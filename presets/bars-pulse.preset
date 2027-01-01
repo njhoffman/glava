@@ -1,0 +1,9 @@
+# title: Bars, colored by the bass
+# shows: COLOR_MODE PULSE: all bars one color, from the palette's first without bass to its last at full bass, and taller with it (BASS_SWELL)
+-m bars
+-D COLOR_MODE=PULSE
+-D PALETTE=#2030a0, #a030e0, #ff4080, #ffe0a0
+-D BASS_SWELL=0.5
+-D BAR_WIDTH=PX(10)
+-D BAR_GAP=PX(4)
+-D BLOOM=70

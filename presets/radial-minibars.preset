@@ -1,0 +1,10 @@
+# title: Radial round a spectrum
+# shows: CENTER MINIBARS: a small spectrum inside the ring of bars, both moving through the palette (COLOR_MODE FLOW)
+-m radial
+-r setgeometry 0 0 600 600
+-D CENTER=MINIBARS
+-D COLOR_MODE=FLOW
+-D PALETTE=#40ffb0, #40a0ff, #c060ff
+-D PALETTE_PERIOD=12
+-D OUTLINE=#405070
+-D BLOOM=40

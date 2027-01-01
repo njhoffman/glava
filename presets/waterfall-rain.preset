@@ -1,0 +1,9 @@
+# title: Digital rain
+# shows: a quick green waterfall: GAIN 2.5 brightens quiet sound, LEVEL_FLOOR cuts the rest to streaks, FADE 100 lets them die out at the bottom
+-m waterfall
+-D SCROLL_SPEED=PX(160)
+-D GAIN=2.5
+-D LEVEL_FLOOR=25
+-D FADE=100
+-D PALETTE=#003010, #10c040, #c0ffd0
+-D BLOOM=60

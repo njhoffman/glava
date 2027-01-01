@@ -41,9 +41,9 @@ SH
 @test "demo: steps through presets and styles with its keys, rates, and leaves nothing running" {
     GALLERY_DEMO_SECONDS=200 demo '
         is "\"preset\": \"bars\", \"style\": \"own\""; is "\"starting\": false"
-        key Right;       is "\"preset\": \"bars-autogain\""
-        key l;           is "\"preset\": \"bars-bass\""
-        key h;           is "\"preset\": \"bars-autogain\""
+        key Right;       is "\"preset\": \"bars-aurora\""
+        key l;           is "\"preset\": \"bars-autogain\""
+        key h;           is "\"preset\": \"bars-aurora\""
         sleep 1.5
         key L;           is "\"style\": \"aurora\""; is "Aurora 2/"
         key shift+Left;  is "\"style\": \"own\""
@@ -61,7 +61,7 @@ SH
         key q
         for _ in {1..50}; do kill -0 $pid 2>/dev/null || break; sleep 0.1; done
         ! kill -0 $pid 2>/dev/null || { echo "q did not end it"; exit 1; }' bars
-    grep -q $'^bars-autogain\town\t3\t' "$GLAVA_GALLERY_CONFIG/ratings.tsv" || { cat "$GLAVA_GALLERY_CONFIG/ratings.tsv"; return 1; }
+    grep -q $'^bars-aurora\town\t3\t' "$GLAVA_GALLERY_CONFIG/ratings.tsv" || { cat "$GLAVA_GALLERY_CONFIG/ratings.tsv"; return 1; }
     [ ! -e "$GALLERY_STATE/demo.pid" ]
     [ ! -e "$GALLERY_STATE/demo.json" ]
     ! compgen -G "$GALLERY_STATE/demo.*/" || return 1

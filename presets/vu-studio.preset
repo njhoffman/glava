@@ -1,0 +1,12 @@
+# title: VU meters, lit at night
+# shows: the dials in other colors: a blue FACE, pale SCALE_COLOR, a thicker needle (NEEDLE_WIDTH) and PEAK_NEEDLE in PEAK_COLOR, with a glow
+# styles: none
+-m vu
+-r setgeometry 0 0 600 200
+-D FACE=#0c2448
+-D SCALE_COLOR=#a0d8ff
+-D NEEDLE_COLOR=#ffffff
+-D NEEDLE_WIDTH=PX(3)
+-D PEAK_NEEDLE=1
+-D PEAK_COLOR=#ffb030
+-D BLOOM=50

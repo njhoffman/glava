@@ -414,6 +414,7 @@ void main() {
 
 It is the window's size with 8 bits a channel, and empty (all 0) at the start and after a resize or reload. The module's
 last pass draws to the window, which keeps nothing, so a pass that reads `last` needs another after it, if only to copy it.
+The gallery's `trails` preset is a small module that does this, and `cursor-light` one that reads `cursor`.
 
 ### Image textures
 

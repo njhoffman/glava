@@ -1,0 +1,10 @@
+# title: Halo, colored by the bass
+# shows: COLOR_MODE PULSE: cold blue at rest, hot when the bass hits, when the particles fly further (BASS_SWELL)
+-m halo
+-r setgeometry 0 0 600 600
+-D COLOR_MODE=PULSE
+-D PALETTE=#3050e0, #b040e0, #ff4080, #ffd080
+-D BASS_SWELL=0.6
+-D BASS_PULSE=PX(30)
+-D BEAT_RING=70
+-D BLOOM=60

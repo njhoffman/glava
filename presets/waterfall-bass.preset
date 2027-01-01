@@ -1,0 +1,7 @@
+# title: Waterfall of the bass
+# shows: SAMPLE_HIGH_HZ 300 on the waterfall: every kick leaves a band, and a bass line draws its melody
+-m waterfall
+-D SAMPLE_LOW_HZ=30
+-D SAMPLE_HIGH_HZ=300
+-D SCROLL_SPEED=PX(100)
+-D PALETTE=#200840, #a01890, #ff6060, #ffe0a0

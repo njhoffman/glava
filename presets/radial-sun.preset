@@ -1,0 +1,17 @@
+# title: Sun
+# shows: a small ring (C_RADIUS) packed with long rays, an ORB filling it, and smoke in a color of its own (SMOKE_COLOR)
+-m radial
+-r setgeometry 0 0 600 600
+-D C_RADIUS=PX(70)
+-D NBARS=120
+-D BAR_WIDTH=PX(3)
+-D AMPLIFY=PX(340)
+-D GRADIENT=PX(180)
+-D CENTER=ORB
+-D CENTER_OPACITY=1.0
+-D SMOKE=50
+-D SMOKE_COLOR=#ff5010
+-D OUTLINE=#ffc040
+-D PALETTE=#fff0a0, #ffa020, #ff3010
+-D BLOOM=80
+-D BLOOM_RADIUS=PX(22)

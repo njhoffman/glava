@@ -1,0 +1,7 @@
+# title: Halo, a color for each channel
+# shows: COLOR_MODE CHANNELS: particles, smoke and the spectrum ring (RING_AMPLIFY) warm on one side and cool on the other
+-m halo
+-r setgeometry 0 0 600 600
+-D COLOR_MODE=CHANNELS
+-D PALETTE=#ff4040, #ffb060, #3070ff, #60ffe0
+-D RING_AMPLIFY=PX(100)

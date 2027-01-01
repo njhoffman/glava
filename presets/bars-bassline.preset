@@ -1,0 +1,13 @@
+# title: Bassline
+# shows: SAMPLE_LOW_HZ and SAMPLE_HIGH_HZ: only 30 to 250 Hz, the kick and the bass, spread over the whole window in thick bars
+-m bars
+-r setmirror true
+-D SAMPLE_LOW_HZ=30
+-D SAMPLE_HIGH_HZ=250
+-D BAR_WIDTH=PX(24)
+-D BAR_GAP=PX(6)
+-D BAR_OUTLINE_WIDTH=0
+-D COLOR_MODE=LEVEL
+-D GRADIENT=PX(200)
+-D PALETTE=#301060, #c02080, #ffb040
+-D BLOOM=60

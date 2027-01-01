@@ -1,0 +1,12 @@
+# title: Neon skyline
+# shows: a dark graph under a bright edge: OUTLINE with DRAW_OUTLINE, a glow tinted by BLOOM_COLOR, and quick, sharp movement (setsmoothfactor, setgravitystep)
+-m graph
+-r setsmoothfactor 0.01
+-r setgravitystep 6
+-D DRAW_OUTLINE=1
+-D OUTLINE=#ff60ff
+-D PALETTE=#100820, #301860
+-D GRADIENT=PX(200)
+-D BLOOM=100
+-D BLOOM_COLOR=#ff40ffa0
+-D VSCALE=PX(500)

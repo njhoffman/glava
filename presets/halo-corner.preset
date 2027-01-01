@@ -1,0 +1,13 @@
+# title: Halo rising from the corner
+# shows: CENTER_OFFSET_X and CENTER_OFFSET_Y put the center in the window's corner, and FIT 0 lets the ring run off its edges: a glow for a corner of the desktop
+-m halo
+-r setgeometry 0 0 500 500
+-D CENTER_OFFSET_X=250
+-D CENTER_OFFSET_Y=250
+-D FIT=0
+-D C_RADIUS=PX(200)
+-D SPREAD=PX(220)
+-D SECTORS=110
+-D COLOR_MODE=FLOW
+-D PALETTE=#ff4f6d, #ffb347, #40d0ff
+-D PALETTE_PERIOD=14

@@ -1,0 +1,11 @@
+# title: Aurora
+# shows: COLOR_MODE FLOW: the palette moves along the spectrum, on fine bars with a wide glow (BLOOM_RADIUS) that tints them together
+-m bars
+-D COLOR_MODE=FLOW
+-D PALETTE=#20ffa0, #20c0ff, #8040ff, #ff40c0
+-D PALETTE_PERIOD=12
+-D BAR_WIDTH=PX(3)
+-D BAR_GAP=PX(1)
+-D BAR_OUTLINE_WIDTH=0
+-D BLOOM=100
+-D BLOOM_RADIUS=PX(30)

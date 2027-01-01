@@ -1,0 +1,10 @@
+# title: Bars, a color for each channel
+# shows: COLOR_MODE CHANNELS: the left channel takes the palette's first half and the right its second, two colors each, here in a warm and a cool gradient
+-m bars
+-D COLOR_MODE=CHANNELS
+-D PALETTE=#ff3060, #ffb060, #2060ff, #60ffe0
+-D BAR_WIDTH=PX(8)
+-D BAR_GAP=PX(3)
+-D BAR_OUTLINE_WIDTH=0
+-D GRADIENT=PX(150)
+-D BLOOM=50

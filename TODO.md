@@ -165,7 +165,7 @@ Reviewed: 2026-12-31
     - wave adds 0.02 a pixel from the middle, so 50 px out everything is white, whatever the palette; make it a setting.
     - `CENTER_OFFSET_X/Y` are not `PX()`, so setreference scales the ring and not its place.
     - `PALETTE_PERIOD 0` with CYCLE draws black; halo's line falls below 1 px in small windows.
-- [~] **Gallery and demo presets for the recent features.** (p2) [feature] (added 2026-12-31) asked for by the user: go through the
+- [x] **Gallery and demo presets for the recent features.** (p2) [feature] (added 2026-12-31) (done 2026-12-31 18:57) asked for by the user: go through the
     settings added since the last presets (waterfall, Hz limits, CHANNELS, cursor and others) and every setting no preset shows.
 - [x] **A last-frame uniform, and a waterfall module.** (p3) [feature] (added 2026-12-31) (done 2026-12-31 18:50) upstream #233; Neo-vortex/GlavaSharp has a `history` uniform
     `prev` is the previous pass, never the previous frame. A pair of framebuffers for stages that ask gives trails and a

@@ -1,0 +1,10 @@
+# title: Circle round a spectrum
+# shows: CENTER MINIBARS in the circle module, at full CENTER_OPACITY and taller (CENTER_AMPLIFY)
+-m circle
+-r setgeometry 0 0 600 600
+-D CENTER=MINIBARS
+-D CENTER_OPACITY=1.0
+-D CENTER_AMPLIFY=1.4
+-D C_LINE=PX(3)
+-D PALETTE=#40ffb0, #2080ff
+-D BLOOM=40

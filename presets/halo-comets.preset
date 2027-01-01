@@ -1,0 +1,15 @@
+# title: Comets
+# shows: few, long-lived streaks that fly far: SECTORS, PARTICLES, PARTICLE_LIFE and SPREAD, leaping on the beat (BEAT_SWELL)
+-m halo
+-r setgeometry 0 0 800 800
+-D PARTICLE_SHAPE=STREAK
+-D SECTORS=28
+-D PARTICLES=3
+-D PARTICLE_LIFE=4.5
+-D PARTICLE_SIZE=PX(8)
+-D SPREAD=PX(260)
+-D C_RADIUS=PX(80)
+-D BEAT_SWELL=1.5
+-D SMOKE=0
+-D PALETTE=#ffffff, #60b0ff
+-D BLOOM=70

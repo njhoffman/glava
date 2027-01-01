@@ -1,0 +1,13 @@
+# title: Radial, the low end
+# shows: SAMPLE_HIGH_HZ 400 on 48 wide bars: the kick and the bass all the way round, on a ring that grows with them (BASS_PULSE)
+-m radial
+-r setgeometry 0 0 600 600
+-D SAMPLE_LOW_HZ=30
+-D SAMPLE_HIGH_HZ=400
+-D NBARS=48
+-D BAR_WIDTH=PX(12)
+-D AMPLIFY=PX(200)
+-D BASS_PULSE=PX(30)
+-D BEAT_RING=80
+-D PALETTE=#4020c0, #ff40a0
+-D BLOOM=60

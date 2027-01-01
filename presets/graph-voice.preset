@@ -1,0 +1,11 @@
+# title: Graph of the voice
+# shows: SAMPLE_LOW_HZ 150 to SAMPLE_HIGH_HZ 4000: the range voices are in, over the whole width, with a smooth edge (ANTI_ALIAS)
+-m graph
+-r setmirror true
+-D SAMPLE_LOW_HZ=150
+-D SAMPLE_HIGH_HZ=4000
+-D ANTI_ALIAS=1
+-D PALETTE=#104050, #20a0a0, #c0fff0
+-D GRADIENT=PX(160)
+-D BLOOM=40
+-D VSCALE=PX(500)

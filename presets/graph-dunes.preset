@@ -1,0 +1,11 @@
+# title: Dunes
+# shows: smoothing: a high setsmoothfactor and a low setgravitystep turn the graph into slow hills, without the highlight on their edge (DRAW_HIGHLIGHT 0)
+-m graph
+-r setsmoothfactor 0.1
+-r setgravitystep 1.5
+-r setavgframes 8
+-D JOIN_CHANNELS=1
+-D DRAW_HIGHLIGHT=0
+-D ANTI_ALIAS=1
+-D PALETTE=#402030, #c06040, #ffd090
+-D GRADIENT=PX(140)

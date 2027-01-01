@@ -1,0 +1,11 @@
+# title: Circle, sparks inside
+# shows: CENTER SPARKS in the circle module: bigger sparks (PARTICLE_SIZE) fall from the line toward the middle, flashing on the beat (BEAT_FLASH)
+-m circle
+-r setgeometry 0 0 600 600
+-D CENTER=SPARKS
+-D PARTICLE_SIZE=PX(8)
+-D BEAT_FLASH=0.6
+-D BASS_PULSE=PX(20)
+-D C_LINE=PX(3)
+-D PALETTE=#ffb030, #ff3050
+-D BLOOM=60

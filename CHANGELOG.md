@@ -11,6 +11,10 @@ Upstream releases up to `v1.6.3` (plus 90 later upstream commits, through `6fc0e
 - The `waterfall` module: the spectrum's history scrolling away, falling, rising or sideways as a spectrogram, with three
   gallery presets (upstream #233).
 - A `last` uniform for modules: what the same pass drew in the frame before, for trails and histories.
+- 31 gallery presets, for the settings none showed: a color for each channel (`bars-channels`, `halo-channels` and more),
+  frequency limits (`bars-bassline`, `graph-voice`, `waterfall-bass`), the flowing and bass-driven color modes, `circle`'s
+  other centers, `halo-comets`, `halo-corner`, `radial-sun`, `vu-studio`, and two modules to start your own from: `trails`
+  (`last`) and `cursor-light` (`cursor`).
 
 ## [1.57.1] - 2026-12-31
 

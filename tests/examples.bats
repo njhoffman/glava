@@ -228,7 +228,7 @@ exec sleep 30'
         args=$("$EX/gallery.sh" --args "$m" | tr '\0' ' ') || { echo "no preset $m"; return 1; }
         [[ $args =~ ^-m\ $m\ (-r\ setgeometry\ [0-9\ ]*)?$ ]] || { echo "$m is not as installed: $args"; return 1; }
     done
-    for mode in SPECTRUM LEVEL CYCLE HUE DRIFT FLOW PULSE; do
+    for mode in SPECTRUM LEVEL CYCLE HUE DRIFT FLOW PULSE CHANNELS; do
         grep -q "^-D COLOR_MODE=$mode$" "$SRCDIR"/presets/*.preset "$SRCDIR"/styles/*.style || { echo "no preset: COLOR_MODE $mode"; return 1; }
     done
     local s
@@ -237,8 +237,14 @@ exec sleep 30'
              "radial NBARS" "radial BASS_PULSE" "radial CENTER_OFFSET_Y" "wave CHANNEL" "wave MIRROR_YX" "wave BLOOM" \
              "halo RING_AMPLIFY" "halo CENTER" "radial CENTER" "radial PARTICLES" "radial SMOKE" "circle CENTER" \
              "radial BEAT_RING" "bars BASS_SWELL" "halo RISE" "halo PARTICLE_SHAPE" "halo SMOKE" "vu STYLE" "vu LAYOUT" "vu PEAK_NEEDLE" "vu FACE" \
-             "waterfall MIRROR_YX" "waterfall FLIP" "waterfall FADE"; do
+             "waterfall MIRROR_YX" "waterfall FLIP" "waterfall FADE" "waterfall GAIN" \
+             "bars SAMPLE_HIGH_HZ" "graph ANTI_ALIAS" "graph DRAW_HIGHLIGHT" "graph VSCALE" "wave BRIGHTEN" "circle CENTER_COLOR" \
+             "circle AMPLIFY" "radial C_RADIUS" "radial SMOKE_COLOR" "radial BAR_OUTLINE_WIDTH" "halo PARTICLE_LIFE" "halo SPREAD" \
+             "halo FIT" "halo CENTER_OFFSET_X" "vu LED_FLOOR" "vu FLIP" "vu PEAK_COLOR"; do
         grep -lx -- "-m ${s% *}" "$SRCDIR"/presets/*.preset | xargs grep -q "^-D ${s#* }=" || { echo "no preset: $s"; return 1; }
+    done
+    for s in prev last cursor; do # the sources of a module's own
+        grep -rq "^#request uniform \"$s\"" "$SRCDIR"/presets/*/ || { echo "no preset's module reads $s"; return 1; }
     done
 }
 
