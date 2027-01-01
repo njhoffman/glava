@@ -33,9 +33,12 @@ fake() { printf '#!/usr/bin/env bash\n%s\n' "$2" > "$SANDBOX/fake/$1" && chmod +
         subscribe) echo $$ > "'"$SANDBOX"'/pactl.pid"; exec sleep 60 ;; esac'
     local s rc
     for s in pywal-colors volume-amplify; do
-        # head is glava: it takes the first line and goes
+        # head is glava: it takes the first line and goes, once volume-amplify's pactl has started (it is looked for below)
         rc=0
-        WAL_COLORS=$SANDBOX/colors WAL_POLL=0.2 timeout 15 bash -c '"$1" | head -n 1 > "$2"' _ "$EX/$s.sh" "$SANDBOX/out" 3>&- || rc=$?
+        WAL_COLORS=$SANDBOX/colors WAL_POLL=0.2 timeout 15 bash -c '"$1" | {
+            head -n 1 > "$2"
+            [[ $1 != *volume-amplify* ]] || for _ in {1..100}; do [[ ! -s $3 ]] || break; sleep 0.1; done
+        }' _ "$EX/$s.sh" "$SANDBOX/out" "$SANDBOX/pactl.pid" 3>&- || rc=$?
         [ "$rc" -eq 0 ] || { echo "$s: $rc (124: it was still running)"; return 1; }
         [ -s "$SANDBOX/out" ] || { echo "$s wrote nothing"; return 1; }
     done
