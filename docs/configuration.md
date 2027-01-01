@@ -41,6 +41,7 @@ The modules:
 | `wave`   | The raw audio wave
 | `circle` | A circle whose radius follows the amplitude
 | `vu`     | Left and right VU meters: analog dials or LED ladders
+| `waterfall` | The spectrum's history scrolling away: a waterfall, or a spectrogram running sideways
 | `halo`   | A ring with particles rising off it, bright with the spectrum at their angle, and smoke drifting outward
 
 ## The configuration format
@@ -198,6 +199,17 @@ in dBFS that reads 0 VU (-18, the usual alignment for digital audio; lower it fo
 `COLOR_MODE` and `BEAT_FLASH` color the LEDs; the needle style takes its fixed colors (`FACE`, `SCALE_COLOR`,
 `RED_ZONE`, `NEEDLE_COLOR`, `PEAK_COLOR`), any of which can be `palette_color(0.0, 0.0, 0.0)`. The meters read the
 level captured: `setautogain` scales what the other modules draw, not them.
+
+## Waterfall
+
+The `waterfall` module keeps the spectrum's history: each moment is a row, colored by how loud each frequency was
+(`GAIN` brightens it, and levels up to `LEVEL_FLOOR` percent stay transparent), and the rows move on at `SCROLL_SPEED`
+pixels a second whatever the frame rate. They fall from the top; `FLIP 1` has them rise from the bottom, and
+`MIRROR_YX 1` makes it a spectrogram, time running along the window and the low frequencies at the bottom.
+`DIRECTION 1` swaps the low and high ends, `CHANNEL` picks the channel, and the oldest sound has faded by `FADE` percent
+when it leaves. `SAMPLE_LOW_HZ` and `SAMPLE_HIGH_HZ` set the range it shows. While `setidle` pauses rendering in silence
+it stands still; `setidle 0` keeps it moving. Resizing the window or reloading starts the history anew. Gallery presets:
+`waterfall`, `waterfall-spectrogram`, `waterfall-rising`.
 
 ## Monitors and percentages
 
@@ -385,9 +397,27 @@ void main() {
 }
 ```
 
+### The frame before
+
+`prev` is the pass before this one in the same frame. `last` is what the pass itself drew in the frame before, for trails,
+feedback and histories (`waterfall` is made with it):
+
+```glsl
+#request uniform "last" last
+uniform sampler2D last;
+
+void main() {
+    vec4 trail = texelFetch(last, ivec2(gl_FragCoord.xy), 0) * 0.95;
+    ...
+}
+```
+
+It is the window's size with 8 bits a channel, and empty (all 0) at the start and after a resize or reload. The module's
+last pass draws to the window, which keeps nothing, so a pass that reads `last` needs another after it, if only to copy it.
+
 ### Image textures
 
-A pass can keep data between frames, or hand more than its output to the next pass, in image textures (image
+A pass can also keep data between frames with more precision, or hand more than its output to the next pass, in image textures (image
 load/store, OpenGL 4.2: set `#request setversion 4 2` and `#request setshaderversion 420` or later in `rc.glsl`).
 GLava makes each one the window's size, shared by every pass of the module, zeroed when it is made and when the
 window is resized; the shaders clear it themselves otherwise. Declare one with its unit, as modules written for

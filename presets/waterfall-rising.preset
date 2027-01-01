@@ -1,0 +1,7 @@
+# title: Rising embers
+# shows: FLIP and BLOOM: the newest sound glows at the bottom and the history rises from it
+-m waterfall
+-D FLIP=1
+-D BLOOM=70
+-D FADE=90
+-D PALETTE=#601008, #ff5010, #ffd060

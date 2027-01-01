@@ -1,0 +1,7 @@
+# title: Spectrogram running sideways
+# shows: MIRROR_YX: time runs along the window, the newest sound on the right, low frequencies at the bottom
+-m waterfall
+-D MIRROR_YX=1
+-D FADE=0
+-D SCROLL_SPEED=PX(90)
+-r setgeometry 0 0 800 300

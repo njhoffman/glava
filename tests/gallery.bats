@@ -94,7 +94,7 @@ import sys
 sys.path.insert(0, sys.argv[1])
 import gallery_editor as e
 seen = set()
-for module in ("bars", "circle", "graph", "halo", "radial", "vu", "wave"):
+for module in ("bars", "circle", "graph", "halo", "radial", "vu", "waterfall", "wave"):
     s = e.settings(module)
     assert len(s) > 8, (module, s)
     for name, default, about in s:

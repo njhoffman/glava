@@ -6,6 +6,12 @@ Upstream releases up to `v1.6.3` (plus 90 later upstream commits, through `6fc0e
 
 ## [Unreleased]
 
+### Added
+
+- The `waterfall` module: the spectrum's history scrolling away, falling, rising or sideways as a spectrogram, with three
+  gallery presets (upstream #233).
+- A `last` uniform for modules: what the same pass drew in the frame before, for trails and histories.
+
 ## [1.57.1] - 2026-12-31
 
 ### Fixed

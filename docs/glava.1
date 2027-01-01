@@ -836,6 +836,8 @@ Bind a built-in value to a uniform:
 .BR prev ", " audio_l ", " audio_r ", " audio_sz ", " screen ", " time ,
 .BR wave_l ", " wave_r
 (a channel's newest 1024 samples, 0 to 1 around 0.5),
+.B last
+(a sampler2D: what this pass drew in the frame before; not in a module's last pass),
 .B cursor
 (a vec2, the pointer in the pixels of gl_FragCoord, \-1, \-1 while it is outside the window; it stands still while
 .B setidle
@@ -880,7 +882,7 @@ next to it. Installed modules:
 .BR bars ", " circle ", " graph ", " radial ", " wave ,
 .B halo
 (a ring with particles rising off it, each as bright as the spectrum at its angle, and smoke drifting outward;
-no state between frames, so it runs wherever the others do), and
+no state between frames, so it runs wherever the others do),
 .B vu
 (two VU meters, left and right:
 .B STYLE NEEDLE
@@ -888,7 +890,13 @@ analog dials or
 .B LEDS
 segmented ladders, 0 VU at
 .B VU_REFERENCE
-dBFS).
+dBFS), and
+.B waterfall
+(the spectrum's history, scrolling away at
+.B SCROLL_SPEED
+pixels a second; with
+.B MIRROR_YX
+1 a spectrogram running sideways).
 .BR bars ", " graph " and " wave
 draw along the window's height instead of its width with
 .B MIRROR_YX

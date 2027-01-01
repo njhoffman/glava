@@ -162,6 +162,8 @@ struct gl_bind {
 struct gl_sfbo {
     GLuint fbo, tex, shader, stdin_uniform;
     bool indirect, nativeonly;
+    bool keeps_last;           /* the stage reads its own last frame (`#request uniform "last"`) */
+    GLuint last_fbo, last_tex; /* that frame, for a stage that keeps it */
     const char* name;
     struct gl_bind* binds;
     GLint rate_uniform; /* _audio_rate (util/smooth.glsl), -1 when the stage does not use it */
@@ -969,23 +971,34 @@ static void update_1d_tex(GLuint tex, size_t w, float* data) {
 /* setup screen framebuffer object and its texture */
 
 static void setup_sfbo(struct gl_sfbo* s, int w, int h) {
-    GLuint tex = s->indirect ? s->tex : ({ glGenTextures(1, &s->tex); s->tex; });
-    GLuint fbo = s->indirect ? s->fbo : ({ glGenFramebuffers(1, &s->fbo); s->fbo; });
+    bool made = s->indirect;
     s->indirect = true;
-    /* bind texture and setup space */
-    glBindTexture(GL_TEXTURE_2D, tex);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
-    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, w, h, 0, GL_BGRA, GL_UNSIGNED_BYTE, NULL);
-    
-    /* setup and bind framebuffer to texture */
-    glBindFramebuffer(GL_FRAMEBUFFER, fbo);
-    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, tex, 0);
-    switch (glCheckFramebufferStatus(GL_FRAMEBUFFER)) {
-        case GL_FRAMEBUFFER_COMPLETE: break;
-        default:
-            fprintf(stderr, "error in framebuffer state\n");
-            glava_abort();
+    /* `last`: a second framebuffer, and the two change places every frame */
+    for (int t = 0; t < (s->keeps_last ? 2 : 1); ++t) {
+        GLuint* tex = t ? &s->last_tex : &s->tex, * fbo = t ? &s->last_fbo : &s->fbo;
+        if (!made) {
+            glGenTextures(1, tex);
+            glGenFramebuffers(1, fbo);
+        }
+        /* bind texture and setup space */
+        glBindTexture(GL_TEXTURE_2D, *tex);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+        glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, w, h, 0, GL_BGRA, GL_UNSIGNED_BYTE, NULL);
+
+        /* setup and bind framebuffer to texture */
+        glBindFramebuffer(GL_FRAMEBUFFER, *fbo);
+        glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, *tex, 0);
+        switch (glCheckFramebufferStatus(GL_FRAMEBUFFER)) {
+            case GL_FRAMEBUFFER_COMPLETE: break;
+            default:
+                fprintf(stderr, "error in framebuffer state\n");
+                glava_abort();
+        }
+        if (s->keeps_last) { /* the first frame reads it before anything was drawn */
+            static const GLfloat zero[4] = { 0 };
+            glClearBufferfv(GL_COLOR, 0, zero);
+        }
     }
     glBindFramebuffer(GL_FRAMEBUFFER, 0);
 }
@@ -1124,7 +1137,10 @@ static struct gl_bind_src bind_sources[] = {
     { .name = "wave_r", .type = BIND_SAMPLER1D, .src_type = SRC_WAVE_R },
     /* the pointer, in the window's pixels as gl_FragCoord has them; (-1, -1) while it is outside the window */
     #define SRC_CURSOR 18
-    { .name = "cursor", .type = BIND_VEC2, .src_type = SRC_CURSOR }
+    { .name = "cursor", .type = BIND_VEC2, .src_type = SRC_CURSOR },
+    /* what the same stage drew in the frame before */
+    #define SRC_LAST 19
+    { .name = "last", .type = BIND_SAMPLER2D, .src_type = SRC_LAST }
 };
 
 #define window(t, sz) (0.53836 - (0.46164 * cos(TWOPI * (double) t  / (double) sz)))
@@ -2250,6 +2266,7 @@ struct glava_renderer* rd_new(const char**    paths,        const char* entry,
                   }
                   if ((src->src_type >= SRC_BASS && src->src_type <= SRC_BEAT)
                       || (src->src_type >= SRC_VU_L && src->src_type <= SRC_PEAK_R)) gl->wants_bands = true;
+                  if (src->src_type == SRC_LAST) current->keeps_last = true;
                   ++current->binds_sz;
                   current->binds = realloc(current->binds, current->binds_sz * sizeof(struct gl_bind));
                   current->binds[current->binds_sz - 1] = (struct gl_bind) {
@@ -2802,6 +2819,11 @@ struct glava_renderer* rd_new(const char**    paths,        const char* entry,
         }
         /* Use dirct rendering on final pass */
         if (final) final->indirect = false;
+        if (final && final->keeps_last) {
+            status_config_error("%s: the uniform source 'last' needs a pass after this one: the last pass draws to the "
+                                "window, which keeps no frame", final->name);
+            glava_config_abort();
+        }
     }
     
     /* Compile various audio processing shaders */
@@ -3804,6 +3826,7 @@ static void window_upkeep(struct gl_data* gl) {
 #define AVG_UNIT 3   /* the averaging pass's frames (16 at most): past the `prev`, audio_l and audio_r units, which
                         hold what the stage reads (offset from the channel's own, the left's covered the right's) */
 #define WAVE_UNIT 40 /* texture units past any the audio passes use */
+#define LAST_UNIT 42 /* after the two waves */
 static void wave_upload(struct gl_data* gl, const float* lb, const float* rb, size_t sz) {
     size_t n = sz < WAVE_SAMPLES ? sz : WAVE_SAMPLES, start = sz - n;
     size_t stop = start > WAVE_SAMPLES ? start - WAVE_SAMPLES : 0;
@@ -4056,6 +4079,12 @@ bool rd_update(struct glava_renderer* r, float* lb, float* rb, size_t bsz, bool 
         if (!current->shader || (current->nativeonly && !gl->premultiply_alpha))
             continue;
         
+        if (current->indirect && current->keeps_last) { /* the frame it drew before is `last`, and it draws over the older */
+            GLuint tex = current->tex, fbo = current->fbo;
+            current->tex = current->last_tex; current->last_tex = tex;
+            current->fbo = current->last_fbo; current->last_fbo = fbo;
+        }
+
         /* Bind framebuffer if this is not the final pass */
         if (current->indirect)
             glBindFramebuffer(GL_FRAMEBUFFER, current->fbo);
@@ -4372,6 +4401,11 @@ bool rd_update(struct glava_renderer* r, float* lb, float* rb, size_t bsz, bool 
                     }
                     glUniform1i(bind->uniform, 0);
                     break;
+                case SRC_LAST:
+                    glActiveTexture(GL_TEXTURE0 + LAST_UNIT);
+                    glBindTexture(GL_TEXTURE_2D, current->last_tex);
+                    glUniform1i(bind->uniform, LAST_UNIT);
+                    break;
                 case SRC_AUDIO_L:  handle_audio(gl->audio_tex_l, lb, ilb, bsz, 1, true); break;
                 case SRC_AUDIO_R:  handle_audio(gl->audio_tex_r, rb, irb, bsz, 2, true); break;
                 case SRC_AUDIO_SZ: glUniform1i(bind->uniform, bsz);                       break;
@@ -4574,6 +4608,8 @@ static void delete_gl_objects(struct gl_data* gl) {
         /* an indirect stage's framebuffer (setup_sfbo); the final one draws to the window and has none */
         if (s->tex) glDeleteTextures(1, &s->tex);
         if (s->fbo) glDeleteFramebuffers(1, &s->fbo);
+        if (s->last_tex) glDeleteTextures(1, &s->last_tex);
+        if (s->last_fbo) glDeleteFramebuffers(1, &s->last_fbo);
         for (size_t b = 0; b < s->binds_sz; ++b) {
             struct gl_bind* bind = &s->binds[b];
             delete_sm_fb(&bind->sm);

@@ -60,7 +60,7 @@ refute_asan() {
 @test "a full run of every module leaks nothing (shader loading, disabled stages, teardown)" {
     command -v xvfb-run >/dev/null 2>&1 || skip "needs xvfb-run"
     mkfifo "$SANDBOX/audio.fifo"
-    for mod in bars radial graph wave circle vu halo; do
+    for mod in bars radial graph wave circle vu halo waterfall; do
         GLAVA_WM_WAIT=0 GLAVA_BENCH_FRAMES=5 GLAVA_BENCH_WARMUP=1 run xvfb-run -a -s "-screen 0 640x480x24" \
             timeout 120 "$GLAVA_ASAN" -a fifo -s "$SANDBOX/audio.fifo" -r 'setgeometry 0 0 200 150' -m "$mod"
         refute_asan || { echo "module $mod"; return 1; }

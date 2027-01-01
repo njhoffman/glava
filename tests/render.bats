@@ -643,7 +643,7 @@ define_module() {
     [[ $output == *"Error: 2 settings with an unknown word (--strict)"* ]] || { echo "$output"; return 1; }
     # every module as installed knows its own words
     local m
-    for m in bars circle graph halo radial vu wave; do
+    for m in bars circle graph halo radial vu waterfall wave; do
         run xvfb "" timeout 20 "$GLAVA" "${AUDIO[@]}" --check --strict -m $m
         [ "$status" -eq 0 ] || { echo "$m: $output"; return 1; }
         [[ $output != *"unknown word"* ]] || { echo "$m: $output"; return 1; }
@@ -1411,6 +1411,8 @@ CHECK_MATRIX=(
     "radial -D CENTER=SCOPE -D INVERT=1" "radial -D CENTER=SPARKS" "radial -D CENTER=MINIBARS" "radial -D CENTER=MIST -r setopacity\\ none"
     "circle -D CENTER=WAVE" "circle -D CENTER=SPARKS" "circle -D CENTER=MIST -D BEAT_RING=50"
     "halo -D SMOKE=0" "halo -D BLOOM=0" "halo -D INVERT=1 -D COLOR_MODE=SPECTRUM" "halo -D PARTICLES=1 -D SECTORS=8"
+    "waterfall -D FLIP=1 -D DIRECTION=1" "waterfall -D MIRROR_YX=1 -D CHANNEL=LEFT" "waterfall -D CHANNEL=RIGHT -D COLOR_MODE=CHANNELS"
+    "waterfall -D BLOOM=50" "waterfall -D BLOOM=50 -r setopacity\\ none"
 )
 
 @test "every #if branch of the shipped modules compiles, and so do the request-selected paths" {
@@ -3867,6 +3869,7 @@ PY
 @test "wave: whole-number sizes, sizes scaled far down, translucent colors" { sizes_draw wave; }
 @test "halo: whole-number sizes, sizes scaled far down" { sizes_draw halo; }
 @test "vu: whole-number sizes, sizes scaled far down" { sizes_draw vu; }
+@test "waterfall: whole-number sizes, sizes scaled far down" { sizes_draw waterfall; }
 
 @test "halo: CENTER_OFFSET moves the ring down and left, by pixels of setreference's height" {
     [ "$DISPLAY_MODE" = xvfb ] || skip "measures pixels on its own Xvfb display"
@@ -4071,6 +4074,78 @@ f = int(sys.argv[2])
 heights = [sum(lit(x, y) > 60 for y in range(200)) for x in range(600)]
 near = lambda hz: max(heights[max(0, int(hz / 22050 * 600) - 12):int(hz / 22050 * 600) + 13])
 assert near(f) > 20 and near(22050 - f) < near(f) / 10, (f, near(f), near(22050 - f), max(heights))
+PY
+    done
+}
+
+@test "the uniform source last: what the same pass drew the frame before, empty at first and after a resize; not for the last pass" {
+    [ "$DISPLAY_MODE" = xvfb ] || skip "measures pixels on its own Xvfb display"
+    need_shots
+    local d=$USERDIR/lastprobe
+    mkdir -p "$d"
+    # every frame adds one red step until half, and green where the picture before was not its own
+    cat > "$d/1.frag" <<'GLSL'
+#request uniform "last" before
+uniform sampler2D before;
+in vec4 gl_FragCoord;
+out vec4 fragment;
+void main() {
+    vec4 b = texelFetch(before, ivec2(gl_FragCoord.xy), 0);
+    fragment = vec4(min(b.r + 1.0 / 255.0, 0.5), b.a == 0.0 && b.r > 0.0 ? 1.0 : b.g, b.b, 1.0);
+}
+GLSL
+    printf '#request uniform "prev" p\nuniform sampler2D p;\nin vec4 gl_FragCoord;\nout vec4 fragment;\nvoid main() { fragment = vec4(texelFetch(p, ivec2(gl_FragCoord.xy), 0).rgb, 1.0); }\n' > "$d/2.frag"
+    SHOT_MODULE=lastprobe SHOT_GEOMETRY="200 100" SHOT_PIXEL="50 50" SHOT_WAIT=2 run gain_shot 0.5
+    [ "$status" -eq 0 ] || { echo "$output"; return 1; }
+    shot_check <<'PY'
+for p in ((5, 5), (100, 50), (190, 90)):
+    r, g, b = img.getpixel(p)
+    assert abs(r - 128) <= 1 and g == 0 and b == 0, (p, (r, g, b))
+PY
+    command rm "$d/2.frag"
+    printf 'out vec4 fragment;\n#request uniform "last" before\nuniform sampler2D before;\nvoid main() { fragment = texelFetch(before, ivec2(0), 0); }\n' > "$d/1.frag"
+    run on_display timeout 30 "$GLAVA" "${AUDIO[@]}" --check -m lastprobe
+    [ "$status" -ne 0 ] && [[ $output == *"1.frag: the uniform source 'last' needs a pass after this one"* ]] || { echo "$status: $output"; return 1; }
+}
+
+@test "waterfall: a pulse a second stands SCROLL_SPEED pixels apart, in the tone's own column, whatever the frame rate" {
+    [ "$DISPLAY_MODE" = xvfb ] || skip "measures pixels on its own Xvfb display"
+    need_shots
+    local rate
+    for rate in 0 15; do
+        cat > "$SANDBOX/fall.sh" <<SH
+timeout 20 python3 -I -c '
+import math, os, struct, time
+fd = os.open("$SANDBOX/audio.fifo", os.O_WRONLY)
+rate, t, start = 22050, 0, time.time()
+try:
+    while True:
+        b = b"".join(struct.pack("<h", int(16000 * math.sin(2 * math.pi * 1500 * n / rate)) if n % rate < rate * 0.3 else 0) * 2
+                     for n in range(t, t + 512))
+        os.write(fd, b)
+        t += 512
+        time.sleep(max(0, start + t / rate - time.time()))
+except BrokenPipeError:
+    pass
+' &
+writer=\$!
+GLAVA_WM_WAIT=0 timeout 20 "$GLAVA" -a fifo -s "$SANDBOX/audio.fifo" -m waterfall -r 'setgeometry 0 0 300 260' -r 'setidle 0' \
+    -r 'setprintframes true' -r 'setframerate $rate' -D SCROLL_SPEED=50 -D FADE=0 -D 'PALETTE=#ffffff' -D LEVEL_FLOOR=40 \
+    -D SAMPLE_HIGH_HZ=3000 -D SAMPLE_SCALE=0.01 > "$SANDBOX/glava.log" 2>&1 &
+glava=\$!
+. "$SRCDIR/tests/shoot.bash"
+wait_frames "$SANDBOX/glava.log" 5 \$glava && shoot "$SANDBOX/shot.png"
+kill \$glava \$writer 2>/dev/null
+wait
+SH
+        command rm -f "$SANDBOX/shot.png"
+        xvfb_run 640x480x24 bash "$SANDBOX/fall.sh"
+        shot_check $rate <<'PY'
+on = [lit(150, y) > 128 for y in range(260)]
+starts = [y for y in range(1, 260) if on[y - 1] and not on[y]] # a pulse's beginning is its lowest row
+steps = [b - a for a, b in zip(starts, starts[1:])]
+assert len(steps) >= 2 and all(abs(s - 50) <= 6 for s in steps), (sys.argv[2], starts)
+assert not any(lit(x, y) > 128 for x in (30, 270) for y in range(260)), "lit outside the tone's column"
 PY
     done
 }

@@ -236,7 +236,8 @@ exec sleep 30'
              "graph DIRECTION" "graph INVERT" "graph MIRROR_YX" "graph JOIN_CHANNELS" "graph DRAW_OUTLINE" \
              "radial NBARS" "radial BASS_PULSE" "radial CENTER_OFFSET_Y" "wave CHANNEL" "wave MIRROR_YX" "wave BLOOM" \
              "halo RING_AMPLIFY" "halo CENTER" "radial CENTER" "radial PARTICLES" "radial SMOKE" "circle CENTER" \
-             "radial BEAT_RING" "bars BASS_SWELL" "halo RISE" "halo PARTICLE_SHAPE" "halo SMOKE" "vu STYLE" "vu LAYOUT" "vu PEAK_NEEDLE" "vu FACE"; do
+             "radial BEAT_RING" "bars BASS_SWELL" "halo RISE" "halo PARTICLE_SHAPE" "halo SMOKE" "vu STYLE" "vu LAYOUT" "vu PEAK_NEEDLE" "vu FACE" \
+             "waterfall MIRROR_YX" "waterfall FLIP" "waterfall FADE"; do
         grep -lx -- "-m ${s% *}" "$SRCDIR"/presets/*.preset | xargs grep -q "^-D ${s#* }=" || { echo "no preset: $s"; return 1; }
     done
 }
@@ -249,7 +250,7 @@ exec sleep 30'
             && grep -qE '^-D PALETTE=#[0-9a-f]{6}(, #[0-9a-f]{6}){0,7}$' "$f" || { echo "$f"; cat "$f"; return 1; }
         ! grep -vE '^(# (title|kind): |-D [A-Z_]+=)' "$f" || { echo "$f: a line of another kind"; return 1; }
         while read -r d; do
-            for m in bars graph wave radial circle halo vu; do
+            for m in bars graph wave radial circle halo vu waterfall; do
                 grep -q "^#define $d " "$SRCDIR/shaders/glava/$m.glsl" || { echo "$f: $m has no $d"; return 1; }
             done
         done < <(sed -n 's/^-D \([A-Z_]*\)=.*/\1/p' "$f")

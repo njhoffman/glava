@@ -370,6 +370,10 @@ static const struct {
     { "vu", "Two VU meters, the left and the right channel",
       "Two VU meters, left and right, side by side (above each other in a window taller than wide). STYLE NEEDLE "
       "draws analog dials, LEDS segmented ladders; 0 VU is VU_REFERENCE dBFS." },
+    { "waterfall", "The spectrum's history, scrolling away",
+      "Each moment's spectrum is a row colored by how loud each frequency was, and the rows move on at SCROLL_SPEED "
+      "pixels a second: falling from the top, rising with FLIP 1, or a spectrogram running sideways with MIRROR_YX 1. "
+      "PALETTE and COLOR_MODE color it, GAIN brightens it." },
     { "wave", "The waveform as a line across the window",
       "The audio's waveform as a line across the middle, MIN_THICKNESS to MAX_THICKNESS thick, colored from "
       "BASE_COLOR and PALETTE, and brighter by BRIGHTEN a pixel from the middle; MIRROR_YX 1 draws it down the "

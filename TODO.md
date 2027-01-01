@@ -165,9 +165,11 @@ Reviewed: 2026-12-31
     - wave adds 0.02 a pixel from the middle, so 50 px out everything is white, whatever the palette; make it a setting.
     - `CENTER_OFFSET_X/Y` are not `PX()`, so setreference scales the ring and not its place.
     - `PALETTE_PERIOD 0` with CYCLE draws black; halo's line falls below 1 px in small windows.
-- [ ] **A last-frame uniform, and a waterfall module.** (p3) [feature] (added 2026-12-31) upstream #233; Neo-vortex/GlavaSharp has a `history` uniform
+- [~] **Gallery and demo presets for the recent features.** (p2) [feature] (added 2026-12-31) asked for by the user: go through the
+    settings added since the last presets (waterfall, Hz limits, CHANNELS, cursor and others) and every setting no preset shows.
+- [x] **A last-frame uniform, and a waterfall module.** (p3) [feature] (added 2026-12-31) (done 2026-12-31 18:50) upstream #233; Neo-vortex/GlavaSharp has a `history` uniform
     `prev` is the previous pass, never the previous frame. A pair of framebuffers for stages that ask gives trails and a
-    spectrogram. Check GlavaSharp's license before borrowing.
+    spectrogram. Written from scratch, nothing borrowed from GlavaSharp.
 - [x] **An odd setbufsize writes past the audio buffer.** (p1) [bug] (added 2026-12-31) (done 2026-12-31 17:33) `render.c` transform_fft
     The FFT assumed a power of two: `setbufsize 1000`, 4095 or 6000 wrote past the heap buffer (ASan). It now transforms the
     newest samples that are a power of two and stretches the result.
