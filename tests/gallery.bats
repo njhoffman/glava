@@ -73,6 +73,29 @@ SH
     ! compgen -G "$GALLERY_STATE/demo.*/" || return 1
 }
 
+@test "demo: a fullscreen window hands over to the next preset, which is fullscreen too (i3 hides what opens under one)" {
+    command -v i3 > /dev/null || skip "needs i3"
+    printf '%s\n' 'font pango:monospace 8' 'for_window [class="GLava"] floating enable' > "$SANDBOX/i3.conf"
+    unset I3SOCK
+    GALLERY_DEMO_SECONDS=200 XDG_RUNTIME_DIR=$SANDBOX demo '
+        i3 -c "'"$SANDBOX"'/i3.conf" > /dev/null 2>&1 & i3=$!
+        trap "kill $i3" EXIT
+        full() { xprop -id "$(win)" _NET_WM_STATE | grep -q FULLSCREEN; }
+        is "\"preset\": \"bars\""; win > /dev/null
+        for _ in {1..50}; do i3-msg "[title=\"GLava demo\"] fullscreen enable" > /dev/null 2>&1; full && break; sleep 0.1; done
+        full || { echo "i3 did not make it fullscreen"; exit 1; }
+        key Right; is "\"preset\": \"bars-aurora\""; full || { echo "the second is not fullscreen"; exit 1; }
+        key Right; is "\"preset\": \"bars-autogain\""; full || { echo "the third is not fullscreen"; exit 1; }
+        i3-msg "[title=\"GLava demo\"] fullscreen disable" > /dev/null
+        for _ in {1..50}; do full || break; sleep 0.1; done
+        key Right; is "\"preset\": \"bars-bass\""; ! full || { echo "the last is still fullscreen"; exit 1; }
+        # fullscreen while the next one starts
+        key Right
+        i3-msg "[title=\"GLava demo\"] fullscreen enable" > /dev/null
+        is "\"preset\": \"bars-bassline\""; win > /dev/null' bars
+    ! grep "gallery: demo: " "$SANDBOX/demo.log" || return 1
+}
+
 @test "demo: goes on to the next preset by itself, past one that fails and one rated 0; a style in the same window" {
     mkdir -p "$SANDBOX/presets"
     printf '# title: %s\n# shows: x\n-m bars\n' A > "$SANDBOX/presets/a.preset"

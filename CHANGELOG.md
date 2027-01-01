@@ -6,6 +6,13 @@ Upstream releases up to `v1.6.3` (plus 90 later upstream commits, through `6fc0e
 
 ## [Unreleased]
 
+## [1.63.1] - 2027-01-01
+
+### Fixed
+
+- The gallery's demo goes on to the next preset when its window is fullscreen, and stays fullscreen on that monitor. Under i3 it got
+  stuck: the next window opened hidden below the fullscreen one.
+
 ## [1.63.0] - 2027-01-01
 
 ### Added

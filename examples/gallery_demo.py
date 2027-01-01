@@ -103,6 +103,10 @@ class Xlib:
         x.XConfigureWindow.argtypes = [ptr, ulong, ctypes.c_uint, ptr]
         x.XGetInputFocus.argtypes = [ptr, ptr, ptr]
         x.XSync.argtypes = [ptr, ctypes.c_int]
+        x.XInternAtom.restype = ulong
+        x.XInternAtom.argtypes = [ptr, ctypes.c_char_p, ctypes.c_int]
+        x.XGetWindowProperty.argtypes = [ptr, ulong, ulong, ctypes.c_long, ctypes.c_long, ctypes.c_int, ulong,
+                                         ptr, ptr, ptr, ptr, ptr]
         # a window may go away between two calls: that is not an error here (the default handler exits)
         self.handler = ctypes.CFUNCTYPE(ctypes.c_int, ptr, ptr)(lambda d, e: 0)
         x.XSetErrorHandler.argtypes = [ptr]
@@ -118,6 +122,18 @@ class Xlib:
         px, py, child = ctypes.c_int(), ctypes.c_int(), ctypes.c_ulong()
         self.x.XTranslateCoordinates(self.d, w, self.root, 0, 0, ctypes.byref(px), ctypes.byref(py), ctypes.byref(child))
         return px.value, py.value, a.width, a.height
+
+    def fullscreen(self, w):
+        state, full = (self.x.XInternAtom(self.d, n, 0) for n in (b"_NET_WM_STATE", b"_NET_WM_STATE_FULLSCREEN"))
+        kind, size, n, left = ctypes.c_ulong(), ctypes.c_int(), ctypes.c_ulong(), ctypes.c_ulong()
+        got = ctypes.POINTER(ctypes.c_ulong)()
+        if self.x.XGetWindowProperty(self.d, w, state, 0, 64, 0, 4, ctypes.byref(kind), ctypes.byref(size),  # 4: XA_ATOM
+                                     ctypes.byref(n), ctypes.byref(left), ctypes.byref(got)) or not got:
+            return False
+        try:
+            return full in got[:n.value]
+        finally:
+            self.x.XFree(got)
 
     def top(self, w):
         """The window's outermost parent: the window manager's frame, or itself"""
@@ -248,8 +264,8 @@ class Overlay(Gtk.Window):
 class Glava:
     """One running glava: its window, keys and frame rate"""
 
-    def __init__(self, demo, name, style, focus, synthetic):
-        self.demo, self.name, self.style = demo, name, style
+    def __init__(self, demo, name, style, focus, synthetic, full=None):
+        self.demo, self.name, self.style, self.full = demo, name, style, full
         self.window = self.ended = None
         self.fps = self.ups = None
         self.error, self.undone = "", False
@@ -272,9 +288,12 @@ class Glava:
         else:
             config.mkdir()
         self.args = demo.gallery.args(name, self.style)
-        args = [os.environ.get("GLAVA") or "glava", "--config-dir", str(config), "-r", "setgeometry 60 60 640 360",
+        at = (self.full[0] + 60, self.full[1] + 60) if self.full else (60, 60)  # on the monitor the last one fills
+        args = [os.environ.get("GLAVA") or "glava", "--config-dir", str(config), "-r", "setgeometry %d %d 640 360" % at,
                 "-r", 'settitle "GLava demo"', "-r", "setfocused " + ("true" if focus else "false"),
                 "-r", "setprintframes true"]
+        if self.full:
+            args += ["-r", 'addxwinstate "fullscreen"']
         if synthetic:
             fifo = self.dir / "audio.fifo"
             os.mkfifo(fifo)
@@ -497,12 +516,18 @@ class Demo:
             self.coming.close()
             self.coming = None
         focus = self.focus if not self.shown else self.xlib.focused(self.shown.window)
+        # a window manager may keep a window that opens under a fullscreen one hidden (i3 does), and it is never ready
         try:
-            self.coming = Glava(self, self.name, self.style, focus, (self.state / "synthetic").exists())
+            self.coming = Glava(self, self.name, self.style, focus, (self.state / "synthetic").exists(), self.filled())
         except (OSError, data.Failure) as e:  # shutil.Error is an OSError
             self.failed(self.name, "cannot run it: %s" % e)
         self.refresh()
         return False
+
+    def filled(self):
+        """Where the window shown is when it is fullscreen, else None"""
+        w = self.shown and not self.shown.ended and self.shown.window
+        return self.xlib.geometry(w) if w and self.xlib.fullscreen(w) else None
 
     def failed(self, name, why):
         """On to the next preset, unless none works"""
@@ -640,6 +665,8 @@ class Demo:
             g.close()
             self.coming = None
             self.failed(g.name, why)
+        if self.coming and not self.coming.full and self.filled():
+            self.start()  # made fullscreen meanwhile: the one starting would stay under it
         g = self.shown
         if g and not self.coming and not self.start_timer and g.process.poll() is not None:
             if g.process.returncode:
